@@ -34,10 +34,7 @@
     engagement_heatmap       jsonb,
     note_comments            jsonb not null default '[]',
     messaging_content        jsonb not null default '{}',
-    -- Sequences + created campaigns by department/seniority:
-    -- { "default": [...email/wait nodes], "campaigns": [{ department, seniority, sequence, recipients, ... }] }
-    -- Legacy flat arrays of nodes are still supported (treated as default).
-    campaign_sequence        jsonb not null default '{"default":[],"campaigns":[]}',
+    campaign_sequence        jsonb not null default '[]',
 
     -- Per-campaign-stage canned column content (states[] from the old mock),
     -- looked up by "active_state" above.
@@ -92,16 +89,16 @@
       {"key":"7","facility":"215 Commerce Blvd, Reno, NV 89502","signal":"Equipment lease expiring","value":"Forklift fleet lease expires Q4 2026.","description":"The facility''s material handling equipment lease is expiring soon, a common trigger for re-evaluating vendors.","confidence":"Medium"}
     ]',
 
-    -- people (email required for Smartlead campaign launch)
+    -- people
     '[
-      {"key":"1","name":"Jason S. Huey","email":"jason.huey@target.com","linkedinUrl":"https://www.linkedin.com/in/jason-huey","designation":"Head of Fulfilment","location":"Denver, CO, United States","department":"Fulfillment","seniority":"Functional Leadership","isTarget":true},
-      {"key":"2","name":"Maria Chen","email":"maria.chen@target.com","linkedinUrl":"https://www.linkedin.com/in/maria-chen","designation":"VP of Supply Chain","location":"Minneapolis, MN, United States","department":"Supply Chain","seniority":"C-Suite","isTarget":true},
-      {"key":"3","name":"Robert Alvarez","email":"robert.alvarez@target.com","linkedinUrl":"https://www.linkedin.com/in/robert-alvarez","designation":"Distribution Center Manager","location":"Waco, TX, United States","department":"Distribution","seniority":"Mid-level Management","isTarget":false},
-      {"key":"4","name":"Susan Keller","email":"susan.keller@target.com","linkedinUrl":"https://www.linkedin.com/in/susan-keller","designation":"Director of Operations","location":"Plainfield, IN, United States","department":"Operations","seniority":"Functional Leadership","isTarget":true},
-      {"key":"5","name":"David Okafor","email":"david.okafor@target.com","linkedinUrl":"https://www.linkedin.com/in/david-okafor","designation":"IT Systems Analyst","location":"Groveport, OH, United States","department":"IT","seniority":"Execution","isTarget":false},
-      {"key":"6","name":"Karen Whitfield","email":"karen.whitfield@target.com","linkedinUrl":"https://www.linkedin.com/in/karen-whitfield","designation":"HR Business Partner","location":"Reno, NV, United States","department":"HR","seniority":"Mid-level Management","isTarget":false},
-      {"key":"7","name":"Thomas Reilly","email":"thomas.reilly@target.com","linkedinUrl":"https://www.linkedin.com/in/thomas-reilly","designation":"Chief Executive Officer","location":"Minneapolis, MN, United States","department":"C-Suite","seniority":"C-Suite","isTarget":true},
-      {"key":"8","name":"Linda Park","email":"linda.park@target.com","linkedinUrl":"https://www.linkedin.com/in/linda-park","designation":"Transportation Coordinator","location":"Oconomowoc, WI, United States","department":"Transportation","seniority":"Execution","isTarget":false}
+      {"key":"1","name":"Jason S. Huey","linkedinUrl":"https://www.linkedin.com/in/jason-huey","designation":"Head of Fulfilment","location":"Denver, CO, United States","department":"Fulfillment","seniority":"Functional Leadership","isTarget":true},
+      {"key":"2","name":"Maria Chen","linkedinUrl":"https://www.linkedin.com/in/maria-chen","designation":"VP of Supply Chain","location":"Minneapolis, MN, United States","department":"Supply Chain","seniority":"C-Suite","isTarget":true},
+      {"key":"3","name":"Robert Alvarez","linkedinUrl":"https://www.linkedin.com/in/robert-alvarez","designation":"Distribution Center Manager","location":"Waco, TX, United States","department":"Distribution","seniority":"Mid-level Management","isTarget":false},
+      {"key":"4","name":"Susan Keller","linkedinUrl":"https://www.linkedin.com/in/susan-keller","designation":"Director of Operations","location":"Plainfield, IN, United States","department":"Operations","seniority":"Functional Leadership","isTarget":true},
+      {"key":"5","name":"David Okafor","linkedinUrl":"https://www.linkedin.com/in/david-okafor","designation":"IT Systems Analyst","location":"Groveport, OH, United States","department":"IT","seniority":"Execution","isTarget":false},
+      {"key":"6","name":"Karen Whitfield","linkedinUrl":"https://www.linkedin.com/in/karen-whitfield","designation":"HR Business Partner","location":"Reno, NV, United States","department":"HR","seniority":"Mid-level Management","isTarget":false},
+      {"key":"7","name":"Thomas Reilly","linkedinUrl":"https://www.linkedin.com/in/thomas-reilly","designation":"Chief Executive Officer","location":"Minneapolis, MN, United States","department":"C-Suite","seniority":"C-Suite","isTarget":true},
+      {"key":"8","name":"Linda Park","linkedinUrl":"https://www.linkedin.com/in/linda-park","designation":"Transportation Coordinator","location":"Oconomowoc, WI, United States","department":"Transportation","seniority":"Execution","isTarget":false}
     ]',
 
     -- engagement_heatmap
@@ -176,17 +173,14 @@
       }
     }',
 
-    -- campaign_sequence (default template + per department/seniority created campaigns)
-    '{
-      "default": [
-        {"key":"email-1","type":"email","subject":"Quick question about your fulfillment expansion","body":"Hi {{first_name}},\n\nI noticed your team recently filed a permit for additional racking at your Oconomowoc facility - congrats on the expansion.\n\nWe''ve helped similar fulfillment networks handle peak-season throughput without adding headcount, and I''d love to share a quick benchmark relevant to your team.\n\nWorth a 15-minute call next week?\n\nBest,\nJason"},
-        {"key":"wait-1","type":"wait","days":2},
-        {"key":"email-2","type":"email","subject":"Following up - peak season throughput","body":"Hi {{first_name}},\n\nWanted to follow up in case my note below got buried.\n\nA few of your peer networks have started similar racking upgrades this quarter, and we''ve been part of a few of those conversations.\n\nHappy to share what''s worked for them if useful.\n\nBest,\nJason"},
-        {"key":"wait-2","type":"wait","days":3},
-        {"key":"email-3","type":"email","subject":"One last thought","body":"Hi {{first_name}},\n\nI''ll leave this here in case the timing is better down the line. If a conversation about peak-season throughput becomes relevant, feel free to reach out anytime.\n\nBest,\nJason"}
-      ],
-      "campaigns": []
-    }',
+    -- campaign_sequence
+    '[
+      {"key":"email-1","type":"email","subject":"Quick question about your fulfillment expansion","body":"Hi {{first_name}},\n\nI noticed your team recently filed a permit for additional racking at your Oconomowoc facility - congrats on the expansion.\n\nWe''ve helped similar fulfillment networks handle peak-season throughput without adding headcount, and I''d love to share a quick benchmark relevant to your team.\n\nWorth a 15-minute call next week?\n\nBest,\nJason"},
+      {"key":"wait-1","type":"wait","days":2},
+      {"key":"email-2","type":"email","subject":"Following up - peak season throughput","body":"Hi {{first_name}},\n\nWanted to follow up in case my note below got buried.\n\nA few of your peer networks have started similar racking upgrades this quarter, and we''ve been part of a few of those conversations.\n\nHappy to share what''s worked for them if useful.\n\nBest,\nJason"},
+      {"key":"wait-2","type":"wait","days":3},
+      {"key":"email-3","type":"email","subject":"One last thought","body":"Hi {{first_name}},\n\nI''ll leave this here in case the timing is better down the line. If a conversation about peak-season throughput becomes relevant, feel free to reach out anytime.\n\nBest,\nJason"}
+    ]',
 
     -- states — the per-stage canned column content, keyed by name (matches active_state above)
     '[

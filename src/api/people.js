@@ -48,7 +48,7 @@ export async function updatePerson(accountId, personKey, patch) {
 
 /**
  * Append people to an account's people JSONB.
- * rows: [{ name, email, designation, location, linkedinUrl, department, seniority }]
+ * rows: [{ name, designation, location, linkedinUrl, department, seniority }]
  */
 export async function addPeople(accountId, rows) {
   const { data, error } = await supabase.from(TABLE).select('people').eq('id', accountId).single()
@@ -61,7 +61,6 @@ export async function addPeople(accountId, rows) {
     .map((r) => ({
       key: String(key++),
       name: r.name.trim(),
-      email: r.email?.trim() || '',
       designation: r.designation?.trim() || '',
       location: r.location?.trim() || '',
       linkedinUrl: r.linkedinUrl?.trim() || '',

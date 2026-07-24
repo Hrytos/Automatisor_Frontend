@@ -19,7 +19,6 @@ const SENIORITY_OPTIONS = ['C-Suite', 'Functional Leadership', 'Mid-level Manage
 
 const emptyRow = () => ({
   name: '',
-  email: '',
   designation: '',
   location: '',
   linkedinUrl: '',
@@ -38,22 +37,17 @@ function parsePeopleCSV(text) {
 
   const header = lines[0].map((c) => c.toLowerCase())
   const looksLikeHeader =
-    header.includes('name') ||
-    header.includes('email') ||
-    header.includes('designation') ||
-    header.includes('department')
+    header.includes('name') || header.includes('designation') || header.includes('department')
   const dataLines = looksLikeHeader ? lines.slice(1) : lines
 
-  // Columns: Name, Email, Designation, Location, LinkedIn, Department, Seniority
   return dataLines
     .map((cols) => ({
       name: cols[0] ?? '',
-      email: cols[1] ?? '',
-      designation: cols[2] ?? '',
-      location: cols[3] ?? '',
-      linkedinUrl: cols[4] ?? '',
-      department: cols[5] || undefined,
-      seniority: cols[6] || undefined,
+      designation: cols[1] ?? '',
+      location: cols[2] ?? '',
+      linkedinUrl: cols[3] ?? '',
+      department: cols[4] || undefined,
+      seniority: cols[5] || undefined,
     }))
     .filter((r) => r.name)
 }
@@ -141,12 +135,6 @@ function AddPeopleModal({ open, onClose, accountId, onAdded }) {
                   value={row.name}
                   onChange={(e) => updateRow(i, 'name', e.target.value)}
                   style={{ width: 160 }}
-                />
-                <Input
-                  placeholder="Email"
-                  value={row.email}
-                  onChange={(e) => updateRow(i, 'email', e.target.value)}
-                  style={{ width: 200 }}
                 />
                 <Input
                   placeholder="Designation"
