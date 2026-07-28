@@ -95,11 +95,22 @@ export function buildAccountColumns(row) {
   }
 }
 
+function normalizeSequenceSelection(raw) {
+  const minRaw = Number(raw?.min)
+  const maxRaw = Number(raw?.max)
+  let min = Number.isFinite(minRaw) ? Math.round(minRaw) : 3
+  let max = Number.isFinite(maxRaw) ? Math.round(maxRaw) : 5
+  min = Math.min(10, Math.max(3, min))
+  max = Math.min(10, Math.max(3, max))
+  if (max < min) max = min
+  return { min, max }
+}
+
 export async function listAccounts() {
   const { data, error } = await supabase
     .from(TABLE)
     .select(
-      'id, account_name, account_domain, account_logo, active_state, paused, goal, note, engagement_heatmap, facilities, account_level_insights, facility_level_insights, facility_level_signals, people',
+      'id, account_name, account_domain, account_logo, active_state, paused, goal, sequence_selection, note, engagement_heatmap, facilities, account_level_insights, facility_level_insights, facility_level_signals, people',
     )
     .order('created_at', { ascending: true })
   if (error) throw error
@@ -113,6 +124,7 @@ export async function listAccounts() {
       active_state: row.active_state,
       paused: row.paused,
       goal: row.goal,
+      sequenceSelection: normalizeSequenceSelection(row.sequence_selection),
       note: row.note,
       engagement_heatmap: row.engagement_heatmap,
       ...columns,
@@ -140,6 +152,14 @@ export async function setAccountPaused(id, paused) {
 
 export async function setAccountGoal(id, goal) {
   const { error } = await supabase.from(TABLE).update({ goal }).eq('id', id)
+  if (error) throw error
+}
+
+export async function setSequenceSelection(id, sequenceSelection) {
+  const { error } = await supabase
+    .from(TABLE)
+    .update({ sequence_selection: normalizeSequenceSelection(sequenceSelection) })
+    .eq('id', id)
   if (error) throw error
 }
 

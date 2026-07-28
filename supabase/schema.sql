@@ -24,6 +24,8 @@
     active_state             text not null default 'New Account',
     paused                   boolean not null default false,
     goal                     text not null default '',
+    -- Goals-tab touch-point range for create-campaign email count
+    sequence_selection       jsonb not null default '{"min": 3, "max": 5}',
     note                     text not null default '',
 
     -- Nested / detail data (JSON blobs, each item keyed by a local "key")

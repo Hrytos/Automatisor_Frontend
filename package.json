@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:campaign": "node testing/run-create-campaign.mjs"
   },
   "dependencies": {
     "@ant-design/icons": "^6.3.2",

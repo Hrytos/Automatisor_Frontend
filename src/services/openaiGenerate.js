@@ -76,10 +76,12 @@ function normalizeMessaging(raw) {
   return out
 }
 
-/** Force 1:1 merge-field greeting; strip hardcoded / group names the model may invent. */
+const EMAIL_SIGNATURE = 'Best Regards,\n[Your Name]'
+
+/** Force 1:1 merge-field greeting + fixed closing signature (exactly once). */
 function ensureFirstNameMergeField(body) {
   let text = String(body || '').trim()
-  if (!text) return 'Hi {{first_name}},\n\nBest regards'
+  if (!text) return `Hi {{first_name}},\n\n${EMAIL_SIGNATURE}`
 
   // Replace common greetings that used real names (Hi Jason,, Hello Maria and Tom,, etc.)
   text = text.replace(
@@ -93,7 +95,17 @@ function ensureFirstNameMergeField(body) {
     // Normalize token spelling / spacing
     text = text.replace(/\{\{\s*first_name\s*\}\}/gi, '{{first_name}}')
   }
-  return text
+
+  // Always strip any trailing sign-off (and our exact signature) so we never double it
+  text = text
+    .replace(/\n*best\s*regards,?\s*\n\s*\[your name\]\s*$/i, '')
+    .replace(
+      /\n*(best\s*regards|kind\s*regards|regards|sincerely|thanks|thank you|cheers)[,!]?\s*(\n[^\n]*){0,2}\s*$/i,
+      '',
+    )
+    .trimEnd()
+
+  return `${text}\n\n${EMAIL_SIGNATURE}`
 }
 
 /** Coerce model quirks into a step array, or null if unusable. */
@@ -142,13 +154,28 @@ function hasUsableSequence(campaign) {
   return coerceSequenceSteps(campaign?.sequence) != null
 }
 
-function normalizeSequence(nodes, prefix) {
+function normalizeSequenceSelection(raw) {
+  const minRaw = Number(raw?.min)
+  const maxRaw = Number(raw?.max)
+  let min = Number.isFinite(minRaw) ? Math.round(minRaw) : 3
+  let max = Number.isFinite(maxRaw) ? Math.round(maxRaw) : 5
+  min = Math.min(10, Math.max(3, min))
+  max = Math.min(10, Math.max(3, max))
+  if (max < min) max = min
+  return { min, max }
+}
+
+function countEmailSteps(steps) {
+  return (steps || []).filter((n) => n.type === 'email').length
+}
+
+/** Normalize steps and trim to max. Returns null if unusable or under min. */
+function tryNormalizeSequence(nodes, prefix, sequenceSelection = { min: 3, max: 5 }) {
+  const { min, max } = normalizeSequenceSelection(sequenceSelection)
   const steps = coerceSequenceSteps(nodes)
-  if (!steps) {
-    const kind = nodes == null ? 'missing' : Array.isArray(nodes) ? 'empty array' : typeof nodes
-    throw new Error(`Invalid sequence for ${prefix} (got ${kind})`)
-  }
-  const normalized = steps.map((node, i) => {
+  if (!steps) return null
+
+  let normalized = steps.map((node, i) => {
     const type = node.type === 'wait' ? 'wait' : 'email'
     if (type === 'wait') {
       return {
@@ -161,21 +188,47 @@ function normalizeSequence(nodes, prefix) {
       key: node.key || `email-${prefix}-${i}`,
       type: 'email',
       subject: String(node.subject || 'Follow up').trim(),
-      body: ensureFirstNameMergeField(node.body || 'Hi {{first_name}},\n\nBest regards'),
+      body: ensureFirstNameMergeField(node.body || `Hi {{first_name}},\n\n${EMAIL_SIGNATURE}`),
     }
   })
-  if (!normalized.some((n) => n.type === 'email')) {
-    throw new Error(`Sequence for ${prefix} has no emails`)
+
+  if (!normalized.some((n) => n.type === 'email')) return null
+
+  while (normalized.length && normalized[normalized.length - 1].type === 'wait') {
+    normalized = normalized.slice(0, -1)
   }
-  // Keep 3–5 emails when the model overshoots; pad is not required here.
+
   const emailIndexes = normalized
     .map((n, i) => (n.type === 'email' ? i : -1))
     .filter((i) => i >= 0)
-  if (emailIndexes.length > 5) {
-    const keepThrough = emailIndexes[4]
-    return normalized.slice(0, keepThrough + 1)
+
+  if (emailIndexes.length > max) {
+    const keepThrough = emailIndexes[max - 1]
+    normalized = normalized.slice(0, keepThrough + 1)
+    while (normalized.length && normalized[normalized.length - 1].type === 'wait') {
+      normalized = normalized.slice(0, -1)
+    }
+  }
+
+  const emailCount = countEmailSteps(normalized)
+  if (emailCount < min || emailCount > max) return null
+  return normalized
+}
+
+function normalizeSequence(nodes, prefix, sequenceSelection = { min: 3, max: 5 }) {
+  const { min, max } = normalizeSequenceSelection(sequenceSelection)
+  const normalized = tryNormalizeSequence(nodes, prefix, { min, max })
+  if (!normalized) {
+    throw new Error(
+      `Sequence for ${prefix} is missing or outside ${min}-${max} emails. Try Create Campaign again.`,
+    )
   }
   return normalized
+}
+
+function sequenceFitsSelection(campaign, sequenceSelection) {
+  if (!hasUsableSequence(campaign)) return false
+  return tryNormalizeSequence(campaign.sequence, 'fit-check', sequenceSelection) != null
 }
 
 function extractCampaignList(parsed) {
@@ -203,9 +256,16 @@ function seniorityMatches(campaign, seniority) {
   return false
 }
 
-function findCampaignForSeniority(list, seniority) {
-  // Prefer first match that already has a coercible sequence
+function findCampaignForSeniority(list, seniority, sequenceSelection = null) {
   const matches = (list || []).filter((c) => seniorityMatches(c, seniority))
+  if (sequenceSelection) {
+    return (
+      matches.find((c) => sequenceFitsSelection(c, sequenceSelection)) ||
+      matches.find((c) => hasUsableSequence(c)) ||
+      matches[0] ||
+      null
+    )
+  }
   return matches.find((c) => hasUsableSequence(c)) || matches[0] || null
 }
 
@@ -216,7 +276,15 @@ async function generateSequencesForDepartment({
   messaging,
   seniorities,
   recipientsBySeniority,
+  sequenceSelection,
+  forceExactEmailCount = null,
 }) {
+  const selection = normalizeSequenceSelection(sequenceSelection)
+  const emailCountRule =
+    forceExactEmailCount != null
+      ? `CRITICAL: Each sequence MUST contain exactly ${forceExactEmailCount} email steps (type "email"). Wait steps do not count. Do not return fewer than ${forceExactEmailCount}.`
+      : `CRITICAL: Each sequence MUST contain between ${selection.min} and ${selection.max} email steps inclusive (type "email" only; waits do not count). Prefer ${selection.max} emails.`
+
   // Role context only — omit names so the model cannot hardcode greetings.
   const recipientContext = recipientsBySeniority
     .filter((r) => seniorities.includes(r.seniority))
@@ -232,18 +300,76 @@ async function generateSequencesForDepartment({
       buyer: accountName,
       seller: 'Cyngn',
       goal,
+      sequence_selection: selection,
       department,
       messagingStrategy: messaging.strategy,
-      supportingInsights: messaging.relevantSignals,
+      relevantSignals: messaging.relevantSignals,
       seniorities,
       recipientContext,
       requiredSeniorities: seniorities,
       mergeFieldRule:
-        'Every email body must start with Hi {{first_name}}, — never use real names; each send is 1:1.',
-      note: `Return exactly ${seniorities.length} campaign object(s). seniority must be one of: ${seniorities.join(' | ')}`,
+        'Every email body must start with Hi {{first_name}}, — never use real names; each send is 1:1. Never address the recipient by job title (sampleDesignations are tone-only). No meta lines about the email sequence.',
+      note: `Return exactly ${seniorities.length} campaign object(s). seniority must be one of: ${seniorities.join(' | ')}. ${emailCountRule}`,
     }),
   )
   return extractCampaignList(parsed)
+}
+
+async function ensureInRangeSequencesForDepartment({
+  accountName,
+  goal,
+  department,
+  messaging,
+  recipientsBySeniority,
+  sequenceSelection,
+}) {
+  const selection = normalizeSequenceSelection(sequenceSelection)
+  const targetEmails = selection.max
+  const maxAttempts = 6
+
+  let list = await generateSequencesForDepartment({
+    accountName,
+    goal,
+    department,
+    messaging,
+    seniorities: SENIORITIES,
+    recipientsBySeniority,
+    sequenceSelection: selection,
+  })
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const missing = SENIORITIES.filter(
+      (s) => !sequenceFitsSelection(findCampaignForSeniority(list, s, selection), selection),
+    )
+    if (missing.length === 0) break
+
+    // Single-seniority retries are more reliable than batch retries
+    for (const seniority of missing) {
+      const retryList = await generateSequencesForDepartment({
+        accountName,
+        goal,
+        department,
+        messaging,
+        seniorities: [seniority],
+        recipientsBySeniority,
+        sequenceSelection: selection,
+        forceExactEmailCount: targetEmails,
+      })
+      list = [...retryList, ...list]
+    }
+  }
+
+  const bySeniority = {}
+  for (const seniority of SENIORITIES) {
+    const match = findCampaignForSeniority(list, seniority, selection)
+    if (!sequenceFitsSelection(match, selection)) {
+      throw new Error(
+        `Could not generate a ${selection.min}-${selection.max} email sequence for ${department} / ${seniority} after retries. Try Create Campaign again.`,
+      )
+    }
+    bySeniority[seniority] = normalizeSequence(match.sequence, `${department}::${seniority}`, selection)
+  }
+  return bySeniority
 }
 
 /**
@@ -287,13 +413,15 @@ export async function formulateMessaging(accountId) {
  * Create sequences for all department × seniority pairs from messaging_content.
  * Batches by department (4 seniorities per OpenAI call).
  */
-export async function createAllCampaigns(accountId) {
+export async function createAllCampaigns(accountId, { sequenceSelection } = {}) {
   const { data: row, error } = await supabase
     .from(TABLE)
-    .select('account_name, goal, messaging_content, campaign_sequence')
+    .select('account_name, goal, sequence_selection, messaging_content, campaign_sequence')
     .eq('id', accountId)
     .single()
   if (error) throw error
+
+  const selection = normalizeSequenceSelection(sequenceSelection ?? row.sequence_selection)
 
   const messaging = row.messaging_content && typeof row.messaging_content === 'object' ? row.messaging_content : {}
   for (const department of DEPARTMENTS) {
@@ -313,44 +441,27 @@ export async function createAllCampaigns(accountId) {
         .map((p) => ({ name: p.name, designation: p.designation })),
     }))
 
-    let list = await generateSequencesForDepartment({
+    const sequencesBySeniority = await ensureInRangeSequencesForDepartment({
       accountName: row.account_name,
       goal: row.goal,
       department,
       messaging: messaging[department],
-      seniorities: SENIORITIES,
       recipientsBySeniority: senioritiesForDept,
+      sequenceSelection: selection,
     })
 
-    // Retry seniorities that are missing OR have unusable sequence shapes
-    const needsRetry = SENIORITIES.filter((s) => !hasUsableSequence(findCampaignForSeniority(list, s)))
-    if (needsRetry.length > 0) {
-      const retryList = await generateSequencesForDepartment({
-        accountName: row.account_name,
-        goal: row.goal,
-        department,
-        messaging: messaging[department],
-        seniorities: needsRetry,
-        recipientsBySeniority: senioritiesForDept,
-      })
-      // Prefer retry results (prepend) so usable sequences win in findCampaignForSeniority
-      list = [...retryList, ...list]
-    }
-
     for (const seniority of SENIORITIES) {
-      const match = findCampaignForSeniority(list, seniority)
-      if (!hasUsableSequence(match)) {
+      const sequence = sequencesBySeniority[seniority]
+      const emailCount = sequence.filter((n) => n.type === 'email').length
+      if (emailCount < selection.min || emailCount > selection.max) {
         throw new Error(
-          `Missing or invalid sequence for ${department} / ${seniority}. Try Create Campaign again.`,
+          `Sequence for ${department} / ${seniority} has ${emailCount} emails; expected ${selection.min}-${selection.max}`,
         )
       }
-      const key = `${department}::${seniority}`
-      const sequence = normalizeSequence(match.sequence, key)
       const waitDays = sequence.filter((n) => n.type === 'wait').reduce((sum, n) => sum + (n.days || 0), 0)
-      const emailCount = sequence.filter((n) => n.type === 'email').length
       const recipients = senioritiesForDept.find((s) => s.seniority === seniority)?.recipients || []
       campaigns.push({
-        key,
+        key: `${department}::${seniority}`,
         name: `${department} · ${seniority}`,
         department,
         seniority,
