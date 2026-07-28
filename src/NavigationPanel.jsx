@@ -10,6 +10,7 @@ import {
   SettingOutlined,
   UserOutlined,
   QuestionCircleOutlined,
+  FullscreenOutlined,
 } from '@ant-design/icons'
 import iconLogo from './assets/automatisor-logo-short.png'
 import wordmarkLogo from './assets/automatisor-wordmark.png'
@@ -30,6 +31,7 @@ const opportunityItems = [
   { id: 'discover', label: 'Discover', icon: <FileSearchOutlined /> },
   // { id: 'qualify', label: 'Qualify', icon: <CheckSquareOutlined /> },
   { id: 'prospect', label: 'Prospect', icon: <MailOutlined /> },
+  { id: 'expand', label: 'Expand', icon: <FullscreenOutlined /> },
 ]
 
 const bottomItems = [
@@ -124,7 +126,7 @@ function NavigationPanel() {
         <div style={{ marginTop: 16 }}>
           <div style={{ height: 20, paddingLeft: 12, overflow: 'hidden', visibility: collapsed ? 'hidden' : 'visible' }}>
             <Text type="secondary" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>
-              Opportunities
+              Pipeline
             </Text>
           </div>
           <Space orientation="vertical" size={2} style={{ width: '100%', marginTop: 4 }}>

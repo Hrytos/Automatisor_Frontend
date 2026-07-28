@@ -10,6 +10,7 @@ import {
 } from '@ant-design/icons'
 import AskAutomatisorPanel from './AskAutomatisorPanel.jsx'
 import AskTag from './AskTag.jsx'
+import { accentTintBorder, borderGray } from './tagStyles.js'
 import { listFacilityLevelSignals, listFacilityLevelInsights } from './api/signals.js'
 
 const { Text } = Typography
@@ -17,6 +18,15 @@ const { Text } = Typography
 const confidenceOrder = { High: 0, Medium: 1 }
 const confidenceColor = { High: 'green', Medium: 'gold' }
 const riskColor = { High: 'red', Medium: 'gold', Low: 'green' }
+
+const facilityTitleStyle = {
+  display: 'block',
+  marginBottom: 8,
+  fontSize: 16,
+  fontWeight: 600,
+  borderBottom: `1px solid ${borderGray}`,
+  paddingBottom: 6,
+}
 
 const insightColumns = [
   { title: 'Insight', dataIndex: 'signal', key: 'signal', width: '20%' },
@@ -221,8 +231,11 @@ function FacilityLevelSignalsPanel({ accountId }) {
       children: (
         <Space orientation="vertical" size={16} style={{ width: '100%' }}>
           {filteredSignalGroups.map((group) => (
-            <div key={group.facility}>
-              <a href="#" style={{ display: 'block', marginBottom: 8 }} onClick={(e) => e.preventDefault()}>
+            <div
+              key={group.facility}
+              style={{ border: `1px solid ${accentTintBorder}`, borderRadius: 8, padding: 12 }}
+            >
+              <a href="#" style={facilityTitleStyle} onClick={(e) => e.preventDefault()}>
                 {group.facility}
               </a>
               <Table columns={signalColumns} dataSource={group.rows} rowKey="key" pagination={false} size="small" />
@@ -237,8 +250,11 @@ function FacilityLevelSignalsPanel({ accountId }) {
       children: (
         <Space orientation="vertical" size={16} style={{ width: '100%' }}>
           {insightGroups.map((group) => (
-            <div key={group.facility}>
-              <a href="#" style={{ display: 'block', marginBottom: 8 }} onClick={(e) => e.preventDefault()}>
+            <div
+              key={group.facility}
+              style={{ border: `1px solid ${accentTintBorder}`, borderRadius: 8, padding: 12 }}
+            >
+              <a href="#" style={facilityTitleStyle} onClick={(e) => e.preventDefault()}>
                 {group.facility}
               </a>
               <Table

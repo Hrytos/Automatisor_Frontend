@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Input, Button, Space, Typography, Divider, Drawer, Spin, Alert } from 'antd'
 import { LikeOutlined, DislikeOutlined, SendOutlined } from '@ant-design/icons'
 import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
 import { openAskSession, sendAskMessage } from './services/askAutomatisorChat.js'
 import { chatBubbleTint, borderGray, brandNavy } from './tagStyles.js'
 
@@ -26,7 +27,7 @@ function AssistantBubble({ content }) {
       </Text>
       <div style={{ background: '#f5f6f8', borderRadius: 12, padding: '14px 18px' }}>
         <div className="ask-automatisor-md">
-          <ReactMarkdown>{content}</ReactMarkdown>
+          <ReactMarkdown remarkPlugins={[remarkGfm]}>{content}</ReactMarkdown>
         </div>
       </div>
       <Space size={12} style={{ marginTop: 8, fontSize: 15, color: 'rgba(0,0,0,0.35)' }}>

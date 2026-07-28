@@ -18,16 +18,12 @@ export async function findOrCreateSignalSession({ accountId, contextScope, signa
   if (existing) return existing.session_id
 
   // 2. Try to insert a new session
-  // Use chat_type='facility' which the existing DB constraints already allow
-  // (facility requires site_id IS NULL — which we set). ABM sessions are
-  // identified by abm_account_id IS NOT NULL. If the full migration has been
-  // applied, 'ABM-poc' can be used instead.
   const { data: created, error: createError } = await supabase
     .from('automatisor_chatbot')
     .insert({
       customer_id: null,
       site_id: null,
-      chat_type: 'facility',
+      chat_type: 'ABM-poc',
       messages: [],
       abm_account_id: accountId,
       abm_context_scope: contextScope,

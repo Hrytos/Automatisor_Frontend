@@ -17,11 +17,10 @@ export const pillTagStyle = {
 
 export const primaryTagStyle = {
   background: '#D7DCEF',
-  color: brandNavy,
+  color: 'rgba(0, 0, 0, 0.85)',
   border: 'none',
   borderRadius: 999,
   padding: '2px 12px',
-  fontWeight: 600,
 }
 
 export const avatarMaxStyle = {

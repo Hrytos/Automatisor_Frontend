@@ -34,6 +34,21 @@ createRoot(document.getElementById('root')).render(
             colorPrimary: brandOrange,
             colorPrimaryHover: '#F4763A',
           },
+          Select: {
+            optionSelectedBg: brandNavy,
+            optionSelectedColor: '#fff',
+          },
+          Slider: {
+            trackBg: brandOrange,
+            trackHoverBg: '#F4763A',
+            handleColor: brandOrange,
+            handleActiveColor: brandOrange,
+            dotActiveBorderColor: brandOrange,
+          },
+          Timeline: {
+            tailColor: brandNavy,
+            tailWidth: 1,
+          },
         },
       }}
     >

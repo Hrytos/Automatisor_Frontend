@@ -1,9 +1,9 @@
 import { Tag, Tooltip } from 'antd'
 import askIcon from './assets/automatisor-icon-light.png'
-import { brandNavy } from './tagStyles.js'
+import { brandOrange } from './tagStyles.js'
 
 const askTagStyle = {
-  background: brandNavy,
+  background: brandOrange,
   color: '#fff',
   border: 'none',
   borderRadius: 999,

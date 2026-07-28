@@ -150,11 +150,19 @@ function FacilitiesPanel({ accountId, onCohortChange }) {
       title: 'Fitment',
       dataIndex: 'fitment',
       key: 'fitment',
+      width: 150,
       render: (fitment, row) => {
         if (row.preAssessmentStatus !== 'done') return null
         return (
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-            <Text>{fitment || 'Maybe'}</Text>
+          <span
+            style={{
+              display: 'inline-grid',
+              gridTemplateColumns: '52px auto',
+              alignItems: 'center',
+              columnGap: 8,
+            }}
+          >
+            <Text style={{ textAlign: 'left' }}>{fitment || 'Maybe'}</Text>
             <AskTag onClick={() => setChatKey(row.key)} />
           </span>
         )

@@ -2,31 +2,24 @@ import { useEffect, useRef, useState } from 'react'
 import {
   Tabs,
   Input,
-  InputNumber,
   Button,
   Select,
+  Slider,
   Card,
   Avatar,
   Space,
   Typography,
   Tooltip,
-  Timeline,
   Descriptions,
   Spin,
   Alert,
   message,
   Tag,
 } from 'antd'
-import {
-  ReloadOutlined,
-  EditOutlined,
-  LikeOutlined,
-  DislikeOutlined,
-  MailOutlined,
-  ClockCircleOutlined,
-} from '@ant-design/icons'
-import { avatarMaxStyle, pillTagStyle, brandNavy, accentTintBorder, borderGray } from './tagStyles.js'
+import { ReloadOutlined, EditOutlined, LikeOutlined, DislikeOutlined } from '@ant-design/icons'
+import { avatarMaxStyle, pillTagStyle, brandNavy, brandOrange, accentTint, accentTintBorder, borderGray } from './tagStyles.js'
 import AskTag from './AskTag.jsx'
+import SequenceTimeline from './SequenceTimeline.jsx'
 import { listPeople } from './api/people.js'
 import { getMessagingContent } from './api/messaging.js'
 import { listCampaignSequence, updateSequenceDays } from './api/sequence.js'
@@ -40,6 +33,52 @@ const { Text } = Typography
 
 const riskColor = { High: 'red', Medium: 'gold', Low: 'green' }
 const confidenceColor = { High: 'green', Medium: 'gold' }
+
+const sectionTitleStyle = { fontSize: 14, fontWeight: 600, color: 'rgba(0, 0, 0, 0.88)' }
+
+const channelOptions = [
+  { value: 'email', label: 'Email' },
+  {
+    value: 'linkedin',
+    label: (
+      <span>
+        LinkedIn <Text style={{ color: brandOrange }}>(Coming Soon)</Text>
+      </span>
+    ),
+    disabled: true,
+  },
+  {
+    value: 'call',
+    label: (
+      <span>
+        Call <Text style={{ color: brandOrange }}>(Coming Soon)</Text>
+      </span>
+    ),
+    disabled: true,
+  },
+]
+
+const outreachStrategyOptions = [
+  { value: 'single', label: 'Single Threaded' },
+  {
+    value: 'multi',
+    label: (
+      <span>
+        Multi-Threaded <Text style={{ color: brandOrange }}>(Coming Soon)</Text>
+      </span>
+    ),
+    disabled: true,
+  },
+  {
+    value: 'conditional',
+    label: (
+      <span>
+        Conditional <Text style={{ color: brandOrange }}>(Coming Soon)</Text>
+      </span>
+    ),
+    disabled: true,
+  },
+]
 
 function SignalRow({ item, expanded, onToggle }) {
   return (
@@ -146,66 +185,6 @@ function DepartmentAvatars({ people }) {
   )
 }
 
-function EmailCard({ subject, body }) {
-  return (
-    <Card size="small" style={{ width: 420, border: '1px solid #d9d9d9' }}>
-      <Space orientation="vertical" size={8} style={{ width: '100%' }}>
-        <div>
-          <Text type="secondary" style={{ fontSize: 12 }}>
-            Subject
-          </Text>
-          <div>
-            <Text strong>{subject}</Text>
-          </div>
-        </div>
-        <div>
-          <Text type="secondary" style={{ fontSize: 12 }}>
-            Body
-          </Text>
-          <div style={{ whiteSpace: 'pre-line' }}>
-            <Text>{body}</Text>
-          </div>
-        </div>
-      </Space>
-      <div style={{ marginTop: 16 }}>
-        <Space size={12} style={{ fontSize: 13 }}>
-          <Tooltip title="Regenerate">
-            <ReloadOutlined />
-          </Tooltip>
-          <Tooltip title="Edit">
-            <EditOutlined />
-          </Tooltip>
-          <Tooltip title="Helpful">
-            <LikeOutlined />
-          </Tooltip>
-          <Tooltip title="Not helpful">
-            <DislikeOutlined />
-          </Tooltip>
-        </Space>
-      </div>
-    </Card>
-  )
-}
-
-function WaitCard({ waitKey, days, onChange }) {
-  return (
-    <Card size="small" style={{ width: 420 }}>
-      <Space size={6} align="center">
-        <Text>Wait</Text>
-        <InputNumber
-          min={1}
-          max={30}
-          size="small"
-          value={days}
-          onChange={(value) => onChange(waitKey, value)}
-          style={{ width: 60 }}
-        />
-        <Text>business days</Text>
-      </Space>
-    </Card>
-  )
-}
-
 function hasCompleteMessaging(content) {
   return DEPARTMENTS.every(
     (d) => content?.[d]?.strategy && Array.isArray(content?.[d]?.relevantSignals) && content[d].relevantSignals.length > 0,
@@ -233,6 +212,9 @@ function EditPanel({ record, onWorkflowChange, tableStage, panelState, onPanelSt
   const [editStep, setEditStep] = useState(resolved.editStep)
   const [goal, setGoal] = useState(record.goal ?? '')
   const [goalAtFormulate, setGoalAtFormulate] = useState(resolved.goalAtFormulate)
+  const [channel, setChannel] = useState('email')
+  const [outreachStrategy, setOutreachStrategy] = useState('single')
+  const [pace, setPace] = useState([4, 8])
   const [departmentFilter, setDepartmentFilter] = useState('All')
   const [campaignDepartment, setCampaignDepartment] = useState(DEPARTMENTS[0])
   const [campaignSeniority, setCampaignSeniority] = useState(SENIORITIES[1])
@@ -497,19 +479,41 @@ function EditPanel({ record, onWorkflowChange, tableStage, panelState, onPanelSt
               Formulate Messaging
             </Button>
           </div>
-          <div>
-            <Text strong style={{ display: 'block', marginBottom: 8 }}>
-              Campaign Goal
-            </Text>
-            <TextArea
-              value={goal}
-              onChange={(e) => handleGoalChange(e.target.value)}
-              onBlur={handleGoalBlur}
-              placeholder="Describe the goal for this campaign"
-              autoSize={{ minRows: 10, maxRows: 16 }}
-              disabled={formulating || creating}
-            />
-          </div>
+          <Card style={{ background: accentTint, border: `1px solid ${accentTintBorder}` }}>
+            <div>
+              <Text style={{ display: 'block', marginBottom: 8, ...sectionTitleStyle }}>Campaign Goal</Text>
+              <TextArea
+                value={goal}
+                onChange={(e) => handleGoalChange(e.target.value)}
+                onBlur={handleGoalBlur}
+                placeholder="Describe the goal for this campaign"
+                autoSize={{ minRows: 10, maxRows: 16 }}
+                disabled={formulating || creating}
+              />
+            </div>
+            <div style={{ marginTop: 24 }}>
+              <Text style={{ display: 'block', marginBottom: 8, ...sectionTitleStyle }}>Channel</Text>
+              <Select value={channel} onChange={setChannel} style={{ width: 280 }} options={channelOptions} />
+            </div>
+            <div style={{ marginTop: 24 }}>
+              <Text style={{ display: 'block', marginBottom: 8, ...sectionTitleStyle }}>Outreach Strategy</Text>
+              <Select
+                value={outreachStrategy}
+                onChange={setOutreachStrategy}
+                style={{ width: 280 }}
+                options={outreachStrategyOptions}
+              />
+            </div>
+            <div style={{ marginTop: 24 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                <Text style={sectionTitleStyle}>Number of touch points</Text>
+                <Text type="secondary">
+                  ({pace[0]} - {pace[1]})
+                </Text>
+              </div>
+              <Slider range min={3} max={10} step={1} value={pace} onChange={setPace} style={{ maxWidth: 420 }} />
+            </div>
+          </Card>
         </Space>
       ),
     },
@@ -612,7 +616,7 @@ function EditPanel({ record, onWorkflowChange, tableStage, panelState, onPanelSt
               </Space>
 
               <Card title="Summary">
-                <div style={{ border: '1px solid #d9d9d9', borderRadius: 8 }}>
+                <div style={{ border: `1px solid ${accentTintBorder}`, borderRadius: 8 }}>
                   <Descriptions
                     column={1}
                     size="small"
@@ -636,23 +640,7 @@ function EditPanel({ record, onWorkflowChange, tableStage, panelState, onPanelSt
               </Card>
 
               <Card title="Sequence">
-                <Timeline
-                  items={sequence.map((node) => ({
-                    key: node.key,
-                    icon:
-                      node.type === 'email' ? (
-                        <MailOutlined style={{ fontSize: 16 }} />
-                      ) : (
-                        <ClockCircleOutlined style={{ fontSize: 16 }} />
-                      ),
-                    content:
-                      node.type === 'email' ? (
-                        <EmailCard subject={node.subject} body={node.body} />
-                      ) : (
-                        <WaitCard waitKey={node.key} days={node.days} onChange={handleWaitChange} />
-                      ),
-                  }))}
-                />
+                <SequenceTimeline sequence={sequence} onWaitDaysChange={handleWaitChange} />
               </Card>
             </>
           )}

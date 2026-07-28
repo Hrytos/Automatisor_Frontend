@@ -78,6 +78,20 @@ strong {
   border-right: 1px solid #D0D0D0;
 }
 
+.ant-select-item-option-selected,
+.ant-select-item-option-selected.ant-select-item-option-active {
+  background-color: #030149 !important;
+  color: #fff !important;
+}
+
+.ant-select-item-option-disabled {
+  color: rgba(0, 0, 0, 0.88) !important;
+}
+
+.ant-timeline-item-rail {
+  transform: scaleX(0.5);
+}
+
 .signal-pill {
   display: block;
   width: 100%;
@@ -126,6 +140,9 @@ strong {
   width: 100%;
   margin: 8px 0;
   font-size: 13px;
+  display: block;
+  overflow-x: auto;
+  white-space: nowrap;
 }
 
 .ask-automatisor-md th,
