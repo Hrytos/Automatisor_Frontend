@@ -1,0 +1,381 @@
+import { supabase } from '../lib/supabaseClient.js'
+import { listAccountLevelSignals, listFacilityLevelSignals } from '../api/signals.js'
+import { setMessagingContent } from '../api/messaging.js'
+import { setCampaignSequenceBundle } from '../api/sequence.js'
+import { listPeople } from '../api/people.js'
+import { DEPARTMENTS, SENIORITIES, allDepartmentSeniorityPairs } from '../constants/campaign.js'
+import formulateMessagingPrompt from '../prompts/formulate-messaging.md?raw'
+import createCampaignPrompt from '../prompts/create-campaign.md?raw'
+
+const TABLE = 'ABM_poc'
+const MODEL = 'gpt-4o-mini'
+
+function getApiKey() {
+  const key = import.meta.env.VITE_OPENAI_API_KEY
+  if (!key) {
+    throw new Error('Missing VITE_OPENAI_API_KEY in .env.local (restart Vite after adding it)')
+  }
+  return key
+}
+
+async function chatJson(system, user) {
+  const res = await fetch('https://api.openai.com/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${getApiKey()}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: MODEL,
+      temperature: 0.4,
+      response_format: { type: 'json_object' },
+      messages: [
+        { role: 'system', content: system },
+        { role: 'user', content: user },
+      ],
+    }),
+  })
+  const payload = await res.json().catch(() => ({}))
+  if (!res.ok) {
+    throw new Error(payload?.error?.message || `OpenAI request failed (${res.status})`)
+  }
+  const text = payload?.choices?.[0]?.message?.content
+  if (!text) throw new Error('OpenAI returned an empty response')
+  try {
+    return JSON.parse(text)
+  } catch {
+    throw new Error('OpenAI returned invalid JSON')
+  }
+}
+
+function normalizeRelevantSignal(row) {
+  const scope = row.scope === 'Site' || row.facility ? 'Site' : 'Account'
+  return {
+    signal: String(row.signal || '').trim(),
+    scope,
+    risk: String(row.risk || 'Medium').trim(),
+    description: String(row.description || '').trim(),
+    costOfNotAutomating: String(row.costOfNotAutomating || '').trim(),
+    confidence: String(row.confidence || 'Medium').trim(),
+  }
+}
+
+function normalizeMessaging(raw) {
+  const out = {}
+  for (const department of DEPARTMENTS) {
+    const block = raw?.[department] || raw?.departments?.[department] || {}
+    const strategy = String(block.strategy || '').trim()
+    const relevantSignals = (Array.isArray(block.relevantSignals) ? block.relevantSignals : [])
+      .map(normalizeRelevantSignal)
+      .filter((s) => s.signal && s.description)
+    if (!strategy || relevantSignals.length === 0) {
+      throw new Error(`Messaging incomplete for ${department}`)
+    }
+    out[department] = { relevantSignals, strategy }
+  }
+  return out
+}
+
+/** Force 1:1 merge-field greeting; strip hardcoded / group names the model may invent. */
+function ensureFirstNameMergeField(body) {
+  let text = String(body || '').trim()
+  if (!text) return 'Hi {{first_name}},\n\nBest regards'
+
+  // Replace common greetings that used real names (Hi Jason,, Hello Maria and Tom,, etc.)
+  text = text.replace(
+    /^(hi|hello|dear|hey)\s+(?!\{\{first_name\}\})[^,\n]+,/i,
+    'Hi {{first_name}},',
+  )
+
+  if (!/\{\{\s*first_name\s*\}\}/i.test(text)) {
+    text = `Hi {{first_name}},\n\n${text}`
+  } else {
+    // Normalize token spelling / spacing
+    text = text.replace(/\{\{\s*first_name\s*\}\}/gi, '{{first_name}}')
+  }
+  return text
+}
+
+/** Coerce model quirks into a step array, or null if unusable. */
+function coerceSequenceSteps(raw) {
+  let value = raw
+  if (typeof value === 'string') {
+    try {
+      value = JSON.parse(value)
+    } catch {
+      return null
+    }
+  }
+  if (Array.isArray(value)) return value.length > 0 ? value : null
+  if (!value || typeof value !== 'object') return null
+
+  // { steps|sequence|emails|nodes: [...] }
+  for (const key of ['steps', 'sequence', 'emails', 'nodes', 'touchpoints']) {
+    if (Array.isArray(value[key]) && value[key].length > 0) return value[key]
+  }
+
+  // { "email-1": {...}, "wait-1": {...} } or numeric keys
+  const entries = Object.entries(value).filter(([, v]) => v && typeof v === 'object')
+  if (entries.length === 0) return null
+  const looksLikeSteps = entries.every(
+    ([, v]) => v.type === 'email' || v.type === 'wait' || v.subject != null || v.body != null || v.days != null,
+  )
+  if (!looksLikeSteps) return null
+
+  return entries
+    .sort(([a], [b]) => {
+      const num = (k) => {
+        const m = String(k).match(/(\d+)/)
+        return m ? Number(m[1]) : 0
+      }
+      const na = num(a)
+      const nb = num(b)
+      if (na !== nb) return na - nb
+      // email before wait at same index
+      const rank = (k) => (/wait/i.test(k) ? 1 : 0)
+      return rank(a) - rank(b)
+    })
+    .map(([key, step]) => ({ key, ...step }))
+}
+
+function hasUsableSequence(campaign) {
+  return coerceSequenceSteps(campaign?.sequence) != null
+}
+
+function normalizeSequence(nodes, prefix) {
+  const steps = coerceSequenceSteps(nodes)
+  if (!steps) {
+    const kind = nodes == null ? 'missing' : Array.isArray(nodes) ? 'empty array' : typeof nodes
+    throw new Error(`Invalid sequence for ${prefix} (got ${kind})`)
+  }
+  const normalized = steps.map((node, i) => {
+    const type = node.type === 'wait' ? 'wait' : 'email'
+    if (type === 'wait') {
+      return {
+        key: node.key || `wait-${prefix}-${i}`,
+        type: 'wait',
+        days: Math.max(1, Number(node.days) || 2),
+      }
+    }
+    return {
+      key: node.key || `email-${prefix}-${i}`,
+      type: 'email',
+      subject: String(node.subject || 'Follow up').trim(),
+      body: ensureFirstNameMergeField(node.body || 'Hi {{first_name}},\n\nBest regards'),
+    }
+  })
+  if (!normalized.some((n) => n.type === 'email')) {
+    throw new Error(`Sequence for ${prefix} has no emails`)
+  }
+  // Keep 3–5 emails when the model overshoots; pad is not required here.
+  const emailIndexes = normalized
+    .map((n, i) => (n.type === 'email' ? i : -1))
+    .filter((i) => i >= 0)
+  if (emailIndexes.length > 5) {
+    const keepThrough = emailIndexes[4]
+    return normalized.slice(0, keepThrough + 1)
+  }
+  return normalized
+}
+
+function extractCampaignList(parsed) {
+  if (Array.isArray(parsed?.campaigns)) return parsed.campaigns
+  if (Array.isArray(parsed)) return parsed
+  if (parsed && typeof parsed === 'object') {
+    const values = Object.values(parsed)
+    if (values.every((v) => v && typeof v === 'object' && (v.sequence || v.seniority))) {
+      return values.map((v, i) => ({
+        ...v,
+        seniority: v.seniority || Object.keys(parsed)[i],
+      }))
+    }
+  }
+  return []
+}
+
+function seniorityMatches(campaign, seniority) {
+  const compact = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '')
+  const target = compact(seniority)
+  if (!target) return false
+  if (String(campaign?.seniority || '') === seniority) return true
+  if (compact(campaign?.seniority) === target) return true
+  if (compact(campaign?.name).includes(target)) return true
+  return false
+}
+
+function findCampaignForSeniority(list, seniority) {
+  // Prefer first match that already has a coercible sequence
+  const matches = (list || []).filter((c) => seniorityMatches(c, seniority))
+  return matches.find((c) => hasUsableSequence(c)) || matches[0] || null
+}
+
+async function generateSequencesForDepartment({
+  accountName,
+  goal,
+  department,
+  messaging,
+  seniorities,
+  recipientsBySeniority,
+}) {
+  // Role context only — omit names so the model cannot hardcode greetings.
+  const recipientContext = recipientsBySeniority
+    .filter((r) => seniorities.includes(r.seniority))
+    .map((r) => ({
+      seniority: r.seniority,
+      recipientCount: r.recipients.length,
+      sampleDesignations: [...new Set(r.recipients.map((p) => p.designation).filter(Boolean))].slice(0, 5),
+    }))
+
+  const parsed = await chatJson(
+    createCampaignPrompt,
+    JSON.stringify({
+      buyer: accountName,
+      seller: 'Cyngn',
+      goal,
+      department,
+      messagingStrategy: messaging.strategy,
+      supportingInsights: messaging.relevantSignals,
+      seniorities,
+      recipientContext,
+      requiredSeniorities: seniorities,
+      mergeFieldRule:
+        'Every email body must start with Hi {{first_name}}, — never use real names; each send is 1:1.',
+      note: `Return exactly ${seniorities.length} campaign object(s). seniority must be one of: ${seniorities.join(' | ')}`,
+    }),
+  )
+  return extractCampaignList(parsed)
+}
+
+/**
+ * Formulate per-department messaging from goal + account/facility signals (not insights).
+ */
+export async function formulateMessaging(accountId) {
+  const { data: row, error } = await supabase
+    .from(TABLE)
+    .select('account_name, goal')
+    .eq('id', accountId)
+    .single()
+  if (error) throw error
+  const goal = String(row.goal || '').trim()
+  if (!goal) throw new Error('Add a campaign goal before formulating messaging')
+
+  const [accountSignals, facilityGroups] = await Promise.all([
+    listAccountLevelSignals(accountId),
+    listFacilityLevelSignals(accountId, { inCohortOnly: true }),
+  ])
+  const facilitySignals = facilityGroups.flatMap((g) => g.rows || [])
+
+  const systemPrompt = formulateMessagingPrompt.replace('{{DEPARTMENTS}}', DEPARTMENTS.join(', '))
+
+  const parsed = await chatJson(
+    systemPrompt,
+    JSON.stringify({
+      account: row.account_name,
+      goal,
+      accountLevelSignals: accountSignals,
+      facilityLevelSignals: facilitySignals,
+      departments: DEPARTMENTS,
+    }),
+  )
+
+  const messaging = normalizeMessaging(parsed)
+  await setMessagingContent(accountId, messaging)
+  return messaging
+}
+
+/**
+ * Create sequences for all department × seniority pairs from messaging_content.
+ * Batches by department (4 seniorities per OpenAI call).
+ */
+export async function createAllCampaigns(accountId) {
+  const { data: row, error } = await supabase
+    .from(TABLE)
+    .select('account_name, goal, messaging_content, campaign_sequence')
+    .eq('id', accountId)
+    .single()
+  if (error) throw error
+
+  const messaging = row.messaging_content && typeof row.messaging_content === 'object' ? row.messaging_content : {}
+  for (const department of DEPARTMENTS) {
+    if (!messaging[department]?.strategy || !Array.isArray(messaging[department]?.relevantSignals)) {
+      throw new Error('Formulate messaging for all departments before creating campaigns')
+    }
+  }
+
+  const people = await listPeople(accountId)
+  const campaigns = []
+
+  for (const department of DEPARTMENTS) {
+    const senioritiesForDept = SENIORITIES.map((seniority) => ({
+      seniority,
+      recipients: people
+        .filter((p) => p.isTarget && p.department === department && p.seniority === seniority)
+        .map((p) => ({ name: p.name, designation: p.designation })),
+    }))
+
+    let list = await generateSequencesForDepartment({
+      accountName: row.account_name,
+      goal: row.goal,
+      department,
+      messaging: messaging[department],
+      seniorities: SENIORITIES,
+      recipientsBySeniority: senioritiesForDept,
+    })
+
+    // Retry seniorities that are missing OR have unusable sequence shapes
+    const needsRetry = SENIORITIES.filter((s) => !hasUsableSequence(findCampaignForSeniority(list, s)))
+    if (needsRetry.length > 0) {
+      const retryList = await generateSequencesForDepartment({
+        accountName: row.account_name,
+        goal: row.goal,
+        department,
+        messaging: messaging[department],
+        seniorities: needsRetry,
+        recipientsBySeniority: senioritiesForDept,
+      })
+      // Prefer retry results (prepend) so usable sequences win in findCampaignForSeniority
+      list = [...retryList, ...list]
+    }
+
+    for (const seniority of SENIORITIES) {
+      const match = findCampaignForSeniority(list, seniority)
+      if (!hasUsableSequence(match)) {
+        throw new Error(
+          `Missing or invalid sequence for ${department} / ${seniority}. Try Create Campaign again.`,
+        )
+      }
+      const key = `${department}::${seniority}`
+      const sequence = normalizeSequence(match.sequence, key)
+      const waitDays = sequence.filter((n) => n.type === 'wait').reduce((sum, n) => sum + (n.days || 0), 0)
+      const emailCount = sequence.filter((n) => n.type === 'email').length
+      const recipients = senioritiesForDept.find((s) => s.seniority === seniority)?.recipients || []
+      campaigns.push({
+        key,
+        name: `${department} · ${seniority}`,
+        department,
+        seniority,
+        status: 'ready',
+        strategy: messaging[department].strategy,
+        sequence,
+        totalDays: waitDays,
+        emailCount,
+        recipients,
+        recipientCount: recipients.length,
+        createdAt: new Date().toISOString(),
+      })
+    }
+  }
+
+  const existing = row.campaign_sequence
+  const defaultSequence =
+    existing && typeof existing === 'object' && Array.isArray(existing.default)
+      ? existing.default
+      : campaigns[0]?.sequence || []
+
+  const bundle = {
+    default: defaultSequence,
+    campaigns,
+  }
+  await setCampaignSequenceBundle(accountId, bundle)
+  return { campaigns, pairs: allDepartmentSeniorityPairs().length }
+}

@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react'
-import { Table, Tag, Input, Tooltip, Spin, Alert } from 'antd'
-import { LoadingOutlined, CaretRightFilled, EyeOutlined } from '@ant-design/icons'
+import { Table, Tag, Button, Switch, Input, Tooltip, Typography, Spin, Alert } from 'antd'
+import { LoadingOutlined, CaretRightFilled, EyeOutlined, CheckCircleFilled } from '@ant-design/icons'
 import { pillTagStyle } from './tagStyles.js'
+import AskTag from './AskTag.jsx'
+import AskAutomatisorPanel from './AskAutomatisorPanel.jsx'
 import { listFacilities, updateFacility } from './api/facilities.js'
 
 const { TextArea } = Input
+const { Text } = Typography
 
 const clickableTagStyle = { ...pillTagStyle, cursor: 'pointer' }
 const preAssessmentTagStyle = {
@@ -15,28 +18,73 @@ const preAssessmentTagStyle = {
   justifyContent: 'center',
   gap: 6,
 }
-const cohortTagStyle = { ...clickableTagStyle, width: 72, textAlign: 'center' }
+const fitmentOptions = ['Yes', 'No', 'Maybe']
 
-function FacilitiesPanel({ accountId }) {
+function FitmentDecision({ fitment, onChange }) {
+  const current = fitmentOptions.includes(fitment) ? fitment : 'Maybe'
+  const toggleFitment = () => {
+    const nextIndex = (fitmentOptions.indexOf(current) + 1) % fitmentOptions.length
+    onChange(fitmentOptions[nextIndex])
+  }
+
+  return (
+    <>
+      <Text strong style={{ fontSize: 16 }}>
+        Decision
+      </Text>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 8 }}>
+        <Text>Is this facility a good fit for my solution?</Text>
+        <Button type="primary" icon={<CheckCircleFilled />} onClick={toggleFitment}>
+          {current}
+        </Button>
+      </div>
+    </>
+  )
+}
+
+function facilityAddressToScope(address) {
+  if (!address) return 'oconomowoc'
+  const lower = address.toLowerCase()
+  if (lower.includes('indianapolis') || lower.includes('morris')) return 'indianapolis'
+  return 'oconomowoc'
+}
+
+function FacilitiesPanel({ accountId, onCohortChange }) {
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+  const [chatKey, setChatKey] = useState(null)
 
   useEffect(() => {
     listFacilities(accountId)
-      .then(setRows)
+      .then((data) =>
+        setRows(
+          data.map((row) => ({
+            ...row,
+            fitment: row.fitment || 'Maybe',
+          })),
+        ),
+      )
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false))
   }, [accountId])
 
   const updateRow = async (key, patch) => {
-    setRows((prev) => prev.map((row) => (row.key === key ? { ...row, ...patch } : row)))
+    const previousSelected = rows.filter((row) => row.inCohort).length
+    const nextRows = rows.map((row) => (row.key === key ? { ...row, ...patch } : row))
+    setRows(nextRows)
     try {
       await updateFacility(accountId, key, patch)
+      if ('inCohort' in patch && onCohortChange) {
+        const nowSelected = nextRows.filter((row) => row.inCohort).length
+        onCohortChange({ accountId, previouslySelected: previousSelected, nowSelected })
+      }
     } catch (err) {
       console.error('Failed to update facility', err)
     }
   }
+
+  const chatRow = rows.find((row) => row.key === chatKey) || null
 
   const columns = [
     {
@@ -68,7 +116,7 @@ function FacilitiesPanel({ accountId }) {
       ),
     },
     {
-      title: 'Pre-Assessment',
+      title: 'Research',
       dataIndex: 'preAssessmentStatus',
       key: 'preAssessment',
       render: (status, row) => {
@@ -99,37 +147,80 @@ function FacilitiesPanel({ accountId }) {
       },
     },
     {
-      title: 'Cohort',
+      title: 'Fitment',
+      dataIndex: 'fitment',
+      key: 'fitment',
+      render: (fitment, row) => {
+        if (row.preAssessmentStatus !== 'done') return null
+        return (
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+            <Text>{fitment || 'Maybe'}</Text>
+            <AskTag onClick={() => setChatKey(row.key)} />
+          </span>
+        )
+      },
+    },
+    {
+      title: 'Add to Cohort ?',
       dataIndex: 'inCohort',
       key: 'cohort',
+      align: 'center',
       render: (inCohort, row) => {
         const canAdd = row.preAssessmentStatus === 'done'
-        if (!inCohort && !canAdd) {
+        if (!canAdd && !inCohort) {
           return (
             <Tooltip title="Complete pre-assessment before adding to cohort">
-              <Tag style={{ ...cohortTagStyle, cursor: 'not-allowed', opacity: 0.45 }}>Add</Tag>
+              <Switch checked={false} disabled />
             </Tooltip>
           )
         }
         return (
-          <Tag
-            style={cohortTagStyle}
-            onClick={() => {
-              if (!inCohort && row.preAssessmentStatus !== 'done') return
-              updateRow(row.key, { inCohort: !inCohort })
-            }}
-          >
-            {inCohort ? 'Remove' : 'Add'}
-          </Tag>
+          <Switch
+            checked={!!inCohort}
+            onChange={(checked) => updateRow(row.key, { inCohort: checked })}
+          />
         )
       },
     },
   ]
 
   if (loading) return <Spin />
-  if (error) return <Alert type="error" message={error} />
+  if (error) return <Alert type="error" title={error} />
 
-  return <Table columns={columns} dataSource={rows} rowKey="key" pagination={false} size="small" />
+  return (
+    <>
+      <Table columns={columns} dataSource={rows} rowKey="key" pagination={false} size="small" />
+      <AskAutomatisorPanel
+        key={chatKey}
+        open={!!chatRow}
+        onClose={() => setChatKey(null)}
+        accountId={accountId}
+        contextScope={chatRow ? facilityAddressToScope(chatRow.address) : undefined}
+        signalKey="fitment"
+        signalMeta={chatRow ? { signal: `Fitment: ${chatRow.fitment || 'Maybe'}`, description: chatRow.address } : undefined}
+        header={
+          chatRow && (
+            <a
+              href={chatRow.google_map_url || '#'}
+              target={chatRow.google_map_url ? '_blank' : undefined}
+              rel={chatRow.google_map_url ? 'noopener noreferrer' : undefined}
+              onClick={chatRow.google_map_url ? undefined : (e) => e.preventDefault()}
+            >
+              {chatRow.address}
+            </a>
+          )
+        }
+        decision={
+          chatRow && (
+            <FitmentDecision
+              fitment={chatRow.fitment}
+              onChange={(value) => updateRow(chatRow.key, { fitment: value })}
+            />
+          )
+        }
+      />
+    </>
+  )
 }
 
 export default FacilitiesPanel

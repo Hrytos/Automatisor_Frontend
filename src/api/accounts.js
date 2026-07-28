@@ -13,6 +13,18 @@ function asList(raw, nestedKey) {
   return []
 }
 
+function uniqueTitles(titles) {
+  const seen = new Set()
+  const out = []
+  for (const title of titles) {
+    const text = String(title || '').trim()
+    if (!text || seen.has(text)) continue
+    seen.add(text)
+    out.push(text)
+  }
+  return out
+}
+
 function summarizeHeatmap(heatmap) {
   if (!heatmap) return null
   const data = typeof heatmap === 'string' ? JSON.parse(heatmap) : heatmap
@@ -42,7 +54,9 @@ function summarizeHeatmap(heatmap) {
 /** Build the accounts-table column payloads from the seeded JSONB columns. */
 export function buildAccountColumns(row) {
   const facilities = unwrapFacilities(row.facilities).list
-  const accountSignals = asList(row.account_level_signals, 'signals')
+  // Table pills use Insights-tab titles (value / description), not Signals-tab risk/cost rows
+  const accountInsights = asList(row.account_level_insights, 'insights')
+  const facilityInsights = asList(row.facility_level_insights, 'insights')
   const facilitySignals = asList(row.facility_level_signals, 'signals')
   const people = asList(row.people, 'people')
 
@@ -55,16 +69,22 @@ export function buildAccountColumns(row) {
         ? `${selected} of ${facilities.length} selected`
         : `${facilities.length} discovered`
 
-  // Only surface facility-level signals for sites currently in the cohort
-  const cohortFacilitySignals = facilitySignals.filter((signal) =>
-    cohortFacilities.some((facility) => addressesMatch(facility.address, signal.facility)),
+  const inCohort = (facilityAddress) =>
+    cohortFacilities.some((facility) => addressesMatch(facility.address, facilityAddress))
+
+  // Prefer site-scoped facility signals for the table; fall back to insights
+  const cohortFacilityTitles = uniqueTitles(
+    (facilitySignals.some((s) => s.facility)
+      ? facilitySignals.filter((s) => s.facility && inCohort(s.facility))
+      : facilityInsights.filter((insight) => insight.facility && inCohort(insight.facility))
+    ).map((s) => s.signal),
   )
 
   return {
     facilities: facilitiesLabel,
     facilitiesCount: facilities.length,
-    accountLevelBuyingSignals: accountSignals.map((s) => s.signal).filter(Boolean),
-    facilityLevelBuyingSignals: cohortFacilitySignals.map((s) => s.signal).filter(Boolean),
+    accountLevelBuyingSignals: uniqueTitles(accountInsights.map((s) => s.signal)),
+    facilityLevelBuyingSignals: cohortFacilityTitles,
     people: people.map((person, i) => ({
       label: (person.name || '?').charAt(0).toUpperCase(),
       background: AVATAR_COLORS[i % AVATAR_COLORS.length],
@@ -79,7 +99,7 @@ export async function listAccounts() {
   const { data, error } = await supabase
     .from(TABLE)
     .select(
-      'id, account_name, account_domain, account_logo, active_state, paused, goal, note, engagement_heatmap, facilities, account_level_signals, facility_level_signals, people',
+      'id, account_name, account_domain, account_logo, active_state, paused, goal, note, engagement_heatmap, facilities, account_level_insights, facility_level_insights, facility_level_signals, people',
     )
     .order('created_at', { ascending: true })
   if (error) throw error
@@ -120,5 +140,19 @@ export async function setAccountPaused(id, paused) {
 
 export async function setAccountGoal(id, goal) {
   const { error } = await supabase.from(TABLE).update({ goal }).eq('id', id)
+  if (error) throw error
+}
+
+export async function setActiveState(id, activeState) {
+  const { error } = await supabase.from(TABLE).update({ active_state: activeState }).eq('id', id)
+  if (error) throw error
+}
+
+/** POC: wipe messaging + sequences on app refresh so Create always starts at Goals. */
+export async function clearAllMessagingAndSequences() {
+  const { error } = await supabase
+    .from(TABLE)
+    .update({ messaging_content: {}, campaign_sequence: [] })
+    .not('id', 'is', null)
   if (error) throw error
 }

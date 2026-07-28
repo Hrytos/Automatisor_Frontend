@@ -103,7 +103,7 @@ function NotesPanel({ accountId }) {
   }
 
   if (loading) return <Spin />
-  if (error) return <Alert type="error" message={error} />
+  if (error) return <Alert type="error" title={error} />
 
   return (
     <Space orientation="vertical" size={24} style={{ width: '100%' }}>

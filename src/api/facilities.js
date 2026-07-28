@@ -37,3 +37,17 @@ export async function updateFacility(accountId, facilityKey, patch) {
     .eq('id', accountId)
   if (updateError) throw updateError
 }
+
+/** Clear every facility's cohort flag (workflow default: none selected). */
+export async function clearFacilityCohort(accountId) {
+  const { data, error } = await supabase.from(TABLE).select('facilities').eq('id', accountId).single()
+  if (error) throw error
+  const { wrapper, list } = unwrapFacilities(data.facilities)
+  const updated = list.map((f) => ({ ...f, inCohort: false }))
+  const { error: updateError } = await supabase
+    .from(TABLE)
+    .update({ facilities: wrapFacilities(wrapper, updated) })
+    .eq('id', accountId)
+  if (updateError) throw updateError
+  return updated
+}

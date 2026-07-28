@@ -43,4 +43,18 @@ npm install
 npm run dev
 ```
 
+### Environment (`.env.local`)
+
+```bash
+VITE_SUPABASE_URL=...
+VITE_SUPABASE_ANON_KEY=...
+VITE_OPENAI_API_KEY=sk-...
+```
+
+`VITE_OPENAI_API_KEY` is used by the browser for **Formulate Messaging** / **Create Campaign** (POC only — the key is exposed in the client bundle). Restart Vite after changing env vars.
+
+### Campaign flow
+
+After People are discovered, the **Campaign** column shows **Create** (same entry as the Edit icon). In the side panel: Goal → Formulate Messaging → Create Campaign (all dept×seniority) → Launch. The Campaign cell then shows engagement progress.
+
 Note: this project currently requires Node `^20.19.0` or `>=22.12.0` for some dev dependencies (oxlint); on Node 20.18.x you'll see `EBADENGINE` warnings on install, but `npm run dev` still works via Vite 6.

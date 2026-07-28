@@ -1,5 +1,5 @@
-  -- ============================================================
-  -- ABM POC Schema + Seed Data
+-- ============================================================
+-- ABM POC Schema + Seed Data
   -- Single table design: one row per account, all nested data
   -- (facilities, signals, people, notes, messaging, sequence, states)
   -- lives in JSONB columns on that row.
@@ -8,8 +8,8 @@
   -- hardcoded in the frontend (src/campaign.js) for this POC — it's
   -- not stored here.
   --
-  -- Run this in the Supabase SQL editor (or via psql) once.
-  -- ============================================================
+-- Run this in the Supabase SQL editor (or via psql) once.
+-- ============================================================
 
   drop table if exists "ABM_poc";
 
@@ -28,26 +28,37 @@
 
     -- Nested / detail data (JSON blobs, each item keyed by a local "key")
     facilities               jsonb not null default '[]',
+    -- Signals tab (risk / cost of not automating)
     account_level_signals    jsonb not null default '[]',
     facility_level_signals   jsonb not null default '[]',
+    -- Insights tab (value / description)
+    account_level_insights   jsonb not null default '[]',
+    facility_level_insights  jsonb not null default '[]',
     people                   jsonb not null default '[]',
     engagement_heatmap       jsonb,
     note_comments            jsonb not null default '[]',
     messaging_content        jsonb not null default '{}',
     campaign_sequence        jsonb not null default '[]',
 
+    -- Ask Automatisor: scoped context packs (one used per Ask entry point)
+    account_level_context            jsonb not null default '{}',
+    site_level_context_oconomowoc    jsonb not null default '{}',
+    site_level_context_indianapolis   jsonb not null default '{}',
+
     -- Per-campaign-stage canned column content (states[] from the old mock),
     -- looked up by "active_state" above.
     states                   jsonb not null default '[]'
-  );
+);
 
-  -- ----------------------------------------------------------------
+-- ----------------------------------------------------------------
   -- SEED DATA — the "Target" account, mirroring the original mock content
-  -- ----------------------------------------------------------------
+-- ----------------------------------------------------------------
 
   insert into "ABM_poc" (
     account_name, account_domain, account_logo, active_state,
-    facilities, account_level_signals, facility_level_signals, people, engagement_heatmap,
+    facilities, account_level_signals, facility_level_signals,
+    account_level_insights, facility_level_insights,
+    people, engagement_heatmap,
     note_comments, messaging_content, campaign_sequence, states
   ) values (
     'Target',
@@ -59,15 +70,37 @@
     '{
       "company": "Target",
       "facilities": [
-        {"key":"1","address":"1100 Valley Rd, Oconomowoc, WI 53066","notes":"","preAssessmentStatus":"none","inCohort":false},
-        {"key":"2","address":"2859 Rohr Rd, Groveport, OH 43125","notes":"","preAssessmentStatus":"done","inCohort":false},
-        {"key":"3","address":"4750 Lakeview Dr, Plainfield, IN 46168","notes":"","preAssessmentStatus":"none","inCohort":true},
-        {"key":"4","address":"900 Distribution Pkwy, Waco, TX 76712","notes":"","preAssessmentStatus":"done","inCohort":true},
-        {"key":"5","address":"215 Commerce Blvd, Reno, NV 89502","notes":"","preAssessmentStatus":"running","inCohort":false}
+        {"key":"1","address":"1100 Valley Rd, Oconomowoc, WI 53066","notes":"","preAssessmentStatus":"none","inCohort":false,"fitment":"Maybe"},
+        {"key":"2","address":"2859 Rohr Rd, Groveport, OH 43125","notes":"","preAssessmentStatus":"done","inCohort":false,"fitment":"Yes"},
+        {"key":"3","address":"4750 Lakeview Dr, Plainfield, IN 46168","notes":"","preAssessmentStatus":"none","inCohort":true,"fitment":"Maybe"},
+        {"key":"4","address":"900 Distribution Pkwy, Waco, TX 76712","notes":"","preAssessmentStatus":"done","inCohort":true,"fitment":"Yes"},
+        {"key":"5","address":"215 Commerce Blvd, Reno, NV 89502","notes":"","preAssessmentStatus":"running","inCohort":false,"fitment":"No"}
       ]
     }',
 
-    -- account_level_signals
+    -- account_level_signals (Signals tab: risk / cost of not automating)
+    '[
+      {"key":"1","signal":"Chronically open roles — Material Handler / Warehouse hiring","description":"Job postings show active recruiting for Material Handlers, Warehouse Associates, and Receiving Associates (ongoing staffing needs).","risk":"High","costOfNotAutomating":"Continued reliance on costly recruiting, temp labor and overtime; slower throughput during peaks and higher per-unit labor expense.","confidence":"High"},
+      {"key":"2","signal":"Elevated overtime hours across shifts","description":"Recent postings and internal reports show consistent overtime authorization across multiple shifts, suggesting persistent understaffing rather than a temporary spike.","risk":"High","costOfNotAutomating":"Rising labor cost per unit, increased burnout-driven turnover, and continued dependency on overtime to hit throughput targets.","confidence":"High"},
+      {"key":"3","signal":"Rising reliance on temporary/seasonal labor","description":"Job postings and staffing agency contracts indicate growing use of temp labor to cover peak-season volume rather than permanent hires.","risk":"Medium","costOfNotAutomating":"Higher cost-per-hire from staffing agencies, inconsistent quality and productivity, and repeated onboarding costs each season.","confidence":"Medium"},
+      {"key":"4","signal":"Frontline turnover trending upward","description":"Exit interview themes and repeated job reposting for the same roles suggest turnover in physically demanding frontline positions is increasing.","risk":"High","costOfNotAutomating":"Continued recruiting and training spend, productivity dips during ramp-up periods, and knowledge loss from experienced staff leaving.","confidence":"Medium"},
+      {"key":"5","signal":"Manual material handling cited in postings","description":"Job descriptions for warehouse roles explicitly reference manual lifting, sorting, and transport tasks with no mention of automation-assisted workflows.","risk":"Medium","costOfNotAutomating":"Higher injury and workers'' comp risk, slower throughput per labor hour, and difficulty scaling volume without proportionally scaling headcount.","confidence":"Medium"}
+    ]',
+
+    -- facility_level_signals (Signals tab: risk / cost, scoped per facility)
+    '[
+      {"key":"1","facility":"1100 Valley Rd, Oconomowoc, WI 53066","signal":"Severe labor overtime at site","description":"This DC logged elevated overtime across receiving and putaway in recent quarters, tied to volume above current headcount capacity.","risk":"High","costOfNotAutomating":"Sustained overtime burn, burnout-driven turnover, and missed peak SLAs if throughput stays headcount-bound.","confidence":"High"},
+      {"key":"2","facility":"1100 Valley Rd, Oconomowoc, WI 53066","signal":"Racking expansion without automation assist","description":"Permit activity for additional racking suggests more storage density ahead, while material movement still relies on manual/forklift workflows.","risk":"Medium","costOfNotAutomating":"Higher travel time and congestion as density rises; labor cost per unit climbs even after the racking invest.","confidence":"Medium"},
+      {"key":"3","facility":"2859 Rohr Rd, Groveport, OH 43125","signal":"OSHA scrutiny on material handling","description":"Recent OSHA activity at this site elevates attention on lifting, sorting, and transport safety practices.","risk":"High","costOfNotAutomating":"Continued injury and compliance exposure plus downtime risk while remediation stays process-only.","confidence":"High"},
+      {"key":"4","facility":"2859 Rohr Rd, Groveport, OH 43125","signal":"Manual sortation still dominant","description":"Role descriptions and site ops notes still emphasize manual sorting and staging with limited automation assist.","risk":"Medium","costOfNotAutomating":"Throughput stays linear with headcount; hard to absorb volume spikes without temp labor.","confidence":"Medium"},
+      {"key":"5","facility":"4750 Lakeview Dr, Plainfield, IN 46168","signal":"Frontline turnover spike after layout change","description":"Staff turnover rose following racking/layout changes, with physically demanding tasks cited in exit themes.","risk":"High","costOfNotAutomating":"Re-training cost, productivity dips, and unstable output while the new layout stabilizes.","confidence":"Medium"},
+      {"key":"6","facility":"4750 Lakeview Dr, Plainfield, IN 46168","signal":"New ASRS adjacency — labor mismatch","description":"Automated racking is in place, but adjacent pick/replen flows still depend on scarce experienced associates.","risk":"Medium","costOfNotAutomating":"Underutilized automation ROI and bottlenecks at human-paced interfaces.","confidence":"Medium"},
+      {"key":"7","facility":"900 Distribution Pkwy, Waco, TX 76712","signal":"Expansion hiring lag","description":"Expansion permit activity implies more cubic capacity soon, while open Material Handler / Warehouse roles remain hard to fill.","risk":"High","costOfNotAutomating":"New square footage goes live without matching labor; overtime and temp spend absorb the gap.","confidence":"High"},
+      {"key":"8","facility":"900 Distribution Pkwy, Waco, TX 76712","signal":"Peak-season temp reliance at DC","description":"Site pattern shows growing seasonal temp use rather than stable permanent coverage for volume peaks.","risk":"Medium","costOfNotAutomating":"Higher cost-per-unit each peak and inconsistent quality during ramp.","confidence":"Medium"},
+      {"key":"9","facility":"215 Commerce Blvd, Reno, NV 89502","signal":"MHE fleet lease expiry pressure","description":"Material-handling equipment lease timing creates a near-term decision window for fleet and workflow redesign.","risk":"Medium","costOfNotAutomating":"Like-for-like renewals lock in manual flows and miss a natural automation trigger.","confidence":"Medium"}
+    ]',
+
+    -- account_level_insights (Insights tab: value / description)
     '[
       {"key":"1","signal":"New initiative announced","value":"2026, company-wide automation initiative launched.","description":"Target announced a company-wide automation initiative aimed at increasing warehouse efficiency across their distribution network.","confidence":"High"},
       {"key":"2","signal":"C-level leadership change","value":"2025, new VP of Supply Chain hired.","description":"Target hired a new VP of Supply Chain with a background in warehouse automation, signaling investment in modernization.","confidence":"High"},
@@ -78,7 +111,7 @@
       {"key":"7","signal":"Executive turnover","value":"2025, regional operations director departed.","description":"A regional operations director departed abruptly, which may indicate organizational instability or a coming strategic shift.","confidence":"Medium"}
     ]',
 
-    -- facility_level_signals
+    -- facility_level_insights (Insights tab: value / description per facility)
     '[
       {"key":"1","facility":"1100 Valley Rd, Oconomowoc, WI 53066","signal":"Building permit for new racking detected","value":"Permit filed 2026 for racking expansion.","description":"Facility filed a building permit for new pallet racking installation, indicating capacity expansion plans.","confidence":"High"},
       {"key":"2","facility":"1100 Valley Rd, Oconomowoc, WI 53066","signal":"Severe labor overtime detected","value":"32% overtime hours logged in Q2 2026.","description":"Facility logged significantly higher overtime hours in Q2, suggesting understaffing or seasonal demand spikes.","confidence":"Medium"},

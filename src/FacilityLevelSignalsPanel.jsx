@@ -1,48 +1,161 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Table, Tag, Typography, Select, Space, Spin, Alert } from 'antd'
-import { listFacilityLevelSignals } from './api/signals.js'
+import { Table, Tag, Typography, Select, Space, Tabs, Tooltip, Button, Spin, Alert } from 'antd'
+import {
+  ReloadOutlined,
+  EditOutlined,
+  LikeOutlined,
+  DislikeOutlined,
+  UpOutlined,
+  DownOutlined,
+} from '@ant-design/icons'
+import AskAutomatisorPanel from './AskAutomatisorPanel.jsx'
+import AskTag from './AskTag.jsx'
+import { listFacilityLevelSignals, listFacilityLevelInsights } from './api/signals.js'
 
 const { Text } = Typography
 
 const confidenceOrder = { High: 0, Medium: 1 }
 const confidenceColor = { High: 'green', Medium: 'gold' }
+const riskColor = { High: 'red', Medium: 'gold', Low: 'green' }
 
-const columns = [
-  { title: 'Signal', dataIndex: 'signal', key: 'signal' },
-  { title: 'Value', dataIndex: 'value', key: 'value' },
-  { title: 'Description', dataIndex: 'description', key: 'description' },
+const insightColumns = [
+  { title: 'Insight', dataIndex: 'signal', key: 'signal', width: '20%' },
+  { title: 'Value', dataIndex: 'value', key: 'value', width: '20%' },
+  { title: 'Description', dataIndex: 'description', key: 'description', width: '48%' },
   {
     title: 'Confidence',
     dataIndex: 'confidence',
     key: 'confidence',
+    width: '12%',
     render: (confidence) => <Tag color={confidenceColor[confidence]}>{confidence}</Tag>,
   },
 ]
 
+const compactCell = { padding: '6px 8px' }
+
+const signalDecisionColumns = [
+  {
+    dataIndex: 'label',
+    key: 'label',
+    width: '1%',
+    onCell: () => ({ style: compactCell }),
+    render: (label) => (
+      <Text type="secondary" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>
+        {label}
+      </Text>
+    ),
+  },
+  {
+    dataIndex: 'value',
+    key: 'value',
+    onCell: () => ({ style: compactCell }),
+  },
+]
+
+function SignalDecision({ row }) {
+  const [expanded, setExpanded] = useState(true)
+
+  const rows = [
+    { key: 'signal', label: 'Signal', value: <Text>{row.signal}</Text> },
+    { key: 'description', label: 'Description', value: row.description },
+    { key: 'cost', label: 'Cost of not automating', value: row.costOfNotAutomating },
+    { key: 'risk', label: 'Risk', value: <Tag color={riskColor[row.risk]}>{row.risk}</Tag> },
+    {
+      key: 'confidence',
+      label: 'Confidence',
+      value: <Tag color={confidenceColor[row.confidence]}>{row.confidence}</Tag>,
+    },
+  ]
+
+  return (
+    <div>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Text strong style={{ fontSize: 16 }}>
+          {expanded ? 'Signal' : `Signal: ${row.signal}`}
+        </Text>
+        <Tooltip title={expanded ? 'Minimize' : 'Expand'}>
+          <Button
+            type="text"
+            size="small"
+            icon={expanded ? <UpOutlined /> : <DownOutlined />}
+            onClick={() => setExpanded((prev) => !prev)}
+          />
+        </Tooltip>
+      </div>
+      {expanded && (
+        <>
+          <Table
+            showHeader={false}
+            columns={signalDecisionColumns}
+            dataSource={rows}
+            pagination={false}
+            size="small"
+            style={{ marginTop: 8 }}
+          />
+          <div style={{ marginTop: 8 }}>
+            <Space size={8} style={{ fontSize: 12 }}>
+              <Tooltip title="Regenerate">
+                <ReloadOutlined />
+              </Tooltip>
+              <Tooltip title="Edit">
+                <EditOutlined />
+              </Tooltip>
+              <Tooltip title="Helpful">
+                <LikeOutlined />
+              </Tooltip>
+              <Tooltip title="Not helpful">
+                <DislikeOutlined />
+              </Tooltip>
+            </Space>
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
+function facilityToScope(address) {
+  if (!address) return 'oconomowoc'
+  const lower = address.toLowerCase()
+  if (lower.includes('indianapolis') || lower.includes('morris')) return 'indianapolis'
+  return 'oconomowoc'
+}
+
 function FacilityLevelSignalsPanel({ accountId }) {
-  const [signals, setSignals] = useState([])
+  const [insightRows, setInsightRows] = useState([])
+  const [signalGroups, setSignalGroups] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [selectedFacility, setSelectedFacility] = useState('All')
+  const [chatKey, setChatKey] = useState(null)
 
   useEffect(() => {
-    listFacilityLevelSignals(accountId)
-      .then(setSignals)
+    setLoading(true)
+    Promise.all([listFacilityLevelSignals(accountId), listFacilityLevelInsights(accountId)])
+      .then(([signalGroupsData, insights]) => {
+        setSignalGroups(signalGroupsData)
+        setInsightRows(insights)
+      })
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false))
   }, [accountId])
 
   const facilityOptions = useMemo(() => {
-    const seen = []
-    signals.forEach((row) => {
-      if (!seen.includes(row.facility)) seen.push(row.facility)
+    const fromInsights = []
+    insightRows.forEach((row) => {
+      if (row.facility && !fromInsights.includes(row.facility)) fromInsights.push(row.facility)
     })
-    return seen
-  }, [signals])
+    const fromSignals = signalGroups.map((g) => g.facility)
+    const merged = [...fromInsights]
+    fromSignals.forEach((f) => {
+      if (!merged.includes(f)) merged.push(f)
+    })
+    return merged
+  }, [insightRows, signalGroups])
 
-  const groups = useMemo(() => {
+  const insightGroups = useMemo(() => {
     const filtered =
-      selectedFacility === 'All' ? signals : signals.filter((row) => row.facility === selectedFacility)
+      selectedFacility === 'All' ? insightRows : insightRows.filter((row) => row.facility === selectedFacility)
     const order = facilityOptions.filter((facility) => filtered.some((row) => row.facility === facility))
     return order.map((facility) => ({
       facility,
@@ -50,21 +163,98 @@ function FacilityLevelSignalsPanel({ accountId }) {
         .filter((row) => row.facility === facility)
         .sort((a, b) => confidenceOrder[a.confidence] - confidenceOrder[b.confidence]),
     }))
-  }, [signals, selectedFacility, facilityOptions])
+  }, [insightRows, selectedFacility, facilityOptions])
+
+  const filteredSignalGroups = useMemo(() => {
+    if (selectedFacility === 'All') return signalGroups
+    return signalGroups.filter((group) => group.facility === selectedFacility)
+  }, [signalGroups, selectedFacility])
+
+  const chatRow = filteredSignalGroups.flatMap((group) => group.rows).find((row) => row.key === chatKey) || null
+
+  const signalColumns = [
+    {
+      title: 'Signal',
+      dataIndex: 'signal',
+      key: 'signal',
+      render: (signal, row) => (
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}>
+          <span>{signal}</span>
+          <AskTag onClick={() => setChatKey(row.key)} />
+        </div>
+      ),
+    },
+    { title: 'Description', dataIndex: 'description', key: 'description' },
+    {
+      title: 'Risk',
+      dataIndex: 'risk',
+      key: 'risk',
+      render: (risk) => <Tag color={riskColor[risk]}>{risk}</Tag>,
+    },
+    { title: 'Cost of not automating', dataIndex: 'costOfNotAutomating', key: 'costOfNotAutomating' },
+    {
+      title: 'Confidence',
+      dataIndex: 'confidence',
+      key: 'confidence',
+      render: (confidence) => <Tag color={confidenceColor[confidence]}>{confidence}</Tag>,
+    },
+  ]
 
   if (loading) return <Spin />
-  if (error) return <Alert type="error" message={error} />
+  if (error) return <Alert type="error" title={error} />
 
-  if (!groups.length) {
+  if (!facilityOptions.length && !signalGroups.length) {
     return (
       <Alert
         type="info"
         showIcon
-        message="No facility-level signals for cohort sites"
+        title="No facility-level signals for cohort sites"
         description="Add facilities to the cohort (after pre-assessment) to see their buying signals here."
       />
     )
   }
+
+  const items = [
+    {
+      key: 'signals',
+      label: 'Signals',
+      children: (
+        <Space orientation="vertical" size={16} style={{ width: '100%' }}>
+          {filteredSignalGroups.map((group) => (
+            <div key={group.facility}>
+              <a href="#" style={{ display: 'block', marginBottom: 8 }} onClick={(e) => e.preventDefault()}>
+                {group.facility}
+              </a>
+              <Table columns={signalColumns} dataSource={group.rows} rowKey="key" pagination={false} size="small" />
+            </div>
+          ))}
+        </Space>
+      ),
+    },
+    {
+      key: 'insights',
+      label: 'Insights',
+      children: (
+        <Space orientation="vertical" size={16} style={{ width: '100%' }}>
+          {insightGroups.map((group) => (
+            <div key={group.facility}>
+              <a href="#" style={{ display: 'block', marginBottom: 8 }} onClick={(e) => e.preventDefault()}>
+                {group.facility}
+              </a>
+              <Table
+                columns={insightColumns}
+                dataSource={group.rows}
+                rowKey="key"
+                pagination={false}
+                size="small"
+                tableLayout="fixed"
+              />
+            </div>
+          ))}
+        </Space>
+      ),
+    },
+  ]
 
   return (
     <Space orientation="vertical" size={16} style={{ width: '100%' }}>
@@ -80,14 +270,17 @@ function FacilityLevelSignalsPanel({ accountId }) {
           ]}
         />
       </Space>
-      {groups.map((group) => (
-        <div key={group.facility}>
-          <a href="#" style={{ display: 'block', marginBottom: 8 }} onClick={(e) => e.preventDefault()}>
-            {group.facility}
-          </a>
-          <Table columns={columns} dataSource={group.rows} rowKey="key" pagination={false} size="small" />
-        </div>
-      ))}
+      <Tabs items={items} />
+      <AskAutomatisorPanel
+        key={chatKey}
+        open={!!chatRow}
+        onClose={() => setChatKey(null)}
+        accountId={accountId}
+        contextScope={chatRow ? facilityToScope(chatRow.facility) : undefined}
+        signalKey={chatKey}
+        signalMeta={chatRow ? { signal: chatRow.signal, description: chatRow.description } : undefined}
+        decision={chatRow && <SignalDecision row={chatRow} />}
+      />
     </Space>
   )
 }

@@ -8,3 +8,11 @@ export async function getMessagingContent(accountId) {
   if (error) throw error
   return data.messaging_content ?? {}
 }
+
+export async function setMessagingContent(accountId, messagingContent) {
+  const { error } = await supabase
+    .from(TABLE)
+    .update({ messaging_content: messagingContent })
+    .eq('id', accountId)
+  if (error) throw error
+}

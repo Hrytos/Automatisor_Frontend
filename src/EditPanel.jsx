@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   Tabs,
   Input,
@@ -14,34 +14,106 @@ import {
   Descriptions,
   Spin,
   Alert,
+  message,
+  Tag,
 } from 'antd'
 import {
   ReloadOutlined,
   EditOutlined,
   LikeOutlined,
   DislikeOutlined,
-  InfoCircleOutlined,
   MailOutlined,
   ClockCircleOutlined,
 } from '@ant-design/icons'
-import { avatarMaxStyle } from './tagStyles.js'
+import { avatarMaxStyle, pillTagStyle, brandNavy, accentTintBorder, borderGray } from './tagStyles.js'
+import AskTag from './AskTag.jsx'
 import { listPeople } from './api/people.js'
 import { getMessagingContent } from './api/messaging.js'
 import { listCampaignSequence, updateSequenceDays } from './api/sequence.js'
-import { setAccountGoal } from './api/accounts.js'
+import { setAccountGoal, setActiveState } from './api/accounts.js'
+import { formulateMessaging, createAllCampaigns } from './services/openaiGenerate.js'
+import { DEPARTMENTS, SENIORITIES } from './constants/campaign.js'
+import { EDIT_STEP, STAGE, resolveCampaignPanelState } from './workflow.js'
 
 const { TextArea } = Input
 const { Text } = Typography
 
-const DEPARTMENTS = ['Fulfillment', 'Distribution', 'Operations', 'IT', 'HR', 'C-Suite']
-const SENIORITIES = ['C-Suite', 'Functional Leadership', 'Mid-level Management', 'Execution']
+const riskColor = { High: 'red', Medium: 'gold', Low: 'green' }
+const confidenceColor = { High: 'green', Medium: 'gold' }
 
-function MessagingCard({ title, text }) {
+function SignalRow({ item, expanded, onToggle }) {
+  return (
+    <div style={{ border: `1px solid ${borderGray}`, borderRadius: 8, padding: 12 }}>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          cursor: 'pointer',
+        }}
+        onClick={onToggle}
+      >
+        <Space size={8} align="center">
+          <Text style={{ fontSize: 14 }}>{item.signal}</Text>
+          <Tag style={{ ...pillTagStyle, fontSize: 10 }}>{item.scope}</Tag>
+        </Space>
+        <Tag color={riskColor[item.risk]}>{item.risk}</Tag>
+      </div>
+      {expanded && (
+        <div style={{ marginTop: 12 }}>
+          <Space orientation="vertical" size={8} style={{ width: '100%' }}>
+            <div>
+              <Text type="secondary" style={{ fontSize: 12 }}>
+                Description
+              </Text>
+              <div>
+                <Text>{item.description}</Text>
+              </div>
+            </div>
+            <div>
+              <Text type="secondary" style={{ fontSize: 12 }}>
+                Cost of not automating
+              </Text>
+              <div>
+                <Text>{item.costOfNotAutomating}</Text>
+              </div>
+            </div>
+            <div>
+              <Text type="secondary" style={{ fontSize: 12 }}>
+                Confidence
+              </Text>
+              <div>
+                <Tag color={confidenceColor[item.confidence]}>{item.confidence}</Tag>
+              </div>
+            </div>
+          </Space>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function MessagingCard({ title, text, signals }) {
+  const [expandedIndex, setExpandedIndex] = useState(null)
+
   return (
     <Card title={title} size="small">
-      <div>
-        <Text>{text}</Text>
-      </div>
+      {signals ? (
+        <Space orientation="vertical" size={8} style={{ width: '100%' }}>
+          {signals.map((item, i) => (
+            <SignalRow
+              key={`${item.signal}-${i}`}
+              item={item}
+              expanded={expandedIndex === i}
+              onToggle={() => setExpandedIndex(expandedIndex === i ? null : i)}
+            />
+          ))}
+        </Space>
+      ) : (
+        <div>
+          <Text>{text}</Text>
+        </div>
+      )}
       <div style={{ marginTop: 16 }}>
         <Space size={12} style={{ fontSize: 13 }}>
           <Tooltip title="Regenerate">
@@ -56,9 +128,7 @@ function MessagingCard({ title, text }) {
           <Tooltip title="Not helpful">
             <DislikeOutlined />
           </Tooltip>
-          <Tooltip title="Info">
-            <InfoCircleOutlined />
-          </Tooltip>
+          <AskTag />
         </Space>
       </div>
     </Card>
@@ -136,9 +206,33 @@ function WaitCard({ waitKey, days, onChange }) {
   )
 }
 
-function EditPanel({ record }) {
-  const [activeTab, setActiveTab] = useState('goals')
+function hasCompleteMessaging(content) {
+  return DEPARTMENTS.every(
+    (d) => content?.[d]?.strategy && Array.isArray(content?.[d]?.relevantSignals) && content[d].relevantSignals.length > 0,
+  )
+}
+
+/**
+ * @param {object} props
+ * @param {object} props.record
+ * @param {(accountId: string, stage: string) => void} [props.onWorkflowChange]
+ * @param {string} [props.tableStage]
+ * @param {object} [props.panelState] — persisted funnel state from AccountsTable
+ * @param {(accountId: string, patch: object) => void} [props.onPanelStateChange]
+ */
+function EditPanel({ record, onWorkflowChange, tableStage, panelState, onPanelStateChange }) {
+  const resolved = resolveCampaignPanelState(panelState, tableStage)
+  const accountId = record.id
+
+  const panelStateChangeRef = useRef(onPanelStateChange)
+  const workflowChangeRef = useRef(onWorkflowChange)
+  panelStateChangeRef.current = onPanelStateChange
+  workflowChangeRef.current = onWorkflowChange
+
+  const [activeTab, setActiveTab] = useState(resolved.activeTab)
+  const [editStep, setEditStep] = useState(resolved.editStep)
   const [goal, setGoal] = useState(record.goal ?? '')
+  const [goalAtFormulate, setGoalAtFormulate] = useState(resolved.goalAtFormulate)
   const [departmentFilter, setDepartmentFilter] = useState('All')
   const [campaignDepartment, setCampaignDepartment] = useState(DEPARTMENTS[0])
   const [campaignSeniority, setCampaignSeniority] = useState(SENIORITIES[1])
@@ -148,47 +242,244 @@ function EditPanel({ record }) {
   const [sequence, setSequence] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+  const [formulating, setFormulating] = useState(resolved.status === 'formulating')
+  const [creating, setCreating] = useState(resolved.status === 'creating')
+  const [launching, setLaunching] = useState(false)
+  const [actionError, setActionError] = useState(null)
+
+  const persistPanel = (patch) => {
+    panelStateChangeRef.current?.(accountId, patch)
+  }
+
+  const setTableStage = (stage) => {
+    workflowChangeRef.current?.(accountId, stage)
+  }
+
+  const setFunnel = (nextStep, nextTab, extra = {}) => {
+    setEditStep(nextStep)
+    if (nextTab) setActiveTab(nextTab)
+    persistPanel({
+      editStep: nextStep,
+      activeTab: nextTab || nextStep,
+      ...extra,
+    })
+  }
+
+  const messagingReady =
+    editStep === EDIT_STEP.MESSAGING || editStep === EDIT_STEP.CAMPAIGN || editStep === EDIT_STEP.LAUNCHED
+  const campaignReady = editStep === EDIT_STEP.CAMPAIGN || editStep === EDIT_STEP.LAUNCHED
+  const launched = editStep === EDIT_STEP.LAUNCHED
+
+  // Keep local funnel in sync when parent panel state advances (e.g. job finished while drawer closed)
+  useEffect(() => {
+    const next = resolveCampaignPanelState(panelState, tableStage)
+    setEditStep(next.editStep)
+    setActiveTab(next.activeTab)
+    setGoalAtFormulate(next.goalAtFormulate)
+    if (next.status === 'formulating') setFormulating(true)
+    if (next.status === 'creating') setCreating(true)
+    if (next.status === 'ready_messaging' || next.status === 'ready_campaign' || next.status === 'launched' || next.status === 'idle') {
+      if (next.status !== 'formulating') setFormulating(false)
+      if (next.status !== 'creating') setCreating(false)
+    }
+  }, [panelState, tableStage])
 
   useEffect(() => {
-    Promise.all([listPeople(record.id), getMessagingContent(record.id), listCampaignSequence(record.id)])
-      .then(([fetchedPeople, fetchedMessaging, fetchedSequence]) => {
+    let cancelled = false
+    setLoading(true)
+    Promise.all([listPeople(accountId), getMessagingContent(accountId)])
+      .then(([fetchedPeople, fetchedMessaging]) => {
+        if (cancelled) return
+        const messaging = fetchedMessaging && typeof fetchedMessaging === 'object' ? fetchedMessaging : {}
         setPeople(Array.isArray(fetchedPeople) ? fetchedPeople : [])
-        setMessagingContent(fetchedMessaging && typeof fetchedMessaging === 'object' ? fetchedMessaging : {})
-        setSequence(Array.isArray(fetchedSequence) ? fetchedSequence : [])
+        setMessagingContent(messaging)
+        setError(null)
       })
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false))
-  }, [record.id])
+      .catch((err) => {
+        if (!cancelled) setError(err.message)
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- hydrate once per account open/load
+  }, [accountId])
+
+  // Keep Campaign selectors on a pair that actually has recipients
+  useEffect(() => {
+    const targeted = people.filter((p) => p.isTarget)
+    const depts = DEPARTMENTS.filter((d) => targeted.some((p) => p.department === d))
+    if (depts.length === 0) return
+
+    const dept = depts.includes(campaignDepartment) ? campaignDepartment : depts[0]
+    const seniorities = SENIORITIES.filter((s) =>
+      targeted.some((p) => p.department === dept && p.seniority === s),
+    )
+    if (seniorities.length === 0) return
+
+    const seniority = seniorities.includes(campaignSeniority) ? campaignSeniority : seniorities[0]
+    if (dept !== campaignDepartment) setCampaignDepartment(dept)
+    if (seniority !== campaignSeniority) setCampaignSeniority(seniority)
+  }, [people, campaignDepartment, campaignSeniority])
+
+  useEffect(() => {
+    if (!campaignReady) return
+    let cancelled = false
+    listCampaignSequence(accountId, { department: campaignDepartment, seniority: campaignSeniority })
+      .then((fetchedSequence) => {
+        if (!cancelled) setSequence(Array.isArray(fetchedSequence) ? fetchedSequence : [])
+      })
+      .catch((err) => console.error('Failed to load campaign sequence', err))
+    return () => {
+      cancelled = true
+    }
+  }, [accountId, campaignDepartment, campaignSeniority, campaignReady])
 
   const handleWaitChange = async (key, days) => {
     setSequence((prev) => prev.map((node) => (node.key === key ? { ...node, days } : node)))
     try {
-      await updateSequenceDays(record.id, key, days)
+      await updateSequenceDays(accountId, key, days, {
+        department: campaignDepartment,
+        seniority: campaignSeniority,
+      })
     } catch (err) {
       console.error('Failed to update sequence days', err)
     }
   }
 
+  const handleGoalChange = (value) => {
+    setGoal(value)
+    setActionError(null)
+    if (goalAtFormulate != null && value.trim() !== goalAtFormulate) {
+      setGoalAtFormulate(null)
+      setFunnel(EDIT_STEP.GOALS, 'goals', { goalAtFormulate: null, status: 'idle' })
+    }
+  }
+
   const handleGoalBlur = async () => {
     try {
-      await setAccountGoal(record.id, goal)
+      await setAccountGoal(accountId, goal)
     } catch (err) {
       console.error('Failed to save goal', err)
     }
   }
 
-  const departments = departmentFilter === 'All' ? DEPARTMENTS : [departmentFilter]
+  const handleFormulate = async () => {
+    const trimmed = goal.trim()
+    if (!trimmed) {
+      setActionError('Add a campaign goal before formulating messaging')
+      return
+    }
+    setActionError(null)
+    setFormulating(true)
+    // Persist immediately so close/reopen does not reset the funnel
+    setGoalAtFormulate(trimmed)
+    persistPanel({
+      editStep: EDIT_STEP.GOALS,
+      activeTab: 'goals',
+      goalAtFormulate: trimmed,
+      status: 'formulating',
+    })
+    setTableStage(STAGE.CREATING_CAMPAIGN)
+    try {
+      await setAccountGoal(accountId, trimmed)
+      const messaging = await formulateMessaging(accountId)
+      setMessagingContent(messaging)
+      setGoalAtFormulate(trimmed)
+      setFunnel(EDIT_STEP.MESSAGING, 'messaging', { goalAtFormulate: trimmed, status: 'ready_messaging' })
+      setTableStage(STAGE.PEOPLE_READY)
+      message.success('Messaging formulated for all departments')
+    } catch (err) {
+      setActionError(err.message)
+      persistPanel({ status: 'idle', editStep: EDIT_STEP.GOALS, activeTab: 'goals', goalAtFormulate: trimmed })
+      setTableStage(STAGE.PEOPLE_READY)
+    } finally {
+      setFormulating(false)
+    }
+  }
 
+  const handleCreateCampaigns = async () => {
+    if (!messagingReady || !hasCompleteMessaging(messagingContent)) {
+      setActionError('Formulate messaging before creating campaigns')
+      return
+    }
+    if (goalAtFormulate != null && goal.trim() !== goalAtFormulate) {
+      setActionError('Goal changed — formulate messaging again before creating campaigns')
+      return
+    }
+    setActionError(null)
+    setCreating(true)
+    persistPanel({
+      editStep: EDIT_STEP.MESSAGING,
+      activeTab: 'messaging',
+      goalAtFormulate,
+      status: 'creating',
+    })
+    setTableStage(STAGE.CREATING_CAMPAIGN)
+    try {
+      await createAllCampaigns(accountId)
+      setFunnel(EDIT_STEP.CAMPAIGN, 'campaign', { goalAtFormulate, status: 'ready_campaign' })
+      await setActiveState(accountId, STAGE.LAUNCH_CAMPAIGN)
+      setTableStage(STAGE.LAUNCH_CAMPAIGN)
+      message.success('Campaigns created for all departments and seniorities')
+    } catch (err) {
+      setActionError(err.message)
+      persistPanel({
+        editStep: EDIT_STEP.MESSAGING,
+        activeTab: 'messaging',
+        goalAtFormulate,
+        status: 'ready_messaging',
+      })
+      setTableStage(STAGE.PEOPLE_READY)
+    } finally {
+      setCreating(false)
+    }
+  }
+
+  const handleLaunch = async () => {
+    if (!campaignReady) return
+    setLaunching(true)
+    setActionError(null)
+    try {
+      await setActiveState(accountId, STAGE.CAMPAIGN_IN_PROGRESS)
+      setFunnel(EDIT_STEP.LAUNCHED, 'campaign', { goalAtFormulate, status: 'launched' })
+      setTableStage(STAGE.CAMPAIGN_IN_PROGRESS)
+      message.success('Campaign launched')
+    } catch (err) {
+      setActionError(err.message)
+    } finally {
+      setLaunching(false)
+    }
+  }
+
+  const handleTabChange = (key) => {
+    if (key === 'messaging' && !messagingReady) return
+    if (key === 'campaign' && !campaignReady) return
+    setActiveTab(key)
+    persistPanel({ activeTab: key })
+  }
+
+  const departments = departmentFilter === 'All' ? DEPARTMENTS : [departmentFilter]
   const targetedPeople = people.filter((p) => p.isTarget)
+
+  // Campaign UI: only show dept/seniority pairs that have targeted recipients.
+  // Sequences are still generated for all DEPARTMENTS × SENIORITIES.
+  const campaignDepartmentsWithRecipients = DEPARTMENTS.filter((d) =>
+    targetedPeople.some((p) => p.department === d),
+  )
+  const campaignSenioritiesWithRecipients = SENIORITIES.filter((s) =>
+    targetedPeople.some((p) => p.department === campaignDepartment && p.seniority === s),
+  )
   const campaignRecipients = targetedPeople.filter(
     (p) => p.department === campaignDepartment && p.seniority === campaignSeniority,
   )
-
   const emailCount = sequence.filter((n) => n.type === 'email').length
   const totalDays = sequence.filter((n) => n.type === 'wait').reduce((sum, n) => sum + (n.days ?? 0), 0)
 
   if (loading) return <Spin />
-  if (error) return <Alert type="error" message={error} />
+  if (error) return <Alert type="error" title={error} />
 
   const items = [
     {
@@ -197,7 +488,12 @@ function EditPanel({ record }) {
       children: (
         <Space orientation="vertical" size={16} style={{ width: '100%' }}>
           <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-            <Button type="primary" onClick={() => setActiveTab('messaging')}>
+            <Button
+              type="primary"
+              loading={formulating}
+              disabled={!goal.trim() || formulating || creating}
+              onClick={handleFormulate}
+            >
               Formulate Messaging
             </Button>
           </div>
@@ -207,10 +503,11 @@ function EditPanel({ record }) {
             </Text>
             <TextArea
               value={goal}
-              onChange={(e) => setGoal(e.target.value)}
+              onChange={(e) => handleGoalChange(e.target.value)}
               onBlur={handleGoalBlur}
               placeholder="Describe the goal for this campaign"
               autoSize={{ minRows: 10, maxRows: 16 }}
+              disabled={formulating || creating}
             />
           </div>
         </Space>
@@ -219,10 +516,18 @@ function EditPanel({ record }) {
     {
       key: 'messaging',
       label: 'Messaging',
+      disabled: !messagingReady,
       children: (
         <Space orientation="vertical" size={24} style={{ width: '100%' }}>
           <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-            <Button type="primary">Create Campaign</Button>
+            <Button
+              type="primary"
+              loading={creating}
+              disabled={!messagingReady || creating || formulating || launched}
+              onClick={handleCreateCampaigns}
+            >
+              Create Campaign
+            </Button>
           </div>
 
           <Space size={8}>
@@ -237,18 +542,18 @@ function EditPanel({ record }) {
 
           {departments.map((department) => {
             const content = messagingContent[department]
-            if (!content) return null
+            if (!content?.strategy) return null
+            const signals = Array.isArray(content.relevantSignals) ? content.relevantSignals : []
             return (
               <Card
                 key={department}
-                title={<Text style={{ color: '#1677ff', fontSize: 18 }}>{department}</Text>}
+                title={<Text style={{ color: brandNavy, fontSize: 18 }}>{department}</Text>}
                 extra={<DepartmentAvatars people={people.filter((p) => p.department === department)} />}
-                style={{ background: '#f0f5ff', border: '1px solid #d6e4ff' }}
+                style={{ background: '#F5F6FA', border: `1px solid ${accentTintBorder}` }}
               >
                 <Space orientation="vertical" size={16} style={{ width: '100%' }}>
-                  <MessagingCard title="Relevant Insights" text={content.insights} />
+                  <MessagingCard title="Relevant Signals" signals={signals} />
                   <MessagingCard title="Messaging Strategy" text={content.strategy} />
-                  <MessagingCard title="Campaign Recommendations" text={content.recommendations} />
                 </Space>
               </Card>
             )
@@ -259,82 +564,109 @@ function EditPanel({ record }) {
     {
       key: 'campaign',
       label: 'Campaign',
+      disabled: !campaignReady,
       children: (
         <Space orientation="vertical" size={24} style={{ width: '100%' }}>
           <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-            <Button type="primary">Launch Campaign</Button>
+            <Button type="primary" loading={launching} disabled={launched || !campaignReady} onClick={handleLaunch}>
+              {launched ? 'Launched' : 'Launch Campaign'}
+            </Button>
           </div>
 
-          <Space size="middle">
-            <Space size={8}>
-              <Text strong>Department</Text>
-              <Select
-                value={campaignDepartment}
-                onChange={setCampaignDepartment}
-                style={{ minWidth: 180 }}
-                options={DEPARTMENTS.map((d) => ({ value: d, label: d }))}
-              />
-            </Space>
-            <Space size={8}>
-              <Text strong>Seniority</Text>
-              <Select
-                value={campaignSeniority}
-                onChange={setCampaignSeniority}
-                style={{ minWidth: 200 }}
-                options={SENIORITIES.map((s) => ({ value: s, label: s }))}
-              />
-            </Space>
-          </Space>
-
-          <Card title="Summary">
-            <div style={{ border: '1px solid #d9d9d9', borderRadius: 8 }}>
-              <Descriptions
-                column={1}
-                size="small"
-                bordered
-                styles={{ label: { width: '1%', whiteSpace: 'nowrap' } }}
-              >
-                <Descriptions.Item label="Messaging Strategy">
-                  {messagingContent[campaignDepartment]?.strategy ?? '-'}
-                </Descriptions.Item>
-                <Descriptions.Item label="Recipients">
-                  {campaignRecipients.length ? (
-                    <DepartmentAvatars people={campaignRecipients} />
-                  ) : (
-                    <Text type="secondary">-</Text>
-                  )}
-                </Descriptions.Item>
-                <Descriptions.Item label="Number of days">{totalDays}</Descriptions.Item>
-                <Descriptions.Item label="Number of emails">{emailCount}</Descriptions.Item>
-              </Descriptions>
-            </div>
-          </Card>
-
-          <Card title="Sequence">
-            <Timeline
-              items={sequence.map((node) => ({
-                key: node.key,
-                icon:
-                  node.type === 'email' ? (
-                    <MailOutlined style={{ fontSize: 16 }} />
-                  ) : (
-                    <ClockCircleOutlined style={{ fontSize: 16 }} />
-                  ),
-                content:
-                  node.type === 'email' ? (
-                    <EmailCard subject={node.subject} body={node.body} />
-                  ) : (
-                    <WaitCard waitKey={node.key} days={node.days} onChange={handleWaitChange} />
-                  ),
-              }))}
+          {campaignDepartmentsWithRecipients.length === 0 ? (
+            <Alert
+              type="info"
+              showIcon
+              title="No campaign recipients yet"
+              description="Target people in Fulfillment, Distribution, or C-Suite to view campaigns for those segments."
             />
-          </Card>
+          ) : (
+            <>
+              <Space size="middle">
+                <Space size={8}>
+                  <Text strong>Department</Text>
+                  <Select
+                    value={campaignDepartment}
+                    onChange={(dept) => {
+                      setCampaignDepartment(dept)
+                      const nextSeniorities = SENIORITIES.filter((s) =>
+                        targetedPeople.some((p) => p.department === dept && p.seniority === s),
+                      )
+                      if (nextSeniorities.length && !nextSeniorities.includes(campaignSeniority)) {
+                        setCampaignSeniority(nextSeniorities[0])
+                      }
+                    }}
+                    style={{ minWidth: 180 }}
+                    options={campaignDepartmentsWithRecipients.map((d) => ({ value: d, label: d }))}
+                  />
+                </Space>
+                <Space size={8}>
+                  <Text strong>Seniority</Text>
+                  <Select
+                    value={campaignSeniority}
+                    onChange={setCampaignSeniority}
+                    style={{ minWidth: 200 }}
+                    options={campaignSenioritiesWithRecipients.map((s) => ({ value: s, label: s }))}
+                  />
+                </Space>
+              </Space>
+
+              <Card title="Summary">
+                <div style={{ border: '1px solid #d9d9d9', borderRadius: 8 }}>
+                  <Descriptions
+                    column={1}
+                    size="small"
+                    bordered
+                    styles={{ label: { width: '1%', whiteSpace: 'nowrap' } }}
+                  >
+                    <Descriptions.Item label="Messaging Strategy">
+                      {messagingContent[campaignDepartment]?.strategy ?? '-'}
+                    </Descriptions.Item>
+                    <Descriptions.Item label="Recipients">
+                      {campaignRecipients.length ? (
+                        <DepartmentAvatars people={campaignRecipients} />
+                      ) : (
+                        <Text type="secondary">-</Text>
+                      )}
+                    </Descriptions.Item>
+                    <Descriptions.Item label="Number of days">{totalDays}</Descriptions.Item>
+                    <Descriptions.Item label="Number of emails">{emailCount}</Descriptions.Item>
+                  </Descriptions>
+                </div>
+              </Card>
+
+              <Card title="Sequence">
+                <Timeline
+                  items={sequence.map((node) => ({
+                    key: node.key,
+                    icon:
+                      node.type === 'email' ? (
+                        <MailOutlined style={{ fontSize: 16 }} />
+                      ) : (
+                        <ClockCircleOutlined style={{ fontSize: 16 }} />
+                      ),
+                    content:
+                      node.type === 'email' ? (
+                        <EmailCard subject={node.subject} body={node.body} />
+                      ) : (
+                        <WaitCard waitKey={node.key} days={node.days} onChange={handleWaitChange} />
+                      ),
+                  }))}
+                />
+              </Card>
+            </>
+          )}
         </Space>
       ),
     },
   ]
 
-  return <Tabs activeKey={activeTab} onChange={setActiveTab} items={items} />
+  return (
+    <Space orientation="vertical" size={12} style={{ width: '100%' }}>
+      {actionError && <Alert type="error" showIcon title={actionError} />}
+      <Tabs activeKey={activeTab} onChange={handleTabChange} items={items} />
+    </Space>
+  )
 }
 
 export default EditPanel
