@@ -24,7 +24,7 @@ import SequenceTimeline from './SequenceTimeline.jsx'
 import { listPeople } from './api/people.js'
 import { getMessagingContent } from './api/messaging.js'
 import { listCampaignSequence, updateSequenceDays } from './api/sequence.js'
-import { setAccountGoal, setActiveState } from './api/accounts.js'
+import { setAccountGoal, setActiveState, setSequenceSelection } from './api/accounts.js'
 import { formulateMessaging, createAllCampaigns } from './services/openaiGenerate.js'
 import { DEPARTMENTS, SENIORITIES } from './constants/campaign.js'
 import { EDIT_STEP, STAGE, resolveCampaignPanelState } from './workflow.js'
@@ -215,7 +215,10 @@ function EditPanel({ record, onWorkflowChange, tableStage, panelState, onPanelSt
   const [goalAtFormulate, setGoalAtFormulate] = useState(resolved.goalAtFormulate)
   const [channel, setChannel] = useState('email')
   const [outreachStrategy, setOutreachStrategy] = useState('single')
-  const [pace, setPace] = useState([4, 8])
+  const [pace, setPace] = useState([
+    record.sequenceSelection?.min ?? resolved.sequenceSelection?.min ?? 3,
+    record.sequenceSelection?.max ?? resolved.sequenceSelection?.max ?? 5,
+  ])
   const [departmentFilter, setDepartmentFilter] = useState('All')
   const [campaignDepartment, setCampaignDepartment] = useState(DEPARTMENTS[0])
   const [campaignSeniority, setCampaignSeniority] = useState(SENIORITIES[1])
@@ -261,6 +264,9 @@ function EditPanel({ record, onWorkflowChange, tableStage, panelState, onPanelSt
     setEditStep(next.editStep)
     setActiveTab(next.activeTab)
     setGoalAtFormulate(next.goalAtFormulate)
+    if (next.sequenceSelection?.min != null && next.sequenceSelection?.max != null) {
+      setPace([next.sequenceSelection.min, next.sequenceSelection.max])
+    }
     if (next.status === 'formulating') setFormulating(true)
     if (next.status === 'creating') setCreating(true)
     if (next.status === 'ready_messaging' || next.status === 'ready_campaign' || next.status === 'launched' || next.status === 'idle') {
@@ -400,12 +406,19 @@ function EditPanel({ record, onWorkflowChange, tableStage, panelState, onPanelSt
       editStep: EDIT_STEP.MESSAGING,
       activeTab: 'messaging',
       goalAtFormulate,
+      sequenceSelection: { min: pace[0], max: pace[1] },
       status: 'creating',
     })
     setTableStage(STAGE.CREATING_CAMPAIGN)
     try {
-      await createAllCampaigns(accountId)
-      setFunnel(EDIT_STEP.CAMPAIGN, 'campaign', { goalAtFormulate, status: 'ready_campaign' })
+      const sequenceSelection = { min: pace[0], max: pace[1] }
+      await setSequenceSelection(accountId, sequenceSelection)
+      await createAllCampaigns(accountId, { sequenceSelection })
+      setFunnel(EDIT_STEP.CAMPAIGN, 'campaign', {
+        goalAtFormulate,
+        sequenceSelection,
+        status: 'ready_campaign',
+      })
       await setActiveState(accountId, STAGE.LAUNCH_CAMPAIGN)
       setTableStage(STAGE.LAUNCH_CAMPAIGN)
       message.success('Campaigns created for all departments and seniorities')
@@ -514,7 +527,23 @@ function EditPanel({ record, onWorkflowChange, tableStage, panelState, onPanelSt
                   ({pace[0]} - {pace[1]})
                 </Text>
               </div>
-              <Slider range min={3} max={10} step={1} value={pace} onChange={setPace} style={{ maxWidth: 420 }} />
+              <Slider
+                range
+                min={3}
+                max={10}
+                step={1}
+                value={pace}
+                disabled={formulating || creating || launched}
+                onChange={(value) => {
+                  setPace(value)
+                  const sequenceSelection = { min: value[0], max: value[1] }
+                  persistPanel({ sequenceSelection })
+                  setSequenceSelection(accountId, sequenceSelection).catch((err) =>
+                    console.error('Failed to save sequence selection', err),
+                  )
+                }}
+                style={{ maxWidth: 420 }}
+              />
             </div>
           </Card>
         </Space>

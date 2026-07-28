@@ -115,17 +115,20 @@ export function defaultCampaignPanelState() {
     editStep: EDIT_STEP.GOALS,
     activeTab: 'goals',
     goalAtFormulate: null,
+    sequenceSelection: { min: 3, max: 5 },
     status: 'idle',
   }
 }
 
 /** Resolve funnel step from saved panel state + table campaign stage. */
 export function resolveCampaignPanelState(saved, tableStage) {
+  const sequenceSelection = saved?.sequenceSelection ?? { min: 3, max: 5 }
   if (tableStage === STAGE.CAMPAIGN_IN_PROGRESS) {
     return {
       editStep: EDIT_STEP.LAUNCHED,
       activeTab: saved?.activeTab || 'campaign',
       goalAtFormulate: saved?.goalAtFormulate ?? null,
+      sequenceSelection,
       status: 'launched',
     }
   }
@@ -134,6 +137,7 @@ export function resolveCampaignPanelState(saved, tableStage) {
       editStep: EDIT_STEP.CAMPAIGN,
       activeTab: saved?.activeTab || 'campaign',
       goalAtFormulate: saved?.goalAtFormulate ?? null,
+      sequenceSelection,
       status: saved?.status || 'ready_campaign',
     }
   }
@@ -142,6 +146,7 @@ export function resolveCampaignPanelState(saved, tableStage) {
       editStep: saved.editStep,
       activeTab: saved.activeTab || saved.editStep,
       goalAtFormulate: saved.goalAtFormulate ?? null,
+      sequenceSelection,
       status: saved.status || 'idle',
     }
   }
