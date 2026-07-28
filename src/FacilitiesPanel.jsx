@@ -5,6 +5,7 @@ import { pillTagStyle } from './tagStyles.js'
 import AskTag from './AskTag.jsx'
 import AskAutomatisorPanel from './AskAutomatisorPanel.jsx'
 import { listFacilities, updateFacility } from './api/facilities.js'
+import { facilityAddressToScope, isPocFacilityAddress } from './utils/contextSerialize.js'
 
 const { TextArea } = Input
 const { Text } = Typography
@@ -42,12 +43,6 @@ function FitmentDecision({ fitment, onChange }) {
   )
 }
 
-function facilityAddressToScope(address) {
-  if (!address) return 'oconomowoc'
-  const lower = address.toLowerCase()
-  if (lower.includes('indianapolis') || lower.includes('morris')) return 'indianapolis'
-  return 'oconomowoc'
-}
 
 function FacilitiesPanel({ accountId, onCohortChange }) {
   const [rows, setRows] = useState([])
@@ -120,7 +115,9 @@ function FacilitiesPanel({ accountId, onCohortChange }) {
       dataIndex: 'preAssessmentStatus',
       key: 'preAssessment',
       render: (status, row) => {
-        if (status === 'done') {
+        // POC: only Indianapolis + Oconomowoc get auto-fitment / View
+        const isPoc = isPocFacilityAddress(row.address)
+        if (isPoc && status === 'done') {
           return (
             <Tooltip title="View Pre-Assessment">
               <Tag style={preAssessmentTagStyle}>
@@ -152,7 +149,7 @@ function FacilitiesPanel({ accountId, onCohortChange }) {
       key: 'fitment',
       width: 150,
       render: (fitment, row) => {
-        if (row.preAssessmentStatus !== 'done') return null
+        if (!isPocFacilityAddress(row.address) || row.preAssessmentStatus !== 'done') return null
         return (
           <span
             style={{
@@ -174,7 +171,7 @@ function FacilitiesPanel({ accountId, onCohortChange }) {
       key: 'cohort',
       align: 'center',
       render: (inCohort, row) => {
-        const canAdd = row.preAssessmentStatus === 'done'
+        const canAdd = isPocFacilityAddress(row.address) && row.preAssessmentStatus === 'done'
         if (!canAdd && !inCohort) {
           return (
             <Tooltip title="Complete pre-assessment before adding to cohort">
@@ -206,6 +203,7 @@ function FacilitiesPanel({ accountId, onCohortChange }) {
         contextScope={chatRow ? facilityAddressToScope(chatRow.address) : undefined}
         signalKey="fitment"
         signalMeta={chatRow ? { signal: `Fitment: ${chatRow.fitment || 'Maybe'}`, description: chatRow.address } : undefined}
+        initialQuestion="Is this facility a good fit for my solution?"
         header={
           chatRow && (
             <a

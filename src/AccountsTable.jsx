@@ -11,6 +11,7 @@ import {
 import { primaryTagStyle, avatarMaxStyle, circleTagStyle } from './tagStyles.js'
 import { listAccounts, setAccountPaused, setActiveState, clearAllMessagingAndSequences } from './api/accounts.js'
 import { clearFacilityCohort } from './api/facilities.js'
+import { runFitmentForAccount } from './services/fitment.js'
 import FacilitiesPanel from './FacilitiesPanel.jsx'
 import AccountLevelSignalsPanel from './AccountLevelSignalsPanel.jsx'
 import FacilityLevelSignalsPanel from './FacilityLevelSignalsPanel.jsx'
@@ -249,6 +250,11 @@ function AccountsTable({ refreshToken }) {
     schedule(accountId, async () => {
       try {
         await clearFacilityCohort(accountId)
+        try {
+          await runFitmentForAccount(accountId)
+        } catch (fitmentErr) {
+          console.error('[fitment] Fitment classification failed (facilities will still surface):', fitmentErr)
+        }
         const updated = await listAccounts()
         setAccounts(updated)
         setStage(accountId, STAGE.FACILITIES_READY)

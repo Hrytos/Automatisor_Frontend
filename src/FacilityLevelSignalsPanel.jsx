@@ -12,6 +12,7 @@ import AskAutomatisorPanel from './AskAutomatisorPanel.jsx'
 import AskTag from './AskTag.jsx'
 import { accentTintBorder, borderGray } from './tagStyles.js'
 import { listFacilityLevelSignals, listFacilityLevelInsights } from './api/signals.js'
+import { facilityAddressToScope } from './utils/contextSerialize.js'
 
 const { Text } = Typography
 
@@ -124,12 +125,7 @@ function SignalDecision({ row }) {
   )
 }
 
-function facilityToScope(address) {
-  if (!address) return 'oconomowoc'
-  const lower = address.toLowerCase()
-  if (lower.includes('indianapolis') || lower.includes('morris')) return 'indianapolis'
-  return 'oconomowoc'
-}
+
 
 function FacilityLevelSignalsPanel({ accountId }) {
   const [insightRows, setInsightRows] = useState([])
@@ -292,9 +288,10 @@ function FacilityLevelSignalsPanel({ accountId }) {
         open={!!chatRow}
         onClose={() => setChatKey(null)}
         accountId={accountId}
-        contextScope={chatRow ? facilityToScope(chatRow.facility) : undefined}
+        contextScope={chatRow ? facilityAddressToScope(chatRow.facility) : undefined}
         signalKey={chatKey}
         signalMeta={chatRow ? { signal: chatRow.signal, description: chatRow.description } : undefined}
+        initialQuestion="explain with evidence"
         decision={chatRow && <SignalDecision row={chatRow} />}
       />
     </Space>

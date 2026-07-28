@@ -194,6 +194,7 @@ function AccountLevelSignalsPanel({ accountId }) {
         contextScope="account"
         signalKey={chatKey}
         signalMeta={chatRow ? { signal: chatRow.signal, description: chatRow.description } : undefined}
+        initialQuestion="explain with evidence"
         decision={chatRow && <SignalDecision row={chatRow} />}
       />
     </>

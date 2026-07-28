@@ -19,6 +19,7 @@ import {
 import { ReloadOutlined, EditOutlined, LikeOutlined, DislikeOutlined } from '@ant-design/icons'
 import { avatarMaxStyle, pillTagStyle, brandNavy, brandOrange, accentTint, accentTintBorder, borderGray } from './tagStyles.js'
 import AskTag from './AskTag.jsx'
+import AskAutomatisorPanel from './AskAutomatisorPanel.jsx'
 import SequenceTimeline from './SequenceTimeline.jsx'
 import { listPeople } from './api/people.js'
 import { getMessagingContent } from './api/messaging.js'
@@ -132,7 +133,7 @@ function SignalRow({ item, expanded, onToggle }) {
   )
 }
 
-function MessagingCard({ title, text, signals }) {
+function MessagingCard({ title, text, signals, onAsk }) {
   const [expandedIndex, setExpandedIndex] = useState(null)
 
   return (
@@ -167,7 +168,7 @@ function MessagingCard({ title, text, signals }) {
           <Tooltip title="Not helpful">
             <DislikeOutlined />
           </Tooltip>
-          <AskTag />
+          <AskTag onClick={onAsk} />
         </Space>
       </div>
     </Card>
@@ -228,6 +229,8 @@ function EditPanel({ record, onWorkflowChange, tableStage, panelState, onPanelSt
   const [creating, setCreating] = useState(resolved.status === 'creating')
   const [launching, setLaunching] = useState(false)
   const [actionError, setActionError] = useState(null)
+  // Messaging Ask drawer: { department, kind: 'signals'|'strategy', signals, strategy }
+  const [messagingAsk, setMessagingAsk] = useState(null)
 
   const persistPanel = (patch) => {
     panelStateChangeRef.current?.(accountId, patch)
@@ -556,8 +559,30 @@ function EditPanel({ record, onWorkflowChange, tableStage, panelState, onPanelSt
                 style={{ background: '#F5F6FA', border: `1px solid ${accentTintBorder}` }}
               >
                 <Space orientation="vertical" size={16} style={{ width: '100%' }}>
-                  <MessagingCard title="Relevant Signals" signals={signals} />
-                  <MessagingCard title="Messaging Strategy" text={content.strategy} />
+                  <MessagingCard
+                    title="Relevant Signals"
+                    signals={signals}
+                    onAsk={() =>
+                      setMessagingAsk({
+                        department,
+                        kind: 'signals',
+                        signals,
+                        strategy: content.strategy,
+                      })
+                    }
+                  />
+                  <MessagingCard
+                    title="Messaging Strategy"
+                    text={content.strategy}
+                    onAsk={() =>
+                      setMessagingAsk({
+                        department,
+                        kind: 'strategy',
+                        signals,
+                        strategy: content.strategy,
+                      })
+                    }
+                  />
                 </Space>
               </Card>
             )
@@ -649,10 +674,52 @@ function EditPanel({ record, onWorkflowChange, tableStage, panelState, onPanelSt
     },
   ]
 
+  const messagingAskKey = messagingAsk
+    ? `messaging:${messagingAsk.department}:${messagingAsk.kind}`
+    : null
+  const messagingAskMeta = messagingAsk
+    ? messagingAsk.kind === 'signals'
+      ? {
+          signal: `${messagingAsk.department} relevant signals`,
+          description: (messagingAsk.signals || [])
+            .map((s) => s.signal)
+            .filter(Boolean)
+            .join('; '),
+        }
+      : {
+          signal: `${messagingAsk.department} messaging strategy`,
+          description: messagingAsk.strategy || '',
+        }
+    : undefined
+  const messagingAskQuestion =
+    messagingAsk?.kind === 'signals'
+      ? 'explain why these relevance signals were chosen'
+      : messagingAsk?.kind === 'strategy'
+        ? 'explain why this messaging strategy was recommended'
+        : undefined
+
   return (
     <Space orientation="vertical" size={12} style={{ width: '100%' }}>
       {actionError && <Alert type="error" showIcon title={actionError} />}
       <Tabs activeKey={activeTab} onChange={handleTabChange} items={items} />
+      <AskAutomatisorPanel
+        key={messagingAskKey}
+        open={!!messagingAsk}
+        onClose={() => setMessagingAsk(null)}
+        accountId={accountId}
+        contextScope="account"
+        signalKey={messagingAskKey}
+        signalMeta={messagingAskMeta}
+        initialQuestion={messagingAskQuestion}
+        header={
+          messagingAsk && (
+            <Text strong>
+              {messagingAsk.department} —{' '}
+              {messagingAsk.kind === 'signals' ? 'Relevant Signals' : 'Messaging Strategy'}
+            </Text>
+          )
+        }
+      />
     </Space>
   )
 }

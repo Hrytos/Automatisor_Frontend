@@ -1,0 +1,133 @@
+/**
+ * Shared context serialization utilities.
+ * Used by both Ask Automatisor chat and the fitment classifier.
+ *
+ * The context stored in ABM_poc site columns uses four table_type shapes:
+ *   key_value            → rows[{ field, label, value, description }]
+ *   group                → tables[{ title, rows[...] }]
+ *   operational_snapshot → operations[{ operation, fields[...] }]
+ *   records              → columns[{ field, label }] + records[{ row, cells }]
+ */
+
+const DESCRIPTION_LIMIT = 400
+
+function joinLabel(...parts) {
+  return parts.filter(Boolean).join(' › ')
+}
+
+function pushFact(results, section, label, value, description) {
+  if (value === null || value === undefined) return
+  const text = String(value).trim()
+  if (!text) return
+  results.push({
+    section,
+    label: label || '',
+    value: text,
+    description: description ? String(description).trim() : '',
+  })
+}
+
+function flattenItem(results, item, parentLabel) {
+  const label = joinLabel(parentLabel, item.title || item.id)
+
+  switch (item.table_type) {
+    case 'group':
+      for (const table of item.tables || []) {
+        flattenItem(results, table, label)
+      }
+      break
+
+    case 'operational_snapshot':
+      for (const op of item.operations || []) {
+        const opLabel = joinLabel(label, op.operation)
+        for (const field of op.fields || []) {
+          pushFact(results, opLabel, field.label || field.field, field.value, field.description)
+        }
+      }
+      break
+
+    case 'records': {
+      const columns = item.columns || []
+      for (const record of item.records || []) {
+        const cells = record.cells || {}
+        const firstField = columns[0]?.field
+        const rowName = firstField && cells[firstField]?.value ? cells[firstField].value : `Row ${record.row ?? ''}`
+        const rowLabel = joinLabel(label, String(rowName).slice(0, 80))
+        for (const column of columns) {
+          const cell = cells[column.field]
+          if (!cell) continue
+          pushFact(results, rowLabel, cell.label || column.label || column.field, cell.value, cell.description)
+        }
+      }
+      break
+    }
+
+    default:
+      for (const row of item.rows || []) {
+        pushFact(results, label, row.label || row.field, row.value, row.description)
+      }
+      for (const table of item.tables || []) {
+        flattenItem(results, table, label)
+      }
+      break
+  }
+}
+
+/**
+ * Flatten a context tier object into a list of fact records.
+ */
+export function flattenContextTier(tier) {
+  if (!tier || typeof tier !== 'object') return []
+  const results = []
+  for (const section of tier.sections || []) {
+    const sectionLabel = section.section_title || section.section_id || ''
+    for (const item of section.items || []) {
+      flattenItem(results, item, sectionLabel)
+    }
+  }
+  return results
+}
+
+/**
+ * Serialize a context tier into a compact multi-line string for prompt injection.
+ * Each line: [Section › Sub] Label: Value — Description
+ */
+export function serializeContextTier(tier) {
+  if (!tier || (typeof tier === 'object' && Object.keys(tier).length === 0)) {
+    return '(no data)'
+  }
+  const facts = flattenContextTier(tier)
+  if (!facts.length) return JSON.stringify(tier)
+  return facts
+    .map((f) => {
+      const desc = f.description ? ` — ${f.description.slice(0, DESCRIPTION_LIMIT)}` : ''
+      return `[${f.section}] ${f.label}: ${f.value}${desc}`
+    })
+    .join('\n')
+}
+
+/**
+ * True only for the two POC sites that have real context columns.
+ */
+export function isPocFacilityAddress(address) {
+  return facilityAddressToScope(address) != null
+}
+
+/**
+ * Map a facility address to its context scope key.
+ * Returns null for any address that is not one of the two POC sites —
+ * never fall back to oconomowoc for unknown facilities.
+ */
+export function facilityAddressToScope(address) {
+  if (!address) return null
+  const lower = address.toLowerCase()
+  if (lower.includes('indianapolis') || lower.includes('morris')) return 'indianapolis'
+  if (lower.includes('oconomowoc') || lower.includes('valley rd')) return 'oconomowoc'
+  return null
+}
+
+export const SCOPE_LABEL = {
+  account: 'Account level',
+  oconomowoc: 'Site: Oconomowoc (1100 Valley Rd)',
+  indianapolis: 'Site: Indianapolis (7551 W Morris St)',
+}

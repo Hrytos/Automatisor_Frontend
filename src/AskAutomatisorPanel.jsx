@@ -9,6 +9,12 @@ import { chatBubbleTint, borderGray, brandNavy } from './tagStyles.js'
 const { Text } = Typography
 const { TextArea } = Input
 
+// Module-level guard so React StrictMode double-mount cannot seed the same session twice.
+const seededSessionKeys = new Set()
+
+function sessionSeedKey(accountId, contextScope, signalKey) {
+  return `${accountId}|${contextScope}|${signalKey}`
+}
 function AssistantBubble({ content }) {
   return (
     <div>
@@ -61,14 +67,24 @@ function UserBubble({ content }) {
  * Required props for live chat (all four must be provided together):
  *   accountId       — ABM account UUID
  *   contextScope    — 'account' | 'oconomowoc' | 'indianapolis'
- *   signalKey       — signal row key (string) or 'fitment'
+ *   signalKey       — signal row key (string) or 'fitment' / messaging keys
  *   signalMeta      — { signal, description } for system prompt focus
  *
- * Optional layout props (rendered above the chat thread):
- *   header          — ReactNode shown at top of drawer
- *   decision        — ReactNode shown below header
+ * Optional:
+ *   initialQuestion — auto-sent once when the session has no history yet
+ *   header / decision — layout above the chat thread
  */
-function AskAutomatisorPanel({ open, onClose, accountId, contextScope, signalKey, signalMeta, header, decision }) {
+function AskAutomatisorPanel({
+  open,
+  onClose,
+  accountId,
+  contextScope,
+  signalKey,
+  signalMeta,
+  initialQuestion,
+  header,
+  decision,
+}) {
   const [messages, setMessages] = useState([])
   const [sessionId, setSessionId] = useState(null)
   const [question, setQuestion] = useState('')
@@ -77,31 +93,62 @@ function AskAutomatisorPanel({ open, onClose, accountId, contextScope, signalKey
   const [error, setError] = useState(null)
   const bottomRef = useRef(null)
   const loadingRef = useRef(false)
+  const signalMetaRef = useRef(signalMeta)
+  signalMetaRef.current = signalMeta
 
   const hasLiveChat = !!(accountId && contextScope && signalKey)
 
-  // Open session and load history when drawer opens.
-  // loadingRef guards against React StrictMode double-fire which would
-  // cause two concurrent INSERTs and a 409 unique-constraint race.
+  // Open session, load history, and seed the first question when history is empty.
+  // loadingRef guards concurrent open within one mount; seededSessionKeys guards
+  // StrictMode double-mount so the same session is not seeded twice.
   useEffect(() => {
     if (!open || !hasLiveChat) return
     if (loadingRef.current) return
     loadingRef.current = true
     setLoading(true)
     setError(null)
+
     openAskSession({ accountId, contextScope, signalKey })
-      .then(({ sessionId: sid, messages: msgs }) => {
+      .then(async ({ sessionId: sid, messages: msgs }) => {
         setSessionId(sid)
         setMessages(msgs)
+        setLoading(false)
+        loadingRef.current = false
+
+        const seed = typeof initialQuestion === 'string' ? initialQuestion.trim() : ''
+        if (!seed || msgs.length > 0) return
+
+        const seedKey = sessionSeedKey(accountId, contextScope, signalKey)
+        if (seededSessionKeys.has(seedKey)) return
+        seededSessionKeys.add(seedKey)
+
+        setSending(true)
+        setMessages([{ role: 'user', content: seed }])
+        try {
+          const { messages: updated } = await sendAskMessage({
+            sessionId: sid,
+            accountId,
+            contextScope,
+            signalKey,
+            signalMeta: signalMetaRef.current,
+            userText: seed,
+          })
+          setMessages(updated)
+        } catch (err) {
+          seededSessionKeys.delete(seedKey)
+          setError(err.message)
+          setMessages([])
+        } finally {
+          setSending(false)
+        }
       })
-      .catch((err) => setError(err.message))
-      .finally(() => {
+      .catch((err) => {
+        setError(err.message)
         setLoading(false)
         loadingRef.current = false
       })
-  }, [open, accountId, contextScope, signalKey, hasLiveChat])
+  }, [open, accountId, contextScope, signalKey, hasLiveChat, initialQuestion])
 
-  // Scroll to bottom when messages change
   useEffect(() => {
     if (bottomRef.current) {
       bottomRef.current.scrollIntoView({ behavior: 'smooth' })
@@ -121,7 +168,6 @@ function AskAutomatisorPanel({ open, onClose, accountId, contextScope, signalKey
 
     setSending(true)
     setError(null)
-    // Optimistic user bubble
     setMessages((prev) => [...prev, { role: 'user', content: text }])
 
     try {
@@ -136,7 +182,6 @@ function AskAutomatisorPanel({ open, onClose, accountId, contextScope, signalKey
       setMessages(updated)
     } catch (err) {
       setError(err.message)
-      // Remove the optimistic bubble on error
       setMessages((prev) => prev.slice(0, -1))
       setQuestion(text)
     } finally {
@@ -171,7 +216,6 @@ function AskAutomatisorPanel({ open, onClose, accountId, contextScope, signalKey
           <Divider style={{ margin: '16px 0', borderColor: borderGray }} />
         )}
 
-        {/* Chat thread */}
         <div style={{ flex: 1, overflowY: 'auto', paddingRight: 4 }}>
           {loading && (
             <div style={{ textAlign: 'center', padding: 32 }}>
@@ -179,7 +223,7 @@ function AskAutomatisorPanel({ open, onClose, accountId, contextScope, signalKey
             </div>
           )}
 
-          {!loading && messages.length === 0 && (
+          {!loading && messages.length === 0 && !sending && (
             <Text type="secondary" style={{ fontSize: 13 }}>
               Ask a question about this signal or account context to get started.
             </Text>
@@ -231,7 +275,6 @@ function AskAutomatisorPanel({ open, onClose, accountId, contextScope, signalKey
           )}
         </div>
 
-        {/* Input bar */}
         <div
           style={{
             display: 'flex',

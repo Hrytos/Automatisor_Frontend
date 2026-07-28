@@ -51,3 +51,22 @@ export async function clearFacilityCohort(accountId) {
   if (updateError) throw updateError
   return updated
 }
+
+/**
+ * Write fitment + preAssessmentStatus for multiple facilities in one DB round-trip.
+ * fitmentsByKey: { [facilityKey]: { fitment: 'Yes'|'No'|'Maybe', preAssessmentStatus: 'done' } }
+ */
+export async function applyFacilityFitments(accountId, fitmentsByKey) {
+  const { data, error } = await supabase.from(TABLE).select('facilities').eq('id', accountId).single()
+  if (error) throw error
+  const { wrapper, list } = unwrapFacilities(data.facilities)
+  const updated = list.map((f) => {
+    const patch = fitmentsByKey[f.key]
+    return patch ? { ...f, ...patch } : f
+  })
+  const { error: updateError } = await supabase
+    .from(TABLE)
+    .update({ facilities: wrapFacilities(wrapper, updated) })
+    .eq('id', accountId)
+  if (updateError) throw updateError
+}
