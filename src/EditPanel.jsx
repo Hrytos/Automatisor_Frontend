@@ -724,9 +724,9 @@ function EditPanel({ record, onWorkflowChange, tableStage, panelState, onPanelSt
     : undefined
   const messagingAskQuestion =
     messagingAsk?.kind === 'signals'
-      ? 'explain why these relevance signals were chosen'
+      ? `explain why these relevant signals were chosen for ${messagingAsk.department}`
       : messagingAsk?.kind === 'strategy'
-        ? 'explain why this messaging strategy was recommended'
+        ? `explain why this messaging strategy was recommended for ${messagingAsk.department}`
         : undefined
 
   return (

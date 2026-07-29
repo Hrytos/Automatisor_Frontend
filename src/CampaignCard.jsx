@@ -8,7 +8,7 @@ import {
   CaretRightFilled,
   PauseOutlined,
 } from '@ant-design/icons'
-import { primaryTagStyle, avatarMaxStyle, cardShadow, borderGray } from './tagStyles.js'
+import { primaryTagStyle, avatarMaxStyle } from './tagStyles.js'
 import AddAccountModal from './AddAccountModal.jsx'
 import { campaign } from './campaign.js'
 
@@ -40,7 +40,7 @@ function CampaignCard({ onAccountAdded }) {
   return (
     <Card
       styles={{ body: { padding: '16px 20px' } }}
-      style={{ width: '100%', borderRadius: 12, boxShadow: cardShadow, border: `1px solid ${borderGray}` }}
+      style={{ width: '100%', borderRadius: 12, border: 'none', boxShadow: 'none' }}
     >
       <div
         style={{

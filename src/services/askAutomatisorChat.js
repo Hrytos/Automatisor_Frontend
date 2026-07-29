@@ -14,7 +14,45 @@ function getApiKey() {
   return key
 }
 
-function buildSystemPrompt(contextData, signalMeta, scope, solution) {
+/**
+ * The Ask drawer opens from three different places, and each needs a different
+ * job. Without this, every session drifts into a fitment verdict.
+ */
+function buildSessionTask(signalMeta, signalKey) {
+  const verdict = signalMeta?.fitmentVerdict
+  if (verdict) {
+    return [
+      `Explain why this facility's fitment decision is **${verdict}**.`,
+      '',
+      'That verdict is the decision of record and the user already sees it on screen. Explain and support it — do not re-decide it.',
+      '',
+      '- Never state or imply the opposite verdict. If it is **No**, do not open with "Yes" or call the site a promising fit.',
+      '- Lead with the verdict, then give the evidence that drives it.',
+      '- Genuine counter-evidence is still worth surfacing — frame it as a caveat or something to validate, never as a competing conclusion.',
+      '- Never say the verdict was "recorded", "stored", or "given to you". Answer as though it is your own assessment.',
+      '',
+      '<bad>Recorded verdict: No. However, yes — this site looks like a promising fit.</bad>',
+      '',
+      '<good>Not a strong fit for this offering — the operation is built around live unload and cross-dock flow, so the pallet-handling gains this solves for are limited here. The 2025 racking install does show capital appetite, so a narrower conversation may still be viable.</good>',
+    ].join('\n')
+  }
+
+  if (typeof signalKey === 'string' && signalKey.startsWith('messaging:')) {
+    return [
+      'Explain the reasoning behind the messaging shown on screen — why these signals were selected for this department, or why this strategy follows from them.',
+      '',
+      'Ground every claim in the research and the selected signals. Do **not** produce a fitment verdict, and do not write outreach copy.',
+    ].join('\n')
+  }
+
+  return [
+    'Explain the specific signal named above and lay out the evidence behind it: what it is, what the research shows, and why it matters commercially.',
+    '',
+    'Do **not** turn this into a fitment assessment. Do not answer "is this a good fit", do not give a Yes/No/Maybe verdict, and do not recommend whether to pursue the account — unless the user explicitly asks. Stay on this one signal.',
+  ].join('\n')
+}
+
+function buildSystemPrompt(contextData, signalMeta, scope, solution, signalKey) {
   const highStr = serializeContextTier(contextData.high)
   const allStr = serializeContextTier(contextData.all)
 
@@ -27,18 +65,13 @@ function buildSystemPrompt(contextData, signalMeta, scope, solution) {
     solution ||
     'No solution description is on file. Do not claim the site is or is not a fit for a specific offering — answer only what the research supports, and say that the offering has not been defined.'
 
-  const verdict = signalMeta?.fitmentVerdict
-  const verdictStr = verdict
-    ? `The fitment decision for this facility is **${verdict}**.`
-    : 'No fitment decision applies to this session — this is not a fitment conversation. Ignore this section.'
-
   return systemPromptTemplate
     .replaceAll('{{CONTEXT_HIGH}}', highStr)
     .replaceAll('{{CONTEXT_ALL}}', allStr)
     .replaceAll('{{FOCUS_SIGNAL}}', focusSignal)
     .replaceAll('{{SCOPE_LABEL}}', scopeLabel)
     .replaceAll('{{SOLUTION}}', solutionStr)
-    .replaceAll('{{FITMENT_VERDICT}}', verdictStr)
+    .replaceAll('{{SESSION_TASK}}', buildSessionTask(signalMeta, signalKey))
 }
 
 /**
@@ -60,7 +93,7 @@ export async function sendAskMessage({ sessionId, accountId, contextScope, signa
     getSolution(accountId).catch(() => ''),
   ])
 
-  const systemPrompt = buildSystemPrompt(contextData, signalMeta, contextScope, solution)
+  const systemPrompt = buildSystemPrompt(contextData, signalMeta, contextScope, solution, signalKey)
   const recentHistory = history.slice(-MAX_HISTORY)
 
   const apiMessages = [
