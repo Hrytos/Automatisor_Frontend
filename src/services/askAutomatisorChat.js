@@ -1,4 +1,5 @@
 import { getAskContext } from '../api/askContext.js'
+import { getSolution } from '../api/solution.js'
 import { findOrCreateSignalSession, getSessionMessages, appendMessages } from '../api/abmChat.js'
 import systemPromptTemplate from '../prompts/ask-automatisor.md?raw'
 import { serializeContextTier, SCOPE_LABEL } from '../utils/contextSerialize.js'
@@ -13,7 +14,7 @@ function getApiKey() {
   return key
 }
 
-function buildSystemPrompt(contextData, signalMeta, scope) {
+function buildSystemPrompt(contextData, signalMeta, scope, solution) {
   const highStr = serializeContextTier(contextData.high)
   const allStr = serializeContextTier(contextData.all)
 
@@ -22,11 +23,22 @@ function buildSystemPrompt(contextData, signalMeta, scope) {
     : 'General inquiry'
   const scopeLabel = SCOPE_LABEL[scope] ?? scope
 
+  const solutionStr =
+    solution ||
+    'No solution description is on file. Do not claim the site is or is not a fit for a specific offering — answer only what the research supports, and say that the offering has not been defined.'
+
+  const verdict = signalMeta?.fitmentVerdict
+  const verdictStr = verdict
+    ? `The fitment decision for this facility is **${verdict}**.`
+    : 'No fitment decision applies to this session — this is not a fitment conversation. Ignore this section.'
+
   return systemPromptTemplate
     .replaceAll('{{CONTEXT_HIGH}}', highStr)
     .replaceAll('{{CONTEXT_ALL}}', allStr)
     .replaceAll('{{FOCUS_SIGNAL}}', focusSignal)
     .replaceAll('{{SCOPE_LABEL}}', scopeLabel)
+    .replaceAll('{{SOLUTION}}', solutionStr)
+    .replaceAll('{{FITMENT_VERDICT}}', verdictStr)
 }
 
 /**
@@ -42,12 +54,13 @@ export async function openAskSession({ accountId, contextScope, signalKey }) {
  * Send a user message, get an LLM reply, persist both, and return updated messages.
  */
 export async function sendAskMessage({ sessionId, accountId, contextScope, signalKey, signalMeta, userText }) {
-  const [contextData, history] = await Promise.all([
+  const [contextData, history, solution] = await Promise.all([
     getAskContext(accountId, contextScope),
     getSessionMessages(sessionId),
+    getSolution(accountId).catch(() => ''),
   ])
 
-  const systemPrompt = buildSystemPrompt(contextData, signalMeta, contextScope)
+  const systemPrompt = buildSystemPrompt(contextData, signalMeta, contextScope, solution)
   const recentHistory = history.slice(-MAX_HISTORY)
 
   const apiMessages = [

@@ -202,7 +202,15 @@ function FacilitiesPanel({ accountId, onCohortChange }) {
         accountId={accountId}
         contextScope={chatRow ? facilityAddressToScope(chatRow.address) : undefined}
         signalKey="fitment"
-        signalMeta={chatRow ? { signal: `Fitment: ${chatRow.fitment || 'Maybe'}`, description: chatRow.address } : undefined}
+        signalMeta={
+          chatRow
+            ? {
+                signal: 'Facility fitment assessment',
+                description: chatRow.address,
+                fitmentVerdict: chatRow.fitment || 'Maybe',
+              }
+            : undefined
+        }
         initialQuestion="Is this facility a good fit for my solution?"
         header={
           chatRow && (

@@ -180,7 +180,9 @@ function DepartmentAvatars({ people }) {
   return (
     <Avatar.Group max={{ count: 3, style: avatarMaxStyle }}>
       {people.map((person) => (
-        <Avatar key={person.key}>{person.name.charAt(0)}</Avatar>
+        <Tooltip key={person.key} title={person.name}>
+          <Avatar>{person.name.charAt(0)}</Avatar>
+        </Tooltip>
       ))}
     </Avatar.Group>
   )
