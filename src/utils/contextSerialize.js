@@ -91,8 +91,10 @@ export function flattenContextTier(tier) {
 /**
  * Serialize a context tier into a compact multi-line string for prompt injection.
  * Each line: [Section › Sub] Label: Value — Description
+ * Pre-serialized strings (messaging merge) are returned as-is.
  */
 export function serializeContextTier(tier) {
+  if (typeof tier === 'string') return tier.trim() ? tier : '(no data)'
   if (!tier || (typeof tier === 'object' && Object.keys(tier).length === 0)) {
     return '(no data)'
   }
@@ -130,4 +132,5 @@ export const SCOPE_LABEL = {
   account: 'Account level',
   oconomowoc: 'Site: Oconomowoc (1100 Valley Rd)',
   indianapolis: 'Site: Indianapolis (7551 W Morris St)',
+  messaging: 'Account + Oconomowoc + Indianapolis',
 }

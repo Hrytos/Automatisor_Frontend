@@ -736,7 +736,7 @@ function EditPanel({ record, onWorkflowChange, tableStage, panelState, onPanelSt
         open={!!messagingAsk}
         onClose={() => setMessagingAsk(null)}
         accountId={accountId}
-        contextScope="account"
+        contextScope="messaging"
         signalKey={messagingAskKey}
         signalMeta={messagingAskMeta}
         initialQuestion={messagingAskQuestion}
