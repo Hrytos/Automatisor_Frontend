@@ -9,6 +9,11 @@ import createCampaignPrompt from '../prompts/create-campaign.md?raw'
 
 const TABLE = 'ABM_poc'
 const MODEL = 'gpt-4o-mini'
+// Campaign sequence generation benefits from stronger reasoning (no duplicate
+// phrasing across seniorities, reliable literal CTA, sticking to `max` emails).
+const CAMPAIGN_MODEL = 'gpt-5-mini'
+// GPT-5/o-series reasoning models reject an explicit temperature (only default=1 is allowed).
+const REASONING_MODELS = /^(gpt-5|o1|o3|o4)/i
 
 function getApiKey() {
   const key = import.meta.env.VITE_OPENAI_API_KEY
@@ -18,7 +23,7 @@ function getApiKey() {
   return key
 }
 
-async function chatJson(system, user) {
+async function chatJson(system, user, model = MODEL) {
   const res = await fetch('https://api.openai.com/v1/chat/completions', {
     method: 'POST',
     headers: {
@@ -26,8 +31,8 @@ async function chatJson(system, user) {
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      model: MODEL,
-      temperature: 0.4,
+      model,
+      ...(REASONING_MODELS.test(model) ? {} : { temperature: 0.4 }),
       response_format: { type: 'json_object' },
       messages: [
         { role: 'system', content: system },
@@ -282,8 +287,8 @@ async function generateSequencesForDepartment({
   const selection = normalizeSequenceSelection(sequenceSelection)
   const emailCountRule =
     forceExactEmailCount != null
-      ? `CRITICAL: Each sequence MUST contain exactly ${forceExactEmailCount} email steps (type "email"). Wait steps do not count. Do not return fewer than ${forceExactEmailCount}.`
-      : `CRITICAL: Each sequence MUST contain between ${selection.min} and ${selection.max} email steps inclusive (type "email" only; waits do not count). Prefer ${selection.max} emails.`
+      ? `CRITICAL: Each sequence MUST contain exactly ${forceExactEmailCount} email steps (type "email"). Wait steps do not count. Do not return fewer than ${forceExactEmailCount}. The goal outcome must be explicit in every email, not just the final one; do not replace it with generic stand-ins like conversation, chat, discussion, review, or set that up.`
+      : `CRITICAL: Each sequence MUST contain between ${selection.min} and ${selection.max} email steps inclusive (type "email" only; waits do not count). Choose the count for THIS department from how many distinct, grounded angles its messagingStrategy and relevantSignals support — do not pad to reach ${selection.max}, do not stop at ${selection.min} if there is more to say, and do not force every seniority to the same length. The goal outcome must be explicit in every email, not just the final one; do not replace it with generic stand-ins like conversation, chat, discussion, review, or set that up.`
 
   // Role context only — omit names so the model cannot hardcode greetings.
   const recipientContext = recipientsBySeniority
@@ -311,6 +316,7 @@ async function generateSequencesForDepartment({
         'Every email body must start with Hi {{first_name}}, — never use real names; each send is 1:1. Never address the recipient by job title (sampleDesignations are tone-only). No meta lines about the email sequence.',
       note: `Return exactly ${seniorities.length} campaign object(s). seniority must be one of: ${seniorities.join(' | ')}. ${emailCountRule}`,
     }),
+    CAMPAIGN_MODEL,
   )
   return extractCampaignList(parsed)
 }
@@ -324,7 +330,9 @@ async function ensureInRangeSequencesForDepartment({
   sequenceSelection,
 }) {
   const selection = normalizeSequenceSelection(sequenceSelection)
-  const targetEmails = selection.max
+  // Repair path for out-of-range output: ask for a mid-range count rather than
+  // `max`, so a malformed first attempt doesn't force the longest sequence.
+  const targetEmails = Math.round((selection.min + selection.max) / 2)
   const maxAttempts = 6
 
   let list = await generateSequencesForDepartment({
