@@ -31,9 +31,17 @@ function buildSessionTask(signalMeta, signalKey) {
       '- Genuine counter-evidence is still worth surfacing — frame it as a caveat or something to validate, never as a competing conclusion.',
       '- Never say the verdict was "recorded", "stored", or "given to you". Answer as though it is your own assessment.',
       '',
-      '<bad>Recorded verdict: No. However, yes — this site looks like a promising fit.</bad>',
+      '<bad>## Summary\nYes — promising fit.\n\n## Details\n- Large site with labour pressure and many long caveats…</bad>',
       '',
-      '<good>Not a strong fit for this offering — the operation is built around live unload and cross-dock flow, so the pallet-handling gains this solves for are limited here. The 2025 racking install does show capital appetite, so a narrower conversation may still be viable.</good>',
+      [
+        '<good>## Summary',
+        'Not a strong fit for this offering — live-unload / cross-dock flow limits pallet-handling value, though capital spend leaves room for a scoped conversation.',
+        '',
+        '## Details',
+        '- **Ops:** Live-unload / cross-dock posture, not stored-pallet automation',
+        '- **Labour:** Real pressure, but bottleneck is dwell/yard flow',
+        '- **Watch:** 2025 racking install shows capital appetite for a narrower play</good>',
+      ].join('\n'),
     ].join('\n')
   }
 
@@ -52,7 +60,45 @@ function buildSessionTask(signalMeta, signalKey) {
   ].join('\n')
 }
 
-function buildSystemPrompt(contextData, signalMeta, scope, solution, signalKey) {
+const FIRST_REPLY_SHAPE = [
+  'This is the **first** assistant reply in the session. Use exactly these two section labels, in this order:',
+  '',
+  '```markdown',
+  '## Summary',
+  '…',
+  '## Details',
+  '…',
+  '```',
+  '',
+  '**Summary** — 2 sentences max. State the conclusion and the essence of what matters. Do not dump evidence here.',
+  '',
+  '**Details** — 3–4 bullets max. One idea per bullet. Lead with a short bold label, then one tight clause (numbers welcome).',
+  '',
+  'Example:',
+  '',
+  '```markdown',
+  '## Summary',
+  'Strong fit for this offering — high carton volume and clear labour pressure align with the automation thesis, with a few operational constraints to validate.',
+  '',
+  '## Details',
+  '- **Scale:** ~1.5M sqft and ~40M outbound cartons/year',
+  '- **Ops:** 24/7, multi-level storage, some AS/RS already in place',
+  '- **Labour:** ~1,050 headcount with overtime and hiring pressure',
+  '- **Watch:** dock delays and overnight yard practices need confirmation',
+  '```',
+  '',
+  'Do not add a third section after Details.',
+].join('\n')
+
+const FOLLOW_UP_SHAPE = [
+  'This is a **follow-up** turn. Do **not** use the Summary / Details template.',
+  '',
+  'Answer dynamically to what the user just asked — prose, short bullets, or a mix — whichever fits the question.',
+  'Stay concise and commercially useful. Match length to the question: a yes/no or clarification can be 1–3 sentences; a deeper ask can use a few bullets.',
+  'Do not force section headings unless the user explicitly asks for a structured breakdown.',
+].join('\n')
+
+function buildSystemPrompt(contextData, signalMeta, scope, solution, signalKey, isFirstReply) {
   const highStr = serializeContextTier(contextData.high)
   const allStr = serializeContextTier(contextData.all)
 
@@ -72,6 +118,7 @@ function buildSystemPrompt(contextData, signalMeta, scope, solution, signalKey) 
     .replaceAll('{{SCOPE_LABEL}}', scopeLabel)
     .replaceAll('{{SOLUTION}}', solutionStr)
     .replaceAll('{{SESSION_TASK}}', buildSessionTask(signalMeta, signalKey))
+    .replaceAll('{{RESPONSE_SHAPE}}', isFirstReply ? FIRST_REPLY_SHAPE : FOLLOW_UP_SHAPE)
 }
 
 /**
@@ -93,7 +140,15 @@ export async function sendAskMessage({ sessionId, accountId, contextScope, signa
     getSolution(accountId).catch(() => ''),
   ])
 
-  const systemPrompt = buildSystemPrompt(contextData, signalMeta, contextScope, solution, signalKey)
+  const isFirstReply = !history.some((m) => m.role === 'assistant')
+  const systemPrompt = buildSystemPrompt(
+    contextData,
+    signalMeta,
+    contextScope,
+    solution,
+    signalKey,
+    isFirstReply,
+  )
   const recentHistory = history.slice(-MAX_HISTORY)
 
   const apiMessages = [
