@@ -30,7 +30,7 @@ const facilityTitleStyle = {
 }
 
 const insightColumns = [
-  { title: 'Insight', dataIndex: 'signal', key: 'signal', width: '20%' },
+  { title: 'Insight', dataIndex: 'field', key: 'field', width: '20%' },
   { title: 'Value', dataIndex: 'value', key: 'value', width: '20%' },
   { title: 'Description', dataIndex: 'description', key: 'description', width: '48%' },
   {
