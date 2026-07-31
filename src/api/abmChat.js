@@ -87,3 +87,13 @@ export async function appendMessages(sessionId, newMessages) {
   if (error) throw new Error(`Failed to save messages: ${error.message}`)
   return updated
 }
+
+/** POC: wipe Ask Automatisor sessions on app refresh so chats start fresh. */
+export async function clearAllAbmPocChats() {
+  const { error } = await supabase
+    .from('automatisor_chatbot')
+    .delete()
+    .eq('chat_type', 'ABM-poc')
+
+  if (error) throw new Error(`Failed to clear ABM-poc chats: ${error.message}`)
+}
