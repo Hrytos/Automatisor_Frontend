@@ -103,7 +103,7 @@ strong {
   border-radius: 999px;
   padding: 2px 10px;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 400;
   line-height: 20px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -111,6 +111,36 @@ strong {
 }
 
 /* Markdown rendered inside Automatisor chat bubbles */
+.ask-automatisor-md {
+  font-size: 14px;
+  line-height: 1.55;
+  color: rgba(0, 0, 0, 0.82);
+}
+
+.ask-automatisor-md h1,
+.ask-automatisor-md h2,
+.ask-automatisor-md h3 {
+  margin: 0 0 8px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(0, 0, 0, 0.42);
+  line-height: 1.3;
+}
+
+.ask-automatisor-md h2 + p,
+.ask-automatisor-md h3 + p {
+  margin-top: 0;
+}
+
+.ask-automatisor-md h2:not(:first-child),
+.ask-automatisor-md h3:not(:first-child) {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(0, 0, 0, 0.06);
+}
+
 .ask-automatisor-md p {
   margin: 0 0 8px 0;
   line-height: 1.55;
@@ -122,17 +152,23 @@ strong {
 
 .ask-automatisor-md ul,
 .ask-automatisor-md ol {
-  margin: 4px 0 8px 20px;
-  padding: 0;
+  margin: 2px 0 0;
+  padding: 0 0 0 18px;
 }
 
 .ask-automatisor-md li {
-  margin-bottom: 4px;
+  margin-bottom: 6px;
   line-height: 1.5;
+  padding-left: 2px;
+}
+
+.ask-automatisor-md li:last-child {
+  margin-bottom: 0;
 }
 
 .ask-automatisor-md strong {
   font-weight: 600;
+  color: rgba(0, 0, 0, 0.88);
 }
 
 .ask-automatisor-md table {

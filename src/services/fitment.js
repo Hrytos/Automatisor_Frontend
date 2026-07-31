@@ -1,6 +1,6 @@
-import { supabase } from '../lib/supabaseClient.js'
 import { listFacilities, applyFacilityFitments } from '../api/facilities.js'
 import { getAskContext } from '../api/askContext.js'
+import { getSolution } from '../api/solution.js'
 import { serializeContextTier, facilityAddressToScope, SCOPE_LABEL } from '../utils/contextSerialize.js'
 import fitmentPromptTemplate from '../prompts/fitment.md?raw'
 
@@ -11,16 +11,6 @@ function getApiKey() {
   const key = import.meta.env.VITE_OPENAI_API_KEY
   if (!key) throw new Error('Missing VITE_OPENAI_API_KEY in .env.local')
   return key
-}
-
-async function getSolution(accountId) {
-  const { data, error } = await supabase
-    .from('ABM_poc')
-    .select('solution')
-    .eq('id', accountId)
-    .single()
-  if (error) throw new Error(`Failed to load solution: ${error.message}`)
-  return (data?.solution ?? '').trim()
 }
 
 function buildFitmentPrompt(solution, scope, contextData) {

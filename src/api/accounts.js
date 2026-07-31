@@ -13,14 +13,22 @@ function asList(raw, nestedKey) {
   return []
 }
 
+/**
+ * Some seeded signal values arrive as several titles joined by a bare comma
+ * ("Sortation scale-up,Network expansion"). Split those apart, but leave real
+ * titles that contain commas intact ("Labor pressure, shift structure, and ...")
+ * by only splitting on a comma that is not followed by whitespace.
+ */
 function uniqueTitles(titles) {
   const seen = new Set()
   const out = []
   for (const title of titles) {
-    const text = String(title || '').trim()
-    if (!text || seen.has(text)) continue
-    seen.add(text)
-    out.push(text)
+    for (const part of String(title || '').split(/,(?!\s)/)) {
+      const text = part.trim()
+      if (!text || seen.has(text)) continue
+      seen.add(text)
+      out.push(text)
+    }
   }
   return out
 }

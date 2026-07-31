@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { Table, Tag, Avatar, Button, Progress, Space, Tooltip, Drawer, Typography, Alert, Card } from 'antd'
+import { Table, Tag, Avatar, Button, Progress, Space, Drawer, Typography, Alert, Card } from 'antd'
 import {
   FileTextOutlined,
   EditOutlined,
@@ -7,9 +7,10 @@ import {
   PlayCircleOutlined,
   InboxOutlined,
   LoadingOutlined,
+  UsergroupAddOutlined,
 } from '@ant-design/icons'
-import { primaryTagStyle, avatarMaxStyle, circleTagStyle } from './tagStyles.js'
-import { listAccounts, setAccountPaused, setActiveState, clearAllMessagingAndSequences } from './api/accounts.js'
+import { primaryTagStyle, circleTagStyle } from './tagStyles.js'
+import { listAccounts, setAccountPaused, clearAllMessagingAndSequences } from './api/accounts.js'
 import { clearFacilityCohort } from './api/facilities.js'
 import { runFitmentForAccount } from './services/fitment.js'
 import FacilitiesPanel from './FacilitiesPanel.jsx'
@@ -87,27 +88,24 @@ function SignalTags({ tags }) {
   const visible = tags.slice(0, 2)
   const overflow = tags.length - visible.length
   return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'flex-start',
-        gap: 4,
-        width: '100%',
-        maxWidth: '100%',
-        minWidth: 0,
-        overflow: 'hidden',
-      }}
-    >
+    <Space orientation="vertical" size={6} style={{ alignItems: 'flex-start', width: '100%' }}>
       {visible.map((tag, i) => (
-        <Tooltip key={`${i}-${tag}`} title={tag}>
-          <span className="signal-pill" style={{ cursor: 'default' }}>
+        <Tag
+          key={`${i}-${tag}`}
+          style={{
+            ...primaryTagStyle,
+            whiteSpace: 'normal',
+            wordBreak: 'break-word',
+            maxWidth: '100%',
+            margin: 0,
+            fontWeight: 400,
+          }}
+        >
             {tag}
-          </span>
-        </Tooltip>
+        </Tag>
       ))}
       {overflow > 0 && <Tag style={circleTagStyle}>+{overflow}</Tag>}
-    </div>
+    </Space>
   )
 }
 
@@ -228,17 +226,6 @@ function AccountsTable({ refreshToken }) {
     },
     [setStage],
   )
-
-  const handleLaunchFromTable = async (record) => {
-    const accountId = record.id
-    if (!canShowCampaignLaunch(getStage(accountId))) return
-    try {
-      await setActiveState(accountId, STAGE.CAMPAIGN_IN_PROGRESS)
-      setStage(accountId, STAGE.CAMPAIGN_IN_PROGRESS)
-    } catch (err) {
-      console.error('Failed to launch campaign', err)
-    }
-  }
 
   const startDiscoverFacilities = (record) => {
     const accountId = record.id
@@ -421,7 +408,7 @@ function AccountsTable({ refreshToken }) {
     {
       title: 'People',
       key: 'people',
-      width: 140,
+      width: 90,
       onCell: (record) => {
         const stage = getStage(record.id)
         if (canShowPeople(stage) && record.people?.length > 0) {
@@ -440,16 +427,10 @@ function AccountsTable({ refreshToken }) {
         if (!canShowPeople(stage)) return <EmptyCell />
         if (!record.people?.length) return <EmptyCell />
         return (
-          <Avatar.Group max={{ count: 2, style: avatarMaxStyle }}>
-            {record.people.map((person, i) => (
-              <Avatar
-                key={i}
-                style={{ backgroundColor: person.background || '#fa8c16', color: person.color || '#fff' }}
-              >
-                {person.label}
-              </Avatar>
-            ))}
-          </Avatar.Group>
+          <Space size={6}>
+            <UsergroupAddOutlined />
+            <Text>{record.people.length}</Text>
+          </Space>
         )
       },
     },
@@ -497,7 +478,7 @@ function AccountsTable({ refreshToken }) {
               style={{ maxWidth: '100%' }}
               onClick={(e) => {
                 e.stopPropagation()
-                handleLaunchFromTable(record)
+                openCampaignBuilder(record)
               }}
             >
               <span style={buttonTextStyle}>Launch</span>
@@ -514,47 +495,62 @@ function AccountsTable({ refreshToken }) {
     {
       title: 'Actions',
       key: 'actions',
-      width: 130,
-      render: (_, record) => (
-        <Space size="middle" style={{ fontSize: 16 }}>
-          {record.paused ? (
-            <Tooltip title="Resume">
-              <PlayCircleOutlined
-                style={{ cursor: 'pointer' }}
+      width: 110,
+      render: (_, record) => {
+        const stage = getStage(record.id)
+        const canEdit = canOpenCampaignBuilder(stage)
+        return (
+          <Space orientation="vertical" size={6}>
+            {record.paused ? (
+              <div
+                style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}
                 onClick={async () => {
                   await setAccountPaused(record.id, false)
                   setAccounts((prev) => prev.map((a) => (a.id === record.id ? { ...a, paused: false } : a)))
                 }}
-              />
-            </Tooltip>
-          ) : (
-            <Tooltip title="Pause">
-              <PauseCircleOutlined
-                style={{ cursor: 'pointer' }}
+              >
+                <PlayCircleOutlined />
+                <Text>Resume</Text>
+              </div>
+            ) : (
+              <div
+                style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}
                 onClick={async () => {
                   await setAccountPaused(record.id, true)
                   setAccounts((prev) => prev.map((a) => (a.id === record.id ? { ...a, paused: true } : a)))
                 }}
-              />
-            </Tooltip>
-          )}
-          <Tooltip title="Notes">
-            <FileTextOutlined style={{ cursor: 'pointer' }} onClick={() => openPanel('Notes', record)} />
-          </Tooltip>
-          <Tooltip title="Edit">
-            <EditOutlined
+              >
+                <PauseCircleOutlined />
+                <Text>Pause</Text>
+              </div>
+            )}
+            <div
+              style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}
+              onClick={() => openPanel('Notes', record)}
+            >
+              <FileTextOutlined />
+              <Text>Notes</Text>
+            </div>
+            <div
               style={{
-                cursor: canOpenCampaignBuilder(getStage(record.id)) ? 'pointer' : 'not-allowed',
-                opacity: canOpenCampaignBuilder(getStage(record.id)) ? 1 : 0.35,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+                cursor: canEdit ? 'pointer' : 'not-allowed',
+                opacity: canEdit ? 1 : 0.35,
               }}
               onClick={() => openCampaignBuilder(record)}
-            />
-          </Tooltip>
-          <Tooltip title="Archive">
-            <InboxOutlined style={{ cursor: 'pointer' }} />
-          </Tooltip>
-        </Space>
-      ),
+            >
+              <EditOutlined />
+              <Text>Edit</Text>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+              <InboxOutlined />
+              <Text>Archive</Text>
+            </div>
+          </Space>
+        )
+      },
     },
   ]
 
@@ -580,7 +576,7 @@ function AccountsTable({ refreshToken }) {
           tableLayout="fixed"
           loading={loading}
           size="middle"
-          pagination={{ pageSize: 10, showSizeChanger: false }}
+          pagination={false}
         />
       </Card>
       <Drawer

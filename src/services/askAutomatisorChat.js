@@ -1,10 +1,11 @@
 import { getAskContext } from '../api/askContext.js'
+import { getSolution } from '../api/solution.js'
 import { findOrCreateSignalSession, getSessionMessages, appendMessages } from '../api/abmChat.js'
 import systemPromptTemplate from '../prompts/ask-automatisor.md?raw'
 import { serializeContextTier, SCOPE_LABEL } from '../utils/contextSerialize.js'
 
-// Matches the model used by the Automatisor production chat backend.
-const MODEL = 'gpt-5-mini'
+// Cost-sensitive Ask model — see https://developers.openai.com/api/docs/models/gpt-5.6-luna
+const MODEL = 'gpt-5.6-luna'
 const MAX_HISTORY = 20
 
 function getApiKey() {
@@ -13,7 +14,91 @@ function getApiKey() {
   return key
 }
 
-function buildSystemPrompt(contextData, signalMeta, scope) {
+/**
+ * The Ask drawer opens from three different places, and each needs a different
+ * job. Without this, every session drifts into a fitment verdict.
+ */
+function buildSessionTask(signalMeta, signalKey) {
+  const verdict = signalMeta?.fitmentVerdict
+  if (verdict) {
+    return [
+      `Explain why this facility's fitment decision is **${verdict}**.`,
+      '',
+      'That verdict is the decision of record and the user already sees it on screen. Explain and support it — do not re-decide it.',
+      '',
+      '- Never state or imply the opposite verdict. If it is **No**, do not open with "Yes" or call the site a promising fit.',
+      '- Lead with the verdict, then give the evidence that drives it.',
+      '- Genuine counter-evidence is still worth surfacing — frame it as a caveat or something to validate, never as a competing conclusion.',
+      '- Never say the verdict was "recorded", "stored", or "given to you". Answer as though it is your own assessment.',
+      '',
+      '<bad>## Summary\nYes — promising fit.\n\n## Details\n- Large site with labour pressure and many long caveats…</bad>',
+      '',
+      [
+        '<good>## Summary',
+        'Not a strong fit for this offering — live-unload / cross-dock flow limits pallet-handling value, though capital spend leaves room for a scoped conversation.',
+        '',
+        '## Details',
+        '- **Ops:** Live-unload / cross-dock posture, not stored-pallet automation',
+        '- **Labour:** Real pressure, but bottleneck is dwell/yard flow',
+        '- **Watch:** 2025 racking install shows capital appetite for a narrower play</good>',
+      ].join('\n'),
+    ].join('\n')
+  }
+
+  if (typeof signalKey === 'string' && signalKey.startsWith('messaging:')) {
+    return [
+      'Explain the reasoning behind the messaging shown on screen — why these signals were selected for this department, or why this strategy follows from them.',
+      '',
+      'Ground every claim in the research and the selected signals. Do **not** produce a fitment verdict, and do not write outreach copy.',
+    ].join('\n')
+  }
+
+  return [
+    'Explain the specific signal named above and lay out the evidence behind it: what it is, what the research shows, and why it matters commercially.',
+    '',
+    'Do **not** turn this into a fitment assessment. Do not answer "is this a good fit", do not give a Yes/No/Maybe verdict, and do not recommend whether to pursue the account — unless the user explicitly asks. Stay on this one signal.',
+  ].join('\n')
+}
+
+const FIRST_REPLY_SHAPE = [
+  'This is the **first** assistant reply in the session. Use exactly these two section labels, in this order:',
+  '',
+  '```markdown',
+  '## Summary',
+  '…',
+  '## Details',
+  '…',
+  '```',
+  '',
+  '**Summary** — 2 sentences max. State the conclusion and the essence of what matters. Do not dump evidence here.',
+  '',
+  '**Details** — 3–4 bullets max. One idea per bullet. Lead with a short bold label, then one tight clause (numbers welcome).',
+  '',
+  'Example:',
+  '',
+  '```markdown',
+  '## Summary',
+  'Strong fit for this offering — high carton volume and clear labour pressure align with the automation thesis, with a few operational constraints to validate.',
+  '',
+  '## Details',
+  '- **Scale:** ~1.5M sqft and ~40M outbound cartons/year',
+  '- **Ops:** 24/7, multi-level storage, some AS/RS already in place',
+  '- **Labour:** ~1,050 headcount with overtime and hiring pressure',
+  '- **Watch:** dock delays and overnight yard practices need confirmation',
+  '```',
+  '',
+  'Do not add a third section after Details.',
+].join('\n')
+
+const FOLLOW_UP_SHAPE = [
+  'This is a **follow-up** turn. Do **not** use the Summary / Details template.',
+  '',
+  'Answer dynamically to what the user just asked — prose, short bullets, or a mix — whichever fits the question.',
+  'Stay concise and commercially useful. Match length to the question: a yes/no or clarification can be 1–3 sentences; a deeper ask can use a few bullets.',
+  'Do not force section headings unless the user explicitly asks for a structured breakdown.',
+].join('\n')
+
+function buildSystemPrompt(contextData, signalMeta, scope, solution, signalKey, isFirstReply) {
   const highStr = serializeContextTier(contextData.high)
   const allStr = serializeContextTier(contextData.all)
 
@@ -22,11 +107,18 @@ function buildSystemPrompt(contextData, signalMeta, scope) {
     : 'General inquiry'
   const scopeLabel = SCOPE_LABEL[scope] ?? scope
 
+  const solutionStr =
+    solution ||
+    'No solution description is on file. Do not claim the site is or is not a fit for a specific offering — answer only what the research supports, and say that the offering has not been defined.'
+
   return systemPromptTemplate
     .replaceAll('{{CONTEXT_HIGH}}', highStr)
     .replaceAll('{{CONTEXT_ALL}}', allStr)
     .replaceAll('{{FOCUS_SIGNAL}}', focusSignal)
     .replaceAll('{{SCOPE_LABEL}}', scopeLabel)
+    .replaceAll('{{SOLUTION}}', solutionStr)
+    .replaceAll('{{SESSION_TASK}}', buildSessionTask(signalMeta, signalKey))
+    .replaceAll('{{RESPONSE_SHAPE}}', isFirstReply ? FIRST_REPLY_SHAPE : FOLLOW_UP_SHAPE)
 }
 
 /**
@@ -42,12 +134,21 @@ export async function openAskSession({ accountId, contextScope, signalKey }) {
  * Send a user message, get an LLM reply, persist both, and return updated messages.
  */
 export async function sendAskMessage({ sessionId, accountId, contextScope, signalKey, signalMeta, userText }) {
-  const [contextData, history] = await Promise.all([
+  const [contextData, history, solution] = await Promise.all([
     getAskContext(accountId, contextScope),
     getSessionMessages(sessionId),
+    getSolution(accountId).catch(() => ''),
   ])
 
-  const systemPrompt = buildSystemPrompt(contextData, signalMeta, contextScope)
+  const isFirstReply = !history.some((m) => m.role === 'assistant')
+  const systemPrompt = buildSystemPrompt(
+    contextData,
+    signalMeta,
+    contextScope,
+    solution,
+    signalKey,
+    isFirstReply,
+  )
   const recentHistory = history.slice(-MAX_HISTORY)
 
   const apiMessages = [

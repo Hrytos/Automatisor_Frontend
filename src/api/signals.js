@@ -18,6 +18,25 @@ export async function listAccountLevelSignals(accountId) {
 }
 
 /**
+ * Flat facility_level_signals rows from Supabase (all sites).
+ */
+export async function listFacilityLevelSignalRows(accountId) {
+  const { data, error } = await supabase
+    .from(TABLE)
+    .select('facility_level_signals')
+    .eq('id', accountId)
+    .single()
+  if (error) throw error
+  return asList(data.facility_level_signals, 'signals')
+}
+
+/** True when at least one facility_level_signals row matches this address. */
+export function facilityHasSiteSignals(address, signalRows) {
+  if (!address || !signalRows?.length) return false
+  return signalRows.some((row) => row.facility && addressesMatch(address, row.facility))
+}
+
+/**
  * Signals tab for facilities — risk/cost rows scoped to each site (like insights).
  * Returns [{ facility, rows: [...] }] for cohort facilities that have signals.
  */

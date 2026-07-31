@@ -180,7 +180,9 @@ function DepartmentAvatars({ people }) {
   return (
     <Avatar.Group max={{ count: 3, style: avatarMaxStyle }}>
       {people.map((person) => (
-        <Avatar key={person.key}>{person.name.charAt(0)}</Avatar>
+        <Tooltip key={person.key} title={person.name}>
+          <Avatar>{person.name.charAt(0)}</Avatar>
+        </Tooltip>
       ))}
     </Avatar.Group>
   )
@@ -722,9 +724,9 @@ function EditPanel({ record, onWorkflowChange, tableStage, panelState, onPanelSt
     : undefined
   const messagingAskQuestion =
     messagingAsk?.kind === 'signals'
-      ? 'explain why these relevance signals were chosen'
+      ? `explain why these relevant signals were chosen for ${messagingAsk.department}`
       : messagingAsk?.kind === 'strategy'
-        ? 'explain why this messaging strategy was recommended'
+        ? `explain why this messaging strategy was recommended for ${messagingAsk.department}`
         : undefined
 
   return (

@@ -291,7 +291,7 @@ function FacilityLevelSignalsPanel({ accountId }) {
         contextScope={chatRow ? facilityAddressToScope(chatRow.facility) : undefined}
         signalKey={chatKey}
         signalMeta={chatRow ? { signal: chatRow.signal, description: chatRow.description } : undefined}
-        initialQuestion="explain with evidence"
+        initialQuestion="explain this signal with evidence"
         decision={chatRow && <SignalDecision row={chatRow} />}
       />
     </Space>
