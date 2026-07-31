@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Typography, Tooltip, Space } from 'antd'
 import {
   BankOutlined,
@@ -49,9 +49,10 @@ const recentChats = [
   { key: '5', title: 'Current packaging automation' },
 ]
 
-function NavItem({ icon, label, collapsed, active }) {
+function NavItem({ icon, label, collapsed, active, onClick }) {
   const content = (
     <div
+      onClick={onClick}
       style={{
         display: 'flex',
         alignItems: 'center',
@@ -81,6 +82,13 @@ function NavItem({ icon, label, collapsed, active }) {
 
 function NavigationPanel() {
   const [collapsed, setCollapsed] = useState(false)
+  const [activeNavId, setActiveNavId] = useState('prospect')
+
+  const activeItem = [...mainNavItems, ...opportunityItems].find((item) => item.id === activeNavId)
+
+  useEffect(() => {
+    document.title = activeItem ? `${activeItem.label} - Automatisor` : 'Automatisor'
+  }, [activeItem])
 
   return (
     <div
@@ -119,7 +127,13 @@ function NavigationPanel() {
       <div style={{ flex: 1, overflowY: 'auto', padding: '8px 12px' }}>
         <Space orientation="vertical" size={2} style={{ width: '100%' }}>
           {mainNavItems.map((item) => (
-            <NavItem key={item.id} {...item} collapsed={collapsed} />
+            <NavItem
+              key={item.id}
+              {...item}
+              collapsed={collapsed}
+              active={item.id === activeNavId}
+              onClick={() => setActiveNavId(item.id)}
+            />
           ))}
         </Space>
 
@@ -131,7 +145,13 @@ function NavigationPanel() {
           </div>
           <Space orientation="vertical" size={2} style={{ width: '100%', marginTop: 4 }}>
             {opportunityItems.map((item) => (
-              <NavItem key={item.id} {...item} collapsed={collapsed} active={item.id === 'prospect'} />
+              <NavItem
+                key={item.id}
+                {...item}
+                collapsed={collapsed}
+                active={item.id === activeNavId}
+                onClick={() => setActiveNavId(item.id)}
+              />
             ))}
           </Space>
         </div>

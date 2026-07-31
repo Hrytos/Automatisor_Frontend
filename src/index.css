@@ -46,6 +46,11 @@ strong {
   background: transparent;
 }
 
+.accounts-table table {
+  border-collapse: separate;
+  border-spacing: 0 12px;
+}
+
 .accounts-table .ant-table-thead > tr > th {
   background: #fafafa !important;
   font-weight: 600;
@@ -59,7 +64,7 @@ strong {
 
 .accounts-table .ant-table-tbody > tr > td {
   background: #fff;
-  vertical-align: top;
+  vertical-align: middle;
   overflow: hidden;
   padding: 20px 16px !important;
   border-top: 1px solid #D0D0D0;

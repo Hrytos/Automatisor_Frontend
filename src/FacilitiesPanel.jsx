@@ -119,7 +119,7 @@ function FacilitiesPanel({ accountId, onCohortChange }) {
         const isPoc = isPocFacilityAddress(row.address)
         if (isPoc && status === 'done') {
           return (
-            <Tooltip title="View Pre-Assessment">
+            <Tooltip>
               <Tag style={preAssessmentTagStyle}>
                 <EyeOutlined />
                 View

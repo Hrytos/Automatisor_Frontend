@@ -2,7 +2,7 @@
 // campaign card looks like. Not backed by Supabase; only account data
 // (in the ABM_poc table) is dynamic.
 export const campaign = {
-  name: 'Modex 2026 Retail enterprises',
+  name: 'Modex 2026 Target list',
   tags: ['Retail', 'Enterprise', 'Jason'],
   team: [
     { src: 'https://i.pravatar.cc/64?img=13' },
