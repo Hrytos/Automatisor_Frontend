@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Table, Tag, Button, Switch, Input, Tooltip, Typography, Spin, Alert } from 'antd'
 import { LoadingOutlined, CaretRightFilled, EyeOutlined, CheckCircleFilled } from '@ant-design/icons'
 import { pillTagStyle } from './tagStyles.js'
 import AskTag from './AskTag.jsx'
 import AskAutomatisorPanel from './AskAutomatisorPanel.jsx'
 import { listFacilities, updateFacility } from './api/facilities.js'
-import { facilityAddressToScope, isPocFacilityAddress } from './utils/contextSerialize.js'
+import { listFacilityLevelSignalRows, facilityHasSiteSignals } from './api/signals.js'
+import { facilityAddressToScope } from './utils/contextSerialize.js'
 
 const { TextArea } = Input
 const { Text } = Typography
@@ -43,33 +44,95 @@ function FitmentDecision({ fitment, onChange }) {
   )
 }
 
-
+/**
+ * Research state lives on each facility as preAssessmentStatus in Supabase:
+ *   '' | 'running' | 'done'  →  Request → Running → View
+ *
+ * Presence of facility_level_signals for that address promotes the facility to done.
+ * Seeded / manual done is also respected.
+ */
 function FacilitiesPanel({ accountId, onCohortChange }) {
   const [rows, setRows] = useState([])
+  const [signalRows, setSignalRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [chatKey, setChatKey] = useState(null)
+  const rowsRef = useRef([])
+  rowsRef.current = rows
+
+  const persistFacility = useCallback(
+    async (key, patch) => {
+      await updateFacility(accountId, key, patch)
+    },
+    [accountId],
+  )
+
+  const syncDoneFromSignals = useCallback(
+    async (facilities, signals) => {
+      const promotions = facilities.filter(
+        (f) =>
+          f.preAssessmentStatus !== 'done' && facilityHasSiteSignals(f.address, signals),
+      )
+      if (!promotions.length) return facilities
+
+      await Promise.all(
+        promotions.map((f) => persistFacility(f.key, { preAssessmentStatus: 'done' })),
+      )
+      return facilities.map((f) =>
+        promotions.some((p) => p.key === f.key)
+          ? { ...f, preAssessmentStatus: 'done' }
+          : f,
+      )
+    },
+    [persistFacility],
+  )
+
+  const loadFacilities = useCallback(async () => {
+    const [facilities, signals] = await Promise.all([
+      listFacilities(accountId),
+      listFacilityLevelSignalRows(accountId),
+    ])
+    const normalized = facilities.map((row) => ({
+      ...row,
+      fitment: row.fitment || 'Maybe',
+      preAssessmentStatus: row.preAssessmentStatus || '',
+    }))
+    setSignalRows(signals)
+    const synced = await syncDoneFromSignals(normalized, signals)
+    setRows(synced)
+  }, [accountId, syncDoneFromSignals])
 
   useEffect(() => {
-    listFacilities(accountId)
-      .then((data) =>
-        setRows(
-          data.map((row) => ({
-            ...row,
-            fitment: row.fitment || 'Maybe',
-          })),
-        ),
-      )
+    setLoading(true)
+    setError(null)
+    loadFacilities()
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false))
-  }, [accountId])
+  }, [loadFacilities])
+
+  // Poll while any facility is Running; promote to View when site signals appear.
+  useEffect(() => {
+    const id = setInterval(async () => {
+      if (!rowsRef.current.some((r) => r.preAssessmentStatus === 'running')) return
+      try {
+        const signals = await listFacilityLevelSignalRows(accountId)
+        setSignalRows(signals)
+        const synced = await syncDoneFromSignals(rowsRef.current, signals)
+        setRows(synced)
+      } catch (err) {
+        console.error('Failed to refresh research status', err)
+      }
+    }, 4000)
+
+    return () => clearInterval(id)
+  }, [accountId, syncDoneFromSignals])
 
   const updateRow = async (key, patch) => {
     const previousSelected = rows.filter((row) => row.inCohort).length
     const nextRows = rows.map((row) => (row.key === key ? { ...row, ...patch } : row))
     setRows(nextRows)
     try {
-      await updateFacility(accountId, key, patch)
+      await persistFacility(key, patch)
       if ('inCohort' in patch && onCohortChange) {
         const nowSelected = nextRows.filter((row) => row.inCohort).length
         onCohortChange({ accountId, previouslySelected: previousSelected, nowSelected })
@@ -79,7 +142,15 @@ function FacilitiesPanel({ accountId, onCohortChange }) {
     }
   }
 
+  const startResearch = async (row) => {
+    await updateRow(row.key, { preAssessmentStatus: 'running' })
+    if (facilityHasSiteSignals(row.address, signalRows)) {
+      await updateRow(row.key, { preAssessmentStatus: 'done' })
+    }
+  }
+
   const chatRow = rows.find((row) => row.key === chatKey) || null
+  const chatScope = chatRow ? facilityAddressToScope(chatRow.address) || 'account' : undefined
 
   const columns = [
     {
@@ -115,9 +186,7 @@ function FacilitiesPanel({ accountId, onCohortChange }) {
       dataIndex: 'preAssessmentStatus',
       key: 'preAssessment',
       render: (status, row) => {
-        // POC: only Indianapolis + Oconomowoc get auto-fitment / View
-        const isPoc = isPocFacilityAddress(row.address)
-        if (isPoc && status === 'done') {
+        if (status === 'done') {
           return (
             <Tooltip title="View Pre-Assessment">
               <Tag style={preAssessmentTagStyle}>
@@ -136,7 +205,7 @@ function FacilitiesPanel({ accountId, onCohortChange }) {
           )
         }
         return (
-          <Tag style={preAssessmentTagStyle} onClick={() => updateRow(row.key, { preAssessmentStatus: 'running' })}>
+          <Tag style={preAssessmentTagStyle} onClick={() => startResearch(row)}>
             <CaretRightFilled />
             Request
           </Tag>
@@ -149,7 +218,7 @@ function FacilitiesPanel({ accountId, onCohortChange }) {
       key: 'fitment',
       width: 150,
       render: (fitment, row) => {
-        if (!isPocFacilityAddress(row.address) || row.preAssessmentStatus !== 'done') return null
+        if (row.preAssessmentStatus !== 'done') return null
         return (
           <span
             style={{
@@ -171,7 +240,7 @@ function FacilitiesPanel({ accountId, onCohortChange }) {
       key: 'cohort',
       align: 'center',
       render: (inCohort, row) => {
-        const canAdd = isPocFacilityAddress(row.address) && row.preAssessmentStatus === 'done'
+        const canAdd = row.preAssessmentStatus === 'done'
         if (!canAdd && !inCohort) {
           return (
             <Tooltip title="Complete pre-assessment before adding to cohort">
@@ -200,7 +269,7 @@ function FacilitiesPanel({ accountId, onCohortChange }) {
         open={!!chatRow}
         onClose={() => setChatKey(null)}
         accountId={accountId}
-        contextScope={chatRow ? facilityAddressToScope(chatRow.address) : undefined}
+        contextScope={chatScope}
         signalKey="fitment"
         signalMeta={
           chatRow
