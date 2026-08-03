@@ -10,7 +10,7 @@ import {
   LoadingOutlined,
   UsergroupAddOutlined,
 } from '@ant-design/icons'
-import { primaryTagStyle, circleTagStyle } from './tagStyles.js'
+import { primaryTagStyle, circleTagStyle, brandOrange } from './tagStyles.js'
 import { listAccounts, setAccountPaused, clearAllMessagingAndSequences } from './api/accounts.js'
 import { clearAllAbmPocChats } from './api/abmChat.js'
 import { clearFacilityCohort } from './api/facilities.js'
@@ -313,6 +313,13 @@ function AccountsTable({ refreshToken }) {
     whiteSpace: 'nowrap',
   }
 
+  const campaignButtonStyle = {
+    maxWidth: '100%',
+    backgroundColor: brandOrange,
+    borderColor: brandOrange,
+    color: '#fff',
+  }
+
   const columns = [
     {
       title: 'Accounts',
@@ -364,7 +371,7 @@ function AccountsTable({ refreshToken }) {
       },
     },
     {
-      title: 'Account signals',
+      title: 'Account Signals',
       key: 'accountLevelBuyingSignals',
       width: 220,
       ellipsis: true,
@@ -386,7 +393,7 @@ function AccountsTable({ refreshToken }) {
       },
     },
     {
-      title: 'Facility signals',
+      title: 'Facility Signals',
       key: 'facilityLevelBuyingSignals',
       width: 220,
       ellipsis: true,
@@ -454,7 +461,7 @@ function AccountsTable({ refreshToken }) {
         const stage = getStage(record.id)
         if (isCreatingCampaign(stage)) {
           return (
-            <Button size="small" loading style={{ maxWidth: '100%' }}>
+            <Button size="small" loading style={campaignButtonStyle}>
               <span style={buttonTextStyle}>Creating</span>
             </Button>
           )
@@ -463,7 +470,7 @@ function AccountsTable({ refreshToken }) {
           return (
             <Button
               size="small"
-              style={{ maxWidth: '100%' }}
+              style={campaignButtonStyle}
               onClick={(e) => {
                 e.stopPropagation()
                 openCampaignBuilder(record)
@@ -477,7 +484,7 @@ function AccountsTable({ refreshToken }) {
           return (
             <Button
               size="small"
-              style={{ maxWidth: '100%' }}
+              style={campaignButtonStyle}
               onClick={(e) => {
                 e.stopPropagation()
                 openCampaignBuilder(record)

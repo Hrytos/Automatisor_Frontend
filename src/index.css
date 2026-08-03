@@ -219,3 +219,161 @@ strong {
 .app-table-bordered .ant-table-container {
   border-color: #D0D0D0 !important;
 }
+
+.navy-switch.ant-switch-checked {
+  background: #030149 !important;
+}
+
+.research-group-header-row > td {
+  background: #F5F6F9 !important;
+}
+
+.force-primary-btn.ant-btn-primary:disabled,
+.force-primary-btn.ant-btn-primary.ant-btn-disabled {
+  background-color: #030149;
+  color: #fff;
+  border-color: transparent;
+  opacity: 0.6;
+  text-shadow: none;
+  box-shadow: none;
+}
+
+.ask-automatisor-page {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 60px 24px;
+  border-radius: 16px;
+  background-color: #F3EEE4;
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.35) 0px,
+    rgba(255, 255, 255, 0.35) 60px,
+    rgba(0, 0, 0, 0.015) 60px,
+    rgba(0, 0, 0, 0.015) 120px
+  );
+}
+
+.ask-automatisor-content {
+  width: 100%;
+  max-width: 760px;
+  text-align: center;
+}
+
+.ask-automatisor-greeting,
+.ask-automatisor-subheading {
+  font-family: 'Inter', sans-serif;
+  font-style: italic;
+  font-size: 40px;
+  line-height: 1.25;
+  color: rgba(0, 0, 0, 0.82);
+}
+
+.ask-automatisor-subheading {
+  margin-bottom: 40px;
+  font-style: italic;
+}
+
+.ask-automatisor-name {
+  color: rgba(0, 0, 0, 0.35);
+  font-style: italic;
+}
+
+.ask-automatisor-suggestions {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.ask-automatisor-suggestion-card {
+  flex: 1;
+  background: rgba(255, 255, 255, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 20px;
+  padding: 20px;
+  text-align: left;
+  color: rgba(0, 0, 0, 0.55);
+  font-size: 15px;
+  line-height: 1.4;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  transition: background 0.15s;
+}
+
+.ask-automatisor-suggestion-card:hover {
+  background: rgba(255, 255, 255, 0.65);
+}
+
+.ask-automatisor-input-box {
+  background: rgba(255, 255, 255, 0.4);
+  border: 1px solid #D0D0D0;
+  border-radius: 24px;
+  padding: 20px 20px 14px;
+  backdrop-filter: blur(6px);
+  text-align: left;
+}
+
+.ask-automatisor-textarea {
+  width: 100%;
+  border: none;
+  background: transparent;
+  resize: none;
+  font-size: 16px;
+  color: rgba(0, 0, 0, 0.75);
+  outline: none;
+  font-family: 'Inter', sans-serif;
+  min-height: 60px;
+  box-sizing: border-box;
+}
+
+.ask-automatisor-textarea::placeholder {
+  color: rgba(0, 0, 0, 0.35);
+}
+
+.ask-automatisor-input-footer {
+  display: flex;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.ask-automatisor-icon-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: none;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 16px;
+  padding: 0;
+}
+
+.ask-automatisor-quick-actions {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.ask-automatisor-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 999px;
+  padding: 8px 18px;
+  font-size: 14px;
+  color: rgba(0, 0, 0, 0.65);
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+}
+
+.ask-automatisor-pill:hover {
+  background: rgba(255, 255, 255, 0.65);
+}

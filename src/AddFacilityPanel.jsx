@@ -69,7 +69,7 @@ function AddFacilityPanel({ open, onClose, onSubmit }) {
           <div
             style={{
               width: '100%',
-              height: 220,
+              height: 330,
               borderRadius: 8,
               overflow: 'hidden',
               border: '1px solid #D0D0D0',

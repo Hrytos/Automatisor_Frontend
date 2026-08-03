@@ -118,7 +118,7 @@ function RowActions({ accountId }) {
   )
 }
 
-function FacilitiesPage() {
+function FacilitiesPage({ onOpenFacility }) {
   const [accounts, setAccounts] = useState([])
   const [facilities, setFacilities] = useState(facilitiesDirectory)
   const [addFacilityOpen, setAddFacilityOpen] = useState(false)
@@ -132,7 +132,10 @@ function FacilitiesPage() {
       .catch((err) => console.error('Failed to load accounts', err))
   }, [])
 
-  const toggleSort = (setDir) => setDir((prev) => (prev === 'desc' ? 'asc' : 'desc'))
+  const toggleSort = (setDir, resetOtherDir) => {
+    resetOtherDir(null)
+    setDir((prev) => (prev === 'desc' ? 'asc' : 'desc'))
+  }
 
   let displayedFacilities = facilities
   if (researchSortDir) {
@@ -156,6 +159,10 @@ function FacilitiesPage() {
       title: 'Facility',
       dataIndex: 'address',
       key: 'address',
+      onCell: (row) => ({
+        onClick: () => onOpenFacility?.(row),
+        style: { cursor: 'pointer' },
+      }),
       render: (address, row) => (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <Text>{address}</Text>
@@ -192,7 +199,10 @@ function FacilitiesPage() {
       title: (
         <span>
           Research
-          <SortToggleIcon direction={researchSortDir} onClick={() => toggleSort(setResearchSortDir)} />
+          <SortToggleIcon
+            direction={researchSortDir}
+            onClick={() => toggleSort(setResearchSortDir, setFitmentSortDir)}
+          />
         </span>
       ),
       dataIndex: 'preAssessmentStatus',
@@ -203,7 +213,10 @@ function FacilitiesPage() {
       title: (
         <span>
           Fitment
-          <SortToggleIcon direction={fitmentSortDir} onClick={() => toggleSort(setFitmentSortDir)} />
+          <SortToggleIcon
+            direction={fitmentSortDir}
+            onClick={() => toggleSort(setFitmentSortDir, setResearchSortDir)}
+          />
         </span>
       ),
       dataIndex: 'fitment',

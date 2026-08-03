@@ -5,16 +5,20 @@ import CampaignCard from './CampaignCard.jsx'
 import NavigationPanel from './NavigationPanel.jsx'
 import ProspectPage from './ProspectPage.jsx'
 import FacilitiesPage from './FacilitiesPage.jsx'
+import FacilityResearchPage from './FacilityResearchPage.jsx'
+import AskAutomatisorPage from './AskAutomatisorPage.jsx'
 import { cohorts } from './cohorts.js'
 
 function App() {
   const [accountsRefreshToken, setAccountsRefreshToken] = useState(0)
   const [activeNavId, setActiveNavId] = useState('prospect')
   const [selectedCohortId, setSelectedCohortId] = useState(null)
+  const [selectedFacility, setSelectedFacility] = useState(null)
 
   const handleNavChange = (id) => {
     setActiveNavId(id)
     if (id === 'prospect') setSelectedCohortId(null)
+    if (id === 'facilities') setSelectedFacility(null)
   }
 
   const showCohortList = activeNavId === 'prospect' && !selectedCohortId
@@ -24,10 +28,20 @@ function App() {
     <div className="app-layout">
       <NavigationPanel activeNavId={activeNavId} onNavChange={handleNavChange} />
       <div className="app-shell">
-        {showCohortList ? (
+        {activeNavId === 'ask' ? (
+          <AskAutomatisorPage />
+        ) : showCohortList ? (
           <ProspectPage onOpenCohort={setSelectedCohortId} />
         ) : activeNavId === 'facilities' ? (
-          <FacilitiesPage />
+          selectedFacility ? (
+            <FacilityResearchPage
+              accountName={selectedFacility.account.name}
+              address={selectedFacility.address}
+              onBackToFacilities={() => setSelectedFacility(null)}
+            />
+          ) : (
+            <FacilitiesPage onOpenFacility={setSelectedFacility} />
+          )
         ) : (
           <>
             {selectedCohort && (

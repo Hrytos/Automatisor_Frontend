@@ -5,7 +5,7 @@ export const cohorts = [
     id: 'modex-2026',
     name: 'Modex 2026 Target list',
     status: 'Active',
-    accounts: 2,
+    accounts: 1,
     facilitiesActive: 2,
     facilitiesTotal: 11,
     peopleActive: 23,
