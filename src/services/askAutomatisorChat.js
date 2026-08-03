@@ -4,8 +4,8 @@ import { findOrCreateSignalSession, getSessionMessages, appendMessages } from '.
 import systemPromptTemplate from '../prompts/ask-automatisor.md?raw'
 import { serializeContextTier, SCOPE_LABEL } from '../utils/contextSerialize.js'
 
-// Matches the model used by the Automatisor production chat backend.
-const MODEL = 'gpt-5-mini'
+// Cost-sensitive Ask model — see https://developers.openai.com/api/docs/models/gpt-5.6-luna
+const MODEL = 'gpt-5.6-luna'
 const MAX_HISTORY = 20
 
 function getApiKey() {

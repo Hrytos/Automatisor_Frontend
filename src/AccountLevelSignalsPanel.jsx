@@ -19,7 +19,7 @@ const confidenceColor = { High: 'green', Medium: 'gold' }
 const riskColor = { High: 'red', Medium: 'gold', Low: 'green' }
 
 const insightColumns = [
-  { title: 'Insight', dataIndex: 'signal', key: 'signal' },
+  { title: 'Insight', dataIndex: 'field', key: 'field' },
   { title: 'Value', dataIndex: 'value', key: 'value' },
   { title: 'Description', dataIndex: 'description', key: 'description' },
   {
