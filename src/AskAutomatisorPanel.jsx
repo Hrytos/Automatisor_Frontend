@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { Input, Button, Space, Typography, Divider, Drawer, Spin, Alert } from 'antd'
+import { Input, Button, Space, Typography, Divider, Spin, Alert } from 'antd'
+import Drawer from './AppDrawer.jsx'
 import { LikeOutlined, DislikeOutlined, SendOutlined } from '@ant-design/icons'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'

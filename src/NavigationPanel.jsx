@@ -11,6 +11,7 @@ import {
   UserOutlined,
   QuestionCircleOutlined,
   FullscreenOutlined,
+  BorderOuterOutlined
 } from '@ant-design/icons'
 import iconLogo from './assets/automatisor-logo-short.png'
 import wordmarkLogo from './assets/automatisor-wordmark.png'
@@ -32,6 +33,7 @@ const opportunityItems = [
   // { id: 'qualify', label: 'Qualify', icon: <CheckSquareOutlined /> },
   { id: 'prospect', label: 'Prospect', icon: <MailOutlined /> },
   { id: 'expand', label: 'Expand', icon: <FullscreenOutlined /> },
+  { id: 'retain', label: 'Retain', icon: <BorderOuterOutlined /> },
 ]
 
 const bottomItems = [
@@ -80,9 +82,8 @@ function NavItem({ icon, label, collapsed, active, onClick }) {
   )
 }
 
-function NavigationPanel() {
+function NavigationPanel({ activeNavId, onNavChange }) {
   const [collapsed, setCollapsed] = useState(false)
-  const [activeNavId, setActiveNavId] = useState('prospect')
 
   const activeItem = [...mainNavItems, ...opportunityItems].find((item) => item.id === activeNavId)
 
@@ -132,7 +133,7 @@ function NavigationPanel() {
               {...item}
               collapsed={collapsed}
               active={item.id === activeNavId}
-              onClick={() => setActiveNavId(item.id)}
+              onClick={() => onNavChange(item.id)}
             />
           ))}
         </Space>
@@ -150,7 +151,7 @@ function NavigationPanel() {
                 {...item}
                 collapsed={collapsed}
                 active={item.id === activeNavId}
-                onClick={() => setActiveNavId(item.id)}
+                onClick={() => onNavChange(item.id)}
               />
             ))}
           </Space>
@@ -159,7 +160,7 @@ function NavigationPanel() {
         {!collapsed && (
           <div style={{ marginTop: 24 }}>
             <Text type="secondary" style={{ fontSize: 12, paddingLeft: 12 }}>
-              Recent Chats
+              Recent Conversations
             </Text>
             <Space orientation="vertical" size={12} style={{ width: '100%', marginTop: 8 }}>
               {recentChats.map((chat) => (

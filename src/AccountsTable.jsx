@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { Table, Tag, Avatar, Button, Progress, Space, Drawer, Typography, Alert, Card } from 'antd'
+import { Table, Tag, Avatar, Button, Progress, Space, Typography, Alert, Card } from 'antd'
+import Drawer from './AppDrawer.jsx'
 import {
   FileTextOutlined,
   EditOutlined,

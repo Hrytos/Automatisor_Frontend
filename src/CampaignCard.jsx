@@ -2,14 +2,16 @@ import { useState } from 'react'
 import { Card, Tag, Avatar, Button, Space, Tooltip, Typography } from 'antd'
 import {
   StarOutlined,
+  StarFilled,
   UserAddOutlined,
   EditOutlined,
   InboxOutlined,
   CaretRightFilled,
   PauseOutlined,
 } from '@ant-design/icons'
-import { primaryTagStyle, avatarMaxStyle } from './tagStyles.js'
+import { primaryTagStyle, avatarMaxStyle, brandOrange } from './tagStyles.js'
 import AddAccountModal from './AddAccountModal.jsx'
+import EditCohortPanel from './EditCohortPanel.jsx'
 import { campaign } from './campaign.js'
 
 const { Text } = Typography
@@ -27,7 +29,11 @@ function Field({ label, children, style }) {
 
 function CampaignCard({ onAccountAdded }) {
   const [addAccountOpen, setAddAccountOpen] = useState(false)
+  const [editCohortOpen, setEditCohortOpen] = useState(false)
   const [cohortPaused, setCohortPaused] = useState(false)
+  const [starred, setStarred] = useState(false)
+  const [following, setFollowing] = useState(false)
+  const [archived, setArchived] = useState(false)
 
   const startedOn = campaign.startedOn
     ? new Date(campaign.startedOn).toLocaleDateString('en-US', {
@@ -65,16 +71,26 @@ function CampaignCard({ onAccountAdded }) {
         </div>
         <Space size={14} style={{ fontSize: 16, flexShrink: 0 }}>
           <Tooltip title="Star">
-            <StarOutlined style={{ cursor: 'pointer' }} />
+            {starred ? (
+              <StarFilled style={{ cursor: 'pointer', color: brandOrange }} onClick={() => setStarred(false)} />
+            ) : (
+              <StarOutlined style={{ cursor: 'pointer' }} onClick={() => setStarred(true)} />
+            )}
           </Tooltip>
           <Tooltip title="Follow">
-            <UserAddOutlined style={{ cursor: 'pointer' }} />
+            <UserAddOutlined
+              style={{ cursor: 'pointer', color: following ? brandOrange : undefined }}
+              onClick={() => setFollowing((prev) => !prev)}
+            />
           </Tooltip>
           <Tooltip title="Edit">
-            <EditOutlined style={{ cursor: 'pointer' }} />
+            <EditOutlined style={{ cursor: 'pointer' }} onClick={() => setEditCohortOpen(true)} />
           </Tooltip>
           <Tooltip title="Archive">
-            <InboxOutlined style={{ cursor: 'pointer' }} />
+            <InboxOutlined
+              style={{ cursor: 'pointer', color: archived ? brandOrange : undefined }}
+              onClick={() => setArchived((prev) => !prev)}
+            />
           </Tooltip>
         </Space>
       </div>
@@ -132,6 +148,7 @@ function CampaignCard({ onAccountAdded }) {
       </div>
 
       <AddAccountModal open={addAccountOpen} onClose={() => setAddAccountOpen(false)} onAdded={onAccountAdded} />
+      <EditCohortPanel open={editCohortOpen} onClose={() => setEditCohortOpen(false)} />
     </Card>
   )
 }
