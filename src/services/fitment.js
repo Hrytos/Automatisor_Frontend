@@ -7,6 +7,10 @@ import fitmentPromptTemplate from '../prompts/fitment.md?raw'
 const MODEL = 'gpt-4o-mini'
 const VALID_VERDICTS = new Set(['Yes', 'No', 'Maybe'])
 
+export function hasFitmentVerdict(fitment) {
+  return VALID_VERDICTS.has(fitment)
+}
+
 function getApiKey() {
   const key = import.meta.env.VITE_OPENAI_API_KEY
   if (!key) throw new Error('Missing VITE_OPENAI_API_KEY in .env.local')
@@ -62,10 +66,11 @@ async function classifyFacilityFit({ solution, scope, contextData }) {
 }
 
 /**
- * Main entry point: classify fitment for all facilities under an account and
- * write the verdict + preAssessmentStatus back to Supabase in one batch.
+ * Classify fitment for facilities under an account and write verdicts only.
+ * Does not change preAssessmentStatus — research View is driven by
+ * signals + site_level_context via facilityResearch.
  *
- * Skips gracefully if solution is empty (writes Maybe).
+ * Existing Yes/No/Maybe verdicts are never overwritten.
  */
 export async function runFitmentForAccount(accountId) {
   const [facilities, solution] = await Promise.all([
@@ -75,6 +80,8 @@ export async function runFitmentForAccount(accountId) {
 
   if (!facilities.length) return
 
+  const fitmentsByKey = {}
+
   const classifications = await Promise.all(
     facilities.map(async (facility) => {
       const address = facility.address ?? facility.name ?? ''
@@ -82,6 +89,9 @@ export async function runFitmentForAccount(accountId) {
 
       // Only Indianapolis + Oconomowoc have context columns
       if (!scope) return null
+
+      // Preserve any existing verdict — do not re-classify.
+      if (hasFitmentVerdict(facility.fitment)) return null
 
       let verdict = 'Maybe'
       try {
@@ -94,11 +104,12 @@ export async function runFitmentForAccount(accountId) {
     }),
   )
 
-  const fitmentsByKey = {}
   for (const result of classifications) {
     if (!result) continue
-    fitmentsByKey[result.key] = { fitment: result.verdict, preAssessmentStatus: 'done' }
+    fitmentsByKey[result.key] = { fitment: result.verdict }
   }
+
+  if (!Object.keys(fitmentsByKey).length) return
 
   await applyFacilityFitments(accountId, fitmentsByKey)
 }

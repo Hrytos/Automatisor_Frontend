@@ -206,7 +206,7 @@ function AskAutomatisorPanel({
       }
       open={open}
       onClose={onClose}
-      styles={{ wrapper: { width: '70%' } }}
+      size="70%"
       destroyOnClose={false}
     >
       <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>

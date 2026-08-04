@@ -1,18 +1,26 @@
 import { useState } from 'react'
-import { Input, Button, Typography, Space } from 'antd'
+import { Input, Button, Typography, Space, Alert } from 'antd'
 import Drawer from './AppDrawer.jsx'
+import GoogleAddressPicker from './GoogleAddressPicker.jsx'
+import { addFacilityForCustomer } from './api/facilities.js'
 
 const { Text } = Typography
 
-function AddFacilityPanel({ open, onClose, onSubmit }) {
+function AddFacilityPanel({ open, onClose, onAdded }) {
   const [accountName, setAccountName] = useState('')
   const [website, setWebsite] = useState('')
-  const [address, setAddress] = useState('')
+  const [addressInput, setAddressInput] = useState('')
+  const [resolved, setResolved] = useState(null)
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState(null)
 
   const reset = () => {
     setAccountName('')
     setWebsite('')
-    setAddress('')
+    setAddressInput('')
+    setResolved(null)
+    setSubmitting(false)
+    setError(null)
   }
 
   const handleClose = () => {
@@ -20,22 +28,30 @@ function AddFacilityPanel({ open, onClose, onSubmit }) {
     reset()
   }
 
-  const handleSubmit = () => {
-    if (!address.trim() || !accountName.trim()) return
-    onSubmit({
-      key: `facility-${Date.now()}`,
-      address: address.trim(),
-      ownership: 'Added by me',
-      account: { name: accountName.trim(), logo: null },
-      preAssessmentStatus: null,
-      fitment: null,
-    })
-    handleClose()
-  }
+  const canSubmit =
+    !!accountName.trim() && !!website.trim() && !!(resolved?.full_address || addressInput.trim())
 
-  const mapSrc = address.trim()
-    ? `https://maps.google.com/maps?q=${encodeURIComponent(address.trim())}&output=embed`
-    : null
+  const handleSubmit = async () => {
+    if (!canSubmit || submitting) return
+    setSubmitting(true)
+    setError(null)
+    try {
+      const address = (resolved?.full_address || addressInput).trim()
+      const result = await addFacilityForCustomer({
+        accountName: accountName.trim(),
+        domain: website.trim(),
+        address,
+        placeId: resolved?.place_id || null,
+        googleMapUrl: resolved?.google_map_url || null,
+      })
+      await onAdded?.(result)
+      handleClose()
+    } catch (err) {
+      console.error('Failed to add facility', err)
+      setError(err.message || 'Failed to add facility')
+      setSubmitting(false)
+    }
+  }
 
   return (
     <Drawer title="Add a new Facility" open={open} onClose={handleClose}>
@@ -44,64 +60,43 @@ function AddFacilityPanel({ open, onClose, onSubmit }) {
           <Text strong style={{ display: 'block', marginBottom: 8 }}>
             Account Name
           </Text>
-          <Input placeholder="Target" value={accountName} onChange={(e) => setAccountName(e.target.value)} />
+          <Input
+            placeholder="Target"
+            value={accountName}
+            onChange={(e) => setAccountName(e.target.value)}
+          />
         </div>
 
         <div>
           <Text strong style={{ display: 'block', marginBottom: 8 }}>
             Account website
           </Text>
-          <Input placeholder="Eg: www.target.com" value={website} onChange={(e) => setWebsite(e.target.value)} />
+          <Input
+            placeholder="Eg: www.target.com"
+            value={website}
+            onChange={(e) => setWebsite(e.target.value)}
+          />
         </div>
 
         <div>
           <Text strong style={{ display: 'block', marginBottom: 8 }}>
             Facility Address
           </Text>
-          <Input
-            placeholder="Eg: 7551 W Morris St, Indianapolis, IN 46231"
-            value={address}
-            onChange={(e) => setAddress(e.target.value)}
-          />
+          {open ? (
+            <GoogleAddressPicker
+              key="add-facility-map"
+              onInputChange={setAddressInput}
+              onResolved={setResolved}
+            />
+          ) : null}
+          <Text type="secondary" style={{ display: 'block', marginTop: 8, fontSize: 12 }}>
+            Pick a suggestion (or drag the pin) so the address is saved cleanly.
+          </Text>
         </div>
 
-        <div>
-          <div
-            style={{
-              width: '100%',
-              height: 220,
-              borderRadius: 8,
-              overflow: 'hidden',
-              border: '1px solid #D0D0D0',
-              background: '#f5f5f5',
-            }}
-          >
-            {mapSrc ? (
-              <iframe
-                title="Facility location"
-                src={mapSrc}
-                width="100%"
-                height="100%"
-                style={{ border: 0 }}
-                loading="lazy"
-              />
-            ) : (
-              <div
-                style={{
-                  width: '100%',
-                  height: '100%',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Text type="secondary">Enter an address to preview the location</Text>
-              </div>
-            )}
-          </div>
-        </div>
+        {error && <Alert type="error" showIcon title={error} />}
 
-        <Button type="primary" onClick={handleSubmit} disabled={!address.trim() || !accountName.trim()}>
+        <Button type="primary" onClick={handleSubmit} disabled={!canSubmit} loading={submitting}>
           Add Facility
         </Button>
       </Space>

@@ -5,8 +5,13 @@ import { pillTagStyle } from './tagStyles.js'
 import AskTag from './AskTag.jsx'
 import AskAutomatisorPanel from './AskAutomatisorPanel.jsx'
 import { listFacilities, updateFacility } from './api/facilities.js'
-import { listFacilityLevelSignalRows, facilityHasSiteSignals } from './api/signals.js'
+import { hasFitmentVerdict } from './services/fitment.js'
+import { promoteRunningFacilities, runFacilityResearch } from './services/facilityResearch.js'
 import { facilityAddressToScope } from './utils/contextSerialize.js'
+
+function displayFitment(fitment) {
+  return hasFitmentVerdict(fitment) ? fitment : null
+}
 
 const { TextArea } = Input
 const { Text } = Typography
@@ -45,15 +50,15 @@ function FitmentDecision({ fitment, onChange }) {
 }
 
 /**
- * Research state lives on each facility as preAssessmentStatus in Supabase:
+ * Research state lives on each facility as preAssessmentStatus in Supabase
+ * (shared with Facilities page via runFacilityResearch):
  *   '' | 'running' | 'done'  →  Request → Running → View
  *
- * Presence of facility_level_signals for that address promotes the facility to done.
- * Seeded / manual done is also respected.
+ * View only when facility_level_signals + site_level_context exist for that address.
+ * Running persists across refresh until that data appears.
  */
 function FacilitiesPanel({ accountId, onCohortChange }) {
   const [rows, setRows] = useState([])
-  const [signalRows, setSignalRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [chatKey, setChatKey] = useState(null)
@@ -67,40 +72,18 @@ function FacilitiesPanel({ accountId, onCohortChange }) {
     [accountId],
   )
 
-  const syncDoneFromSignals = useCallback(
-    async (facilities, signals) => {
-      const promotions = facilities.filter(
-        (f) =>
-          f.preAssessmentStatus !== 'done' && facilityHasSiteSignals(f.address, signals),
-      )
-      if (!promotions.length) return facilities
-
-      await Promise.all(
-        promotions.map((f) => persistFacility(f.key, { preAssessmentStatus: 'done' })),
-      )
-      return facilities.map((f) =>
-        promotions.some((p) => p.key === f.key)
-          ? { ...f, preAssessmentStatus: 'done' }
-          : f,
-      )
-    },
-    [persistFacility],
-  )
-
   const loadFacilities = useCallback(async () => {
-    const [facilities, signals] = await Promise.all([
-      listFacilities(accountId),
-      listFacilityLevelSignalRows(accountId),
-    ])
+    const facilities = await listFacilities(accountId)
     const normalized = facilities.map((row) => ({
       ...row,
-      fitment: row.fitment || 'Maybe',
-      preAssessmentStatus: row.preAssessmentStatus || '',
+      // Keep null/empty — do not invent Maybe for sites without a real verdict.
+      fitment: displayFitment(row.fitment),
+      // Preserve 'running' from DB after refresh (do not coerce to Request).
+      preAssessmentStatus: row.preAssessmentStatus === 'none' ? '' : row.preAssessmentStatus || '',
     }))
-    setSignalRows(signals)
-    const synced = await syncDoneFromSignals(normalized, signals)
+    const synced = await promoteRunningFacilities(accountId, normalized)
     setRows(synced)
-  }, [accountId, syncDoneFromSignals])
+  }, [accountId])
 
   useEffect(() => {
     setLoading(true)
@@ -110,22 +93,15 @@ function FacilitiesPanel({ accountId, onCohortChange }) {
       .finally(() => setLoading(false))
   }, [loadFacilities])
 
-  // Poll while any facility is Running; promote to View when site signals appear.
+  // Poll while any facility is Running; promote to View when signals + context exist.
   useEffect(() => {
-    const id = setInterval(async () => {
+    const id = setInterval(() => {
       if (!rowsRef.current.some((r) => r.preAssessmentStatus === 'running')) return
-      try {
-        const signals = await listFacilityLevelSignalRows(accountId)
-        setSignalRows(signals)
-        const synced = await syncDoneFromSignals(rowsRef.current, signals)
-        setRows(synced)
-      } catch (err) {
-        console.error('Failed to refresh research status', err)
-      }
+      loadFacilities().catch((err) => console.error('Failed to refresh research status', err))
     }, 4000)
 
     return () => clearInterval(id)
-  }, [accountId, syncDoneFromSignals])
+  }, [loadFacilities])
 
   const updateRow = async (key, patch) => {
     const previousSelected = rows.filter((row) => row.inCohort).length
@@ -143,9 +119,23 @@ function FacilitiesPanel({ accountId, onCohortChange }) {
   }
 
   const startResearch = async (row) => {
-    await updateRow(row.key, { preAssessmentStatus: 'running' })
-    if (facilityHasSiteSignals(row.address, signalRows)) {
-      await updateRow(row.key, { preAssessmentStatus: 'done' })
+    if (row.preAssessmentStatus === 'running' || row.preAssessmentStatus === 'done') return
+
+    // Shared DB state with Facilities page (ABM_poc.facilities[].preAssessmentStatus).
+    setRows((prev) =>
+      prev.map((f) => (f.key === row.key ? { ...f, preAssessmentStatus: 'running' } : f)),
+    )
+    try {
+      await runFacilityResearch(accountId, row.key)
+      await loadFacilities()
+    } catch (err) {
+      console.error('[research] Research failed', err)
+      // Do not force Request — reload DB (Running persists if the write succeeded).
+      try {
+        await loadFacilities()
+      } catch {
+        /* ignore */
+      }
     }
   }
 
@@ -218,7 +208,10 @@ function FacilitiesPanel({ accountId, onCohortChange }) {
       key: 'fitment',
       width: 150,
       render: (fitment, row) => {
-        if (row.preAssessmentStatus !== 'done') return null
+        const canClassify = !!facilityAddressToScope(row.address)
+        if (!canClassify || row.preAssessmentStatus !== 'done' || !hasFitmentVerdict(fitment)) {
+          return <Text>-</Text>
+        }
         return (
           <span
             style={{
@@ -228,7 +221,7 @@ function FacilitiesPanel({ accountId, onCohortChange }) {
               columnGap: 8,
             }}
           >
-            <Text style={{ textAlign: 'left' }}>{fitment || 'Maybe'}</Text>
+            <Text style={{ textAlign: 'left' }}>{fitment}</Text>
             <AskTag onClick={() => setChatKey(row.key)} />
           </span>
         )

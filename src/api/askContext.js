@@ -1,11 +1,10 @@
-import { supabase } from '../lib/supabaseClient.js'
 import { serializeContextTier, SCOPE_LABEL } from '../utils/contextSerialize.js'
-
-const SCOPE_TO_COLUMN = {
-  account: 'account_level_context',
-  oconomowoc: 'site_level_context_oconomowoc',
-  indianapolis: 'site_level_context_indianapolis',
-}
+import {
+  getAccountLevelContextFromRows,
+  getSiteLevelContextFromRows,
+  isNonEmptyObject,
+  listCustomerSiteResearch,
+} from './customerSitesResearch.js'
 
 const MESSAGING_SCOPES = ['account', 'oconomowoc', 'indianapolis']
 
@@ -28,62 +27,45 @@ function mergeTier(packs, tierKey) {
 }
 
 /**
- * Messaging Ask needs account + both site packs in one prompt, because
- * relevant signals / strategy are selected from all three.
- */
-async function getMessagingAskContext(accountId) {
-  const { data, error } = await supabase
-    .from('ABM_poc')
-    .select(
-      'account_level_context, site_level_context_oconomowoc, site_level_context_indianapolis',
-    )
-    .eq('id', accountId)
-    .single()
-
-  if (error) throw new Error(`Failed to load messaging context: ${error.message}`)
-
-  const packs = MESSAGING_SCOPES.map((scope) => ({
-    scope,
-    pack: unpackContextColumn(data?.[SCOPE_TO_COLUMN[scope]]),
-  }))
-
-  return {
-    high: mergeTier(packs, 'high'),
-    all: mergeTier(packs, 'all'),
-    preSerialized: true,
-  }
-}
-
-/**
- * Reads the context pack for a given account + scope from ABM_poc.
+ * Reads the context pack for a given account + scope from
+ * automatisor_customer_sites (matched by abm_account_id / site_address).
  *
  * Each context column stores:
  *   { "high": <High Confidence context object>, "all": <All context object> }
  *
  * scope "messaging" merges account + Oconomowoc + Indianapolis into
  * pre-serialized strings (high/all), marked with preSerialized: true.
- *
- * Returns { high, all } — either key may be null/empty if not yet populated.
  */
 export async function getAskContext(accountId, scope) {
+  const rows = await listCustomerSiteResearch(accountId)
+
   if (scope === 'messaging') {
-    return getMessagingAskContext(accountId)
+    const packs = MESSAGING_SCOPES.map((s) => {
+      const raw =
+        s === 'account'
+          ? getAccountLevelContextFromRows(rows)
+          : getSiteLevelContextFromRows(rows, s)
+      return {
+        scope: s,
+        pack: unpackContextColumn(isNonEmptyObject(raw) ? raw : {}),
+      }
+    })
+    return {
+      high: mergeTier(packs, 'high'),
+      all: mergeTier(packs, 'all'),
+      preSerialized: true,
+    }
   }
 
-  const column = SCOPE_TO_COLUMN[scope]
-  if (!column) {
-    throw new Error(
-      `Unknown context scope: "${scope}". Expected account | oconomowoc | indianapolis | messaging.`,
-    )
+  if (scope === 'account') {
+    return unpackContextColumn(getAccountLevelContextFromRows(rows) || {})
   }
 
-  const { data, error } = await supabase
-    .from('ABM_poc')
-    .select(column)
-    .eq('id', accountId)
-    .single()
+  if (scope === 'oconomowoc' || scope === 'indianapolis') {
+    return unpackContextColumn(getSiteLevelContextFromRows(rows, scope) || {})
+  }
 
-  if (error) throw new Error(`Failed to load context: ${error.message}`)
-
-  return unpackContextColumn(data?.[column])
+  throw new Error(
+    `Unknown context scope: "${scope}". Expected account | oconomowoc | indianapolis | messaging.`,
+  )
 }

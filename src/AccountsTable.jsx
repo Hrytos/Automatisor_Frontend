@@ -12,7 +12,6 @@ import {
 } from '@ant-design/icons'
 import { primaryTagStyle, circleTagStyle } from './tagStyles.js'
 import { listAccounts, setAccountPaused, clearAllMessagingAndSequences } from './api/accounts.js'
-import { clearAllAbmPocChats } from './api/abmChat.js'
 import { clearFacilityCohort } from './api/facilities.js'
 import { runFitmentForAccount } from './services/fitment.js'
 import FacilitiesPanel from './FacilitiesPanel.jsx'
@@ -175,13 +174,14 @@ function AccountsTable({ refreshToken }) {
     }
   }, [])
 
-  // Wipe messaging, sequences, and Ask chats once on first mount (page refresh)
+  // Wipe messaging + sequences once on first mount (page refresh).
+  // Ask chat wipe lives in App so Facilities and Prospect share the same reset.
   useEffect(() => {
     let cancelled = false
     ;(async () => {
       setLoading(true)
       try {
-        await Promise.all([clearAllMessagingAndSequences(), clearAllAbmPocChats()])
+        await clearAllMessagingAndSequences()
         if (cancelled) return
         setCampaignPanels({})
         const rows = await listAccounts()

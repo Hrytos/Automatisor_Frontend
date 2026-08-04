@@ -1,6 +1,13 @@
 import { supabase } from '../lib/supabaseClient.js'
 import { unwrapFacilities } from './facilities.js'
 import { addressesMatch } from '../utils/addresses.js'
+import { getCustomerId } from '../lib/customerId.js'
+import { logoUrlForDomain, resolveAccountLogo } from '../utils/logo.js'
+import {
+  getAccountLevelSignalsFromRows,
+  getFacilityLevelInsightsFromResearch,
+  getFacilityLevelSignalRowsFromResearch,
+} from './customerSitesResearch.js'
 
 const TABLE = 'ABM_poc'
 
@@ -59,12 +66,15 @@ function summarizeHeatmap(heatmap) {
   }
 }
 
-/** Build the accounts-table column payloads from the seeded JSONB columns. */
-export function buildAccountColumns(row) {
+/**
+ * Build accounts-table column payloads.
+ * Signal/insight titles come from automatisor_customer_sites research rows.
+ */
+export function buildAccountColumns(row, researchRows = []) {
   const facilities = unwrapFacilities(row.facilities).list
-  const accountSignals = asList(row.account_level_signals, 'signals')
-  const facilityInsights = asList(row.facility_level_insights, 'insights')
-  const facilitySignals = asList(row.facility_level_signals, 'signals')
+  const accountSignals = getAccountLevelSignalsFromRows(researchRows)
+  const facilityInsights = getFacilityLevelInsightsFromResearch(researchRows)
+  const facilitySignals = getFacilityLevelSignalRowsFromResearch(researchRows)
   const people = asList(row.people, 'people')
 
   const cohortFacilities = facilities.filter((f) => f.inCohort)
@@ -114,21 +124,49 @@ function normalizeSequenceSelection(raw) {
   return { min, max }
 }
 
-export async function listAccounts() {
+async function loadResearchByAccountId(customerId) {
   const { data, error } = await supabase
-    .from(TABLE)
+    .from('automatisor_customer_sites')
     .select(
-      'id, account_name, account_domain, account_logo, active_state, paused, goal, sequence_selection, note, engagement_heatmap, facilities, account_level_signals, account_level_insights, facility_level_insights, facility_level_signals, people',
+      'abm_account_id, site_address, account_level_signals, facility_level_signals, account_level_insights, facility_level_insights',
     )
-    .order('created_at', { ascending: true })
+    .eq('customer_id', customerId)
+    .not('abm_account_id', 'is', null)
+
+  if (error) {
+    console.warn('[accounts] customer_sites research load failed', error.message)
+    return new Map()
+  }
+
+  const byAccount = new Map()
+  for (const row of data || []) {
+    const key = row.abm_account_id
+    if (!byAccount.has(key)) byAccount.set(key, [])
+    byAccount.get(key).push(row)
+  }
+  return byAccount
+}
+
+export async function listAccounts() {
+  const customerId = getCustomerId()
+  const [{ data, error }, researchByAccount] = await Promise.all([
+    supabase
+      .from(TABLE)
+      .select(
+        'id, account_name, account_domain, account_logo, active_state, paused, goal, sequence_selection, note, engagement_heatmap, facilities, people',
+      )
+      .order('created_at', { ascending: true }),
+    loadResearchByAccountId(customerId),
+  ])
   if (error) throw error
+
   return data.map((row) => {
-    const columns = buildAccountColumns(row)
+    const columns = buildAccountColumns(row, researchByAccount.get(row.id) || [])
     return {
       id: row.id,
       name: row.account_name,
       domain: row.account_domain,
-      logo: row.account_logo,
+      logo: resolveAccountLogo(row.account_logo, row.account_domain),
       active_state: row.active_state,
       paused: row.paused,
       goal: row.goal,
@@ -142,10 +180,12 @@ export async function listAccounts() {
 
 export async function addAccounts(rows) {
   // rows: [{ name, domain }]
+  const customerId = getCustomerId()
   const inserts = rows.map((r) => ({
+    customer_id: customerId,
     account_name: r.name,
     account_domain: r.domain || null,
-    account_logo: r.domain ? `https://logo.clearbit.com/${r.domain}` : null,
+    account_logo: logoUrlForDomain(r.domain),
     active_state: 'New Account',
   }))
   const { data, error } = await supabase.from(TABLE).insert(inserts).select()

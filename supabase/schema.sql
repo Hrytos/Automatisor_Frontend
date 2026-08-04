@@ -17,6 +17,9 @@
     id                       uuid primary key default gen_random_uuid(),
     created_at               timestamptz not null default now(),
 
+    -- Tenant key (shared with automatisor_chatbot / future reporting)
+    customer_id              uuid,
+
     -- Account fields
     account_name             text not null,
     account_domain           text,
@@ -57,12 +60,14 @@
 -- ----------------------------------------------------------------
 
   insert into "ABM_poc" (
+    customer_id,
     account_name, account_domain, account_logo, active_state,
     facilities, account_level_signals, facility_level_signals,
     account_level_insights, facility_level_insights,
     people, engagement_heatmap,
     note_comments, messaging_content, campaign_sequence, states
   ) values (
+    '59571075-7c4a-40a2-9cbb-7ff465d7bf51'::uuid,
     'Target',
     'target.com',
     'https://logo.clearbit.com/target.com',

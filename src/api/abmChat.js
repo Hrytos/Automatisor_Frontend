@@ -1,8 +1,12 @@
 import { supabase } from '../lib/supabaseClient.js'
+import { getCustomerId } from '../lib/customerId.js'
 
 /**
  * Find an existing session or create a new one.
  * Returns the session_id (uuid — the table's primary key).
+ *
+ * Uses the same POC customer_id as ABM_poc (VITE_ABM_CHAT_CUSTOMER_ID).
+ * That id must exist in automatisor_customer (see migrate_abm_poc_customer.sql).
  */
 export async function findOrCreateSignalSession({ accountId, contextScope, signalKey }) {
   // 1. Try to find an existing session
@@ -21,7 +25,7 @@ export async function findOrCreateSignalSession({ accountId, contextScope, signa
   const { data: created, error: createError } = await supabase
     .from('automatisor_chatbot')
     .insert({
-      customer_id: null,
+      customer_id: getCustomerId(),
       site_id: null,
       chat_type: 'ABM-poc',
       messages: [],

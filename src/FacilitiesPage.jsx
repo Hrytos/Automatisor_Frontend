@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { Typography, Table, Tag, Tooltip, Space, Avatar, Button } from 'antd'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Typography, Table, Tag, Tooltip, Space, Avatar, Button, Spin, Alert } from 'antd'
 import {
   CaretRightFilled,
   LoadingOutlined,
@@ -10,15 +10,22 @@ import {
   ClusterOutlined,
   ArrowUpOutlined,
   ArrowDownOutlined,
+  CheckCircleFilled,
 } from '@ant-design/icons'
 import { pillTagStyle, brandOrange } from './tagStyles.js'
 import AskTag from './AskTag.jsx'
+import AskAutomatisorPanel from './AskAutomatisorPanel.jsx'
 import ShareFacilityModal from './ShareFacilityModal.jsx'
 import NotesPanel from './NotesPanel.jsx'
 import Drawer from './AppDrawer.jsx'
 import AddFacilityPanel from './AddFacilityPanel.jsx'
-import { listAccounts } from './api/accounts.js'
-import { facilitiesDirectory } from './facilitiesDirectory.js'
+import { listFacilitiesDirectory, updateFacility } from './api/facilities.js'
+import { hasFitmentVerdict } from './services/fitment.js'
+import {
+  promoteRunningDirectoryRows,
+  runFacilityResearch,
+} from './services/facilityResearch.js'
+import { facilityAddressToScope } from './utils/contextSerialize.js'
 
 const { Title, Text } = Typography
 
@@ -36,6 +43,30 @@ const ownershipColor = {
   'Added by me': 'blue',
   'Shared with me': 'purple',
   Wishlist: 'gold',
+}
+
+const fitmentOptions = ['Yes', 'No', 'Maybe']
+
+function FitmentDecision({ fitment, onChange }) {
+  const current = fitmentOptions.includes(fitment) ? fitment : 'Maybe'
+  const toggleFitment = () => {
+    const nextIndex = (fitmentOptions.indexOf(current) + 1) % fitmentOptions.length
+    onChange(fitmentOptions[nextIndex])
+  }
+
+  return (
+    <>
+      <Text strong style={{ fontSize: 16 }}>
+        Decision
+      </Text>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 8 }}>
+        <Text>Is this facility a good fit for my solution?</Text>
+        <Button type="primary" icon={<CheckCircleFilled />} onClick={toggleFitment}>
+          {current}
+        </Button>
+      </div>
+    </>
+  )
 }
 
 function researchRank(status) {
@@ -64,7 +95,7 @@ function SortToggleIcon({ direction, onClick }) {
   )
 }
 
-function ResearchTag({ status }) {
+function ResearchTag({ status, onRequest }) {
   if (status === 'done') {
     return (
       <Tag style={preAssessmentTagStyle}>
@@ -82,7 +113,7 @@ function ResearchTag({ status }) {
     )
   }
   return (
-    <Tag style={preAssessmentTagStyle}>
+    <Tag style={preAssessmentTagStyle} onClick={onRequest}>
       <CaretRightFilled />
       Request
     </Tag>
@@ -119,18 +150,77 @@ function RowActions({ accountId }) {
 }
 
 function FacilitiesPage() {
-  const [accounts, setAccounts] = useState([])
-  const [facilities, setFacilities] = useState(facilitiesDirectory)
+  const [facilities, setFacilities] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
+  const [chatKey, setChatKey] = useState(null)
   const [addFacilityOpen, setAddFacilityOpen] = useState(false)
   const [groupByAccount, setGroupByAccount] = useState(false)
   const [researchSortDir, setResearchSortDir] = useState(null)
   const [fitmentSortDir, setFitmentSortDir] = useState(null)
+  const facilitiesRef = useRef([])
+  facilitiesRef.current = facilities
+
+  const loadFacilities = useCallback(async () => {
+    const rows = await listFacilitiesDirectory()
+    // running → done only when signals + site_level_context exist; never clear running.
+    const synced = await promoteRunningDirectoryRows(rows)
+    setFacilities(synced)
+  }, [])
 
   useEffect(() => {
-    listAccounts()
-      .then(setAccounts)
-      .catch((err) => console.error('Failed to load accounts', err))
-  }, [])
+    setLoading(true)
+    setError(null)
+    loadFacilities()
+      .catch((err) => {
+        console.error('Failed to load facilities directory', err)
+        setError(err.message || 'Failed to load facilities')
+      })
+      .finally(() => setLoading(false))
+  }, [loadFacilities])
+
+  // While any site is Running, poll research readiness (shared DB state with cohort panel).
+  useEffect(() => {
+    const id = setInterval(() => {
+      if (!facilitiesRef.current.some((r) => r.preAssessmentStatus === 'running')) return
+      loadFacilities().catch((err) => console.error('Failed to refresh research status', err))
+    }, 4000)
+    return () => clearInterval(id)
+  }, [loadFacilities])
+
+  const updateRow = async (rowKey, patch) => {
+    const row = facilities.find((f) => f.key === rowKey)
+    if (!row) return
+    setFacilities((prev) => prev.map((f) => (f.key === rowKey ? { ...f, ...patch } : f)))
+    try {
+      await updateFacility(row.accountId, row.facilityKey, patch)
+    } catch (err) {
+      console.error('Failed to update facility', err)
+      await loadFacilities()
+    }
+  }
+
+  const startResearch = async (row) => {
+    if (!row?.accountId || row.preAssessmentStatus === 'running' || row.preAssessmentStatus === 'done') return
+
+    // Shared DB state with Prospect FacilitiesPanel (ABM_poc.facilities[].preAssessmentStatus).
+    setFacilities((prev) =>
+      prev.map((f) => (f.key === row.key ? { ...f, preAssessmentStatus: 'running' } : f)),
+    )
+
+    try {
+      await runFacilityResearch(row.accountId, row.facilityKey)
+      await loadFacilities()
+    } catch (err) {
+      console.error('[research] Facilities research failed', err)
+      // Do not force Request — reload DB (Running persists if the write succeeded).
+      try {
+        await loadFacilities()
+      } catch {
+        /* ignore */
+      }
+    }
+  }
 
   const toggleSort = (setDir) => setDir((prev) => (prev === 'desc' ? 'asc' : 'desc'))
 
@@ -151,6 +241,9 @@ function FacilitiesPage() {
     displayedFacilities = [...displayedFacilities].sort((a, b) => a.account.name.localeCompare(b.account.name))
   }
 
+  const chatRow = facilities.find((row) => row.key === chatKey) || null
+  const chatScope = chatRow ? facilityAddressToScope(chatRow.address) || 'account' : undefined
+
   const columns = [
     {
       title: 'Facility',
@@ -159,7 +252,7 @@ function FacilitiesPage() {
       render: (address, row) => (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <Text>{address}</Text>
-          <Tag color={ownershipColor[row.ownership]}>{row.ownership}</Tag>
+          <Tag color={ownershipColor[row.ownership] || 'blue'}>{row.ownership}</Tag>
         </div>
       ),
     },
@@ -197,7 +290,7 @@ function FacilitiesPage() {
       ),
       dataIndex: 'preAssessmentStatus',
       key: 'research',
-      render: (status) => <ResearchTag status={status} />,
+      render: (status, row) => <ResearchTag status={status} onRequest={() => startResearch(row)} />,
     },
     {
       title: (
@@ -208,20 +301,24 @@ function FacilitiesPage() {
       ),
       dataIndex: 'fitment',
       key: 'fitment',
-      render: (fitment) => (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-          <Text>{fitment || '-'}</Text>
-          <AskTag />
-        </div>
-      ),
+      render: (fitment, row) => {
+        const canClassify = !!facilityAddressToScope(row.address)
+        const hasVerdict = hasFitmentVerdict(fitment)
+        // Non-POC sites have no context — never invent a verdict.
+        if (!canClassify) return <Text>-</Text>
+        if (row.preAssessmentStatus !== 'done' || !hasVerdict) return <Text>-</Text>
+        return (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+            <Text>{fitment}</Text>
+            <AskTag onClick={() => setChatKey(row.key)} />
+          </div>
+        )
+      },
     },
     {
       title: 'Actions',
       key: 'actions',
-      render: (_, row) => {
-        const matchedAccount = accounts.find((a) => a.name === row.account.name)
-        return <RowActions accountId={matchedAccount?.id} />
-      },
+      render: (_, row) => <RowActions accountId={row.accountId} />,
     },
   ]
 
@@ -239,18 +336,67 @@ function FacilitiesPage() {
           + Add Facility
         </Button>
       </div>
-      <Table
-        className="app-table-bordered"
-        columns={columns}
-        dataSource={displayedFacilities}
-        rowKey="key"
-        pagination={false}
-        bordered
-      />
+      {loading ? (
+        <Spin />
+      ) : error ? (
+        <Alert type="error" title={error} />
+      ) : (
+        <Table
+          className="app-table-bordered"
+          columns={columns}
+          dataSource={displayedFacilities}
+          rowKey="key"
+          pagination={false}
+          bordered
+        />
+      )}
       <AddFacilityPanel
         open={addFacilityOpen}
         onClose={() => setAddFacilityOpen(false)}
-        onSubmit={(newFacility) => setFacilities((prev) => [newFacility, ...prev])}
+        onAdded={async (result) => {
+          await loadFacilities()
+          if (result?.status === 'already_exists') {
+            console.info('Facility already exists on this account — directory refreshed')
+          }
+        }}
+      />
+      <AskAutomatisorPanel
+        key={chatKey}
+        open={!!chatRow}
+        onClose={() => setChatKey(null)}
+        accountId={chatRow?.accountId}
+        contextScope={chatScope}
+        signalKey="fitment"
+        signalMeta={
+          chatRow
+            ? {
+                signal: 'Facility fitment assessment',
+                description: chatRow.address,
+                fitmentVerdict: chatRow.fitment || 'Maybe',
+              }
+            : undefined
+        }
+        initialQuestion="Is this facility a good fit for my solution?"
+        header={
+          chatRow && (
+            <a
+              href={chatRow.google_map_url || '#'}
+              target={chatRow.google_map_url ? '_blank' : undefined}
+              rel={chatRow.google_map_url ? 'noopener noreferrer' : undefined}
+              onClick={chatRow.google_map_url ? undefined : (e) => e.preventDefault()}
+            >
+              {chatRow.address}
+            </a>
+          )
+        }
+        decision={
+          chatRow && (
+            <FitmentDecision
+              fitment={chatRow.fitment}
+              onChange={(value) => updateRow(chatRow.key, { fitment: value })}
+            />
+          )
+        }
       />
     </div>
   )

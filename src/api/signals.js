@@ -1,33 +1,34 @@
 import { supabase } from '../lib/supabaseClient.js'
 import { unwrapFacilities } from './facilities.js'
 import { addressesMatch } from '../utils/addresses.js'
+import {
+  getAccountLevelInsightsFromRows,
+  getAccountLevelSignalsFromRows,
+  getFacilityLevelInsightsFromResearch,
+  getFacilityLevelSignalRowsFromResearch,
+  listCustomerSiteResearch,
+} from './customerSitesResearch.js'
 
 const TABLE = 'ABM_poc'
 
-function asList(raw, nestedKey) {
-  if (Array.isArray(raw)) return raw
-  if (raw && typeof raw === 'object' && Array.isArray(raw[nestedKey])) return raw[nestedKey]
-  return []
+async function loadAbmFacilities(accountId) {
+  const { data, error } = await supabase.from(TABLE).select('facilities').eq('id', accountId).single()
+  if (error) throw error
+  return unwrapFacilities(data.facilities).list
 }
 
 /** Signals tab — risk / cost of not automating (account level). */
 export async function listAccountLevelSignals(accountId) {
-  const { data, error } = await supabase.from(TABLE).select('account_level_signals').eq('id', accountId).single()
-  if (error) throw error
-  return asList(data.account_level_signals, 'signals')
+  const rows = await listCustomerSiteResearch(accountId)
+  return getAccountLevelSignalsFromRows(rows)
 }
 
 /**
  * Flat facility_level_signals rows from Supabase (all sites).
  */
 export async function listFacilityLevelSignalRows(accountId) {
-  const { data, error } = await supabase
-    .from(TABLE)
-    .select('facility_level_signals')
-    .eq('id', accountId)
-    .single()
-  if (error) throw error
-  return asList(data.facility_level_signals, 'signals')
+  const rows = await listCustomerSiteResearch(accountId)
+  return getFacilityLevelSignalRowsFromResearch(rows)
 }
 
 /** True when at least one facility_level_signals row matches this address. */
@@ -41,15 +42,10 @@ export function facilityHasSiteSignals(address, signalRows) {
  * Returns [{ facility, rows: [...] }] for cohort facilities that have signals.
  */
 export async function listFacilityLevelSignals(accountId, { inCohortOnly = true } = {}) {
-  const { data, error } = await supabase
-    .from(TABLE)
-    .select('facility_level_signals, facilities')
-    .eq('id', accountId)
-    .single()
-  if (error) throw error
-
-  const signals = asList(data.facility_level_signals, 'signals')
-  const facilities = unwrapFacilities(data.facilities).list
+  const [signals, facilities] = await Promise.all([
+    listFacilityLevelSignalRows(accountId),
+    loadAbmFacilities(accountId),
+  ])
   const targets = inCohortOnly ? facilities.filter((f) => f.inCohort) : facilities
 
   return targets
@@ -68,26 +64,22 @@ export async function listFacilityLevelSignals(accountId, { inCohortOnly = true 
 
 /** Insights tab — value / description / confidence (account level). */
 export async function listAccountLevelInsights(accountId) {
-  const { data, error } = await supabase.from(TABLE).select('account_level_insights').eq('id', accountId).single()
-  if (error) throw error
-  return asList(data.account_level_insights, 'insights')
+  const rows = await listCustomerSiteResearch(accountId)
+  return getAccountLevelInsightsFromRows(rows)
 }
 
 /**
  * Insights tab for facilities — value / description rows for cohort sites.
  */
 export async function listFacilityLevelInsights(accountId, { inCohortOnly = true } = {}) {
-  const { data, error } = await supabase
-    .from(TABLE)
-    .select('facility_level_insights, facilities')
-    .eq('id', accountId)
-    .single()
-  if (error) throw error
-
-  const insights = asList(data.facility_level_insights, 'insights')
+  const [rows, facilities] = await Promise.all([
+    listCustomerSiteResearch(accountId),
+    inCohortOnly ? loadAbmFacilities(accountId) : Promise.resolve(null),
+  ])
+  const insights = getFacilityLevelInsightsFromResearch(rows)
   if (!inCohortOnly) return insights
 
-  const cohortFacilities = unwrapFacilities(data.facilities).list.filter((f) => f.inCohort)
+  const cohortFacilities = (facilities || []).filter((f) => f.inCohort)
   if (!cohortFacilities.length) return []
 
   return insights.filter((row) =>
