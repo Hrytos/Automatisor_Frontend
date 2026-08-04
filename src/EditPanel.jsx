@@ -5,6 +5,7 @@ import {
   Button,
   Select,
   Slider,
+  Switch,
   Card,
   Avatar,
   Space,
@@ -221,6 +222,8 @@ function EditPanel({ record, onWorkflowChange, tableStage, panelState, onPanelSt
     record.sequenceSelection?.min ?? resolved.sequenceSelection?.min ?? 3,
     record.sequenceSelection?.max ?? resolved.sequenceSelection?.max ?? 5,
   ])
+  const [riskHighOnly, setRiskHighOnly] = useState(false)
+  const [confidenceHighOnly, setConfidenceHighOnly] = useState(false)
   const [departmentFilter, setDepartmentFilter] = useState('All')
   const [campaignDepartment, setCampaignDepartment] = useState(DEPARTMENTS[0])
   const [campaignSeniority, setCampaignSeniority] = useState(SENIORITIES[1])
@@ -489,12 +492,13 @@ function EditPanel({ record, onWorkflowChange, tableStage, panelState, onPanelSt
         <Space orientation="vertical" size={16} style={{ width: '100%' }}>
           <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
             <Button
+              className="force-primary-btn"
               type="primary"
               loading={formulating}
               disabled={!goal.trim() || formulating || creating}
               onClick={handleFormulate}
             >
-              Formulate Messaging
+              {formulating ? 'Formulating' : 'Formulate Messaging'}
             </Button>
           </div>
           <Card style={{ background: accentTint, border: `1px solid ${accentTintBorder}` }}>
@@ -547,6 +551,31 @@ function EditPanel({ record, onWorkflowChange, tableStage, panelState, onPanelSt
                 style={{ maxWidth: 420 }}
               />
             </div>
+            <div style={{ marginTop: 24 }}>
+              <Text style={{ display: 'block', marginBottom: 8, ...sectionTitleStyle }}>
+                Signal selection preferences
+              </Text>
+              <Space size={24}>
+                <Space size={8} align="center">
+                  <Text>Risks</Text>
+                  <Switch
+                    checkedChildren="High"
+                    unCheckedChildren="All"
+                    checked={riskHighOnly}
+                    onChange={setRiskHighOnly}
+                  />
+                </Space>
+                <Space size={8} align="center">
+                  <Text>Confidence</Text>
+                  <Switch
+                    checkedChildren="High"
+                    unCheckedChildren="All"
+                    checked={confidenceHighOnly}
+                    onChange={setConfidenceHighOnly}
+                  />
+                </Space>
+              </Space>
+            </div>
           </Card>
         </Space>
       ),
@@ -559,12 +588,13 @@ function EditPanel({ record, onWorkflowChange, tableStage, panelState, onPanelSt
         <Space orientation="vertical" size={24} style={{ width: '100%' }}>
           <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
             <Button
+              className="force-primary-btn"
               type="primary"
               loading={creating}
               disabled={!messagingReady || creating || formulating || launched}
               onClick={handleCreateCampaigns}
             >
-              Create Campaign
+              {creating ? 'Creating' : 'Create Campaign'}
             </Button>
           </div>
 

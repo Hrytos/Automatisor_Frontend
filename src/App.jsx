@@ -5,6 +5,8 @@ import CampaignCard from './CampaignCard.jsx'
 import NavigationPanel from './NavigationPanel.jsx'
 import ProspectPage from './ProspectPage.jsx'
 import FacilitiesPage from './FacilitiesPage.jsx'
+import FacilityResearchPage from './FacilityResearchPage.jsx'
+import AskAutomatisorPage from './AskAutomatisorPage.jsx'
 import { cohorts } from './cohorts.js'
 import { clearAllAbmPocChats } from './api/abmChat.js'
 
@@ -12,6 +14,7 @@ function App() {
   const [accountsRefreshToken, setAccountsRefreshToken] = useState(0)
   const [activeNavId, setActiveNavId] = useState('prospect')
   const [selectedCohortId, setSelectedCohortId] = useState(null)
+  const [selectedFacility, setSelectedFacility] = useState(null)
   const [chatsReady, setChatsReady] = useState(false)
 
   // Wipe Ask chats once on app load so Facilities and Prospect share the same refresh reset.
@@ -31,6 +34,7 @@ function App() {
   const handleNavChange = (id) => {
     setActiveNavId(id)
     if (id === 'prospect') setSelectedCohortId(null)
+    if (id === 'facilities') setSelectedFacility(null)
   }
 
   const showCohortList = activeNavId === 'prospect' && !selectedCohortId
@@ -44,10 +48,20 @@ function App() {
           <div style={{ display: 'flex', justifyContent: 'center', padding: 48 }}>
             <Spin />
           </div>
+        ) : activeNavId === 'ask' ? (
+          <AskAutomatisorPage />
         ) : showCohortList ? (
           <ProspectPage onOpenCohort={setSelectedCohortId} />
         ) : activeNavId === 'facilities' ? (
-          <FacilitiesPage />
+          selectedFacility ? (
+            <FacilityResearchPage
+              accountName={selectedFacility.account.name}
+              address={selectedFacility.address}
+              onBackToFacilities={() => setSelectedFacility(null)}
+            />
+          ) : (
+            <FacilitiesPage onOpenFacility={setSelectedFacility} />
+          )
         ) : (
           <>
             {selectedCohort && (

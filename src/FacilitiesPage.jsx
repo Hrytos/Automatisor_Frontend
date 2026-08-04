@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+﻿import { useCallback, useEffect, useRef, useState } from 'react'
 import { Typography, Table, Tag, Tooltip, Space, Avatar, Button, Spin, Alert } from 'antd'
 import {
   CaretRightFilled,
@@ -149,7 +149,7 @@ function RowActions({ accountId }) {
   )
 }
 
-function FacilitiesPage() {
+function FacilitiesPage({ onOpenFacility }) {
   const [facilities, setFacilities] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -163,7 +163,7 @@ function FacilitiesPage() {
 
   const loadFacilities = useCallback(async () => {
     const rows = await listFacilitiesDirectory()
-    // running → done only when signals + site_level_context exist; never clear running.
+    // running ΓåÆ done only when signals + site_level_context exist; never clear running.
     const synced = await promoteRunningDirectoryRows(rows)
     setFacilities(synced)
   }, [])
@@ -213,7 +213,7 @@ function FacilitiesPage() {
       await loadFacilities()
     } catch (err) {
       console.error('[research] Facilities research failed', err)
-      // Do not force Request — reload DB (Running persists if the write succeeded).
+      // Do not force Request ΓÇö reload DB (Running persists if the write succeeded).
       try {
         await loadFacilities()
       } catch {
@@ -249,6 +249,10 @@ function FacilitiesPage() {
       title: 'Facility',
       dataIndex: 'address',
       key: 'address',
+      onCell: (row) => ({
+        onClick: () => onOpenFacility?.(row),
+        style: { cursor: 'pointer' },
+      }),
       render: (address, row) => (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <Text>{address}</Text>
@@ -304,7 +308,7 @@ function FacilitiesPage() {
       render: (fitment, row) => {
         const canClassify = !!facilityAddressToScope(row.address)
         const hasVerdict = hasFitmentVerdict(fitment)
-        // Non-POC sites have no context — never invent a verdict.
+        // Non-POC sites have no context ΓÇö never invent a verdict.
         if (!canClassify) return <Text>-</Text>
         if (row.preAssessmentStatus !== 'done' || !hasVerdict) return <Text>-</Text>
         return (
@@ -356,7 +360,7 @@ function FacilitiesPage() {
         onAdded={async (result) => {
           await loadFacilities()
           if (result?.status === 'already_exists') {
-            console.info('Facility already exists on this account — directory refreshed')
+            console.info('Facility already exists on this account ΓÇö directory refreshed')
           }
         }}
       />
@@ -403,3 +407,4 @@ function FacilitiesPage() {
 }
 
 export default FacilitiesPage
+

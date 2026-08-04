@@ -1,7 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Table, Tag, Button, Switch, Input, Tooltip, Typography, Spin, Alert } from 'antd'
-import { LoadingOutlined, CaretRightFilled, EyeOutlined, CheckCircleFilled } from '@ant-design/icons'
-import { pillTagStyle } from './tagStyles.js'
+import {
+  LoadingOutlined,
+  CaretRightFilled,
+  EyeOutlined,
+  CheckCircleFilled,
+  ArrowUpOutlined,
+  ArrowDownOutlined,
+} from '@ant-design/icons'
+import { pillTagStyle, brandOrange } from './tagStyles.js'
 import AskTag from './AskTag.jsx'
 import AskAutomatisorPanel from './AskAutomatisorPanel.jsx'
 import { listFacilities, updateFacility } from './api/facilities.js'
@@ -26,6 +33,32 @@ const preAssessmentTagStyle = {
   gap: 6,
 }
 const fitmentOptions = ['Yes', 'No', 'Maybe']
+
+function researchRank(status) {
+  if (status === 'done') return 0
+  if (status === 'running') return 1
+  return 2
+}
+
+function fitmentRank(fitment) {
+  if (fitment === 'Yes') return 0
+  if (fitment === 'Maybe') return 1
+  if (fitment === 'No') return 2
+  return 3
+}
+
+function SortToggleIcon({ direction, onClick }) {
+  const Icon = direction === 'asc' ? ArrowUpOutlined : ArrowDownOutlined
+  return (
+    <Icon
+      style={{ cursor: 'pointer', marginLeft: 6, color: direction ? brandOrange : undefined }}
+      onClick={(e) => {
+        e.stopPropagation()
+        onClick()
+      }}
+    />
+  )
+}
 
 function FitmentDecision({ fitment, onChange }) {
   const current = fitmentOptions.includes(fitment) ? fitment : 'Maybe'
@@ -62,8 +95,15 @@ function FacilitiesPanel({ accountId, onCohortChange }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [chatKey, setChatKey] = useState(null)
+  const [researchSortDir, setResearchSortDir] = useState(null)
+  const [fitmentSortDir, setFitmentSortDir] = useState(null)
   const rowsRef = useRef([])
   rowsRef.current = rows
+
+  const toggleSort = (setDir, resetOtherDir) => {
+    resetOtherDir(null)
+    setDir((prev) => (prev === 'desc' ? 'asc' : 'desc'))
+  }
 
   const persistFacility = useCallback(
     async (key, patch) => {
@@ -142,6 +182,18 @@ function FacilitiesPanel({ accountId, onCohortChange }) {
   const chatRow = rows.find((row) => row.key === chatKey) || null
   const chatScope = chatRow ? facilityAddressToScope(chatRow.address) || 'account' : undefined
 
+  let displayedRows = rows
+  if (researchSortDir) {
+    const sign = researchSortDir === 'asc' ? -1 : 1
+    displayedRows = [...displayedRows].sort(
+      (a, b) => sign * (researchRank(a.preAssessmentStatus) - researchRank(b.preAssessmentStatus)),
+    )
+  }
+  if (fitmentSortDir) {
+    const sign = fitmentSortDir === 'asc' ? -1 : 1
+    displayedRows = [...displayedRows].sort((a, b) => sign * (fitmentRank(a.fitment) - fitmentRank(b.fitment)))
+  }
+
   const columns = [
     {
       title: 'Address',
@@ -172,7 +224,15 @@ function FacilitiesPanel({ accountId, onCohortChange }) {
       ),
     },
     {
-      title: 'Research',
+      title: (
+        <span>
+          Research
+          <SortToggleIcon
+            direction={researchSortDir}
+            onClick={() => toggleSort(setResearchSortDir, setFitmentSortDir)}
+          />
+        </span>
+      ),
       dataIndex: 'preAssessmentStatus',
       key: 'preAssessment',
       render: (status, row) => {
@@ -203,7 +263,15 @@ function FacilitiesPanel({ accountId, onCohortChange }) {
       },
     },
     {
-      title: 'Fitment',
+      title: (
+        <span>
+          Fitment
+          <SortToggleIcon
+            direction={fitmentSortDir}
+            onClick={() => toggleSort(setFitmentSortDir, setResearchSortDir)}
+          />
+        </span>
+      ),
       dataIndex: 'fitment',
       key: 'fitment',
       width: 150,
@@ -256,7 +324,7 @@ function FacilitiesPanel({ accountId, onCohortChange }) {
 
   return (
     <>
-      <Table columns={columns} dataSource={rows} rowKey="key" pagination={false} size="small" />
+      <Table columns={columns} dataSource={displayedRows} rowKey="key" pagination={false} size="small" />
       <AskAutomatisorPanel
         key={chatKey}
         open={!!chatRow}

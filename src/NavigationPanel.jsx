@@ -32,8 +32,8 @@ const opportunityItems = [
   { id: 'discover', label: 'Discover', icon: <FileSearchOutlined /> },
   // { id: 'qualify', label: 'Qualify', icon: <CheckSquareOutlined /> },
   { id: 'prospect', label: 'Prospect', icon: <MailOutlined /> },
-  { id: 'expand', label: 'Expand', icon: <FullscreenOutlined /> },
-  { id: 'retain', label: 'Retain', icon: <BorderOuterOutlined /> },
+  //{ id: 'expand', label: 'Expand', icon: <FullscreenOutlined /> },
+  //{ id: 'retain', label: 'Retain', icon: <BorderOuterOutlined /> },
 ]
 
 const bottomItems = [
@@ -44,11 +44,10 @@ const bottomItems = [
 ]
 
 const recentChats = [
-  { key: '1', title: 'Current packaging automation' },
-  { key: '2', title: 'Current packaging automation' },
-  { key: '3', title: 'Current packaging automation' },
-  { key: '4', title: 'Current packaging automation' },
-  { key: '5', title: 'Current packaging automation' },
+  { key: '1', title: 'What is the labor situation at the Oconomowac site?' },
+  { key: '2', title: 'Current state of picking automation at the Indianapolis facility?' },
+  { key: '3', title: 'Financial performance of G&B Fulfillment?' },
+  { key: '4', title: 'Is G&B Fulfillment a good fit for our needs?' },
 ]
 
 function NavItem({ icon, label, collapsed, active, onClick }) {
@@ -63,7 +62,7 @@ function NavItem({ icon, label, collapsed, active, onClick }) {
         padding: '0 12px',
         borderRadius: 8,
         cursor: 'pointer',
-        color: active ? brandNavy : 'rgba(0, 0, 0, 0.85)',
+        color: brandNavy,
         background: active ? accentTint : 'transparent',
         justifyContent: 'flex-start',
       }}
@@ -141,7 +140,7 @@ function NavigationPanel({ activeNavId, onNavChange }) {
         <div style={{ marginTop: 16 }}>
           <div style={{ height: 20, paddingLeft: 12, overflow: 'hidden', visibility: collapsed ? 'hidden' : 'visible' }}>
             <Text type="secondary" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>
-              Pipeline
+              Automation Projects
             </Text>
           </div>
           <Space orientation="vertical" size={2} style={{ width: '100%', marginTop: 4 }}>
@@ -172,6 +171,7 @@ function NavigationPanel({ activeNavId, onNavChange }) {
                       whiteSpace: 'nowrap',
                       overflow: 'hidden',
                       textOverflow: 'ellipsis',
+                      color: brandNavy,
                     }}
                   >
                     {chat.title}
