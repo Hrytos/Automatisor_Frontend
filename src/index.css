@@ -220,7 +220,11 @@ strong {
   border-color: #D0D0D0 !important;
 }
 
-.navy-switch.ant-switch-checked {
+.scope-switch.ant-switch-checked {
+  background: #F25C19 !important;
+}
+
+.scope-switch:not(.ant-switch-checked) {
   background: #030149 !important;
 }
 
@@ -329,6 +333,16 @@ strong {
 }
 
 .ask-automatisor-textarea::placeholder {
+  color: rgba(0, 0, 0, 0.35);
+}
+
+.segment-name-input.ant-input {
+  font-size: 16px;
+}
+
+.segment-name-input.ant-input::placeholder {
+  font-size: 16px;
+  font-weight: 400;
   color: rgba(0, 0, 0, 0.35);
 }
 

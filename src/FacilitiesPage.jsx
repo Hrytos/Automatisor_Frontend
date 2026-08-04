@@ -64,10 +64,10 @@ function SortToggleIcon({ direction, onClick }) {
   )
 }
 
-function ResearchTag({ status }) {
+function ResearchTag({ status, onOpenResearch }) {
   if (status === 'done') {
     return (
-      <Tag style={preAssessmentTagStyle}>
+      <Tag style={{ ...preAssessmentTagStyle, cursor: 'pointer' }} onClick={onOpenResearch}>
         <EyeOutlined />
         View
       </Tag>
@@ -159,10 +159,6 @@ function FacilitiesPage({ onOpenFacility }) {
       title: 'Facility',
       dataIndex: 'address',
       key: 'address',
-      onCell: (row) => ({
-        onClick: () => onOpenFacility?.(row),
-        style: { cursor: 'pointer' },
-      }),
       render: (address, row) => (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <Text>{address}</Text>
@@ -207,7 +203,7 @@ function FacilitiesPage({ onOpenFacility }) {
       ),
       dataIndex: 'preAssessmentStatus',
       key: 'research',
-      render: (status) => <ResearchTag status={status} />,
+      render: (status, row) => <ResearchTag status={status} onOpenResearch={() => onOpenFacility?.(row)} />,
     },
     {
       title: (

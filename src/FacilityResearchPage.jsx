@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Typography, Breadcrumb, Table, Switch, Space, Tag } from 'antd'
 import { facilityResearchFields } from './facilityResearch.js'
+import AskButton from './AskButton.jsx'
 
 const { Title, Text } = Typography
 
@@ -34,7 +35,7 @@ function FacilityResearchPage({ accountName, address, onBackToFacilities }) {
       title: 'Field',
       dataIndex: 'field',
       key: 'field',
-      onCell: (row) => (row.isGroupHeader ? { colSpan: 5 } : {}),
+      onCell: (row) => (row.isGroupHeader ? { colSpan: 4 } : {}),
       render: (field, row) =>
         row.isGroupHeader ? (
           <Text strong style={{ color: '#030149' }}>
@@ -46,7 +47,6 @@ function FacilityResearchPage({ accountName, address, onBackToFacilities }) {
     },
     { title: 'Value', dataIndex: 'value', key: 'value', onCell: groupHeaderCell },
     { title: 'Description', dataIndex: 'description', key: 'description', onCell: groupHeaderCell },
-    { title: 'Scope', dataIndex: 'scope', key: 'scope', onCell: groupHeaderCell },
     {
       title: 'Confidence',
       dataIndex: 'confidence',
@@ -66,19 +66,34 @@ function FacilityResearchPage({ accountName, address, onBackToFacilities }) {
           { title: address },
         ]}
       />
-      <Title level={3} style={{ marginBottom: 4 }}>
-        Research
-      </Title>
-      <Text type="secondary" style={{ display: 'block', marginBottom: 24, maxWidth: 720 }}>
-        Automatisor executes a deep research about the account and facility to identify insights related to various
-        aspects - operations, labor, business, finance, customer, infra etc.
-      </Text>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 24, marginBottom: 24 }}>
+        <div>
+          <Title level={3} style={{ marginBottom: 4 }}>
+            Research
+          </Title>
+          <Text type="secondary" style={{ display: 'block', maxWidth: 720 }}>
+            Automatisor executes a deep research about the account and facility to identify insights related to
+            various aspects - operations, labor, business, finance, customer, infra etc.
+          </Text>
+        </div>
+        <div
+          style={{
+            position: 'fixed',
+            top: 96,
+            right: 36,
+            zIndex: 1000,
+            transform: 'scale(1)',
+            transformOrigin: 'right center',
+          }}
+        >
+          <AskButton />
+        </div>
+      </div>
 
       <Space size={24} style={{ marginBottom: 16 }}>
         <Space size={8} align="center">
           <Text strong>Confidence</Text>
           <Switch
-            className="navy-switch"
             checkedChildren="High"
             unCheckedChildren="All"
             checked={confidenceHighOnly}
@@ -88,7 +103,7 @@ function FacilityResearchPage({ accountName, address, onBackToFacilities }) {
         <Space size={8} align="center">
           <Text strong>Scope</Text>
           <Switch
-            className="navy-switch"
+            className="scope-switch"
             checkedChildren="Site"
             unCheckedChildren="Account"
             checked={scopeIsSite}

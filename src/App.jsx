@@ -7,6 +7,7 @@ import ProspectPage from './ProspectPage.jsx'
 import FacilitiesPage from './FacilitiesPage.jsx'
 import FacilityResearchPage from './FacilityResearchPage.jsx'
 import AskAutomatisorPage from './AskAutomatisorPage.jsx'
+import DiscoverPage from './DiscoverPage.jsx'
 import { cohorts } from './cohorts.js'
 
 function App() {
@@ -30,6 +31,8 @@ function App() {
       <div className="app-shell">
         {activeNavId === 'ask' ? (
           <AskAutomatisorPage />
+        ) : activeNavId === 'discover' ? (
+          <DiscoverPage />
         ) : showCohortList ? (
           <ProspectPage onOpenCohort={setSelectedCohortId} />
         ) : activeNavId === 'facilities' ? (
