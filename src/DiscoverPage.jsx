@@ -1,0 +1,102 @@
+import { useState } from 'react'
+import { Typography, Card, Table, Tag, Tooltip, Space, Button } from 'antd'
+import { FolderAddFilled, StarOutlined, StarFilled, UserAddOutlined } from '@ant-design/icons'
+import { icpSegments } from './icpSegments.js'
+import { brandOrange } from './tagStyles.js'
+import AddIcpSegmentPanel from './AddIcpSegmentPanel.jsx'
+
+const { Title, Text } = Typography
+
+const fitmentColor = { High: 'green', Medium: 'gold', Low: 'red' }
+
+function SegmentActions() {
+  const [starred, setStarred] = useState(false)
+  const [following, setFollowing] = useState(false)
+
+  return (
+    <Space size={14} style={{ fontSize: 16 }}>
+      <Tooltip title="Create Cohort">
+        <FolderAddFilled style={{ cursor: 'pointer' }} />
+      </Tooltip>
+      <Tooltip title="Star">
+        {starred ? (
+          <StarFilled style={{ cursor: 'pointer', color: brandOrange }} onClick={() => setStarred(false)} />
+        ) : (
+          <StarOutlined style={{ cursor: 'pointer' }} onClick={() => setStarred(true)} />
+        )}
+      </Tooltip>
+      <Tooltip title="Follow">
+        <UserAddOutlined
+          style={{ cursor: 'pointer', color: following ? brandOrange : undefined }}
+          onClick={() => setFollowing((prev) => !prev)}
+        />
+      </Tooltip>
+    </Space>
+  )
+}
+
+function DiscoverPage() {
+  const [addSegmentOpen, setAddSegmentOpen] = useState(false)
+
+  const columns = [
+    { title: 'Segment', dataIndex: 'segment', key: 'segment' },
+    {
+      title: 'ICP Fitment',
+      dataIndex: 'fitment',
+      key: 'fitment',
+      render: (fitment) => <Tag color={fitmentColor[fitment]}>{fitment}</Tag>,
+    },
+    { title: 'Accounts', dataIndex: 'accounts', key: 'accounts' },
+    {
+      title: 'Facilities',
+      key: 'facilities',
+      render: (_, row) => `${row.facilitiesActive} of ${row.facilitiesTotal}`,
+    },
+    {
+      title: 'People',
+      key: 'people',
+      render: (_, row) => `${row.peopleActive} of ${row.peopleTotal}`,
+    },
+    {
+      title: 'Actions',
+      key: 'actions',
+      render: () => <SegmentActions />,
+    },
+  ]
+
+  return (
+    <div>
+      <Title level={3} style={{ marginBottom: 4 }}>
+        Discover ICP-fit segments
+      </Title>
+      <Text type="secondary" style={{ display: 'block', marginBottom: 24, maxWidth: 720 }}>
+        Find Accounts and Facilities that fit ICP specifications. Create, track & work on ICP segments to prospect
+        them.
+      </Text>
+      <Card
+        title={
+          <Title level={3} style={{ margin: 0 }}>
+            ICP Segments
+          </Title>
+        }
+        extra={
+          <Button type="primary" onClick={() => setAddSegmentOpen(true)}>
+            + New Segment
+          </Button>
+        }
+      >
+        <Table
+          className="app-table-bordered"
+          columns={columns}
+          dataSource={icpSegments}
+          rowKey="key"
+          pagination={false}
+          bordered
+        />
+      </Card>
+      <AddIcpSegmentPanel open={addSegmentOpen} onClose={() => setAddSegmentOpen(false)} />
+    </div>
+  )
+}
+
+export default DiscoverPage

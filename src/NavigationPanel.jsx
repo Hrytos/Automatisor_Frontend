@@ -11,7 +11,8 @@ import {
   UserOutlined,
   QuestionCircleOutlined,
   FullscreenOutlined,
-  BorderOuterOutlined
+  BorderOuterOutlined,
+  TeamOutlined
 } from '@ant-design/icons'
 import iconLogo from './assets/automatisor-logo-short.png'
 import wordmarkLogo from './assets/automatisor-wordmark.png'
@@ -26,6 +27,8 @@ const mainNavItems = [
   { id: 'ask', label: 'Ask Automatisor', icon: <QuestionCircleOutlined /> },
   { id: 'accounts', label: 'Accounts', icon: <BankOutlined /> },
   { id: 'facilities', label: 'Facilities', icon: <ShopOutlined /> },
+  { id: 'people', label: 'People', icon: <TeamOutlined /> },
+
 ]
 
 const opportunityItems = [
