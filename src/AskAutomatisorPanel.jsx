@@ -85,6 +85,7 @@ function AskAutomatisorPanel({
   initialQuestion,
   header,
   decision,
+  titleSuffix,
 }) {
   const [messages, setMessages] = useState([])
   const [sessionId, setSessionId] = useState(null)
@@ -201,7 +202,7 @@ function AskAutomatisorPanel({
     <Drawer
       title={
         <Text style={{ fontWeight: 600, color: brandNavy }}>
-          Ask Automatisor
+          {titleSuffix ? `Ask Automatisor: ${titleSuffix}` : 'Ask Automatisor'}
         </Text>
       }
       open={open}

@@ -126,11 +126,7 @@ function FacilityResearchPage({ accountName, address, onBackToFacilities }) {
       <AskAutomatisorPanel
         open={askOpen}
         onClose={() => setAskOpen(false)}
-        decision={
-          <Text strong style={{ fontSize: 16 }}>
-            {address}
-          </Text>
-        }
+        titleSuffix={address}
       />
     </div>
   )
