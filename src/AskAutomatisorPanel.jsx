@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { Input, Button, Space, Typography, Divider, Spin, Alert } from 'antd'
+import { Input, Button, Space, Typography, Divider, Spin, Alert, Tooltip } from 'antd'
 import Drawer from './AppDrawer.jsx'
-import { LikeOutlined, DislikeOutlined, SendOutlined } from '@ant-design/icons'
+import { LikeOutlined, DislikeOutlined, SendOutlined, HistoryOutlined, PlusCircleOutlined } from '@ant-design/icons'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { openAskSession, sendAskMessage } from './services/askAutomatisorChat.js'
@@ -216,6 +216,15 @@ function AskAutomatisorPanel({
         {(header || decision) && (
           <Divider style={{ margin: '16px 0', borderColor: borderGray }} />
         )}
+
+        <div style={{ display: 'flex', gap: 16, fontSize: 16, color: 'rgba(0,0,0,0.55)', marginBottom: 12 }}>
+          <Tooltip title="History">
+            <HistoryOutlined style={{ cursor: 'pointer' }} />
+          </Tooltip>
+          <Tooltip title="New Chat">
+            <PlusCircleOutlined style={{ cursor: 'pointer' }} />
+          </Tooltip>
+        </div>
 
         <div style={{ flex: 1, overflowY: 'auto', paddingRight: 4 }}>
           {loading && (

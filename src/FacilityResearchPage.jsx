@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Typography, Breadcrumb, Table, Switch, Space, Tag } from 'antd'
 import { facilityResearchFields } from './facilityResearch.js'
 import AskButton from './AskButton.jsx'
+import AskAutomatisorPanel from './AskAutomatisorPanel.jsx'
 
 const { Title, Text } = Typography
 
@@ -10,6 +11,7 @@ const confidenceColor = { High: 'green', Medium: 'gold', Low: 'red' }
 function FacilityResearchPage({ accountName, address, onBackToFacilities }) {
   const [confidenceHighOnly, setConfidenceHighOnly] = useState(false)
   const [scopeIsSite, setScopeIsSite] = useState(false)
+  const [askOpen, setAskOpen] = useState(false)
 
   const filteredFields = facilityResearchFields.filter((row) => {
     if (confidenceHighOnly && row.confidence !== 'High') return false
@@ -86,7 +88,7 @@ function FacilityResearchPage({ accountName, address, onBackToFacilities }) {
             transformOrigin: 'right center',
           }}
         >
-          <AskButton />
+          <AskButton onClick={() => setAskOpen(true)} />
         </div>
       </div>
 
@@ -120,6 +122,15 @@ function FacilityResearchPage({ accountName, address, onBackToFacilities }) {
         pagination={false}
         bordered
         rowClassName={(row) => (row.isGroupHeader ? 'research-group-header-row' : '')}
+      />
+      <AskAutomatisorPanel
+        open={askOpen}
+        onClose={() => setAskOpen(false)}
+        decision={
+          <Text strong style={{ fontSize: 16 }}>
+            {address}
+          </Text>
+        }
       />
     </div>
   )
