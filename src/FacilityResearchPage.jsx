@@ -1,33 +1,71 @@
-import { useState } from 'react'
-import { Typography, Breadcrumb, Table, Switch, Space, Tag } from 'antd'
-import { facilityResearchFields } from './facilityResearch.js'
+import { useEffect, useState } from 'react'
+import { Typography, Breadcrumb, Table, Switch, Space, Tag, Spin, Alert } from 'antd'
+import { reportMetadataToFields } from './facilityResearch.js'
+import {
+  findResearchRowByAddress,
+  listCustomerSiteResearch,
+} from './api/customerSitesResearch.js'
 
 const { Title, Text } = Typography
 
-const confidenceColor = { High: 'green', Medium: 'gold', Low: 'red' }
+const confidenceColor = { High: 'green', All: 'default', Medium: 'gold', Low: 'red' }
 
-function FacilityResearchPage({ accountName, address, onBackToFacilities }) {
+function FacilityResearchPage({ accountId, accountName, address, onBackToFacilities }) {
   const [confidenceHighOnly, setConfidenceHighOnly] = useState(false)
   const [scopeIsSite, setScopeIsSite] = useState(false)
+  const [reportMetadata, setReportMetadata] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
 
-  const filteredFields = facilityResearchFields.filter((row) => {
-    if (confidenceHighOnly && row.confidence !== 'High') return false
-    if (row.scope !== (scopeIsSite ? 'Site' : 'Account')) return false
-    return true
+  useEffect(() => {
+    let cancelled = false
+    if (!accountId || !address) {
+      setReportMetadata(null)
+      setLoading(false)
+      setError(null)
+      return undefined
+    }
+
+    setLoading(true)
+    setError(null)
+    listCustomerSiteResearch(accountId)
+      .then((rows) => {
+        if (cancelled) return
+        const row = findResearchRowByAddress(rows, address)
+        const meta = row?.report_metadata
+        setReportMetadata(meta && typeof meta === 'object' && !Array.isArray(meta) ? meta : null)
+      })
+      .catch((err) => {
+        if (cancelled) return
+        console.error('Failed to load report metadata', err)
+        setError(err.message || 'Failed to load research report')
+        setReportMetadata(null)
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [accountId, address])
+
+  const filteredFields = reportMetadataToFields(reportMetadata, {
+    scopeIsSite,
+    confidenceHighOnly,
   })
 
   const tableRows = []
   let lastGroup = null
-  filteredFields.forEach((row) => {
+  filteredFields.forEach((row, index) => {
     if (row.group !== lastGroup) {
       tableRows.push({ key: `group-${row.group}`, isGroupHeader: true, group: row.group })
       lastGroup = row.group
     }
-    tableRows.push({ key: row.field, ...row })
+    tableRows.push({ key: `${row.group}-${row.field}-${index}`, ...row })
   })
 
-  const groupHeaderCell = (row) =>
-    row.isGroupHeader ? { colSpan: 0 } : {}
+  const groupHeaderCell = (row) => (row.isGroupHeader ? { colSpan: 0 } : {})
 
   const columns = [
     {
@@ -52,7 +90,7 @@ function FacilityResearchPage({ accountName, address, onBackToFacilities }) {
       dataIndex: 'confidence',
       key: 'confidence',
       onCell: groupHeaderCell,
-      render: (confidence) => <Tag color={confidenceColor[confidence]}>{confidence}</Tag>,
+      render: (confidence) => <Tag color={confidenceColor[confidence] || 'default'}>{confidence}</Tag>,
     },
   ]
 
@@ -97,15 +135,24 @@ function FacilityResearchPage({ accountName, address, onBackToFacilities }) {
         </Space>
       </Space>
 
-      <Table
-        className="app-table-bordered"
-        columns={columns}
-        dataSource={tableRows}
-        rowKey="key"
-        pagination={false}
-        bordered
-        rowClassName={(row) => (row.isGroupHeader ? 'research-group-header-row' : '')}
-      />
+      {loading ? (
+        <Spin />
+      ) : error ? (
+        <Alert type="error" showIcon title={error} />
+      ) : !reportMetadata || !Object.keys(reportMetadata).length ? (
+        <Alert type="info" showIcon title="No report metadata for this facility yet." />
+      ) : (
+        <Table
+          className="app-table-bordered"
+          columns={columns}
+          dataSource={tableRows}
+          rowKey="key"
+          pagination={false}
+          bordered
+          rowClassName={(row) => (row.isGroupHeader ? 'research-group-header-row' : '')}
+          locale={{ emptyText: 'No fields match the selected scope / confidence.' }}
+        />
+      )}
     </div>
   )
 }

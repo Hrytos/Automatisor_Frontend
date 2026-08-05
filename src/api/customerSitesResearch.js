@@ -30,7 +30,7 @@ export async function listCustomerSiteResearch(abmAccountId, customerId = getCus
   const { data, error } = await supabase
     .from(TABLE)
     .select(
-      'customer_site_id, customer_id, site_address, abm_account_id, account_level_signals, facility_level_signals, account_level_insights, facility_level_insights, account_level_context, site_level_context',
+      'customer_site_id, customer_id, site_address, abm_account_id, account_level_signals, facility_level_signals, account_level_insights, facility_level_insights, account_level_context, site_level_context, report_metadata',
     )
     .eq('customer_id', customerId)
     .eq('abm_account_id', abmAccountId)
@@ -116,6 +116,11 @@ export function getSiteLevelContextFromRows(rows, scopeOrAddress) {
   return row?.site_level_context || null
 }
 
+export function getReportMetadataFromRows(rows, address) {
+  const row = findResearchRowByAddress(rows, address)
+  return isNonEmptyObject(row?.report_metadata) ? row.report_metadata : null
+}
+
 /** True when a customer_sites row has facility signals + site context (report metadata). */
 export function isFacilityResearchReady(researchRow) {
   if (!researchRow) return false
@@ -159,6 +164,7 @@ export async function ensureCustomerSiteResearchRow({
     facility_level_insights: [],
     account_level_context: sibling?.account_level_context || {},
     site_level_context: {},
+    report_metadata: sibling?.report_metadata || {},
     updated_at: new Date().toISOString(),
   }
 

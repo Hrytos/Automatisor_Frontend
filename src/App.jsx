@@ -55,6 +55,7 @@ function App() {
         ) : activeNavId === 'facilities' ? (
           selectedFacility ? (
             <FacilityResearchPage
+              accountId={selectedFacility.accountId}
               accountName={selectedFacility.account.name}
               address={selectedFacility.address}
               onBackToFacilities={() => setSelectedFacility(null)}

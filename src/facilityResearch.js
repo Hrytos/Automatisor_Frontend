@@ -1,134 +1,144 @@
-// Hardcoded facility research findings for this POC — drives the Facility Research page.
-export const facilityResearchFields = [
-  // Account Identity
-  {
-    group: 'Account Identity',
-    field: 'Corporate automation investment posture',
-    value: 'Actively evaluating warehouse automation vendors company-wide.',
-    description:
-      "Public earnings calls and investor updates reference a multi-year initiative to modernize distribution infrastructure, with automation and robotics called out as a strategic priority across the account's network.",
-    scope: 'Account',
-    confidence: 'Medium',
-  },
-  {
-    group: 'Account Identity',
-    field: 'Financial health of parent account',
-    value: 'Stable revenue growth with continued capital expenditure on logistics.',
-    description:
-      'Recent filings show consistent double-digit growth in the logistics and supply chain segment, with capital expenditure guidance reaffirmed for the upcoming fiscal year, supporting continued investment capacity.',
-    scope: 'Account',
-    confidence: 'High',
-  },
-  {
-    group: 'Account Identity',
-    field: 'Recent M&A or divestiture activity',
-    value: 'No divestitures reported; one small logistics-tech acquisition in the past year.',
-    description:
-      'Press releases and trade publications reference the acquisition of a small last-mile routing software provider, intended to complement existing distribution operations rather than signal broader portfolio change.',
-    scope: 'Account',
-    confidence: 'Medium',
-  },
-  // Facility Profile
-  {
-    group: 'Facility Profile',
-    field: 'Primary warehouse operation type(s)',
-    value: 'Regional distribution center focused on replenishment; fulfillment operations discontinued.',
-    description:
-      'The facility at 7551 W. Morris St. in Indianapolis operates primarily as a regional distribution center focused on replenishment, while fulfillment operations have been discontinued. The site has been identified as a distribution center in various reports, and it previously included fulfillment tasks, which are now being closed. The regional replenishment operation remains fully operational, as confirmed by multiple sources, including WARN notices and local news articles.',
-    scope: 'Site',
-    confidence: 'High',
-  },
-  {
-    group: 'Facility Profile',
-    field: 'Headcount trend (last 12 months)',
-    value: 'Net reduction of roughly 40 roles following the fulfillment wind-down.',
-    description:
-      'WARN filings and local job postings indicate a phased reduction in fulfillment-related headcount over the past year, while replenishment and distribution roles have remained stable or grown slightly to absorb volume shifts.',
-    scope: 'Site',
-    confidence: 'High',
-  },
-  {
-    group: 'Facility Profile',
-    field: 'Facility size and dock door count',
-    value: 'Approximately 620,000 sq ft with 58 dock doors.',
-    description:
-      'County property records and commercial real estate listings place the facility at roughly 620,000 square feet, with dock door counts consistent with a regional distribution operation of this scale.',
-    scope: 'Site',
-    confidence: 'Medium',
-  },
-  {
-    group: 'Facility Profile',
-    field: 'Shift structure and hours of operation',
-    value: 'Two fixed shifts, Monday through Saturday, with seasonal third-shift additions.',
-    description:
-      'Job postings and local staffing agency listings consistently reference a two-shift schedule, with a temporary third shift added during peak replenishment periods in Q4.',
-    scope: 'Site',
-    confidence: 'Medium',
-  },
-  // Labor & Workforce
-  {
-    group: 'Labor & Workforce',
-    field: 'Open requisitions for warehouse roles',
-    value: '12 active postings for material handlers and forklift operators.',
-    description:
-      'Job boards show a sustained volume of open requisitions for material handling and equipment operation roles, consistent with ongoing turnover rather than a one-time hiring event.',
-    scope: 'Site',
-    confidence: 'High',
-  },
-  {
-    group: 'Labor & Workforce',
-    field: 'Union representation status',
-    value: 'No union representation identified at this site.',
-    description:
-      'No collective bargaining agreements, union filings, or organizing activity were found referencing this facility, based on available public labor relations records.',
-    scope: 'Site',
-    confidence: 'Medium',
-  },
-  {
-    group: 'Labor & Workforce',
-    field: 'Overtime reliance trend',
-    value: 'Overtime hours up an estimated 18% year-over-year.',
-    description:
-      'Local reporting and staffing agency commentary point to increased overtime authorization to cover replenishment volume, correlating with the headcount reduction from the fulfillment wind-down.',
-    scope: 'Site',
-    confidence: 'Medium',
-  },
-  // Infrastructure & Technology
-  {
-    group: 'Infrastructure & Technology',
-    field: 'WMS platform currently in use',
-    value: 'Legacy on-premise warehouse management system, vendor unconfirmed.',
-    description:
-      'Job postings referencing "WMS experience required" and integration-related contractor listings suggest an older, on-premise warehouse management system still in active use at this site.',
-    scope: 'Site',
-    confidence: 'Low',
-  },
-  {
-    group: 'Infrastructure & Technology',
-    field: 'Automation equipment currently deployed',
-    value: 'Conveyor and basic sortation only; no robotics identified.',
-    description:
-      'Facility photos, local news coverage, and job descriptions reference conveyor-based material flow and manual sortation, with no evidence of robotic picking or autonomous mobile robots on site.',
-    scope: 'Site',
-    confidence: 'Medium',
-  },
-  // Customer & Service Signals
-  {
-    group: 'Customer & Service Signals',
-    field: 'On-time delivery performance trend',
-    value: 'Slight decline in on-time replenishment performance over the past two quarters.',
-    description:
-      'Retail partner scorecards referenced in trade press and regional news suggest a modest dip in on-time replenishment delivery, occurring alongside the reported staffing reductions.',
-    scope: 'Site',
-    confidence: 'Low',
-  },
-  {
-    group: 'Customer & Service Signals',
-    field: 'Customer complaint themes tied to fulfillment',
-    value: 'Order accuracy complaints elevated during the fulfillment transition period.',
-    description:
-      'Review of customer feedback channels shows a temporary rise in order accuracy and delay-related complaints during the transition away from on-site fulfillment, with volumes normalizing more recently.',
-    scope: 'Site',
-    confidence: 'Medium',
-  },
-]
+/**
+ * Flatten automatisor_customer_sites.report_metadata into Facility Research table rows.
+ *
+ * Leaf shape:
+ *   { value, description, scopes?, … }
+ * Scoped payload:
+ *   { site?: { all?, high? }, account?: { all?, high? } }
+ */
+
+function humanizeKey(key) {
+  return String(key || '')
+    .replace(/^part_\d+_/, '')
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase())
+}
+
+function isPlainObject(value) {
+  return !!value && typeof value === 'object' && !Array.isArray(value)
+}
+
+function isLeaf(node) {
+  return isPlainObject(node) && Object.prototype.hasOwnProperty.call(node, 'value')
+}
+
+function isScopedPayload(payload) {
+  return isPlainObject(payload) && (isPlainObject(payload.site) || isPlainObject(payload.account))
+}
+
+function formatScalar(value) {
+  if (value == null) return ''
+  if (typeof value === 'string') return value.trim()
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value)
+  if (Array.isArray(value)) {
+    return value
+      .map((item) => (typeof item === 'string' ? item.trim() : formatScalar(item)))
+      .filter(Boolean)
+      .join('; ')
+  }
+  return ''
+}
+
+/** Pick text for a scope + confidence band from a leaf value/description payload. */
+export function pickScopedText(payload, scopeKey, band) {
+  if (payload == null || payload === '') return ''
+
+  if (!isScopedPayload(payload)) {
+    // Unscoped scalars only belong on Account scope.
+    if (scopeKey !== 'account') return ''
+    return formatScalar(payload)
+  }
+
+  const scopeObj = payload[scopeKey]
+  if (!scopeObj) return ''
+  if (typeof scopeObj === 'string') return scopeObj.trim()
+  if (!isPlainObject(scopeObj)) return ''
+
+  const preferred = formatScalar(scopeObj[band])
+  if (preferred) return preferred
+  // High mode: do not fall back to all.
+  if (band === 'high') return ''
+  return formatScalar(scopeObj.all)
+}
+
+function leafHasContent(leaf, scopeKey, band) {
+  return !!(
+    pickScopedText(leaf.value, scopeKey, band) || pickScopedText(leaf.description, scopeKey, band)
+  )
+}
+
+function resolveScopes(leaf) {
+  if (Array.isArray(leaf.scopes) && leaf.scopes.length) {
+    return leaf.scopes.map((s) => String(s).toLowerCase()).filter((s) => s === 'site' || s === 'account')
+  }
+  if (isScopedPayload(leaf.value) || isScopedPayload(leaf.description)) {
+    const scopes = []
+    const src = isScopedPayload(leaf.value) ? leaf.value : leaf.description
+    if (src.site) scopes.push('site')
+    if (src.account) scopes.push('account')
+    return scopes
+  }
+  // Plain string / array value → account-only.
+  const plain = formatScalar(leaf.value) || formatScalar(leaf.description)
+  return plain ? ['account'] : []
+}
+
+function walkLeaves(node, path, out) {
+  if (!isPlainObject(node)) return
+  if (isLeaf(node)) {
+    out.push({ path: [...path], leaf: node })
+    return
+  }
+  for (const [key, child] of Object.entries(node)) {
+    walkLeaves(child, [...path, key], out)
+  }
+}
+
+function groupAndFieldFromPath(path) {
+  if (path.length >= 3) {
+    return { group: humanizeKey(path[path.length - 2]), field: humanizeKey(path[path.length - 1]) }
+  }
+  if (path.length === 2) {
+    return { group: humanizeKey(path[0]), field: humanizeKey(path[1]) }
+  }
+  return { group: 'Research', field: humanizeKey(path[0] || 'Field') }
+}
+
+/**
+ * @param {object|null|undefined} reportMetadata — report_metadata JSON
+ * @param {{ scopeIsSite?: boolean, confidenceHighOnly?: boolean }} options
+ * @returns {Array<{ group, field, value, description, scope, confidence }>}
+ */
+export function reportMetadataToFields(reportMetadata, { scopeIsSite = false, confidenceHighOnly = false } = {}) {
+  if (!isPlainObject(reportMetadata) || !Object.keys(reportMetadata).length) return []
+
+  const scopeKey = scopeIsSite ? 'site' : 'account'
+  const band = confidenceHighOnly ? 'high' : 'all'
+  const scopeLabel = scopeIsSite ? 'Site' : 'Account'
+  const confidenceLabel = confidenceHighOnly ? 'High' : 'All'
+
+  const leaves = []
+  walkLeaves(reportMetadata, [], leaves)
+
+  const rows = []
+  for (const { path, leaf } of leaves) {
+    const scopes = resolveScopes(leaf)
+    if (!scopes.includes(scopeKey)) continue
+    if (!leafHasContent(leaf, scopeKey, band)) continue
+
+    const { group, field } = groupAndFieldFromPath(path)
+    rows.push({
+      group,
+      field,
+      value: pickScopedText(leaf.value, scopeKey, band),
+      description: pickScopedText(leaf.description, scopeKey, band),
+      scope: scopeLabel,
+      confidence: confidenceLabel,
+    })
+  }
+
+  return rows
+}
+
+/** @deprecated Use reportMetadataToFields with DB report_metadata instead. */
+export const facilityResearchFields = []
