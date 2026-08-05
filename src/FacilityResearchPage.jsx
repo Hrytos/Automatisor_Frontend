@@ -174,6 +174,7 @@ function FacilityResearchPage({ accountId, accountName, address, onBackToFacilit
         open={askOpen}
         onClose={() => setAskOpen(false)}
         titleSuffix={address}
+        showChatControls
       />
     </div>
   )
