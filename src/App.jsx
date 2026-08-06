@@ -19,7 +19,7 @@ function App() {
   const [selectedFacility, setSelectedFacility] = useState(null)
   const [chatsReady, setChatsReady] = useState(false)
 
-  // Wipe Ask chats once on app load so Facilities and Prospect share the same refresh reset.
+  // Wipe signal/fitment Ask chats on refresh; facility report chats persist in automatisor_chatbot.
   // Gate the shell until wipe finishes so Ask cannot reload stale history mid-delete.
   useEffect(() => {
     let cancelled = false

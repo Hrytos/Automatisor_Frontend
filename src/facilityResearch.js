@@ -1,5 +1,6 @@
 /**
- * Flatten automatisor_customer_sites.report_metadata into Facility Research table rows.
+ * Map automatisor_customer_sites.report_metadata into Facility Research rows
+ * using Automatisor report_section_structure.json (labels, order, table types).
  *
  * Leaf shape:
  *   { value, description, scopes?, … }
@@ -7,12 +8,7 @@
  *   { site?: { all?, high? }, account?: { all?, high? } }
  */
 
-function humanizeKey(key) {
-  return String(key || '')
-    .replace(/^part_\d+_/, '')
-    .replace(/_/g, ' ')
-    .replace(/\b\w/g, (c) => c.toUpperCase())
-}
+import reportStructure from './report_section_structure.json'
 
 function isPlainObject(value) {
   return !!value && typeof value === 'object' && !Array.isArray(value)
@@ -39,6 +35,17 @@ function formatScalar(value) {
   return ''
 }
 
+export function getByPath(data, path) {
+  if (!path) return data
+  const parts = String(path).split('.').filter(Boolean)
+  let cur = data
+  for (const part of parts) {
+    if (!isPlainObject(cur) && !Array.isArray(cur)) return undefined
+    cur = cur[part]
+  }
+  return cur
+}
+
 /** Pick text for a scope + confidence band from a leaf value/description payload. */
 export function pickScopedText(payload, scopeKey, band) {
   if (payload == null || payload === '') return ''
@@ -62,52 +69,174 @@ export function pickScopedText(payload, scopeKey, band) {
 }
 
 function leafHasContent(leaf, scopeKey, band) {
+  if (!isLeaf(leaf)) return false
   return !!(
     pickScopedText(leaf.value, scopeKey, band) || pickScopedText(leaf.description, scopeKey, band)
   )
 }
 
-function resolveScopes(leaf) {
-  if (Array.isArray(leaf.scopes) && leaf.scopes.length) {
-    return leaf.scopes.map((s) => String(s).toLowerCase()).filter((s) => s === 'site' || s === 'account')
+function resolveLeaf(node, scopeKey, band) {
+  if (!isLeaf(node)) return null
+  if (!leafHasContent(node, scopeKey, band)) return null
+  return {
+    value: pickScopedText(node.value, scopeKey, band),
+    description: pickScopedText(node.description, scopeKey, band),
   }
-  if (isScopedPayload(leaf.value) || isScopedPayload(leaf.description)) {
-    const scopes = []
-    const src = isScopedPayload(leaf.value) ? leaf.value : leaf.description
-    if (src.site) scopes.push('site')
-    if (src.account) scopes.push('account')
-    return scopes
-  }
-  // Plain string / array value → account-only.
-  const plain = formatScalar(leaf.value) || formatScalar(leaf.description)
-  return plain ? ['account'] : []
-}
-
-function walkLeaves(node, path, out) {
-  if (!isPlainObject(node)) return
-  if (isLeaf(node)) {
-    out.push({ path: [...path], leaf: node })
-    return
-  }
-  for (const [key, child] of Object.entries(node)) {
-    walkLeaves(child, [...path, key], out)
-  }
-}
-
-function groupAndFieldFromPath(path) {
-  if (path.length >= 3) {
-    return { group: humanizeKey(path[path.length - 2]), field: humanizeKey(path[path.length - 1]) }
-  }
-  if (path.length === 2) {
-    return { group: humanizeKey(path[0]), field: humanizeKey(path[1]) }
-  }
-  return { group: 'Research', field: humanizeKey(path[0] || 'Field') }
 }
 
 /**
- * @param {object|null|undefined} reportMetadata — report_metadata JSON
+ * If field points at a non-leaf object, flatten one level of child leaves
+ * (e.g. nested objects under a configured field).
+ */
+function flattenFieldNode(node, label, scopeKey, band, out) {
+  if (node == null) return
+
+  if (isLeaf(node)) {
+    const resolved = resolveLeaf(node, scopeKey, band)
+    if (resolved) out.push({ field: label, ...resolved })
+    return
+  }
+
+  if (Array.isArray(node)) {
+    const text = formatScalar(node)
+    if (text && scopeKey === 'account') {
+      out.push({ field: label, value: text, description: '' })
+    }
+    return
+  }
+
+  if (!isPlainObject(node)) {
+    const text = formatScalar(node)
+    if (text && scopeKey === 'account') {
+      out.push({ field: label, value: text, description: '' })
+    }
+    return
+  }
+
+  // Object of named children — emit each leaf child with "Label — Child"
+  let emitted = false
+  for (const [key, child] of Object.entries(node)) {
+    if (isLeaf(child)) {
+      const resolved = resolveLeaf(child, scopeKey, band)
+      if (!resolved) continue
+      out.push({
+        field: `${label} — ${key.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())}`,
+        ...resolved,
+      })
+      emitted = true
+    }
+  }
+  if (emitted) return
+
+  // Deeper nest: walk leaves under this node with the configured label as prefix
+  const stack = [{ node, prefix: label }]
+  while (stack.length) {
+    const { node: cur, prefix } = stack.pop()
+    if (isLeaf(cur)) {
+      const resolved = resolveLeaf(cur, scopeKey, band)
+      if (resolved) out.push({ field: prefix, ...resolved })
+      continue
+    }
+    if (!isPlainObject(cur)) continue
+    for (const [key, child] of Object.entries(cur)) {
+      const childLabel = `${prefix} — ${key.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())}`
+      stack.push({ node: child, prefix: childLabel })
+    }
+  }
+}
+
+function rowsFromKeyValueTable(reportMetadata, table, scopeKey, band) {
+  const base = getByPath(reportMetadata, table.data_path)
+  const out = []
+  for (const rowConfig of table.rows || []) {
+    const node = getByPath(base, rowConfig.field)
+    flattenFieldNode(node, rowConfig.label || rowConfig.field, scopeKey, band, out)
+  }
+  return out
+}
+
+function rowsFromOperationalSnapshot(reportMetadata, table, scopeKey, band) {
+  const base = getByPath(reportMetadata, table.data_path)
+  const out = []
+  for (const rowConfig of table.rows || []) {
+    const operation = getByPath(base, rowConfig.field)
+    if (!isPlainObject(operation)) continue
+    const opLabel = rowConfig.label || rowConfig.field
+
+    for (const [subKey, subLabel] of [
+      ['nature', 'Nature Of Operation'],
+      ['automation', 'Automation'],
+    ]) {
+      const resolved = resolveLeaf(operation[subKey], scopeKey, band)
+      if (!resolved) continue
+      out.push({
+        field: `${opLabel} — ${subLabel}`,
+        ...resolved,
+      })
+    }
+  }
+  return out
+}
+
+function rowsFromRecordsTable(reportMetadata, table, scopeKey, band) {
+  const records = getByPath(reportMetadata, table.data_path)
+  if (!Array.isArray(records)) return []
+
+  const columns = table.columns || []
+  const out = []
+
+  records.forEach((record, recordIndex) => {
+    if (!isPlainObject(record)) return
+    const parts = []
+    let any = false
+
+    for (const col of columns) {
+      const cell = getByPath(record, col.field)
+      let value = ''
+      let description = ''
+      if (isLeaf(cell)) {
+        const resolved = resolveLeaf(cell, scopeKey, band)
+        if (!resolved) continue
+        value = resolved.value
+        description = resolved.description
+      } else if (isScopedPayload(cell)) {
+        value = pickScopedText(cell, scopeKey, band)
+        if (!value) continue
+      } else {
+        // Plain scalars in record tables (OSHA, open roles) — show for both scopes.
+        value = formatScalar(cell)
+        if (!value) continue
+      }
+      any = true
+      const text = [value, description].filter(Boolean).join(' — ')
+      parts.push(`${col.label}: ${text}`)
+    }
+
+    if (!any && !parts.length) return
+    out.push({
+      field: `${table.title || 'Record'} ${recordIndex + 1}`,
+      value: parts.join(' · '),
+      description: '',
+    })
+  })
+
+  return out
+}
+
+function collectTables(subsection) {
+  if (subsection.tables?.length) {
+    return subsection.tables.map((t) => ({
+      ...t,
+      parentTitle: subsection.title,
+    }))
+  }
+  return [subsection]
+}
+
+/**
+ * @param {object|null|undefined} reportMetadata
  * @param {{ scopeIsSite?: boolean, confidenceHighOnly?: boolean }} options
- * @returns {Array<{ group, field, value, description, scope, confidence }>}
+ * @returns {Array<{ section, sectionId, group, field, value, description, scope, confidence }>}
  */
 export function reportMetadataToFields(reportMetadata, { scopeIsSite = false, confidenceHighOnly = false } = {}) {
   if (!isPlainObject(reportMetadata) || !Object.keys(reportMetadata).length) return []
@@ -117,27 +246,48 @@ export function reportMetadataToFields(reportMetadata, { scopeIsSite = false, co
   const scopeLabel = scopeIsSite ? 'Site' : 'Account'
   const confidenceLabel = confidenceHighOnly ? 'High' : 'All'
 
-  const leaves = []
-  walkLeaves(reportMetadata, [], leaves)
-
   const rows = []
-  for (const { path, leaf } of leaves) {
-    const scopes = resolveScopes(leaf)
-    if (!scopes.includes(scopeKey)) continue
-    if (!leafHasContent(leaf, scopeKey, band)) continue
 
-    const { group, field } = groupAndFieldFromPath(path)
-    rows.push({
-      group,
-      field,
-      value: pickScopedText(leaf.value, scopeKey, band),
-      description: pickScopedText(leaf.description, scopeKey, band),
-      scope: scopeLabel,
-      confidence: confidenceLabel,
-    })
+  for (const section of reportStructure.sections || []) {
+    for (const subsection of section.subsections || []) {
+      for (const table of collectTables(subsection)) {
+        const tableType = table.table_type || 'key_value'
+        let fieldRows = []
+        if (tableType === 'operational_snapshot') {
+          fieldRows = rowsFromOperationalSnapshot(reportMetadata, table, scopeKey, band)
+        } else if (tableType === 'records') {
+          fieldRows = rowsFromRecordsTable(reportMetadata, table, scopeKey, band)
+        } else {
+          fieldRows = rowsFromKeyValueTable(reportMetadata, table, scopeKey, band)
+        }
+
+        const groupTitle = table.title || subsection.title
+        for (const fr of fieldRows) {
+          if (!fr.value && !fr.description) continue
+          rows.push({
+            section: section.section_title,
+            sectionId: section.section_id,
+            sectionDescription: section.section_description || '',
+            group: groupTitle,
+            field: fr.field,
+            value: fr.value || '',
+            description: fr.description || '',
+            scope: scopeLabel,
+            confidence: confidenceLabel,
+          })
+        }
+      }
+    }
   }
 
   return rows
+}
+
+export function getReportUiMeta() {
+  return reportStructure.report_ui || {
+    report_title: 'Site Pre-Assessment',
+    report_subtitle: 'Operational Intelligence & Automation Fit Analysis',
+  }
 }
 
 /** @deprecated Use reportMetadataToFields with DB report_metadata instead. */
