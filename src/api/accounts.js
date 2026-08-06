@@ -153,7 +153,7 @@ export async function listAccounts() {
     supabase
       .from(TABLE)
       .select(
-        'id, account_name, account_domain, account_logo, active_state, paused, goal, sequence_selection, note, engagement_heatmap, facilities, people',
+        'id, account_name, account_domain, account_logo, active_state, paused, goal, sequence_selection, note, engagement_heatmap, facilities, people, icp_ids',
       )
       .order('created_at', { ascending: true }),
     loadResearchByAccountId(customerId),
@@ -173,6 +173,7 @@ export async function listAccounts() {
       sequenceSelection: normalizeSequenceSelection(row.sequence_selection),
       note: row.note,
       engagement_heatmap: row.engagement_heatmap,
+      icpIds: Array.isArray(row.icp_ids) ? row.icp_ids.map(String).filter(Boolean) : [],
       ...columns,
     }
   })

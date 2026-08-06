@@ -1,9 +1,9 @@
-import { useState } from 'react'
-import { Typography, Card, Table, Tag, Tooltip, Space, Button } from 'antd'
+import { useCallback, useEffect, useState } from 'react'
+import { Typography, Card, Table, Tag, Tooltip, Space, Button, Spin, Alert, message } from 'antd'
 import { FolderAddFilled, StarOutlined, StarFilled, UserAddOutlined } from '@ant-design/icons'
-import { icpSegments } from './icpSegments.js'
 import { brandOrange } from './tagStyles.js'
 import AddIcpSegmentPanel from './AddIcpSegmentPanel.jsx'
+import { listIcpSegments } from './services/icpSegments.js'
 
 const { Title, Text } = Typography
 
@@ -36,7 +36,26 @@ function SegmentActions() {
 }
 
 function DiscoverPage() {
+  const [segments, setSegments] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
   const [addSegmentOpen, setAddSegmentOpen] = useState(false)
+
+  const loadSegments = useCallback(async () => {
+    const rows = await listIcpSegments()
+    setSegments(rows)
+  }, [])
+
+  useEffect(() => {
+    setLoading(true)
+    setError(null)
+    loadSegments()
+      .catch((err) => {
+        console.error('Failed to load ICP segments', err)
+        setError(err.message || 'Failed to load ICP segments')
+      })
+      .finally(() => setLoading(false))
+  }, [loadSegments])
 
   const columns = [
     { title: 'Segment', dataIndex: 'segment', key: 'segment' },
@@ -85,16 +104,34 @@ function DiscoverPage() {
           </Button>
         }
       >
-        <Table
-          className="app-table-bordered"
-          columns={columns}
-          dataSource={icpSegments}
-          rowKey="key"
-          pagination={false}
-          bordered
-        />
+        {loading ? (
+          <Spin />
+        ) : error ? (
+          <Alert type="error" showIcon title={error} />
+        ) : (
+          <Table
+            className="app-table-bordered"
+            columns={columns}
+            dataSource={segments}
+            rowKey="key"
+            pagination={false}
+            bordered
+            locale={{ emptyText: 'No ICP segments yet. Create one to get started.' }}
+          />
+        )}
       </Card>
-      <AddIcpSegmentPanel open={addSegmentOpen} onClose={() => setAddSegmentOpen(false)} />
+      <AddIcpSegmentPanel
+        open={addSegmentOpen}
+        onClose={() => setAddSegmentOpen(false)}
+        onCreated={async () => {
+          try {
+            await loadSegments()
+            message.success('ICP segment created')
+          } catch (err) {
+            console.error('Failed to refresh ICP segments', err)
+          }
+        }}
+      />
     </div>
   )
 }
