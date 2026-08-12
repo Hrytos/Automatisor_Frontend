@@ -1,7 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { Input, Button, Space, Typography, Divider, Spin, Alert, Tooltip } from 'antd'
 import Drawer from './AppDrawer.jsx'
-import { LikeOutlined, DislikeOutlined, SendOutlined, HistoryOutlined, PlusCircleOutlined } from '@ant-design/icons'
+import {
+  LikeOutlined,
+  DislikeOutlined,
+  SendOutlined,
+  HistoryOutlined,
+  PlusCircleOutlined,
+  SnippetsOutlined,
+} from '@ant-design/icons'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import {
@@ -92,6 +99,7 @@ function AskAutomatisorPanel({
   header,
   decision,
   titleSuffix,
+  showChatControls,
 }) {
   const [messages, setMessages] = useState([])
   const [sessionId, setSessionId] = useState(null)
@@ -315,92 +323,102 @@ function AskAutomatisorPanel({
           <Divider style={{ margin: '16px 0', borderColor: borderGray }} />
         )}
 
-        {facilityChat && (
-          <div
-            ref={historyRef}
-            style={{
-              display: 'flex',
-              gap: 16,
-              fontSize: 16,
-              color: 'rgba(0,0,0,0.55)',
-              marginBottom: 12,
-              position: 'relative',
-            }}
-          >
-            <Tooltip title="History">
-              <HistoryOutlined style={{ cursor: 'pointer' }} onClick={toggleHistory} />
-            </Tooltip>
-            <Tooltip title="New Chat">
-              <PlusCircleOutlined
-                style={{ cursor: sending || loading ? 'not-allowed' : 'pointer' }}
-                onClick={handleNewChat}
-              />
-            </Tooltip>
+        <div
+          ref={historyRef}
+          style={{
+            display: 'flex',
+            gap: 16,
+            fontSize: 16,
+            color: 'rgba(0,0,0,0.55)',
+            marginBottom: 12,
+            position: 'relative',
+          }}
+        >
+          <Tooltip title="Save to Notes">
+            <SnippetsOutlined style={{ cursor: 'pointer' }} />
+          </Tooltip>
+          {(facilityChat || showChatControls) && (
+            <>
+              <Tooltip title="History">
+                <HistoryOutlined
+                  style={{ cursor: 'pointer' }}
+                  onClick={facilityChat ? toggleHistory : undefined}
+                />
+              </Tooltip>
+              <Tooltip title="New Chat">
+                <PlusCircleOutlined
+                  style={{
+                    cursor: facilityChat && (sending || loading) ? 'not-allowed' : 'pointer',
+                  }}
+                  onClick={facilityChat ? handleNewChat : undefined}
+                />
+              </Tooltip>
+            </>
+          )}
 
-            {historyOpen && (
+          {facilityChat && historyOpen && (
+            <div
+              style={{
+                position: 'absolute',
+                top: 28,
+                left: 0,
+                zIndex: 20,
+                width: 360,
+                maxHeight: 320,
+                overflow: 'auto',
+                background: '#fff',
+                border: `1px solid ${borderGray}`,
+                borderRadius: 8,
+                boxShadow: '0 8px 24px rgba(0,0,0,0.12)',
+                padding: 8,
+              }}
+            >
               <div
                 style={{
-                  position: 'absolute',
-                  top: 28,
-                  left: 0,
-                  zIndex: 20,
-                  width: 360,
-                  maxHeight: 320,
-                  overflow: 'auto',
-                  background: '#fff',
-                  border: `1px solid ${borderGray}`,
-                  borderRadius: 8,
-                  boxShadow: '0 8px 24px rgba(0,0,0,0.12)',
-                  padding: 8,
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  padding: '4px 8px 10px',
                 }}
               >
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    padding: '4px 8px 10px',
-                  }}
-                >
-                  <Text strong>History</Text>
-                  <Button type="link" size="small" onClick={handleNewChat} disabled={loading || sending}>
-                    + New chat
-                  </Button>
-                </div>
-                {sessions.length === 0 ? (
-                  <Text type="secondary" style={{ display: 'block', padding: '8px 12px' }}>
-                    No previous chats.
-                  </Text>
-                ) : (
-                  sessions.map((session) => (
-                    <button
-                      key={session.sessionId}
-                      type="button"
-                      onClick={() => handleHistorySelect(session)}
-                      style={{
-                        display: 'block',
-                        width: '100%',
-                        textAlign: 'left',
-                        border: 'none',
-                        background: session.sessionId === sessionId ? '#F5F6F9' : 'transparent',
-                        borderRadius: 6,
-                        padding: '10px 12px',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      <Text style={{ display: 'block' }}>{session.displayLabel}</Text>
-                      {session.updatedAt ? (
-                        <Text type="secondary" style={{ fontSize: 11 }}>
-                          {new Date(session.updatedAt).toLocaleString()}
-                        </Text>
-                      ) : null}
-                    </button>
-                  ))
-                )}
+                <Text strong>History</Text>
+                <Button type="link" size="small" onClick={handleNewChat} disabled={loading || sending}>
+                  + New chat
+                </Button>
               </div>
-            )}
-          </div>
-        )}
+              {sessions.length === 0 ? (
+                <Text type="secondary" style={{ display: 'block', padding: '8px 12px' }}>
+                  No previous chats.
+                </Text>
+              ) : (
+                sessions.map((session) => (
+                  <button
+                    key={session.sessionId}
+                    type="button"
+                    onClick={() => handleHistorySelect(session)}
+                    style={{
+                      display: 'block',
+                      width: '100%',
+                      textAlign: 'left',
+                      border: 'none',
+                      background: session.sessionId === sessionId ? '#F5F6F9' : 'transparent',
+                      borderRadius: 6,
+                      padding: '10px 12px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <Text style={{ display: 'block' }}>{session.displayLabel}</Text>
+                    {session.updatedAt ? (
+                      <Text type="secondary" style={{ fontSize: 11 }}>
+                        {new Date(session.updatedAt).toLocaleString()}
+                      </Text>
+                    ) : null}
+                  </button>
+                ))
+              )}
+            </div>
+          )}
+        </div>
 
         <div style={{ flex: 1, overflowY: 'auto', paddingRight: 4 }}>
           {loading && (

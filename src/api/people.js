@@ -1,4 +1,6 @@
 import { supabase } from '../lib/supabaseClient.js'
+import { getCustomerId } from '../lib/customerId.js'
+import { resolveAccountLogo } from '../utils/logo.js'
 
 const TABLE = 'ABM_poc'
 
@@ -13,6 +15,45 @@ function unwrapPeople(raw) {
     return { wrapper: raw, list: raw.people }
   }
   return { wrapper: null, list: [] }
+}
+
+/**
+ * Flatten every person under accounts for this customer_id into directory rows
+ * for the People landing page.
+ */
+export async function listPeopleDirectory(customerId = getCustomerId()) {
+  const { data, error } = await supabase
+    .from(TABLE)
+    .select('id, account_name, account_domain, account_logo, customer_id, people')
+    .eq('customer_id', customerId)
+    .order('created_at', { ascending: true })
+  if (error) throw error
+
+  const rows = []
+  for (const account of data || []) {
+    const list = unwrapPeople(account.people).list
+    const logo = resolveAccountLogo(account.account_logo, account.account_domain)
+    for (const person of list) {
+      rows.push({
+        key: `${account.id}:${person.key}`,
+        personKey: String(person.key),
+        accountId: account.id,
+        name: person.name || '',
+        linkedinUrl: person.linkedinUrl || '',
+        designation: person.designation || '',
+        location: person.location || '',
+        cohorts: Number.isFinite(Number(person.cohorts)) ? Number(person.cohorts) : 0,
+        department: person.department || 'Others',
+        seniority: person.seniority || 'Execution',
+        isTarget: !!person.isTarget,
+        account: {
+          name: account.account_name,
+          logo,
+        },
+      })
+    }
+  }
+  return rows
 }
 
 function wrapPeople(wrapper, list) {
@@ -38,7 +79,8 @@ export async function updatePerson(accountId, personKey, patch) {
   const { data, error } = await supabase.from(TABLE).select('people').eq('id', accountId).single()
   if (error) throw error
   const { wrapper, list } = unwrapPeople(data.people)
-  const updated = list.map((p) => (p.key === personKey ? { ...p, ...patch } : p))
+  const key = String(personKey)
+  const updated = list.map((p) => (String(p.key) === key ? { ...p, ...patch } : p))
   const { error: updateError } = await supabase
     .from(TABLE)
     .update({ people: wrapPeople(wrapper, updated) })

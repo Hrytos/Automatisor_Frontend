@@ -9,7 +9,11 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "test:campaign": "node testing/run-create-campaign.mjs",
-    "seed:customer-sites": "node scripts/seed-customer-sites-research.mjs"
+    "seed:customer-sites": "node scripts/seed-customer-sites-research.mjs",
+    "seed:project": "node scripts/seed-automatisor-project.mjs",
+    "seed:team-portfolio": "node scripts/seed-automatisor-team-portfolio.mjs",
+    "seed:team-people": "node scripts/seed-automatisor-team-people.mjs",
+    "migrate:icp-team": "node scripts/migrate-icp-to-team.mjs"
   },
   "dependencies": {
     "@ant-design/icons": "^6.3.2",

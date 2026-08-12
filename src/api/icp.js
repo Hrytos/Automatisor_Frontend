@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabaseClient.js'
 import { getCustomerId } from '../lib/customerId.js'
+import { getTeamId } from '../lib/teamId.js'
 import { unwrapFacilities } from './facilities.js'
 import { logoUrlForDomain } from '../utils/logo.js'
 
@@ -79,11 +80,12 @@ export function toDiscoverRow(row) {
   }
 }
 
-export async function listIcpSegments(customerId = getCustomerId()) {
+export async function listIcpSegments(teamId) {
+  const tid = teamId || (await getTeamId())
   const { data, error } = await supabase
     .from(ICP_TABLE)
-    .select('icp_id, created_at, customer_id, segment_name, criteria, fitment, matches')
-    .eq('customer_id', customerId)
+    .select('icp_id, created_at, team_id, segment_name, criteria, fitment, matches')
+    .eq('team_id', tid)
     .order('created_at', { ascending: false })
   if (error) throw error
   return (data || []).map(toDiscoverRow)
@@ -92,7 +94,7 @@ export async function listIcpSegments(customerId = getCustomerId()) {
 export async function getIcpSegment(icpId) {
   const { data, error } = await supabase
     .from(ICP_TABLE)
-    .select('icp_id, created_at, customer_id, segment_name, criteria, fitment, matches')
+    .select('icp_id, created_at, team_id, segment_name, criteria, fitment, matches')
     .eq('icp_id', icpId)
     .single()
   if (error) throw error
@@ -132,13 +134,14 @@ export async function createIcpSegment({
   criteria,
   fitment,
   matches,
-  customerId = getCustomerId(),
+  teamId,
 }) {
   const name = String(segmentName || '').trim()
   if (!name) throw new Error('Segment name is required')
 
+  const tid = teamId || (await getTeamId())
   const payload = {
-    customer_id: customerId,
+    team_id: tid,
     segment_name: name,
     criteria: String(criteria || '').trim(),
     fitment: normalizeFitment(fitment),
@@ -222,7 +225,7 @@ export function computeAccountIcpFitPercent(accountId, segments, icpIds = []) {
 /**
  * Segments linked on an account via ABM_poc.icp_ids, with that account's matches.
  */
-export async function listIcpSegmentsForAccount(accountId, customerId = getCustomerId()) {
+export async function listIcpSegmentsForAccount(accountId, teamId) {
   const { data: account, error } = await supabase
     .from(ACCOUNT_TABLE)
     .select('icp_ids')
@@ -233,7 +236,7 @@ export async function listIcpSegmentsForAccount(accountId, customerId = getCusto
   const icpIds = asIdList(account?.icp_ids)
   if (!icpIds.length) return []
 
-  const segments = await listIcpSegments(customerId)
+  const segments = await listIcpSegments(teamId)
   return segments
     .filter((seg) => icpIds.includes(seg.icpId))
     .map((seg) => {

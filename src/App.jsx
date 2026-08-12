@@ -9,6 +9,7 @@ import FacilityResearchPage from './FacilityResearchPage.jsx'
 import AskAutomatisorPage from './AskAutomatisorPage.jsx'
 import DiscoverPage from './DiscoverPage.jsx'
 import AccountsPage from './AccountsPage.jsx'
+import PeoplePage from './PeoplePage.jsx'
 import { cohorts } from './cohorts.js'
 import { clearAllAbmPocChats } from './api/abmChat.js'
 
@@ -56,6 +57,8 @@ function App() {
           <DiscoverPage />
         ) : activeNavId === 'accounts' ? (
           <AccountsPage />
+        ) : activeNavId === 'people' ? (
+          <PeoplePage />
         ) : showCohortList ? (
           <ProspectPage onOpenCohort={setSelectedCohortId} />
         ) : activeNavId === 'facilities' ? (

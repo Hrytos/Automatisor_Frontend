@@ -234,6 +234,7 @@ function FacilityResearchPage({ accountId, accountName, address, onBackToFacilit
           description: address,
           facilityAddress: address,
         }}
+        showChatControls
       />
     </div>
   )

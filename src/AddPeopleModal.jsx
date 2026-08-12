@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Modal, Tabs, Input, Select, Button, Upload, Space, Tooltip, message } from 'antd'
 import { PlusOutlined, InboxOutlined, DeleteOutlined } from '@ant-design/icons'
 import { addPeople } from './api/people.js'
+import { listAccounts } from './api/accounts.js'
 
 const DEPARTMENT_OPTIONS = [
   'Fulfillment',
@@ -57,6 +58,22 @@ function AddPeopleModal({ open, onClose, accountId, onAdded }) {
   const [rows, setRows] = useState([emptyRow()])
   const [file, setFile] = useState(null)
   const [submitting, setSubmitting] = useState(false)
+  const [accounts, setAccounts] = useState([])
+  const [selectedAccountId, setSelectedAccountId] = useState(accountId || undefined)
+  const needsAccountPicker = !accountId
+
+  useEffect(() => {
+    if (!open) return
+    setSelectedAccountId(accountId || undefined)
+    if (!accountId) {
+      listAccounts()
+        .then((rows) => setAccounts(rows.map((a) => ({ id: a.id, name: a.name }))))
+        .catch((err) => {
+          console.error('Failed to load accounts for Add People', err)
+          message.error('Failed to load accounts')
+        })
+    }
+  }, [open, accountId])
 
   const updateRow = (index, field, value) => {
     setRows((prev) => prev.map((row, i) => (i === index ? { ...row, [field]: value } : row)))
@@ -70,6 +87,7 @@ function AddPeopleModal({ open, onClose, accountId, onAdded }) {
     setRows([emptyRow()])
     setFile(null)
     setActiveTab('manual')
+    setSelectedAccountId(accountId || undefined)
   }
 
   const handleCancel = () => {
@@ -78,6 +96,12 @@ function AddPeopleModal({ open, onClose, accountId, onAdded }) {
   }
 
   const handleSubmit = async () => {
+    const targetAccountId = accountId || selectedAccountId
+    if (!targetAccountId) {
+      message.warning('Please select an account')
+      return
+    }
+
     let toInsert = []
 
     if (activeTab === 'manual') {
@@ -99,7 +123,7 @@ function AddPeopleModal({ open, onClose, accountId, onAdded }) {
 
     setSubmitting(true)
     try {
-      const added = await addPeople(accountId, toInsert)
+      const added = await addPeople(targetAccountId, toInsert)
       message.success(`Added ${added.length} ${added.length === 1 ? 'person' : 'people'}`)
       onClose()
       reset()
@@ -220,6 +244,19 @@ function AddPeopleModal({ open, onClose, accountId, onAdded }) {
         </Button>,
       ]}
     >
+      {needsAccountPicker && (
+        <div style={{ marginBottom: 16 }}>
+          <Select
+            placeholder="Select account"
+            value={selectedAccountId}
+            onChange={setSelectedAccountId}
+            style={{ width: '100%' }}
+            options={accounts.map((a) => ({ value: a.id, label: a.name }))}
+            showSearch
+            optionFilterProp="label"
+          />
+        </div>
+      )}
       <Tabs activeKey={activeTab} onChange={setActiveTab} items={items} />
     </Modal>
   )
