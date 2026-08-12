@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Typography, Card, Table, Tag, Tooltip, Space, Button, Spin, Alert, message } from 'antd'
-import { FolderAddFilled, StarOutlined, StarFilled, UserAddOutlined } from '@ant-design/icons'
+import { FolderAddFilled, StarOutlined, StarFilled, UserAddOutlined, SelectOutlined } from '@ant-design/icons'
 import { brandOrange } from './tagStyles.js'
 import AddIcpSegmentPanel from './AddIcpSegmentPanel.jsx'
 import { listIcpSegments } from './services/icpSegments.js'
@@ -58,7 +58,17 @@ function DiscoverPage() {
   }, [loadSegments])
 
   const columns = [
-    { title: 'Segment', dataIndex: 'segment', key: 'segment' },
+    {
+      title: 'Segment',
+      dataIndex: 'segment',
+      key: 'segment',
+      render: (segment) => (
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <span>{segment}</span>
+          <SelectOutlined />
+        </div>
+      ),
+    },
     {
       title: 'ICP Fitment',
       dataIndex: 'fitment',

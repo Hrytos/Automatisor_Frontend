@@ -189,7 +189,13 @@ function NavigationPanel({ activeNavId, onNavChange }) {
       <div style={{ padding: '12px 12px 24px' }}>
         <Space orientation="vertical" size={2} style={{ width: '100%' }}>
           {bottomItems.map((item) => (
-            <NavItem key={item.id} {...item} collapsed={collapsed} />
+            <NavItem
+              key={item.id}
+              {...item}
+              collapsed={collapsed}
+              active={item.id === activeNavId}
+              onClick={item.id === 'profile' ? () => onNavChange(item.id) : undefined}
+            />
           ))}
         </Space>
       </div>

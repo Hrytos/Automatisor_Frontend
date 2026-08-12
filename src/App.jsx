@@ -10,8 +10,12 @@ import AskAutomatisorPage from './AskAutomatisorPage.jsx'
 import DiscoverPage from './DiscoverPage.jsx'
 import AccountsPage from './AccountsPage.jsx'
 import PeoplePage from './PeoplePage.jsx'
+import ProfilePage from './ProfilePage.jsx'
+import AuthPage from './AuthPage.jsx'
 import { cohorts } from './cohorts.js'
 import { clearAllAbmPocChats } from './api/abmChat.js'
+import { getSession, onAuthStateChange } from './api/auth.js'
+import { POST_LOGIN_NAV_ID } from './authConfig.js'
 
 function App() {
   const [accountsRefreshToken, setAccountsRefreshToken] = useState(0)
@@ -19,6 +23,24 @@ function App() {
   const [selectedCohortId, setSelectedCohortId] = useState(null)
   const [selectedFacility, setSelectedFacility] = useState(null)
   const [chatsReady, setChatsReady] = useState(false)
+  const [session, setSession] = useState(undefined)
+
+  // undefined = checking for an existing session, null = logged out.
+  useEffect(() => {
+    let cancelled = false
+    getSession()
+      .then((s) => {
+        if (!cancelled) setSession(s)
+      })
+      .catch(() => {
+        if (!cancelled) setSession(null)
+      })
+    const subscription = onAuthStateChange((s) => setSession(s))
+    return () => {
+      cancelled = true
+      subscription.unsubscribe()
+    }
+  }, [])
 
   // Wipe signal/fitment Ask chats on refresh; facility report chats persist in automatisor_chatbot.
   // Gate the shell until wipe finishes so Ask cannot reload stale history mid-delete.
@@ -34,6 +56,8 @@ function App() {
     }
   }, [])
 
+  const handleAuthenticated = () => setActiveNavId(POST_LOGIN_NAV_ID)
+
   const handleNavChange = (id) => {
     setActiveNavId(id)
     if (id === 'prospect') setSelectedCohortId(null)
@@ -42,6 +66,18 @@ function App() {
 
   const showCohortList = activeNavId === 'prospect' && !selectedCohortId
   const selectedCohort = cohorts.find((c) => c.id === selectedCohortId)
+
+  if (session === undefined) {
+    return (
+      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh' }}>
+        <Spin />
+      </div>
+    )
+  }
+
+  if (!session) {
+    return <AuthPage onAuthenticated={handleAuthenticated} />
+  }
 
   return (
     <div className="app-layout">
@@ -59,6 +95,8 @@ function App() {
           <AccountsPage />
         ) : activeNavId === 'people' ? (
           <PeoplePage />
+        ) : activeNavId === 'profile' ? (
+          <ProfilePage />
         ) : showCohortList ? (
           <ProspectPage onOpenCohort={setSelectedCohortId} />
         ) : activeNavId === 'facilities' ? (
