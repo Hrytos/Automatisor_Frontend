@@ -11,6 +11,7 @@ import DiscoverPage from './DiscoverPage.jsx'
 import AccountsPage from './AccountsPage.jsx'
 import PeoplePage from './PeoplePage.jsx'
 import ProfilePage from './ProfilePage.jsx'
+import SettingsPage from './SettingsPage.jsx'
 import AuthPage from './AuthPage.jsx'
 import { cohorts } from './cohorts.js'
 import { clearAllAbmPocChats } from './api/abmChat.js'
@@ -134,6 +135,8 @@ function App() {
           <PeoplePage filter={peopleFilter} onClearFilter={() => setPeopleFilter(null)} />
         ) : activeNavId === 'profile' ? (
           <ProfilePage />
+        ) : activeNavId === 'settings' ? (
+          <SettingsPage />
         ) : showCohortList ? (
           <ProspectPage onOpenCohort={setSelectedCohortId} />
         ) : activeNavId === 'facilities' ? (

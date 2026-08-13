@@ -194,7 +194,7 @@ function NavigationPanel({ activeNavId, onNavChange }) {
               {...item}
               collapsed={collapsed}
               active={item.id === activeNavId}
-              onClick={item.id === 'profile' ? () => onNavChange(item.id) : undefined}
+              onClick={item.id === 'profile' || item.id === 'settings' ? () => onNavChange(item.id) : undefined}
             />
           ))}
         </Space>
