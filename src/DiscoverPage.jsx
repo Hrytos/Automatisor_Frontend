@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Typography, Card, Table, Tag, Tooltip, Space, Button } from 'antd'
+import { Typography, Card, Table, Tag, Tooltip, Space, Button, Modal, Input } from 'antd'
 import { FolderAddFilled, StarOutlined, StarFilled, EditOutlined } from '@ant-design/icons'
 import { icpSegments } from './icpSegments.js'
 import { brandOrange } from './tagStyles.js'
@@ -11,7 +11,7 @@ const { Title, Text } = Typography
 
 const fitmentColor = { High: 'green', Medium: 'gold', Low: 'red' }
 
-function SegmentActions() {
+function SegmentActions({ onEdit }) {
   const [starred, setStarred] = useState(false)
 
   return (
@@ -27,16 +27,31 @@ function SegmentActions() {
         )}
       </Tooltip>
       <Tooltip title="Edit">
-        <EditOutlined style={{ cursor: 'pointer' }} />
+        <EditOutlined style={{ cursor: 'pointer' }} onClick={onEdit} />
       </Tooltip>
     </Space>
   )
 }
 
 function DiscoverPage({ onOpenAccountsForSegment, onOpenFacilitiesForSegment, onOpenPeopleForSegment }) {
+  const [segmentList, setSegmentList] = useState(icpSegments)
   const [addSegmentOpen, setAddSegmentOpen] = useState(false)
   const [chatKey, setChatKey] = useState(null)
-  const chatRow = icpSegments.find((row) => row.key === chatKey) || null
+  const [editKey, setEditKey] = useState(null)
+  const [editName, setEditName] = useState('')
+  const chatRow = segmentList.find((row) => row.key === chatKey) || null
+
+  const openEdit = (row) => {
+    setEditKey(row.key)
+    setEditName(row.segment)
+  }
+
+  const closeEdit = () => setEditKey(null)
+
+  const handleSaveEdit = () => {
+    setSegmentList((prev) => prev.map((row) => (row.key === editKey ? { ...row, segment: editName } : row)))
+    closeEdit()
+  }
 
   const columns = [
     {
@@ -86,7 +101,7 @@ function DiscoverPage({ onOpenAccountsForSegment, onOpenFacilitiesForSegment, on
     {
       title: 'Actions',
       key: 'actions',
-      render: () => <SegmentActions />,
+      render: (_, row) => <SegmentActions onEdit={() => openEdit(row)} />,
     },
   ]
 
@@ -114,7 +129,7 @@ function DiscoverPage({ onOpenAccountsForSegment, onOpenFacilitiesForSegment, on
         <Table
           className="app-table-bordered"
           columns={columns}
-          dataSource={icpSegments}
+          dataSource={segmentList}
           rowKey="key"
           pagination={false}
           bordered
@@ -144,6 +159,21 @@ function DiscoverPage({ onOpenAccountsForSegment, onOpenFacilitiesForSegment, on
           )
         }
       />
+      <Modal
+        title="Edit Segment name"
+        open={!!editKey}
+        onCancel={closeEdit}
+        footer={[
+          <Button key="discard" onClick={closeEdit}>
+            Discard
+          </Button>,
+          <Button key="save" type="primary" onClick={handleSaveEdit}>
+            Save
+          </Button>,
+        ]}
+      >
+        <Input value={editName} onChange={(e) => setEditName(e.target.value)} />
+      </Modal>
     </div>
   )
 }
