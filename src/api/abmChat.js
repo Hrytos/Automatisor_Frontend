@@ -204,15 +204,9 @@ export async function appendMessages(sessionId, newMessages) {
 }
 
 /**
- * POC: wipe signal/fitment/messaging Ask sessions on app refresh.
- * Facility Research chats (`facility-report` / `facility-report:*`) are kept.
+ * @deprecated No longer called on refresh — Ask chats persist.
+ * Kept as a no-op so older imports do not delete sessions.
  */
 export async function clearAllAbmPocChats() {
-  const { error } = await supabase
-    .from('automatisor_chatbot')
-    .delete()
-    .eq('chat_type', 'ABM-poc')
-    .not('abm_signal_key', 'like', `${FACILITY_REPORT_SIGNAL_PREFIX}%`)
-
-  if (error) throw new Error(`Failed to clear ABM-poc chats: ${error.message}`)
+  return
 }

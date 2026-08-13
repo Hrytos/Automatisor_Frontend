@@ -12,7 +12,6 @@ import AccountsPage from './AccountsPage.jsx'
 import PeoplePage from './PeoplePage.jsx'
 import ProfilePage from './ProfilePage.jsx'
 import AuthPage from './AuthPage.jsx'
-import { clearAllAbmPocChats } from './api/abmChat.js'
 import { getSession, onAuthStateChange } from './api/auth.js'
 import { getProject } from './api/projects.js'
 import { getCampaignForProject } from './api/campaigns.js'
@@ -26,7 +25,6 @@ function App() {
   const [selectedCampaign, setSelectedCampaign] = useState(null)
   const [cohortLoading, setCohortLoading] = useState(false)
   const [selectedFacility, setSelectedFacility] = useState(null)
-  const [chatsReady, setChatsReady] = useState(false)
   const [session, setSession] = useState(undefined)
 
   useEffect(() => {
@@ -42,18 +40,6 @@ function App() {
     return () => {
       cancelled = true
       subscription.unsubscribe()
-    }
-  }, [])
-
-  useEffect(() => {
-    let cancelled = false
-    clearAllAbmPocChats()
-      .catch((err) => console.error('Failed to clear ABM-poc chats', err))
-      .finally(() => {
-        if (!cancelled) setChatsReady(true)
-      })
-    return () => {
-      cancelled = true
     }
   }, [])
 
@@ -112,11 +98,7 @@ function App() {
     <div className="app-layout">
       <NavigationPanel activeNavId={activeNavId} onNavChange={handleNavChange} />
       <div className="app-shell">
-        {!chatsReady ? (
-          <div style={{ display: 'flex', justifyContent: 'center', padding: 48 }}>
-            <Spin />
-          </div>
-        ) : activeNavId === 'ask' ? (
+        {activeNavId === 'ask' ? (
           <AskAutomatisorPage />
         ) : activeNavId === 'discover' ? (
           <DiscoverPage />

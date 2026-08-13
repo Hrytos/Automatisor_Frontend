@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Typography, Table, Tag, Avatar, Space, Progress, Tooltip, Button, Spin, Alert } from 'antd'
+import { Typography, Table, Tag, Avatar, Space, Progress, Tooltip, Button, Spin, Alert, message } from 'antd'
 import {
   FileTextOutlined,
   StarOutlined,
@@ -89,7 +89,6 @@ function AccountsPage() {
   const [accounts, setAccounts] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
-  const [pulling, setPulling] = useState(false)
   const [addAccountOpen, setAddAccountOpen] = useState(false)
   const [panel, setPanel] = useState(null)
 
@@ -115,8 +114,7 @@ function AccountsPage() {
   }, [loadAccounts])
 
   const handlePullFromCrm = () => {
-    setPulling(true)
-    setTimeout(() => setPulling(false), 2000)
+    message.info('Feature coming soon')
   }
 
   const openPanel = (type, row) => setPanel({ type, row })
@@ -216,14 +214,8 @@ function AccountsPage() {
         Manage and track target accounts. Evaluate fitment to your solutions and plan actions on them.
       </Text>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12, marginBottom: 12 }}>
-        <Button
-          type="primary"
-          icon={!pulling ? <SyncOutlined /> : undefined}
-          loading={pulling}
-          onClick={handlePullFromCrm}
-          style={{ width: 150 }}
-        >
-          {pulling ? 'Pulling' : 'Pull from CRM'}
+        <Button type="primary" icon={<SyncOutlined />} onClick={handlePullFromCrm} style={{ width: 150 }}>
+          Pull from CRM
         </Button>
         <Button type="primary" onClick={() => setAddAccountOpen(true)}>
           + Add Account

@@ -11,7 +11,7 @@ import {
   UsergroupAddOutlined,
 } from '@ant-design/icons'
 import { primaryTagStyle, circleTagStyle, brandOrange } from './tagStyles.js'
-import { listAccounts, listAccountsForProject, setAccountPaused, clearAllMessagingAndSequences } from './api/accounts.js'
+import { listAccounts, listAccountsForProject, setAccountPaused } from './api/accounts.js'
 import { clearFacilityCohort } from './api/facilities.js'
 import { runFitmentForAccount } from './services/fitment.js'
 import FacilitiesPanel from './FacilitiesPanel.jsx'
@@ -178,15 +178,12 @@ function AccountsTable({ refreshToken, projectId }) {
     }
   }, [loadAccountRows])
 
-  // Initial load (+ optional legacy messaging wipe no-op).
+  // Initial load — do not wipe campaign messaging or chats on refresh.
   useEffect(() => {
     let cancelled = false
     ;(async () => {
       setLoading(true)
       try {
-        await clearAllMessagingAndSequences().catch(() => {})
-        if (cancelled) return
-        setCampaignPanels({})
         const rows = await loadAccountRows()
         if (!cancelled) {
           setAccounts(rows)
