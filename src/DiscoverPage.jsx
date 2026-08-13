@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { Typography, Card, Table, Tag, Tooltip, Space, Button } from 'antd'
-import { FolderAddFilled, StarOutlined, StarFilled, UserAddOutlined, SelectOutlined } from '@ant-design/icons'
+import { FolderAddFilled, StarOutlined, StarFilled, EditOutlined } from '@ant-design/icons'
 import { icpSegments } from './icpSegments.js'
 import { brandOrange } from './tagStyles.js'
 import AddIcpSegmentPanel from './AddIcpSegmentPanel.jsx'
+import AskTag from './AskTag.jsx'
+import AskAutomatisorPanel from './AskAutomatisorPanel.jsx'
 
 const { Title, Text } = Typography
 
@@ -11,11 +13,10 @@ const fitmentColor = { High: 'green', Medium: 'gold', Low: 'red' }
 
 function SegmentActions() {
   const [starred, setStarred] = useState(false)
-  const [following, setFollowing] = useState(false)
 
   return (
     <Space size={14} style={{ fontSize: 16 }}>
-      <Tooltip title="Create Cohort">
+      <Tooltip title="Create Synced Cohort">
         <FolderAddFilled style={{ cursor: 'pointer' }} />
       </Tooltip>
       <Tooltip title="Star">
@@ -25,47 +26,62 @@ function SegmentActions() {
           <StarOutlined style={{ cursor: 'pointer' }} onClick={() => setStarred(true)} />
         )}
       </Tooltip>
-      <Tooltip title="Follow">
-        <UserAddOutlined
-          style={{ cursor: 'pointer', color: following ? brandOrange : undefined }}
-          onClick={() => setFollowing((prev) => !prev)}
-        />
+      <Tooltip title="Edit">
+        <EditOutlined style={{ cursor: 'pointer' }} />
       </Tooltip>
     </Space>
   )
 }
 
-function DiscoverPage() {
+function DiscoverPage({ onOpenAccountsForSegment, onOpenFacilitiesForSegment, onOpenPeopleForSegment }) {
   const [addSegmentOpen, setAddSegmentOpen] = useState(false)
+  const [chatKey, setChatKey] = useState(null)
+  const chatRow = icpSegments.find((row) => row.key === chatKey) || null
 
   const columns = [
     {
       title: 'Segment',
       dataIndex: 'segment',
       key: 'segment',
-      render: (segment) => (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-          <span>{segment}</span>
-          <SelectOutlined />
-        </div>
-      ),
     },
     {
       title: 'ICP Fitment',
       dataIndex: 'fitment',
       key: 'fitment',
-      render: (fitment) => <Tag color={fitmentColor[fitment]}>{fitment}</Tag>,
+      render: (fitment, row) => (
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <Tag color={fitmentColor[fitment]}>{fitment}</Tag>
+          <AskTag onClick={() => setChatKey(row.key)} />
+        </div>
+      ),
     },
-    { title: 'Accounts', dataIndex: 'accounts', key: 'accounts' },
+    {
+      title: 'Accounts',
+      dataIndex: 'accounts',
+      key: 'accounts',
+      render: (accounts, row) => (
+        <span style={{ cursor: 'pointer' }} onClick={() => onOpenAccountsForSegment?.(row.segment)}>
+          {accounts}
+        </span>
+      ),
+    },
     {
       title: 'Facilities',
       key: 'facilities',
-      render: (_, row) => `${row.facilitiesActive} of ${row.facilitiesTotal}`,
+      render: (_, row) => (
+        <span style={{ cursor: 'pointer' }} onClick={() => onOpenFacilitiesForSegment?.(row.segment)}>
+          {row.facilitiesActive} of {row.facilitiesTotal}
+        </span>
+      ),
     },
     {
       title: 'People',
       key: 'people',
-      render: (_, row) => `${row.peopleActive} of ${row.peopleTotal}`,
+      render: (_, row) => (
+        <span style={{ cursor: 'pointer' }} onClick={() => onOpenPeopleForSegment?.(row.segment)}>
+          {row.peopleActive} of {row.peopleTotal}
+        </span>
+      ),
     },
     {
       title: 'Actions',
@@ -105,6 +121,29 @@ function DiscoverPage() {
         />
       </Card>
       <AddIcpSegmentPanel open={addSegmentOpen} onClose={() => setAddSegmentOpen(false)} />
+      <AskAutomatisorPanel
+        key={chatKey}
+        open={!!chatRow}
+        onClose={() => setChatKey(null)}
+        decision={
+          chatRow && (
+            <Space orientation="vertical" size={12} style={{ width: '100%' }}>
+              <div>
+                <Text strong style={{ display: 'block', marginBottom: 4 }}>
+                  Segment
+                </Text>
+                <Text>{chatRow.segment}</Text>
+              </div>
+              <div>
+                <Text strong style={{ display: 'block', marginBottom: 4 }}>
+                  ICP Criteria
+                </Text>
+                <Text>{chatRow.criteria}</Text>
+              </div>
+            </Space>
+          )
+        }
+      />
     </div>
   )
 }

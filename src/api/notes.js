@@ -2,32 +2,39 @@ import { supabase } from '../lib/supabaseClient.js'
 
 const TABLE = 'ABM_poc'
 
-export async function getAccountNote(accountId) {
-  const { data, error } = await supabase.from(TABLE).select('note').eq('id', accountId).single()
+export async function listNotes(accountId) {
+  const { data, error } = await supabase.from(TABLE).select('notes').eq('id', accountId).single()
   if (error) throw error
-  return data.note ?? ''
+  return data.notes ?? []
 }
 
-export async function updateAccountNote(accountId, note) {
-  const { error } = await supabase.from(TABLE).update({ note }).eq('id', accountId)
+async function persistNotes(accountId, notes) {
+  const { error } = await supabase.from(TABLE).update({ notes }).eq('id', accountId)
   if (error) throw error
 }
 
-export async function listComments(accountId) {
-  const { data, error } = await supabase.from(TABLE).select('note_comments').eq('id', accountId).single()
-  if (error) throw error
-  return data.note_comments ?? []
+export async function createNote(accountId, { title, text }) {
+  const notes = await listNotes(accountId)
+  const newNote = {
+    key: `${Date.now()}`,
+    title: title || 'Untitled note',
+    date: new Date().toISOString(),
+    text: text || '',
+  }
+  await persistNotes(accountId, [newNote, ...notes])
+  return newNote
 }
 
-export async function addComment(accountId, author, text) {
-  const { data, error } = await supabase.from(TABLE).select('note_comments').eq('id', accountId).single()
-  if (error) throw error
-  const newComment = { key: `${Date.now()}`, author, text, timestamp: new Date().toISOString() }
-  const updatedComments = [...(data.note_comments ?? []), newComment]
-  const { error: updateError } = await supabase
-    .from(TABLE)
-    .update({ note_comments: updatedComments })
-    .eq('id', accountId)
-  if (updateError) throw updateError
-  return newComment
+export async function updateNote(accountId, noteKey, patch) {
+  const notes = await listNotes(accountId)
+  const updated = notes.map((n) => (n.key === noteKey ? { ...n, ...patch } : n))
+  await persistNotes(accountId, updated)
+}
+
+export async function deleteNote(accountId, noteKey) {
+  const notes = await listNotes(accountId)
+  await persistNotes(
+    accountId,
+    notes.filter((n) => n.key !== noteKey),
+  )
 }

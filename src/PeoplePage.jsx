@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { Typography, Table, Select, Avatar, Space, Tooltip, Button } from 'antd'
-import { LinkedinFilled, StarOutlined, StarFilled, UserAddOutlined, SyncOutlined } from '@ant-design/icons'
+import { Typography, Table, Select, Avatar, Space, Tooltip, Button, Tag } from 'antd'
+import { LinkedinFilled, StarOutlined, StarFilled, SyncOutlined } from '@ant-design/icons'
 import { brandOrange } from './tagStyles.js'
 import { peopleDirectory } from './peopleDirectory.js'
 import AddPeopleModal from './AddPeopleModal.jsx'
@@ -49,7 +49,6 @@ function SeniorityCell({ row }) {
 
 function PersonActions() {
   const [starred, setStarred] = useState(false)
-  const [following, setFollowing] = useState(false)
 
   return (
     <Space size={14} style={{ fontSize: 16 }}>
@@ -60,17 +59,11 @@ function PersonActions() {
           <StarOutlined style={{ cursor: 'pointer' }} onClick={() => setStarred(true)} />
         )}
       </Tooltip>
-      <Tooltip title="Follow">
-        <UserAddOutlined
-          style={{ cursor: 'pointer', color: following ? brandOrange : undefined }}
-          onClick={() => setFollowing((prev) => !prev)}
-        />
-      </Tooltip>
     </Space>
   )
 }
 
-function PeoplePage() {
+function PeoplePage({ filter, onClearFilter }) {
   const [addPeopleOpen, setAddPeopleOpen] = useState(false)
   const [pulling, setPulling] = useState(false)
 
@@ -78,6 +71,10 @@ function PeoplePage() {
     setPulling(true)
     setTimeout(() => setPulling(false), 2000)
   }
+
+  const filteredPeople = filter?.accountName
+    ? peopleDirectory.filter((person) => person.account.name === filter.accountName)
+    : peopleDirectory
 
   const columns = [
     {
@@ -155,10 +152,24 @@ function PeoplePage() {
           + Add People
         </Button>
       </div>
+      {filter && (
+        <Space size={8} wrap style={{ marginBottom: 12 }}>
+          {filter.accountName && (
+            <Tag color="blue" closable onClose={onClearFilter}>
+              Account: {filter.accountName}
+            </Tag>
+          )}
+          {filter.segments?.map((segment) => (
+            <Tag key={segment} color="blue" closable onClose={onClearFilter}>
+              ICP Segment: {segment}
+            </Tag>
+          ))}
+        </Space>
+      )}
       <Table
         className="app-table-bordered"
         columns={columns}
-        dataSource={peopleDirectory}
+        dataSource={filteredPeople}
         rowKey="key"
         pagination={false}
         bordered

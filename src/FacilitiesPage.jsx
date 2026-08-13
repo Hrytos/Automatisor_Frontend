@@ -1,12 +1,13 @@
 ﻿import { useCallback, useEffect, useRef, useState } from 'react'
-import { Typography, Table, Tag, Tooltip, Space, Avatar, Button, Spin, Alert } from 'antd'
+import { Typography, Table, Tag, Tooltip, Space, Avatar, Button, Progress, Spin, Alert } from 'antd'
 import {
   CaretRightFilled,
   LoadingOutlined,
   EyeOutlined,
   FileTextOutlined,
   ShareAltOutlined,
-  UserAddOutlined,
+  StarOutlined,
+  StarFilled,
   ClusterOutlined,
   ArrowUpOutlined,
   ArrowDownOutlined,
@@ -17,6 +18,7 @@ import AskTag from './AskTag.jsx'
 import AskAutomatisorPanel from './AskAutomatisorPanel.jsx'
 import ShareFacilityModal from './ShareFacilityModal.jsx'
 import NotesPanel from './NotesPanel.jsx'
+import AccountIcpFitPanel from './AccountIcpFitPanel.jsx'
 import Drawer from './AppDrawer.jsx'
 import AddFacilityPanel from './AddFacilityPanel.jsx'
 import { listFacilitiesDirectory, updateFacility } from './api/facilities.js'
@@ -39,10 +41,12 @@ const preAssessmentTagStyle = {
   gap: 6,
 }
 
-const ownershipColor = {
-  'Added by me': 'blue',
-  'Shared with me': 'purple',
-  Wishlist: 'gold',
+// No real ICP-fit percentage exists per facility yet — derive a stable mock value from the
+// account name so the same account always shows the same fit instead of a random one per render.
+function mockIcpFit(accountName) {
+  let hash = 0
+  for (const char of accountName || '') hash = (hash * 31 + char.charCodeAt(0)) % 100
+  return 40 + (hash % 55)
 }
 
 const fitmentOptions = ['Yes', 'No', 'Maybe']
@@ -121,7 +125,7 @@ function ResearchTag({ status, onRequest, onOpenResearch }) {
 }
 
 function RowActions({ accountId }) {
-  const [following, setFollowing] = useState(false)
+  const [starred, setStarred] = useState(false)
   const [shareOpen, setShareOpen] = useState(false)
   const [notesOpen, setNotesOpen] = useState(false)
 
@@ -134,11 +138,12 @@ function RowActions({ accountId }) {
         <Tooltip title="Share">
           <ShareAltOutlined style={{ cursor: 'pointer' }} onClick={() => setShareOpen(true)} />
         </Tooltip>
-        <Tooltip title="Follow">
-          <UserAddOutlined
-            style={{ cursor: 'pointer', color: following ? brandOrange : undefined }}
-            onClick={() => setFollowing((prev) => !prev)}
-          />
+        <Tooltip title="Star">
+          {starred ? (
+            <StarFilled style={{ cursor: 'pointer', color: brandOrange }} onClick={() => setStarred(false)} />
+          ) : (
+            <StarOutlined style={{ cursor: 'pointer' }} onClick={() => setStarred(true)} />
+          )}
         </Tooltip>
       </Space>
       <ShareFacilityModal open={shareOpen} onClose={() => setShareOpen(false)} />
@@ -149,7 +154,7 @@ function RowActions({ accountId }) {
   )
 }
 
-function FacilitiesPage({ onOpenFacility }) {
+function FacilitiesPage({ onOpenFacility, filter, onClearFilter }) {
   const [facilities, setFacilities] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -158,6 +163,8 @@ function FacilitiesPage({ onOpenFacility }) {
   const [groupByAccount, setGroupByAccount] = useState(false)
   const [researchSortDir, setResearchSortDir] = useState(null)
   const [fitmentSortDir, setFitmentSortDir] = useState(null)
+  const [icpFitSortDir, setIcpFitSortDir] = useState(null)
+  const [icpFitPanelRow, setIcpFitPanelRow] = useState(null)
   const facilitiesRef = useRef([])
   facilitiesRef.current = facilities
 
@@ -225,6 +232,9 @@ function FacilitiesPage({ onOpenFacility }) {
   const toggleSort = (setDir) => setDir((prev) => (prev === 'desc' ? 'asc' : 'desc'))
 
   let displayedFacilities = facilities
+  if (filter?.accountName) {
+    displayedFacilities = displayedFacilities.filter((f) => f.account.name === filter.accountName)
+  }
   if (researchSortDir) {
     const sign = researchSortDir === 'asc' ? -1 : 1
     displayedFacilities = [...displayedFacilities].sort(
@@ -235,6 +245,12 @@ function FacilitiesPage({ onOpenFacility }) {
     const sign = fitmentSortDir === 'asc' ? -1 : 1
     displayedFacilities = [...displayedFacilities].sort(
       (a, b) => sign * (fitmentRank(a.fitment) - fitmentRank(b.fitment)),
+    )
+  }
+  if (icpFitSortDir) {
+    const sign = icpFitSortDir === 'asc' ? -1 : 1
+    displayedFacilities = [...displayedFacilities].sort(
+      (a, b) => sign * (mockIcpFit(b.account.name) - mockIcpFit(a.account.name)),
     )
   }
   if (groupByAccount) {
@@ -249,12 +265,6 @@ function FacilitiesPage({ onOpenFacility }) {
       title: 'Facility',
       dataIndex: 'address',
       key: 'address',
-      render: (address, row) => (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-          <Text>{address}</Text>
-          <Tag color={ownershipColor[row.ownership] || 'blue'}>{row.ownership}</Tag>
-        </div>
-      ),
     },
     {
       title: (
@@ -301,7 +311,7 @@ function FacilitiesPage({ onOpenFacility }) {
     {
       title: (
         <span>
-          Fitment
+          Solution Fit
           <SortToggleIcon direction={fitmentSortDir} onClick={() => toggleSort(setFitmentSortDir)} />
         </span>
       ),
@@ -318,6 +328,30 @@ function FacilitiesPage({ onOpenFacility }) {
             <Text>{fitment}</Text>
             <AskTag onClick={() => setChatKey(row.key)} />
           </div>
+        )
+      },
+    },
+    {
+      title: (
+        <span>
+          ICP Fit
+          <SortToggleIcon direction={icpFitSortDir} onClick={() => toggleSort(setIcpFitSortDir)} />
+        </span>
+      ),
+      key: 'icpFit',
+      render: (_, row) => {
+        const icpFit = mockIcpFit(row.account.name)
+        return (
+          <Space size={8} align="center" style={{ cursor: 'pointer' }} onClick={() => setIcpFitPanelRow(row)}>
+            <Progress
+              percent={icpFit}
+              steps={5}
+              strokeColor={brandOrange}
+              showInfo={false}
+              style={{ minWidth: 100 }}
+            />
+            <Text>{icpFit}%</Text>
+          </Space>
         )
       },
     },
@@ -342,6 +376,11 @@ function FacilitiesPage({ onOpenFacility }) {
           + Add Facility
         </Button>
       </div>
+      {filter && (
+        <Tag color="blue" closable onClose={onClearFilter} style={{ marginBottom: 12 }}>
+          ICP Segment: {filter.segment}
+        </Tag>
+      )}
       {loading ? (
         <Spin />
       ) : error ? (
@@ -404,6 +443,26 @@ function FacilitiesPage({ onOpenFacility }) {
           )
         }
       />
+      <Drawer
+        open={!!icpFitPanelRow}
+        onClose={() => setIcpFitPanelRow(null)}
+        title={
+          icpFitPanelRow && (
+            <Space size={8} align="center">
+              {icpFitPanelRow.account.logo ? (
+                <Avatar src={icpFitPanelRow.account.logo} shape="square" size={24} />
+              ) : (
+                <Avatar shape="square" size={24}>
+                  {icpFitPanelRow.account.name.charAt(0)}
+                </Avatar>
+              )}
+              <span>{icpFitPanelRow.account.name}</span>
+            </Space>
+          )
+        }
+      >
+        {icpFitPanelRow && <AccountIcpFitPanel hideFacilities />}
+      </Drawer>
     </div>
   )
 }

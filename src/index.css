@@ -311,14 +311,6 @@ strong {
   justify-content: center;
   padding: 60px 24px;
   border-radius: 16px;
-  background-color: #F3EEE4;
-  background-image: repeating-linear-gradient(
-    90deg,
-    rgba(255, 255, 255, 0.35) 0px,
-    rgba(255, 255, 255, 0.35) 60px,
-    rgba(0, 0, 0, 0.015) 60px,
-    rgba(0, 0, 0, 0.015) 120px
-  );
 }
 
 .ask-automatisor-content {

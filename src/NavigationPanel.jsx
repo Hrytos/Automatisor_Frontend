@@ -40,8 +40,8 @@ const opportunityItems = [
 ]
 
 const bottomItems = [
-  { id: 'notifications', label: 'Notifications', icon: <BellOutlined /> },
-  { id: 'integrations', label: 'Integrations', icon: <AppstoreOutlined /> },
+  //{ id: 'notifications', label: 'Notifications', icon: <BellOutlined /> },
+  //{ id: 'integrations', label: 'Integrations', icon: <AppstoreOutlined /> },
   { id: 'settings', label: 'Settings', icon: <SettingOutlined /> },
   { id: 'profile', label: 'Profile', icon: <UserOutlined /> },
 ]

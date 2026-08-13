@@ -1,9 +1,17 @@
 import { useState } from 'react'
 import { Typography, Card, Table, Tag, Tooltip, Space, Avatar, Button } from 'antd'
-import { SelectOutlined, PauseOutlined, CaretRightFilled, StarOutlined, StarFilled, UserAddOutlined } from '@ant-design/icons'
+import {
+  SelectOutlined,
+  PauseOutlined,
+  CaretRightFilled,
+  StarOutlined,
+  StarFilled,
+  InboxOutlined,
+} from '@ant-design/icons'
 import { cohorts } from './cohorts.js'
 import { campaign } from './campaign.js'
 import { brandOrange } from './tagStyles.js'
+import NewCohortModal from './NewCohortModal.jsx'
 
 function OwnerCell({ name }) {
   const member = campaign.team.find((person) => person.name === name)
@@ -30,7 +38,6 @@ const { Title, Text } = Typography
 function CohortActions() {
   const [paused, setPaused] = useState(false)
   const [starred, setStarred] = useState(false)
-  const [following, setFollowing] = useState(false)
 
   return (
     <Space size={14} style={{ fontSize: 16 }}>
@@ -48,17 +55,34 @@ function CohortActions() {
           <StarOutlined style={{ cursor: 'pointer' }} onClick={() => setStarred(true)} />
         )}
       </Tooltip>
-      <Tooltip title="Follow">
-        <UserAddOutlined
-          style={{ cursor: 'pointer', color: following ? brandOrange : undefined }}
-          onClick={() => setFollowing((prev) => !prev)}
-        />
+      <Tooltip title="Archive">
+        <InboxOutlined style={{ cursor: 'pointer' }} />
       </Tooltip>
     </Space>
   )
 }
 
 function ProspectPage({ onOpenCohort }) {
+  const [cohortList, setCohortList] = useState(cohorts)
+  const [newCohortOpen, setNewCohortOpen] = useState(false)
+
+  const handleCreateCohort = ({ name, accounts }) => {
+    const totalPeople = accounts.reduce((sum, account) => sum + (account.people || 0), 0)
+    const totalFacilities = accounts.reduce((sum, account) => sum + (account.facilitiesCount ?? 3), 0)
+    const newCohort = {
+      id: `${name.toLowerCase().replace(/\s+/g, '-')}-${Date.now()}`,
+      name,
+      status: 'Active',
+      accounts: accounts.length,
+      facilitiesActive: 0,
+      facilitiesTotal: totalFacilities,
+      peopleActive: 0,
+      peopleTotal: totalPeople,
+      owner: 'Jason Wells',
+    }
+    setCohortList((prev) => [...prev, newCohort])
+  }
+
   const columns = [
     {
       title: 'Cohort name',
@@ -122,17 +146,26 @@ function ProspectPage({ onOpenCohort }) {
             Cohorts
           </Title>
         }
-        extra={<Button type="primary">+ New Cohort</Button>}
+        extra={
+          <Button type="primary" onClick={() => setNewCohortOpen(true)}>
+            + New Cohort
+          </Button>
+        }
       >
         <Table
           className="app-table-bordered"
           columns={columns}
-          dataSource={cohorts}
+          dataSource={cohortList}
           rowKey="id"
           pagination={false}
           bordered
         />
       </Card>
+      <NewCohortModal
+        open={newCohortOpen}
+        onClose={() => setNewCohortOpen(false)}
+        onCreate={handleCreateCohort}
+      />
     </div>
   )
 }

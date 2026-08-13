@@ -5,8 +5,9 @@ import {
   FileTextOutlined,
   StarOutlined,
   StarFilled,
-  UserAddOutlined,
   SyncOutlined,
+  ArrowUpOutlined,
+  ArrowDownOutlined,
 } from '@ant-design/icons'
 import { primaryTagStyle, circleTagStyle, brandOrange } from './tagStyles.js'
 import { accountsDirectory } from './accountsDirectory.js'
@@ -15,7 +16,7 @@ import Drawer from './AppDrawer.jsx'
 import FacilitiesPanel from './FacilitiesPanel.jsx'
 import AccountLevelSignalsPanel from './AccountLevelSignalsPanel.jsx'
 import NotesPanel from './NotesPanel.jsx'
-import AccountIcpFitPanel from './AccountIcpFitPanel.jsx'
+import AccountIcpFitPanel, { icpFitRows } from './AccountIcpFitPanel.jsx'
 
 const { Title, Text } = Typography
 
@@ -80,9 +81,21 @@ function FacilitiesCell({ row, onOpen }) {
   )
 }
 
+function SortToggleIcon({ direction, onClick }) {
+  const Icon = direction === 'asc' ? ArrowUpOutlined : ArrowDownOutlined
+  return (
+    <Icon
+      style={{ cursor: 'pointer', marginLeft: 6, color: direction ? brandOrange : undefined }}
+      onClick={(e) => {
+        e.stopPropagation()
+        onClick()
+      }}
+    />
+  )
+}
+
 function AccountActions({ onNotes }) {
   const [starred, setStarred] = useState(false)
-  const [following, setFollowing] = useState(false)
 
   return (
     <Space size={14} style={{ fontSize: 16 }}>
@@ -96,20 +109,15 @@ function AccountActions({ onNotes }) {
           <StarOutlined style={{ cursor: 'pointer' }} onClick={() => setStarred(true)} />
         )}
       </Tooltip>
-      <Tooltip title="Follow">
-        <UserAddOutlined
-          style={{ cursor: 'pointer', color: following ? brandOrange : undefined }}
-          onClick={() => setFollowing((prev) => !prev)}
-        />
-      </Tooltip>
     </Space>
   )
 }
 
-function AccountsPage() {
+function AccountsPage({ onOpenFacilities, onOpenPeople, filter, onClearFilter }) {
   const [pulling, setPulling] = useState(false)
   const [addAccountOpen, setAddAccountOpen] = useState(false)
   const [panel, setPanel] = useState(null)
+  const [icpFitSortDir, setIcpFitSortDir] = useState(null)
 
   const handlePullFromCrm = () => {
     setPulling(true)
@@ -118,6 +126,14 @@ function AccountsPage() {
 
   const openPanel = (type, row) => setPanel({ type, row })
   const closePanel = () => setPanel(null)
+
+  const toggleIcpFitSort = () => setIcpFitSortDir((prev) => (prev === 'desc' ? 'asc' : 'desc'))
+
+  let sortedAccounts = accountsDirectory
+  if (icpFitSortDir) {
+    const sign = icpFitSortDir === 'asc' ? -1 : 1
+    sortedAccounts = [...sortedAccounts].sort((a, b) => sign * (b.icpFit - a.icpFit))
+  }
 
   const columns = [
     {
@@ -153,7 +169,12 @@ function AccountsPage() {
       ),
     },
     {
-      title: 'ICP-Fit',
+      title: (
+        <span>
+          ICP Fit
+          <SortToggleIcon direction={icpFitSortDir} onClick={toggleIcpFitSort} />
+        </span>
+      ),
       dataIndex: 'icpFit',
       key: 'icpFit',
       render: (icpFit, row) => (
@@ -173,6 +194,14 @@ function AccountsPage() {
       title: 'People',
       dataIndex: 'people',
       key: 'people',
+      render: (people, row) => {
+        const matchingSegments = icpFitRows.filter((r) => r.fitment !== 'Low').map((r) => r.segment)
+        return (
+          <span style={{ cursor: 'pointer' }} onClick={() => onOpenPeople?.(row.name, matchingSegments)}>
+            {people}
+          </span>
+        )
+      },
     },
     {
       title: 'Actions',
@@ -220,10 +249,15 @@ function AccountsPage() {
           + Add Account
         </Button>
       </div>
+      {filter && (
+        <Tag color="blue" closable onClose={onClearFilter} style={{ marginBottom: 12 }}>
+          ICP Segment: {filter.segment}
+        </Tag>
+      )}
       <Table
         className="app-table-bordered"
         columns={columns}
-        dataSource={accountsDirectory}
+        dataSource={sortedAccounts}
         rowKey="key"
         pagination={false}
         bordered
@@ -233,7 +267,9 @@ function AccountsPage() {
         {panel?.type === 'facilities' && <FacilitiesPanel accountId={panel.row.key} />}
         {panel?.type === 'signals' && <AccountLevelSignalsPanel accountId={panel.row.key} />}
         {panel?.type === 'notes' && <NotesPanel accountId={panel.row.key} />}
-        {panel?.type === 'icpFit' && <AccountIcpFitPanel />}
+        {panel?.type === 'icpFit' && (
+          <AccountIcpFitPanel onOpenFacilities={(segment) => onOpenFacilities?.(panel.row.name, segment)} />
+        )}
       </Drawer>
     </div>
   )
