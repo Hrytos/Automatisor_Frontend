@@ -1,6 +1,5 @@
 // Hardcoded campaign info for this POC — just for showcasing what the
-// campaign card looks like. Not backed by Supabase; only account data
-// (in the ABM_poc table) is dynamic.
+// campaign card looks like. Live campaign fields live on automatisor_campaign.
 export const campaign = {
   name: 'Modex 2026 Target list',
   tags: ['Retail', 'Enterprise', 'Jason'],

@@ -139,15 +139,14 @@ let accountsAdded = 0
 let sitesAdded = 0
 const unmatched = []
 
-// 1) From ABM_poc → platform match
+// 1) Legacy ABM_poc source (skipped if that table has been dropped)
 const { data: abmRows, error: abmErr } = await sb
   .from('ABM_poc')
   .select('id, account_name, account_domain, facilities')
   .eq('customer_id', customerId)
 
 if (abmErr) {
-  console.error('ABM_poc load failed:', abmErr.message)
-  process.exit(1)
+  console.warn('ABM_poc unavailable (retired). Skipping that source:', abmErr.message)
 }
 
 for (const row of abmRows || []) {

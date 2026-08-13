@@ -12,7 +12,6 @@ import AccountsPage from './AccountsPage.jsx'
 import PeoplePage from './PeoplePage.jsx'
 import ProfilePage from './ProfilePage.jsx'
 import AuthPage from './AuthPage.jsx'
-import { clearAllAbmPocChats } from './api/abmChat.js'
 import { getSession, onAuthStateChange } from './api/auth.js'
 import { getProject } from './api/projects.js'
 import { getCampaignForProject } from './api/campaigns.js'
@@ -26,7 +25,9 @@ function App() {
   const [selectedCampaign, setSelectedCampaign] = useState(null)
   const [cohortLoading, setCohortLoading] = useState(false)
   const [selectedFacility, setSelectedFacility] = useState(null)
-  const [chatsReady, setChatsReady] = useState(false)
+  const [facilitiesFilter, setFacilitiesFilter] = useState(null)
+  const [peopleFilter, setPeopleFilter] = useState(null)
+  const [accountsFilter, setAccountsFilter] = useState(null)
   const [session, setSession] = useState(undefined)
 
   useEffect(() => {
@@ -42,18 +43,6 @@ function App() {
     return () => {
       cancelled = true
       subscription.unsubscribe()
-    }
-  }, [])
-
-  useEffect(() => {
-    let cancelled = false
-    clearAllAbmPocChats()
-      .catch((err) => console.error('Failed to clear ABM-poc chats', err))
-      .finally(() => {
-        if (!cancelled) setChatsReady(true)
-      })
-    return () => {
-      cancelled = true
     }
   }, [])
 
@@ -91,8 +80,33 @@ function App() {
   const handleNavChange = (id) => {
     setActiveNavId(id)
     if (id === 'prospect') setSelectedCohortId(null)
-    if (id === 'facilities') setSelectedFacility(null)
+    if (id === 'facilities') {
+      setSelectedFacility(null)
+      setFacilitiesFilter(null)
+    }
+    if (id === 'people') setPeopleFilter(null)
+    if (id === 'accounts') setAccountsFilter(null)
   }
+
+  const handleOpenFacilitiesForSegment = (accountName, segment) => {
+    setSelectedFacility(null)
+    setFacilitiesFilter({ accountName, segment })
+    setActiveNavId('facilities')
+  }
+
+  const handleOpenPeopleForAccount = (accountName, segments) => {
+    setPeopleFilter({ accountName, segments })
+    setActiveNavId('people')
+  }
+
+  const handleOpenAccountsForSegment = (segment) => {
+    setAccountsFilter({ segment })
+    setActiveNavId('accounts')
+  }
+
+  const handleOpenFacilitiesForSegmentOnly = (segment) => handleOpenFacilitiesForSegment(undefined, segment)
+
+  const handleOpenPeopleForSegmentOnly = (segment) => handleOpenPeopleForAccount(undefined, [segment])
 
   const showCohortList = activeNavId === 'prospect' && !selectedCohortId
 
@@ -112,18 +126,23 @@ function App() {
     <div className="app-layout">
       <NavigationPanel activeNavId={activeNavId} onNavChange={handleNavChange} />
       <div className="app-shell">
-        {!chatsReady ? (
-          <div style={{ display: 'flex', justifyContent: 'center', padding: 48 }}>
-            <Spin />
-          </div>
-        ) : activeNavId === 'ask' ? (
+        {activeNavId === 'ask' ? (
           <AskAutomatisorPage />
         ) : activeNavId === 'discover' ? (
-          <DiscoverPage />
+          <DiscoverPage
+            onOpenAccountsForSegment={handleOpenAccountsForSegment}
+            onOpenFacilitiesForSegment={handleOpenFacilitiesForSegmentOnly}
+            onOpenPeopleForSegment={handleOpenPeopleForSegmentOnly}
+          />
         ) : activeNavId === 'accounts' ? (
-          <AccountsPage />
+          <AccountsPage
+            onOpenFacilities={handleOpenFacilitiesForSegment}
+            onOpenPeople={handleOpenPeopleForAccount}
+            filter={accountsFilter}
+            onClearFilter={() => setAccountsFilter(null)}
+          />
         ) : activeNavId === 'people' ? (
-          <PeoplePage />
+          <PeoplePage filter={peopleFilter} onClearFilter={() => setPeopleFilter(null)} />
         ) : activeNavId === 'profile' ? (
           <ProfilePage />
         ) : showCohortList ? (
@@ -137,7 +156,11 @@ function App() {
               onBackToFacilities={() => setSelectedFacility(null)}
             />
           ) : (
-            <FacilitiesPage onOpenFacility={setSelectedFacility} />
+            <FacilitiesPage
+              onOpenFacility={setSelectedFacility}
+              filter={facilitiesFilter}
+              onClearFilter={() => setFacilitiesFilter(null)}
+            />
           )
         ) : cohortLoading ? (
           <div style={{ display: 'flex', justifyContent: 'center', padding: 48 }}>

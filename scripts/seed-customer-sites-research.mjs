@@ -96,9 +96,10 @@ const { data: accounts, error: accErr } = await sb
   )
   .eq('customer_id', customerId)
 
-if (accErr) {
-  console.error('Failed to load ABM_poc:', accErr.message)
-  process.exit(1)
+if (accErr || !accounts?.length) {
+  console.warn('ABM_poc is retired. Skip this seed; research already lives on automatisor_customer_sites.')
+  if (accErr) console.warn(accErr.message)
+  process.exit(0)
 }
 
 let upserted = 0

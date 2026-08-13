@@ -1,8 +1,16 @@
 import { useEffect, useState } from 'react'
 import { Typography, Card, Table, Tag, Tooltip, Space, Avatar, Button, Spin, Alert } from 'antd'
-import { SelectOutlined, PauseOutlined, CaretRightFilled, StarOutlined, StarFilled, UserAddOutlined } from '@ant-design/icons'
+import {
+  SelectOutlined,
+  PauseOutlined,
+  CaretRightFilled,
+  StarOutlined,
+  StarFilled,
+  InboxOutlined,
+} from '@ant-design/icons'
 import { brandOrange } from './tagStyles.js'
 import { listProjects } from './api/projects.js'
+import NewCohortModal from './NewCohortModal.jsx'
 
 function OwnerCell({ name }) {
   return (
@@ -20,7 +28,6 @@ const { Title, Text } = Typography
 function CohortActions() {
   const [paused, setPaused] = useState(false)
   const [starred, setStarred] = useState(false)
-  const [following, setFollowing] = useState(false)
 
   return (
     <Space size={14} style={{ fontSize: 16 }}>
@@ -38,11 +45,8 @@ function CohortActions() {
           <StarOutlined style={{ cursor: 'pointer' }} onClick={() => setStarred(true)} />
         )}
       </Tooltip>
-      <Tooltip title="Follow">
-        <UserAddOutlined
-          style={{ cursor: 'pointer', color: following ? brandOrange : undefined }}
-          onClick={() => setFollowing((prev) => !prev)}
-        />
+      <Tooltip title="Archive">
+        <InboxOutlined style={{ cursor: 'pointer' }} />
       </Tooltip>
     </Space>
   )
@@ -52,8 +56,9 @@ function ProspectPage({ onOpenCohort }) {
   const [projects, setProjects] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+  const [newCohortOpen, setNewCohortOpen] = useState(false)
 
-  useEffect(() => {
+  const loadProjects = () => {
     let cancelled = false
     setLoading(true)
     setError(null)
@@ -71,7 +76,28 @@ function ProspectPage({ onOpenCohort }) {
     return () => {
       cancelled = true
     }
+  }
+
+  useEffect(() => {
+    return loadProjects()
   }, [])
+
+  const handleCreateCohort = ({ name, accounts }) => {
+    const totalPeople = accounts.reduce((sum, account) => sum + (account.people || 0), 0)
+    const totalFacilities = accounts.reduce((sum, account) => sum + (account.facilitiesCount ?? 0), 0)
+    const newCohort = {
+      id: `${name.toLowerCase().replace(/\s+/g, '-')}-${Date.now()}`,
+      name,
+      status: 'Active',
+      accounts: accounts.length,
+      facilitiesActive: 0,
+      facilitiesTotal: totalFacilities,
+      peopleActive: 0,
+      peopleTotal: totalPeople,
+      owner: '—',
+    }
+    setProjects((prev) => [newCohort, ...prev])
+  }
 
   const columns = [
     {
@@ -136,7 +162,11 @@ function ProspectPage({ onOpenCohort }) {
             Cohorts
           </Title>
         }
-        extra={<Button type="primary">+ New Cohort</Button>}
+        extra={
+          <Button type="primary" onClick={() => setNewCohortOpen(true)}>
+            + New Cohort
+          </Button>
+        }
       >
         {error && <Alert type="error" showIcon title={error} style={{ marginBottom: 16 }} />}
         {loading ? (
@@ -155,6 +185,11 @@ function ProspectPage({ onOpenCohort }) {
           />
         )}
       </Card>
+      <NewCohortModal
+        open={newCohortOpen}
+        onClose={() => setNewCohortOpen(false)}
+        onCreate={handleCreateCohort}
+      />
     </div>
   )
 }

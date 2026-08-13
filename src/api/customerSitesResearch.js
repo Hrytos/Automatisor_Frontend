@@ -23,20 +23,31 @@ function isNonEmptyList(value) {
   return Array.isArray(value) ? value.length > 0 : asList(value, 'signals').length > 0 || asList(value, 'insights').length > 0
 }
 
-/**
- * All ABM research rows for this ABM account under the POC customer.
- */
-export async function listCustomerSiteResearch(abmAccountId, customerId = getCustomerId()) {
-  const { data, error } = await supabase
-    .from(TABLE)
-    .select(
-      'customer_site_id, customer_id, site_address, abm_account_id, account_level_signals, facility_level_signals, account_level_insights, facility_level_insights, account_level_context, site_level_context, report_metadata',
-    )
-    .eq('customer_id', customerId)
-    .eq('abm_account_id', abmAccountId)
+const RESEARCH_SELECT =
+  'customer_site_id, customer_id, site_address, abm_account_id, account_id, account_level_signals, facility_level_signals, account_level_insights, facility_level_insights, account_level_context, site_level_context, report_metadata'
 
-  if (error) throw error
-  return data || []
+/**
+ * All ABM research rows for this platform account under the POC customer.
+ * Prefers account_id; falls back to legacy abm_account_id if needed.
+ */
+export async function listCustomerSiteResearch(accountId, customerId = getCustomerId()) {
+  const byPlatform = await supabase
+    .from(TABLE)
+    .select(RESEARCH_SELECT)
+    .eq('customer_id', customerId)
+    .eq('account_id', accountId)
+
+  if (byPlatform.error) throw byPlatform.error
+  if (byPlatform.data?.length) return byPlatform.data
+
+  const byLegacy = await supabase
+    .from(TABLE)
+    .select(RESEARCH_SELECT)
+    .eq('customer_id', customerId)
+    .eq('abm_account_id', accountId)
+
+  if (byLegacy.error) throw byLegacy.error
+  return byLegacy.data || []
 }
 
 export function findResearchRowByAddress(rows, address) {
@@ -140,13 +151,15 @@ export function isAddressResearchReady(researchRows, address) {
  */
 export async function ensureCustomerSiteResearchRow({
   abmAccountId,
+  accountId,
   siteAddress,
   customerId = getCustomerId(),
 }) {
+  const platformAccountId = accountId || abmAccountId
   const address = String(siteAddress || '').trim()
-  if (!abmAccountId || !address) return null
+  if (!platformAccountId || !address) return null
 
-  const existingRows = await listCustomerSiteResearch(abmAccountId, customerId)
+  const existingRows = await listCustomerSiteResearch(platformAccountId, customerId)
   const already = findResearchRowByAddress(existingRows, address)
   if (already) return already
 
@@ -154,10 +167,10 @@ export async function ensureCustomerSiteResearchRow({
   const row = {
     customer_id: customerId,
     site_id: null,
-    account_id: null,
+    account_id: platformAccountId,
     assigned_via: 'dev_added_site',
     site_address: address,
-    abm_account_id: abmAccountId,
+    abm_account_id: abmAccountId || platformAccountId,
     account_level_signals: sibling?.account_level_signals || [],
     facility_level_signals: [],
     account_level_insights: sibling?.account_level_insights || [],

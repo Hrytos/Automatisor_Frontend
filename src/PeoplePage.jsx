@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Typography, Table, Select, Avatar, Space, Tooltip, Button, Spin, Alert } from 'antd'
+import { Typography, Table, Select, Avatar, Space, Tooltip, Button, Spin, Alert, message, Tag } from 'antd'
 import { LinkedinFilled, StarOutlined, StarFilled, UserAddOutlined, SyncOutlined } from '@ant-design/icons'
 import { brandOrange } from './tagStyles.js'
 import { listPeopleDirectory, updatePerson } from './api/people.js'
@@ -44,12 +44,11 @@ function PersonActions() {
   )
 }
 
-function PeoplePage() {
+function PeoplePage({ filter, onClearFilter }) {
   const [people, setPeople] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [addPeopleOpen, setAddPeopleOpen] = useState(false)
-  const [pulling, setPulling] = useState(false)
 
   const loadPeople = useCallback(async () => {
     const rows = await listPeopleDirectory()
@@ -80,9 +79,12 @@ function PeoplePage() {
   }
 
   const handlePullFromCrm = () => {
-    setPulling(true)
-    setTimeout(() => setPulling(false), 2000)
+    message.info('Feature coming soon')
   }
+
+  const filteredPeople = filter?.accountName
+    ? people.filter((person) => person.account?.name === filter.accountName)
+    : people
 
   const columns = [
     {
@@ -168,19 +170,27 @@ function PeoplePage() {
         Track and manage all key people or contacts here
       </Text>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12, marginBottom: 12 }}>
-        <Button
-          type="primary"
-          icon={!pulling ? <SyncOutlined /> : undefined}
-          loading={pulling}
-          onClick={handlePullFromCrm}
-          style={{ width: 150 }}
-        >
-          {pulling ? 'Pulling' : 'Pull from CRM'}
+        <Button type="primary" icon={<SyncOutlined />} onClick={handlePullFromCrm} style={{ width: 150 }}>
+          Pull from CRM
         </Button>
         <Button type="primary" onClick={() => setAddPeopleOpen(true)}>
           + Add People
         </Button>
       </div>
+      {filter && (
+        <Space size={8} wrap style={{ marginBottom: 12 }}>
+          {filter.accountName && (
+            <Tag color="blue" closable onClose={onClearFilter}>
+              Account: {filter.accountName}
+            </Tag>
+          )}
+          {filter.segments?.map((segment) => (
+            <Tag key={segment} color="blue" closable onClose={onClearFilter}>
+              ICP Segment: {segment}
+            </Tag>
+          ))}
+        </Space>
+      )}
       {loading ? (
         <Spin />
       ) : error ? (
@@ -189,7 +199,7 @@ function PeoplePage() {
         <Table
           className="app-table-bordered"
           columns={columns}
-          dataSource={people}
+          dataSource={filteredPeople}
           rowKey="key"
           pagination={false}
           bordered

@@ -151,7 +151,7 @@ export async function createIcpSegment({
 }
 
 /**
- * Legacy ABM_poc.icp_ids stamp — no-op on the new portfolio model.
+ * Legacy icp_ids stamp — no-op on the new portfolio model.
  * ICP membership lives in ABM_poc_icp.matches.
  */
 export async function appendIcpIdToAccounts(_accountIds, _icpId) {
@@ -217,6 +217,7 @@ export async function listIcpSegmentsForAccount(accountId, teamId) {
         key: seg.icpId,
         icpId: seg.icpId,
         segment: seg.segment,
+        criteria: seg.criteria,
         fitment,
         facilities: accountMatches.length,
       }

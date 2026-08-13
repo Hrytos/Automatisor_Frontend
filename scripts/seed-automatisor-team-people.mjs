@@ -261,9 +261,10 @@ const { data: abmRows, error: abmErr } = await sb
   .select('id, account_name, account_domain, people')
   .eq('customer_id', customerId)
 
-if (abmErr) {
-  console.error('ABM_poc load failed:', abmErr.message)
-  process.exit(1)
+if (abmErr || !abmRows?.length) {
+  console.warn('ABM_poc is retired. Skip this seed; people already live on contacts / team_contact.')
+  if (abmErr) console.warn(abmErr.message)
+  process.exit(0)
 }
 
 let contactsCreated = 0

@@ -68,24 +68,29 @@ export async function addAccounts(rows, { projectId } = {}) {
   return created
 }
 
-/** Workflow UI helpers — campaign owns goal/sequence now; keep as soft no-ops. */
-export async function setAccountPaused(_id, _paused) {
-  return
+function asMeta(raw) {
+  return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}
 }
 
-export async function setAccountGoal(_id, _goal) {
-  return
+/** Pause flag on existing accounts.metadata (join tables stay id-only). */
+export async function setAccountPaused(id, paused) {
+  const { data, error } = await supabase
+    .from('accounts')
+    .select('metadata')
+    .eq('account_id', id)
+    .maybeSingle()
+  if (error) throw error
+  const metadata = { ...asMeta(data?.metadata), paused: !!paused }
+  const { error: updateError } = await supabase.from('accounts').update({ metadata }).eq('account_id', id)
+  if (updateError) throw updateError
 }
 
-export async function setSequenceSelection(_id, _sequenceSelection) {
-  return
-}
-
+/** Workflow column is local UI state in AccountsTable. */
 export async function setActiveState(_id, _activeState) {
   return
 }
 
-/** Legacy no-op — messaging/sequence now live on automatisor_campaign. */
+/** Legacy no-op — messaging/sequence live on automatisor_campaign. */
 export async function clearAllMessagingAndSequences() {
   return
 }

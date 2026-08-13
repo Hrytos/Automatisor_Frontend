@@ -2,7 +2,7 @@
  * Shared context serialization utilities.
  * Used by both Ask Automatisor chat and the fitment classifier.
  *
- * The context stored in ABM_poc site columns uses four table_type shapes:
+ * The context stored in automatisor_customer_sites uses four table_type shapes:
  *   key_value            → rows[{ field, label, value, description }]
  *   group                → tables[{ title, rows[...] }]
  *   operational_snapshot → operations[{ operation, fields[...] }]

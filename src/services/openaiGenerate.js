@@ -2,12 +2,12 @@ import { supabase } from '../lib/supabaseClient.js'
 import { listAccountLevelSignals, listFacilityLevelSignals } from '../api/signals.js'
 import { setMessagingContent } from '../api/messaging.js'
 import { setCampaignSequenceBundle } from '../api/sequence.js'
+import { getCampaignForProject } from '../api/campaigns.js'
 import { listPeople } from '../api/people.js'
 import { DEPARTMENTS, SENIORITIES, allDepartmentSeniorityPairs } from '../constants/campaign.js'
 import formulateMessagingPrompt from '../prompts/formulate-messaging.md?raw'
 import createCampaignPrompt from '../prompts/create-campaign.md?raw'
 
-const TABLE = 'ABM_poc'
 const MODEL = 'gpt-4o-mini'
 // Campaign sequence generation benefits from stronger reasoning (no duplicate
 // phrasing across seniorities, reliable literal CTA, sticking to `max` emails).
@@ -383,13 +383,27 @@ async function ensureInRangeSequencesForDepartment({
 /**
  * Formulate per-department messaging from goal + account/facility signals (not insights).
  */
-export async function formulateMessaging(accountId) {
-  const { data: row, error } = await supabase
-    .from(TABLE)
-    .select('account_name, goal')
-    .eq('id', accountId)
-    .single()
+async function loadAccountCampaignContext(accountId, projectId) {
+  if (!projectId) throw new Error('Open a cohort to formulate campaign messaging')
+  const [{ data: account, error }, campaign] = await Promise.all([
+    supabase.from('accounts').select('account_id, company_name').eq('account_id', accountId).single(),
+    getCampaignForProject(projectId),
+  ])
   if (error) throw error
+  return {
+    account_name: account?.company_name || '',
+    goal: campaign.goal || '',
+    messaging_content:
+      campaign.messagingContent && typeof campaign.messagingContent === 'object'
+        ? campaign.messagingContent
+        : {},
+    campaign_sequence: campaign.campaignSequence || null,
+    sequence_selection: campaign.sequenceSelection || null,
+  }
+}
+
+export async function formulateMessaging(accountId, { projectId } = {}) {
+  const row = await loadAccountCampaignContext(accountId, projectId)
   const goal = String(row.goal || '').trim()
   if (!goal) throw new Error('Add a campaign goal before formulating messaging')
 
@@ -413,7 +427,7 @@ export async function formulateMessaging(accountId) {
   )
 
   const messaging = normalizeMessaging(parsed)
-  await setMessagingContent(accountId, messaging)
+  await setMessagingContent(projectId, messaging)
   return messaging
 }
 
@@ -421,13 +435,8 @@ export async function formulateMessaging(accountId) {
  * Create sequences for all department × seniority pairs from messaging_content.
  * Batches by department (4 seniorities per OpenAI call).
  */
-export async function createAllCampaigns(accountId, { sequenceSelection } = {}) {
-  const { data: row, error } = await supabase
-    .from(TABLE)
-    .select('account_name, goal, sequence_selection, messaging_content, campaign_sequence')
-    .eq('id', accountId)
-    .single()
-  if (error) throw error
+export async function createAllCampaigns(accountId, { sequenceSelection, projectId } = {}) {
+  const row = await loadAccountCampaignContext(accountId, projectId)
 
   const selection = normalizeSequenceSelection(sequenceSelection ?? row.sequence_selection)
 
@@ -495,6 +504,6 @@ export async function createAllCampaigns(accountId, { sequenceSelection } = {}) 
     default: defaultSequence,
     campaigns,
   }
-  await setCampaignSequenceBundle(accountId, bundle)
+  await setCampaignSequenceBundle(projectId, bundle)
   return { campaigns, pairs: allDepartmentSeniorityPairs().length }
 }

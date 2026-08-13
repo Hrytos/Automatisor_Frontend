@@ -2,6 +2,7 @@ import { supabase } from '../lib/supabaseClient.js'
 import { getTeamId } from '../lib/teamId.js'
 import { logoUrlForDomain, resolveAccountLogo } from '../utils/logo.js'
 import { buildGoogleMapsSearchLink } from '../lib/googleMaps.js'
+import { getCampaignForProject } from './campaigns.js'
 
 const AVATAR_COLORS = ['#fa8c16', '#4C6FFF', '#13c2c2', '#eb2f96', '#722ed1', '#52c41a']
 
@@ -98,6 +99,7 @@ export async function listTeamAccounts(teamId) {
       const facilitiesCount = sitesByAccount.get(accountId) || 0
       const peopleCount = peopleByAccount.get(accountId) || 0
       const domain = account.account_domain
+      const accountMeta = account.metadata && typeof account.metadata === 'object' ? account.metadata : {}
       return {
         id: account.account_id,
         accountId: account.account_id,
@@ -105,7 +107,7 @@ export async function listTeamAccounts(teamId) {
         domain,
         logo: resolveAccountLogo(null, domain) || logoUrlForDomain(domain),
         active_state: 'New Account',
-        paused: false,
+        paused: !!accountMeta.paused,
         goal: '',
         sequenceSelection: { min: 3, max: 5 },
         note: '',
@@ -140,10 +142,20 @@ export async function listProjectAccounts(projectId) {
   const accountIds = (links || []).map((l) => l.account_id)
   if (!accountIds.length) return []
 
-  // Reuse team-account shaping for the same account ids
   const teamRows = await listTeamAccounts()
   const wanted = new Set(accountIds)
-  return teamRows.filter((row) => wanted.has(row.id))
+  const rows = teamRows.filter((row) => wanted.has(row.id))
+
+  try {
+    const campaign = await getCampaignForProject(projectId)
+    return rows.map((row) => ({
+      ...row,
+      goal: campaign.goal || '',
+      sequenceSelection: campaign.sequenceSelection || { min: 3, max: 5 },
+    }))
+  } catch {
+    return rows
+  }
 }
 
 /**
@@ -163,13 +175,19 @@ export async function listTeamFacilities(teamId) {
   const siteIds = links.map((l) => l.site_id)
   const accountIds = [...new Set(links.map((l) => l.account_id))]
 
-  const [{ data: sites, error: siteErr }, { data: accounts, error: acctErr }] = await Promise.all([
+  let [{ data: sites, error: siteErr }, { data: accounts, error: acctErr }] = await Promise.all([
     supabase
       .from('account_sites')
-      .select('site_id, account_id, full_address, street, city, state, zip, country')
+      .select('site_id, account_id, full_address, street, city, state, zip, country, metadata')
       .in('site_id', siteIds),
     supabase.from('accounts').select('account_id, company_name, account_domain').in('account_id', accountIds),
   ])
+  if (siteErr && /metadata/i.test(siteErr.message)) {
+    ;({ data: sites, error: siteErr } = await supabase
+      .from('account_sites')
+      .select('site_id, account_id, full_address, street, city, state, zip, country')
+      .in('site_id', siteIds))
+  }
   if (siteErr) throw new Error(siteErr.message)
   if (acctErr) throw new Error(acctErr.message)
 
@@ -182,17 +200,18 @@ export async function listTeamFacilities(teamId) {
       const account = acctById.get(link.account_id)
       if (!site || !account) return null
       const address = site.full_address || [site.street, site.city, site.state, site.zip].filter(Boolean).join(', ')
+      const meta = site.metadata && typeof site.metadata === 'object' ? site.metadata : {}
       return {
         key: `${link.account_id}:${link.site_id}`,
         facilityKey: link.site_id,
         siteId: link.site_id,
         accountId: link.account_id,
         address,
-        notes: '',
-        google_map_url: buildGoogleMapsSearchLink(address),
-        preAssessmentStatus: '',
-        fitment: null,
-        ownership: 'Added by me',
+        notes: meta.notes || '',
+        google_map_url: meta.google_map_url || buildGoogleMapsSearchLink(address),
+        preAssessmentStatus: meta.preAssessmentStatus || '',
+        fitment: meta.fitment ?? null,
+        ownership: meta.ownership || 'Added by me',
         account: {
           name: account.company_name,
           logo: logoUrlForDomain(account.account_domain),

@@ -1,6 +1,4 @@
-import { supabase } from '../lib/supabaseClient.js'
-
-const TABLE = 'ABM_poc'
+import { getCampaignForProject, patchCampaignForProject } from './campaigns.js'
 
 /**
  * DB may store campaign_sequence as:
@@ -58,28 +56,24 @@ function wrapSequence(unwrapped, list, campaignKey) {
   return list
 }
 
-export async function listCampaignSequence(accountId, { department, seniority } = {}) {
-  const { data, error } = await supabase.from(TABLE).select('campaign_sequence').eq('id', accountId).single()
-  if (error) throw error
-  const unwrapped = unwrapSequence(data.campaign_sequence)
+export async function listCampaignSequence(projectId, { department, seniority } = {}) {
+  if (!projectId) return []
+  const campaign = await getCampaignForProject(projectId)
+  const unwrapped = unwrapSequence(campaign.campaignSequence)
   return pickSequence(unwrapped, department, seniority).list
 }
 
-export async function updateSequenceDays(accountId, sequenceKey, days, { department, seniority } = {}) {
-  const { data, error } = await supabase.from(TABLE).select('campaign_sequence').eq('id', accountId).single()
-  if (error) throw error
-  const unwrapped = unwrapSequence(data.campaign_sequence)
+export async function updateSequenceDays(projectId, sequenceKey, days, { department, seniority } = {}) {
+  const campaign = await getCampaignForProject(projectId)
+  const unwrapped = unwrapSequence(campaign.campaignSequence)
   const { list, campaignKey } = pickSequence(unwrapped, department, seniority)
   const updated = list.map((n) => (n.key === sequenceKey ? { ...n, days } : n))
-  const { error: updateError } = await supabase
-    .from(TABLE)
-    .update({ campaign_sequence: wrapSequence(unwrapped, updated, campaignKey) })
-    .eq('id', accountId)
-  if (updateError) throw updateError
+  await patchCampaignForProject(projectId, {
+    campaign_sequence: wrapSequence(unwrapped, updated, campaignKey),
+  })
 }
 
 /** Replace campaign_sequence with a { default, campaigns[] } bundle. */
-export async function setCampaignSequenceBundle(accountId, bundle) {
-  const { error } = await supabase.from(TABLE).update({ campaign_sequence: bundle }).eq('id', accountId)
-  if (error) throw error
+export async function setCampaignSequenceBundle(projectId, bundle) {
+  await patchCampaignForProject(projectId, { campaign_sequence: bundle })
 }

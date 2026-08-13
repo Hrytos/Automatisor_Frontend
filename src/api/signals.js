@@ -1,5 +1,3 @@
-import { supabase } from '../lib/supabaseClient.js'
-import { unwrapFacilities } from './facilities.js'
 import { addressesMatch } from '../utils/addresses.js'
 import {
   getAccountLevelInsightsFromRows,
@@ -8,14 +6,7 @@ import {
   getFacilityLevelSignalRowsFromResearch,
   listCustomerSiteResearch,
 } from './customerSitesResearch.js'
-
-const TABLE = 'ABM_poc'
-
-async function loadAbmFacilities(accountId) {
-  const { data, error } = await supabase.from(TABLE).select('facilities').eq('id', accountId).single()
-  if (error) throw error
-  return unwrapFacilities(data.facilities).list
-}
+import { listFacilities } from './facilities.js'
 
 /** Signals tab — risk / cost of not automating (account level). */
 export async function listAccountLevelSignals(accountId) {
@@ -39,16 +30,17 @@ export function facilityHasSiteSignals(address, signalRows) {
 
 /**
  * Signals tab for facilities — risk/cost rows scoped to each site (like insights).
- * Returns [{ facility, rows: [...] }] for cohort facilities that have signals.
+ * Returns [{ facility, rows: [...] }] for team facilities that have signals.
  */
 export async function listFacilityLevelSignals(accountId, { inCohortOnly = true } = {}) {
   const [signals, facilities] = await Promise.all([
     listFacilityLevelSignalRows(accountId),
-    loadAbmFacilities(accountId),
+    listFacilities(accountId),
   ])
   const targets = inCohortOnly ? facilities.filter((f) => f.inCohort) : facilities
+  const scoped = targets.length ? targets : facilities
 
-  return targets
+  return scoped
     .map((facility) => ({
       facility: facility.address,
       rows: signals
@@ -69,20 +61,21 @@ export async function listAccountLevelInsights(accountId) {
 }
 
 /**
- * Insights tab for facilities — value / description rows for cohort sites.
+ * Insights tab for facilities — value / description rows for team sites.
  */
 export async function listFacilityLevelInsights(accountId, { inCohortOnly = true } = {}) {
   const [rows, facilities] = await Promise.all([
     listCustomerSiteResearch(accountId),
-    inCohortOnly ? loadAbmFacilities(accountId) : Promise.resolve(null),
+    inCohortOnly ? listFacilities(accountId) : Promise.resolve(null),
   ])
   const insights = getFacilityLevelInsightsFromResearch(rows)
   if (!inCohortOnly) return insights
 
-  const cohortFacilities = (facilities || []).filter((f) => f.inCohort)
-  if (!cohortFacilities.length) return []
+  const scoped = (facilities || []).filter((f) => f.inCohort)
+  const targets = scoped.length ? scoped : facilities || []
+  if (!targets.length) return []
 
   return insights.filter((row) =>
-    cohortFacilities.some((facility) => addressesMatch(facility.address, row.facility)),
+    targets.some((facility) => addressesMatch(facility.address, row.facility)),
   )
 }

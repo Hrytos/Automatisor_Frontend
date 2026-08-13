@@ -616,6 +616,7 @@ function AccountsTable({ refreshToken, projectId }) {
               <EditPanel
                 key={panel.record.id}
                 record={panel.record}
+                projectId={projectId}
                 tableStage={getStage(panel.record.id)}
                 panelState={campaignPanels[panel.record.id]}
                 onPanelStateChange={updateCampaignPanel}

@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Typography, Table, Tag, Avatar, Space, Progress, Tooltip, Button, Spin, Alert } from 'antd'
+import { Typography, Table, Tag, Avatar, Space, Progress, Tooltip, Button, Spin, Alert, message } from 'antd'
 import {
   FileTextOutlined,
   StarOutlined,
   StarFilled,
   UserAddOutlined,
   SyncOutlined,
+  ArrowUpOutlined,
+  ArrowDownOutlined,
 } from '@ant-design/icons'
 import { primaryTagStyle, circleTagStyle, brandOrange } from './tagStyles.js'
 import { listAccounts } from './api/accounts.js'
@@ -59,6 +61,19 @@ function FacilitiesCell({ row, onOpen }) {
   )
 }
 
+function SortToggleIcon({ direction, onClick }) {
+  const Icon = direction === 'asc' ? ArrowUpOutlined : ArrowDownOutlined
+  return (
+    <Icon
+      style={{ cursor: 'pointer', marginLeft: 6, color: direction ? brandOrange : undefined }}
+      onClick={(e) => {
+        e.stopPropagation()
+        onClick()
+      }}
+    />
+  )
+}
+
 function AccountActions({ onNotes }) {
   const [starred, setStarred] = useState(false)
   const [following, setFollowing] = useState(false)
@@ -85,20 +100,22 @@ function AccountActions({ onNotes }) {
   )
 }
 
-function AccountsPage() {
+function AccountsPage({ onOpenFacilities, onOpenPeople, filter, onClearFilter }) {
   const [accounts, setAccounts] = useState([])
+  const [segments, setSegments] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
-  const [pulling, setPulling] = useState(false)
   const [addAccountOpen, setAddAccountOpen] = useState(false)
   const [panel, setPanel] = useState(null)
+  const [icpFitSortDir, setIcpFitSortDir] = useState(null)
 
   const loadAccounts = useCallback(async () => {
-    const [rows, segments] = await Promise.all([listAccounts(), listIcpSegments()])
+    const [rows, segs] = await Promise.all([listAccounts(), listIcpSegments()])
+    setSegments(segs)
     setAccounts(
       rows.map((row) => ({
         ...row,
-        icpFit: computeAccountIcpFitPercent(row.id, segments, row.icpIds),
+        icpFit: computeAccountIcpFitPercent(row.id, segs, row.icpIds),
       })),
     )
   }, [])
@@ -115,12 +132,32 @@ function AccountsPage() {
   }, [loadAccounts])
 
   const handlePullFromCrm = () => {
-    setPulling(true)
-    setTimeout(() => setPulling(false), 2000)
+    message.info('Feature coming soon')
   }
 
   const openPanel = (type, row) => setPanel({ type, row })
   const closePanel = () => setPanel(null)
+
+  const toggleIcpFitSort = () => setIcpFitSortDir((prev) => (prev === 'desc' ? 'asc' : 'desc'))
+
+  const matchingSegmentIds = (row) => {
+    const names = segments
+      .filter((seg) => (seg.matches || []).some((m) => m.abm_account_id === row.id || m.account_id === row.id))
+      .filter((seg) => String(seg.fitment || '').toLowerCase() !== 'low')
+      .map((seg) => seg.segment)
+    return names
+  }
+
+  let sortedAccounts = accounts
+  if (filter?.segment) {
+    const seg = segments.find((s) => s.segment === filter.segment)
+    const ids = new Set((seg?.matches || []).map((m) => m.abm_account_id || m.account_id).filter(Boolean))
+    if (ids.size) sortedAccounts = sortedAccounts.filter((row) => ids.has(row.id))
+  }
+  if (icpFitSortDir) {
+    const sign = icpFitSortDir === 'asc' ? -1 : 1
+    sortedAccounts = [...sortedAccounts].sort((a, b) => sign * ((b.icpFit ?? -1) - (a.icpFit ?? -1)))
+  }
 
   const columns = [
     {
@@ -156,7 +193,12 @@ function AccountsPage() {
       ),
     },
     {
-      title: 'ICP-Fit',
+      title: (
+        <span>
+          ICP-Fit
+          <SortToggleIcon direction={icpFitSortDir} onClick={toggleIcpFitSort} />
+        </span>
+      ),
       key: 'icpFit',
       render: (_, row) => {
         const icpFit = row.icpFit
@@ -180,7 +222,12 @@ function AccountsPage() {
       key: 'people',
       render: (_, row) => {
         const count = row.people?.length ?? 0
-        return count > 0 ? count : <EmptyCell />
+        if (count <= 0) return <EmptyCell />
+        return (
+          <span style={{ cursor: 'pointer' }} onClick={() => onOpenPeople?.(row.name, matchingSegmentIds(row))}>
+            {count}
+          </span>
+        )
       },
     },
     {
@@ -216,19 +263,18 @@ function AccountsPage() {
         Manage and track target accounts. Evaluate fitment to your solutions and plan actions on them.
       </Text>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12, marginBottom: 12 }}>
-        <Button
-          type="primary"
-          icon={!pulling ? <SyncOutlined /> : undefined}
-          loading={pulling}
-          onClick={handlePullFromCrm}
-          style={{ width: 150 }}
-        >
-          {pulling ? 'Pulling' : 'Pull from CRM'}
+        <Button type="primary" icon={<SyncOutlined />} onClick={handlePullFromCrm} style={{ width: 150 }}>
+          Pull from CRM
         </Button>
         <Button type="primary" onClick={() => setAddAccountOpen(true)}>
           + Add Account
         </Button>
       </div>
+      {filter && (
+        <Tag color="blue" closable onClose={onClearFilter} style={{ marginBottom: 12 }}>
+          ICP Segment: {filter.segment}
+        </Tag>
+      )}
       {loading ? (
         <Spin />
       ) : error ? (
@@ -237,7 +283,7 @@ function AccountsPage() {
         <Table
           className="app-table-bordered"
           columns={columns}
-          dataSource={accounts}
+          dataSource={sortedAccounts}
           rowKey="id"
           pagination={false}
           bordered
@@ -254,7 +300,12 @@ function AccountsPage() {
         {panel?.type === 'facilities' && <FacilitiesPanel accountId={panel.row.id} />}
         {panel?.type === 'signals' && <AccountLevelSignalsPanel accountId={panel.row.id} />}
         {panel?.type === 'notes' && <NotesPanel accountId={panel.row.id} />}
-        {panel?.type === 'icpFit' && <AccountIcpFitPanel accountId={panel.row.id} />}
+        {panel?.type === 'icpFit' && (
+          <AccountIcpFitPanel
+            accountId={panel.row.id}
+            onOpenFacilities={(segment) => onOpenFacilities?.(panel.row.name, segment)}
+          />
+        )}
       </Drawer>
     </div>
   )

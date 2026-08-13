@@ -25,7 +25,8 @@ import SequenceTimeline from './SequenceTimeline.jsx'
 import { listPeople } from './api/people.js'
 import { getMessagingContent } from './api/messaging.js'
 import { listCampaignSequence, updateSequenceDays } from './api/sequence.js'
-import { setAccountGoal, setActiveState, setSequenceSelection } from './api/accounts.js'
+import { setActiveState } from './api/accounts.js'
+import { patchCampaignForProject } from './api/campaigns.js'
 import { formulateMessaging, createAllCampaigns } from './services/openaiGenerate.js'
 import { DEPARTMENTS, SENIORITIES } from './constants/campaign.js'
 import { EDIT_STEP, STAGE, resolveCampaignPanelState } from './workflow.js'
@@ -198,12 +199,13 @@ function hasCompleteMessaging(content) {
 /**
  * @param {object} props
  * @param {object} props.record
+ * @param {string} [props.projectId] — cohort campaign row (goal/messaging/sequence)
  * @param {(accountId: string, stage: string) => void} [props.onWorkflowChange]
  * @param {string} [props.tableStage]
  * @param {object} [props.panelState] — persisted funnel state from AccountsTable
  * @param {(accountId: string, patch: object) => void} [props.onPanelStateChange]
  */
-function EditPanel({ record, onWorkflowChange, tableStage, panelState, onPanelStateChange }) {
+function EditPanel({ record, projectId, onWorkflowChange, tableStage, panelState, onPanelStateChange }) {
   const resolved = resolveCampaignPanelState(panelState, tableStage)
   const accountId = record.id
 
@@ -283,7 +285,7 @@ function EditPanel({ record, onWorkflowChange, tableStage, panelState, onPanelSt
   useEffect(() => {
     let cancelled = false
     setLoading(true)
-    Promise.all([listPeople(accountId), getMessagingContent(accountId)])
+    Promise.all([listPeople(accountId), getMessagingContent(projectId)])
       .then(([fetchedPeople, fetchedMessaging]) => {
         if (cancelled) return
         const messaging = fetchedMessaging && typeof fetchedMessaging === 'object' ? fetchedMessaging : {}
@@ -300,8 +302,8 @@ function EditPanel({ record, onWorkflowChange, tableStage, panelState, onPanelSt
     return () => {
       cancelled = true
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- hydrate once per account open/load
-  }, [accountId])
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- hydrate once per account/cohort open
+  }, [accountId, projectId])
 
   // Keep Campaign selectors on a pair that actually has recipients
   useEffect(() => {
@@ -323,7 +325,7 @@ function EditPanel({ record, onWorkflowChange, tableStage, panelState, onPanelSt
   useEffect(() => {
     if (!campaignReady) return
     let cancelled = false
-    listCampaignSequence(accountId, { department: campaignDepartment, seniority: campaignSeniority })
+    listCampaignSequence(projectId, { department: campaignDepartment, seniority: campaignSeniority })
       .then((fetchedSequence) => {
         if (!cancelled) setSequence(Array.isArray(fetchedSequence) ? fetchedSequence : [])
       })
@@ -331,12 +333,12 @@ function EditPanel({ record, onWorkflowChange, tableStage, panelState, onPanelSt
     return () => {
       cancelled = true
     }
-  }, [accountId, campaignDepartment, campaignSeniority, campaignReady])
+  }, [projectId, campaignDepartment, campaignSeniority, campaignReady])
 
   const handleWaitChange = async (key, days) => {
     setSequence((prev) => prev.map((node) => (node.key === key ? { ...node, days } : node)))
     try {
-      await updateSequenceDays(accountId, key, days, {
+      await updateSequenceDays(projectId, key, days, {
         department: campaignDepartment,
         seniority: campaignSeniority,
       })
@@ -356,7 +358,7 @@ function EditPanel({ record, onWorkflowChange, tableStage, panelState, onPanelSt
 
   const handleGoalBlur = async () => {
     try {
-      await setAccountGoal(accountId, goal)
+      await patchCampaignForProject(projectId, { goal })
     } catch (err) {
       console.error('Failed to save goal', err)
     }
@@ -380,8 +382,8 @@ function EditPanel({ record, onWorkflowChange, tableStage, panelState, onPanelSt
     })
     setTableStage(STAGE.CREATING_CAMPAIGN)
     try {
-      await setAccountGoal(accountId, trimmed)
-      const messaging = await formulateMessaging(accountId)
+      await patchCampaignForProject(projectId, { goal: trimmed })
+      const messaging = await formulateMessaging(accountId, { projectId })
       setMessagingContent(messaging)
       setGoalAtFormulate(trimmed)
       setFunnel(EDIT_STEP.MESSAGING, 'messaging', { goalAtFormulate: trimmed, status: 'ready_messaging' })
@@ -417,8 +419,8 @@ function EditPanel({ record, onWorkflowChange, tableStage, panelState, onPanelSt
     setTableStage(STAGE.CREATING_CAMPAIGN)
     try {
       const sequenceSelection = { min: pace[0], max: pace[1] }
-      await setSequenceSelection(accountId, sequenceSelection)
-      await createAllCampaigns(accountId, { sequenceSelection })
+      await patchCampaignForProject(projectId, { sequence_selection: sequenceSelection })
+      await createAllCampaigns(accountId, { sequenceSelection, projectId })
       setFunnel(EDIT_STEP.CAMPAIGN, 'campaign', {
         goalAtFormulate,
         sequenceSelection,
@@ -544,7 +546,7 @@ function EditPanel({ record, onWorkflowChange, tableStage, panelState, onPanelSt
                   setPace(value)
                   const sequenceSelection = { min: value[0], max: value[1] }
                   persistPanel({ sequenceSelection })
-                  setSequenceSelection(accountId, sequenceSelection).catch((err) =>
+                  patchCampaignForProject(projectId, { sequence_selection: sequenceSelection }).catch((err) =>
                     console.error('Failed to save sequence selection', err),
                   )
                 }}

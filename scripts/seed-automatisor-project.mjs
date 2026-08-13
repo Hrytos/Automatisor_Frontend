@@ -88,11 +88,9 @@ async function ensureDefaultTeam(sb, customerId) {
     (customer?.email && String(customer.email).trim()) ||
     'User'
 
-  // Prefer solution from any ABM_poc row for this customer
   const { data: abmSol } = await sb
-    .from('ABM_poc')
+    .from('automatisor_team')
     .select('solution')
-    .eq('customer_id', customerId)
     .not('solution', 'is', null)
     .limit(1)
     .maybeSingle()
@@ -153,13 +151,12 @@ const { data: abmRows, error: abmErr } = await sb
   .eq('customer_id', customerId)
   .order('created_at', { ascending: true })
 
-if (abmErr) {
-  console.error('Failed to load ABM_poc:', abmErr.message)
-  process.exit(1)
-}
-if (!abmRows?.length) {
-  console.error('No ABM_poc rows for customer', customerId)
-  process.exit(1)
+if (abmErr || !abmRows?.length) {
+  console.warn(
+    'ABM_poc is retired. This one-time seed is no longer needed; portfolio already lives on team tables.',
+  )
+  if (abmErr) console.warn(abmErr.message)
+  process.exit(0)
 }
 
 console.log(`Loaded ${abmRows.length} ABM_poc account(s)`)

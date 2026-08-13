@@ -1,29 +1,20 @@
 import { supabase } from '../lib/supabaseClient.js'
 import { getCustomerId } from '../lib/customerId.js'
+import { getTeamId } from '../lib/teamId.js'
 import { normalizeDomain } from '../utils/domain.js'
 import { facilitiesAddressMatch } from '../utils/facilityAddress.js'
-import { logoUrlForDomain } from '../utils/logo.js'
 import { buildGoogleMapsSearchLink } from '../lib/googleMaps.js'
 import { ensureCustomerSiteResearchRow } from './customerSitesResearch.js'
+import { addAccounts } from './accounts.js'
 
-const TABLE = 'ABM_poc'
-
-/**
- * DB may store facilities as either:
- *   - a flat array: [{ key, address, ... }, ...]
- *   - a wrapped object: { company, facilities: [...] }
- */
-export function unwrapFacilities(raw) {
-  if (Array.isArray(raw)) return { wrapper: null, list: raw }
-  if (raw && typeof raw === 'object' && Array.isArray(raw.facilities)) {
-    return { wrapper: raw, list: raw.facilities }
-  }
-  return { wrapper: null, list: [] }
+function asMeta(raw) {
+  return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}
 }
 
-function wrapFacilities(wrapper, list) {
-  if (wrapper) return { ...wrapper, facilities: list }
-  return list
+function siteIdFromFacilityKey(facilityKey) {
+  const key = String(facilityKey || '')
+  if (key.includes(':')) return key.slice(key.lastIndexOf(':') + 1)
+  return key
 }
 
 function normalizeResearchStatus(status) {
@@ -31,16 +22,27 @@ function normalizeResearchStatus(status) {
   return status
 }
 
+async function patchAccountSiteMetadata(facilityKey, patch) {
+  const siteId = siteIdFromFacilityKey(facilityKey)
+  const { data, error } = await supabase
+    .from('account_sites')
+    .select('metadata')
+    .eq('site_id', siteId)
+    .maybeSingle()
+  if (error) throw error
+  if (!data) throw new Error('Facility not found')
+  const metadata = { ...asMeta(data.metadata), ...patch }
+  const { error: updateError } = await supabase
+    .from('account_sites')
+    .update({ metadata })
+    .eq('site_id', siteId)
+  if (updateError) throw updateError
+}
+
 /** Facilities landing page — team portfolio sites. */
 export async function listFacilitiesDirectory() {
   const { listTeamFacilities } = await import('./portfolio.js')
   return listTeamFacilities()
-}
-
-function resolveStoredLogo(logo, domain) {
-  // Prefer non-Clearbit stored logos; rewrite dead Clearbit URLs from domain.
-  if (logo && !String(logo).includes('logo.clearbit.com/')) return logo
-  return logoUrlForDomain(domain) || logo || null
 }
 
 /** Facilities for one platform account (from team portfolio). */
@@ -54,78 +56,34 @@ export async function listFacilities(accountId) {
       address: r.address,
       notes: r.notes || '',
       google_map_url: r.google_map_url,
-      preAssessmentStatus: r.preAssessmentStatus || '',
+      preAssessmentStatus: normalizeResearchStatus(r.preAssessmentStatus),
       fitment: r.fitment,
       ownership: r.ownership,
       inCohort: false,
     }))
 }
 
-export async function updateFacility(accountId, facilityKey, patch) {
-  const { data, error } = await supabase.from(TABLE).select('facilities').eq('id', accountId).single()
-  if (error) throw error
-  const { wrapper, list } = unwrapFacilities(data.facilities)
-  const key = String(facilityKey)
-  const updated = list.map((f) => (String(f.key) === key ? { ...f, ...patch } : f))
-  const { error: updateError } = await supabase
-    .from(TABLE)
-    .update({ facilities: wrapFacilities(wrapper, updated) })
-    .eq('id', accountId)
-  if (updateError) throw updateError
+export async function updateFacility(_accountId, facilityKey, patch) {
+  await patchAccountSiteMetadata(facilityKey, patch)
 }
 
-/** Clear every facility's cohort flag (workflow default: none selected). */
 /** Cohort flags now live on project_site membership; no-op for platform account ids. */
 export async function clearFacilityCohort(_accountId) {
   return []
 }
 
 /**
- * Patch facilities in one DB round-trip.
+ * Patch facilities in one DB round-trip per site.
  * fitmentsByKey: { [facilityKey]: { fitment?: 'Yes'|'No'|'Maybe', ... } }
  */
-export async function applyFacilityFitments(accountId, fitmentsByKey) {
-  const { data, error } = await supabase.from(TABLE).select('facilities').eq('id', accountId).single()
-  if (error) throw error
-  const { wrapper, list } = unwrapFacilities(data.facilities)
-  const updated = list.map((f) => {
-    const patch = fitmentsByKey[f.key] ?? fitmentsByKey[String(f.key)]
-    return patch ? { ...f, ...patch } : f
-  })
-  const { error: updateError } = await supabase
-    .from(TABLE)
-    .update({ facilities: wrapFacilities(wrapper, updated) })
-    .eq('id', accountId)
-  if (updateError) throw updateError
-}
-
-function nextFacilityKey(list) {
-  const nums = list
-    .map((f) => Number(f.key))
-    .filter((n) => Number.isFinite(n))
-  const max = nums.length ? Math.max(...nums) : 0
-  return String(max + 1)
-}
-
-function buildFacilityRecord({ address, placeId, googleMapUrl }) {
-  const trimmed = String(address || '').trim()
-  return {
-    key: null, // filled by caller once list is known
-    address: trimmed,
-    notes: '',
-    preAssessmentStatus: null,
-    inCohort: false,
-    fitment: null,
-    ownership: 'Added by me',
-    place_id: placeId || null,
-    google_map_url: googleMapUrl || buildGoogleMapsSearchLink(trimmed) || null,
-  }
+export async function applyFacilityFitments(_accountId, fitmentsByKey) {
+  const entries = Object.entries(fitmentsByKey || {})
+  await Promise.all(entries.map(([key, patch]) => patchAccountSiteMetadata(key, patch)))
 }
 
 /**
- * Automatisor-style upsert for ABM_poc:
- *   - resolve account by customer_id + domain (create ABM_poc row if new)
- *   - append facility if address is new under that account
+ * Upsert a facility onto the team portfolio:
+ *   accounts + account_sites + automatisor_team_account + automatisor_team_site
  *
  * Returns { status: 'created'|'already_exists'|'account_created', accountId, facilityKey }
  */
@@ -145,101 +103,82 @@ export async function addFacilityForCustomer({
   if (!normalizedDomain) throw new Error('Account website / domain is required')
   if (!trimmedAddress) throw new Error('Facility address is required')
 
-  const facilitySeed = buildFacilityRecord({
-    address: trimmedAddress,
-    placeId,
-    googleMapUrl,
-  })
+  const teamId = await getTeamId()
+  const created = await addAccounts([{ name, domain: normalizedDomain }])
+  const accountId = created[0]?.id
+  if (!accountId) throw new Error('Failed to resolve account')
 
-  // 1) Find existing account for this customer + domain
-  const { data: existingRows, error: findError } = await supabase
-    .from(TABLE)
-    .select('id, account_name, account_domain, facilities')
-    .eq('customer_id', customerId)
-    .eq('account_domain', normalizedDomain)
-    .limit(1)
+  const { data: sites, error: siteErr } = await supabase
+    .from('account_sites')
+    .select('site_id, full_address')
+    .eq('account_id', accountId)
+  if (siteErr) throw siteErr
+  const hadSites = (sites || []).length > 0
 
-  if (findError) throw findError
-
-  const existing = existingRows?.[0]
-  if (!existing) {
-    // 2) New account row in ABM_poc
-    const facility = { ...facilitySeed, key: '1' }
-    const { data: created, error: createError } = await supabase
-      .from(TABLE)
-      .insert({
-        customer_id: customerId,
-        account_name: name,
-        account_domain: normalizedDomain,
-        account_logo: logoUrlForDomain(normalizedDomain),
-        active_state: 'New Account',
-        facilities: {
-          company: name,
-          facilities: [facility],
-        },
-      })
-      .select('id')
-      .single()
-
-    if (createError) throw createError
-    try {
-      await ensureCustomerSiteResearchRow({
-        abmAccountId: created.id,
-        siteAddress: trimmedAddress,
-        customerId,
-      })
-    } catch (err) {
-      console.warn('[facilities] Failed to create customer_sites research row', err)
-    }
-    return {
-      status: 'account_created',
-      accountId: created.id,
-      facilityKey: facility.key,
-    }
-  }
-
-  // 3) Existing account — append facility only if address is new
-  const { wrapper, list } = unwrapFacilities(existing.facilities)
-  const duplicate = list.find((f) => facilitiesAddressMatch(f.address, trimmedAddress))
+  const duplicate = (sites || []).find((s) => facilitiesAddressMatch(s.full_address, trimmedAddress))
   if (duplicate) {
+    const { data: existingLink } = await supabase
+      .from('automatisor_team_site')
+      .select('id')
+      .eq('team_id', teamId)
+      .eq('site_id', duplicate.site_id)
+      .maybeSingle()
+    if (!existingLink) {
+      const { error: linkErr } = await supabase.from('automatisor_team_site').insert({
+        team_id: teamId,
+        account_id: accountId,
+        site_id: duplicate.site_id,
+      })
+      if (linkErr) throw linkErr
+    }
     return {
       status: 'already_exists',
-      accountId: existing.id,
-      facilityKey: duplicate.key,
+      accountId,
+      facilityKey: duplicate.site_id,
     }
   }
 
-  const facility = { ...facilitySeed, key: nextFacilityKey(list) }
-  const updatedList = [...list, facility]
-  // Keep wrapped shape when present; otherwise promote to wrapped for consistency with live seed.
-  const nextFacilities = wrapper
-    ? wrapFacilities({ ...wrapper, company: wrapper.company || name }, updatedList)
-    : { company: existing.account_name || name, facilities: updatedList }
-
-  const { error: updateError } = await supabase
-    .from(TABLE)
-    .update({ facilities: nextFacilities })
-    .eq('id', existing.id)
-
-  if (updateError) throw updateError
-
-  // Backfill name / rewrite dead Clearbit logos
-  const patch = {}
-  if (!existing.account_name && name) patch.account_name = name
-  const nextLogo = logoUrlForDomain(normalizedDomain)
-  if (
-    nextLogo &&
-    (!existing.account_logo || String(existing.account_logo).includes('logo.clearbit.com/'))
-  ) {
-    patch.account_logo = nextLogo
+  const mapsUrl = googleMapUrl || buildGoogleMapsSearchLink(trimmedAddress)
+  const sitePayload = {
+    account_id: accountId,
+    full_address: trimmedAddress,
+    metadata: {
+      notes: '',
+      preAssessmentStatus: '',
+      fitment: null,
+      ownership: 'Added by me',
+      place_id: placeId || null,
+      google_map_url: mapsUrl,
+    },
   }
-  if (Object.keys(patch).length) {
-    await supabase.from(TABLE).update(patch).eq('id', existing.id)
+  let { data: inserted, error: insertErr } = await supabase
+    .from('account_sites')
+    .insert(sitePayload)
+    .select('site_id')
+    .single()
+  if (insertErr && /metadata/i.test(insertErr.message)) {
+    ;({ data: inserted, error: insertErr } = await supabase
+      .from('account_sites')
+      .insert({ account_id: accountId, full_address: trimmedAddress })
+      .select('site_id')
+      .single())
   }
+  if (insertErr) throw insertErr
+
+  let { error: linkErr } = await supabase.from('automatisor_team_site').insert({
+    team_id: teamId,
+    account_id: accountId,
+    site_id: inserted.site_id,
+  })
+  if (linkErr && /duplicate|already exists|23505/i.test(linkErr.message)) {
+    linkErr = null
+  }
+  if (linkErr) throw linkErr
 
   try {
     await ensureCustomerSiteResearchRow({
-      abmAccountId: existing.id,
+      abmAccountId: accountId,
+      accountId,
       siteAddress: trimmedAddress,
       customerId,
     })
@@ -248,8 +187,8 @@ export async function addFacilityForCustomer({
   }
 
   return {
-    status: 'created',
-    accountId: existing.id,
-    facilityKey: facility.key,
+    status: hadSites ? 'created' : 'account_created',
+    accountId,
+    facilityKey: inserted.site_id,
   }
 }

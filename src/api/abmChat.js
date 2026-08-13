@@ -8,8 +8,7 @@ export const FACILITY_REPORT_SIGNAL_PREFIX = 'facility-report'
  * Find an existing session or create a new one.
  * Returns the session_id (uuid — the table's primary key).
  *
- * Uses the same POC customer_id as ABM_poc (VITE_ABM_CHAT_CUSTOMER_ID).
- * That id must exist in automatisor_customer (see migrate_abm_poc_customer.sql).
+ * Uses VITE_ABM_CHAT_CUSTOMER_ID (must exist in automatisor_customer).
  *
  * Signal / fitment / messaging: one session per (account, scope, signalKey).
  * Facility report: use createFacilityReportSession / listFacilityReportSessions instead.

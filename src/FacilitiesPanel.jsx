@@ -88,7 +88,7 @@ function FitmentDecision({ fitment, onChange }) {
  *   '' | 'running' | 'done'  →  Request → Running → View
  *
  * View only when facility_level_signals + site_level_context exist for that address.
- * Running persists across refresh until that data appears.
+ * Running persists across refresh until that data appears (account_sites.metadata.preAssessmentStatus).
  */
 function FacilitiesPanel({ accountId, onCohortChange }) {
   const [rows, setRows] = useState([])
@@ -161,7 +161,7 @@ function FacilitiesPanel({ accountId, onCohortChange }) {
   const startResearch = async (row) => {
     if (row.preAssessmentStatus === 'running' || row.preAssessmentStatus === 'done') return
 
-    // Shared DB state with Facilities page (ABM_poc.facilities[].preAssessmentStatus).
+    // Shared DB state with Facilities page (account_sites.metadata.preAssessmentStatus).
     setRows((prev) =>
       prev.map((f) => (f.key === row.key ? { ...f, preAssessmentStatus: 'running' } : f)),
     )
