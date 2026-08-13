@@ -1,51 +1,63 @@
 import { supabase } from '../lib/supabaseClient.js'
-import { getTeamId } from '../lib/teamId.js'
+
+function asNotes(raw) {
+  return Array.isArray(raw) ? raw : []
+}
 
 /**
- * Team workspace notes (not per target account).
- * accountId args kept for NotesPanel call-site compatibility; ignored.
+ * Per-account notes stored on accounts.metadata.notes.
+ * accountId is the platform accounts.account_id.
  */
-export async function getAccountNote(_accountId) {
-  const teamId = await getTeamId()
-  const { data, error } = await supabase.from('automatisor_team').select('note').eq('team_id', teamId).single()
+export async function listNotes(accountId) {
+  if (!accountId) return []
+  const { data, error } = await supabase
+    .from('accounts')
+    .select('metadata')
+    .eq('account_id', accountId)
+    .maybeSingle()
   if (error) throw error
-  return data.note ?? ''
+  return asNotes(data?.metadata?.notes)
 }
 
-export async function updateAccountNote(_accountId, note) {
-  const teamId = await getTeamId()
+async function persistNotes(accountId, notes) {
+  const { data, error: loadError } = await supabase
+    .from('accounts')
+    .select('metadata')
+    .eq('account_id', accountId)
+    .maybeSingle()
+  if (loadError) throw loadError
+  const existing = data?.metadata && typeof data.metadata === 'object' ? data.metadata : {}
   const { error } = await supabase
-    .from('automatisor_team')
-    .update({ note, updated_at: new Date().toISOString() })
-    .eq('team_id', teamId)
+    .from('accounts')
+    .update({ metadata: { ...existing, notes } })
+    .eq('account_id', accountId)
   if (error) throw error
 }
 
-export async function listComments(_accountId) {
-  const teamId = await getTeamId()
-  const { data, error } = await supabase
-    .from('automatisor_team')
-    .select('note_comments')
-    .eq('team_id', teamId)
-    .single()
-  if (error) throw error
-  return data.note_comments ?? []
+export async function createNote(accountId, { title, text } = {}) {
+  const notes = await listNotes(accountId)
+  const newNote = {
+    key: `${Date.now()}`,
+    title: title || 'Untitled note',
+    date: new Date().toISOString(),
+    text: text || '',
+  }
+  await persistNotes(accountId, [newNote, ...notes])
+  return newNote
 }
 
-export async function addComment(_accountId, author, text) {
-  const teamId = await getTeamId()
-  const { data, error } = await supabase
-    .from('automatisor_team')
-    .select('note_comments')
-    .eq('team_id', teamId)
-    .single()
-  if (error) throw error
-  const newComment = { key: `${Date.now()}`, author, text, timestamp: new Date().toISOString() }
-  const updatedComments = [...(data.note_comments ?? []), newComment]
-  const { error: updateError } = await supabase
-    .from('automatisor_team')
-    .update({ note_comments: updatedComments, updated_at: new Date().toISOString() })
-    .eq('team_id', teamId)
-  if (updateError) throw updateError
-  return newComment
+export async function updateNote(accountId, noteKey, patch) {
+  const notes = await listNotes(accountId)
+  await persistNotes(
+    accountId,
+    notes.map((n) => (n.key === noteKey ? { ...n, ...patch } : n)),
+  )
+}
+
+export async function deleteNote(accountId, noteKey) {
+  const notes = await listNotes(accountId)
+  await persistNotes(
+    accountId,
+    notes.filter((n) => n.key !== noteKey),
+  )
 }

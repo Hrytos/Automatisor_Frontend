@@ -95,7 +95,7 @@ function SortToggleIcon({ direction, onClick }) {
   )
 }
 
-function ResearchTag({ status, onRequest, onOpenResearch }) {
+function ResearchTag({ status, onOpenResearch }) {
   if (status === 'done') {
     return (
       <Tag style={{ ...preAssessmentTagStyle, cursor: 'pointer' }} onClick={onOpenResearch}>
@@ -149,7 +149,7 @@ function RowActions({ accountId }) {
   )
 }
 
-function FacilitiesPage({ onOpenFacility }) {
+function FacilitiesPage({ onOpenFacility, filter, onClearFilter }) {
   const [facilities, setFacilities] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -225,6 +225,9 @@ function FacilitiesPage({ onOpenFacility }) {
   const toggleSort = (setDir) => setDir((prev) => (prev === 'desc' ? 'asc' : 'desc'))
 
   let displayedFacilities = facilities
+  if (filter?.accountName) {
+    displayedFacilities = displayedFacilities.filter((f) => f.account?.name === filter.accountName)
+  }
   if (researchSortDir) {
     const sign = researchSortDir === 'asc' ? -1 : 1
     displayedFacilities = [...displayedFacilities].sort(
@@ -290,13 +293,7 @@ function FacilitiesPage({ onOpenFacility }) {
       ),
       dataIndex: 'preAssessmentStatus',
       key: 'research',
-      render: (status, row) => (
-        <ResearchTag
-          status={status}
-          onRequest={() => startResearch(row)}
-          onOpenResearch={() => onOpenFacility?.(row)}
-        />
-      ),
+      render: (status, row) => <ResearchTag status={status} onOpenResearch={() => onOpenFacility?.(row)} />,
     },
     {
       title: (
@@ -342,6 +339,11 @@ function FacilitiesPage({ onOpenFacility }) {
           + Add Facility
         </Button>
       </div>
+      {filter && (
+        <Tag color="blue" closable onClose={onClearFilter} style={{ marginBottom: 12 }}>
+          {filter.accountName ? `Account: ${filter.accountName}` : `ICP Segment: ${filter.segment}`}
+        </Tag>
+      )}
       {loading ? (
         <Spin />
       ) : error ? (

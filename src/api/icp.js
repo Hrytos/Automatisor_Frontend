@@ -217,6 +217,7 @@ export async function listIcpSegmentsForAccount(accountId, teamId) {
         key: seg.icpId,
         icpId: seg.icpId,
         segment: seg.segment,
+        criteria: seg.criteria,
         fitment,
         facilities: accountMatches.length,
       }

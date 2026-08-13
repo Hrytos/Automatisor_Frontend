@@ -1,21 +1,22 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Typography, Card, Table, Tag, Tooltip, Space, Button, Spin, Alert, message } from 'antd'
-import { FolderAddFilled, StarOutlined, StarFilled, UserAddOutlined, SelectOutlined } from '@ant-design/icons'
+import { Typography, Card, Table, Tag, Tooltip, Space, Button, Spin, Alert, message, Modal, Input } from 'antd'
+import { FolderAddFilled, StarOutlined, StarFilled, EditOutlined } from '@ant-design/icons'
 import { brandOrange } from './tagStyles.js'
 import AddIcpSegmentPanel from './AddIcpSegmentPanel.jsx'
+import AskTag from './AskTag.jsx'
+import AskAutomatisorPanel from './AskAutomatisorPanel.jsx'
 import { listIcpSegments } from './services/icpSegments.js'
 
 const { Title, Text } = Typography
 
 const fitmentColor = { High: 'green', Medium: 'gold', Low: 'red' }
 
-function SegmentActions() {
+function SegmentActions({ onEdit }) {
   const [starred, setStarred] = useState(false)
-  const [following, setFollowing] = useState(false)
 
   return (
     <Space size={14} style={{ fontSize: 16 }}>
-      <Tooltip title="Create Cohort">
+      <Tooltip title="Create Synced Cohort">
         <FolderAddFilled style={{ cursor: 'pointer' }} />
       </Tooltip>
       <Tooltip title="Star">
@@ -25,21 +26,34 @@ function SegmentActions() {
           <StarOutlined style={{ cursor: 'pointer' }} onClick={() => setStarred(true)} />
         )}
       </Tooltip>
-      <Tooltip title="Follow">
-        <UserAddOutlined
-          style={{ cursor: 'pointer', color: following ? brandOrange : undefined }}
-          onClick={() => setFollowing((prev) => !prev)}
-        />
+      <Tooltip title="Edit">
+        <EditOutlined style={{ cursor: 'pointer' }} onClick={onEdit} />
       </Tooltip>
     </Space>
   )
 }
 
-function DiscoverPage() {
+function DiscoverPage({ onOpenAccountsForSegment, onOpenFacilitiesForSegment, onOpenPeopleForSegment }) {
   const [segments, setSegments] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [addSegmentOpen, setAddSegmentOpen] = useState(false)
+  const [chatKey, setChatKey] = useState(null)
+  const [editKey, setEditKey] = useState(null)
+  const [editName, setEditName] = useState('')
+  const chatRow = segments.find((row) => row.key === chatKey) || null
+
+  const openEdit = (row) => {
+    setEditKey(row.key)
+    setEditName(row.segment)
+  }
+
+  const closeEdit = () => setEditKey(null)
+
+  const handleSaveEdit = () => {
+    setSegments((prev) => prev.map((row) => (row.key === editKey ? { ...row, segment: editName } : row)))
+    closeEdit()
+  }
 
   const loadSegments = useCallback(async () => {
     const rows = await listIcpSegments()
@@ -62,34 +76,50 @@ function DiscoverPage() {
       title: 'Segment',
       dataIndex: 'segment',
       key: 'segment',
-      render: (segment) => (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-          <span>{segment}</span>
-          <SelectOutlined />
-        </div>
-      ),
     },
     {
       title: 'ICP Fitment',
       dataIndex: 'fitment',
       key: 'fitment',
-      render: (fitment) => <Tag color={fitmentColor[fitment]}>{fitment}</Tag>,
+      render: (fitment, row) => (
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <Tag color={fitmentColor[fitment]}>{fitment}</Tag>
+          <AskTag onClick={() => setChatKey(row.key)} />
+        </div>
+      ),
     },
-    { title: 'Accounts', dataIndex: 'accounts', key: 'accounts' },
+    {
+      title: 'Accounts',
+      dataIndex: 'accounts',
+      key: 'accounts',
+      render: (accounts, row) => (
+        <span style={{ cursor: 'pointer' }} onClick={() => onOpenAccountsForSegment?.(row.segment)}>
+          {accounts}
+        </span>
+      ),
+    },
     {
       title: 'Facilities',
       key: 'facilities',
-      render: (_, row) => `${row.facilitiesActive} of ${row.facilitiesTotal}`,
+      render: (_, row) => (
+        <span style={{ cursor: 'pointer' }} onClick={() => onOpenFacilitiesForSegment?.(row.segment)}>
+          {row.facilitiesActive} of {row.facilitiesTotal}
+        </span>
+      ),
     },
     {
       title: 'People',
       key: 'people',
-      render: (_, row) => `${row.peopleActive} of ${row.peopleTotal}`,
+      render: (_, row) => (
+        <span style={{ cursor: 'pointer' }} onClick={() => onOpenPeopleForSegment?.(row.segment)}>
+          {row.peopleActive} of {row.peopleTotal}
+        </span>
+      ),
     },
     {
       title: 'Actions',
       key: 'actions',
-      render: () => <SegmentActions />,
+      render: (_, row) => <SegmentActions onEdit={() => openEdit(row)} />,
     },
   ]
 
@@ -142,6 +172,44 @@ function DiscoverPage() {
           }
         }}
       />
+      <AskAutomatisorPanel
+        key={chatKey}
+        open={!!chatRow}
+        onClose={() => setChatKey(null)}
+        decision={
+          chatRow && (
+            <Space orientation="vertical" size={12} style={{ width: '100%' }}>
+              <div>
+                <Text strong style={{ display: 'block', marginBottom: 4 }}>
+                  Segment
+                </Text>
+                <Text>{chatRow.segment}</Text>
+              </div>
+              <div>
+                <Text strong style={{ display: 'block', marginBottom: 4 }}>
+                  ICP Criteria
+                </Text>
+                <Text>{chatRow.criteria}</Text>
+              </div>
+            </Space>
+          )
+        }
+      />
+      <Modal
+        title="Edit Segment name"
+        open={!!editKey}
+        onCancel={closeEdit}
+        footer={[
+          <Button key="discard" onClick={closeEdit}>
+            Discard
+          </Button>,
+          <Button key="save" type="primary" onClick={handleSaveEdit}>
+            Save
+          </Button>,
+        ]}
+      >
+        <Input value={editName} onChange={(e) => setEditName(e.target.value)} />
+      </Modal>
     </div>
   )
 }

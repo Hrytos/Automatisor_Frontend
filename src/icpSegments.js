@@ -9,6 +9,8 @@ export const icpSegments = [
     facilitiesTotal: 29,
     peopleActive: 31,
     peopleTotal: 134,
+    criteria:
+      'Identify fortune 500 retail companies in the US with more than 40% peak pressure in picking operations over the last 3 years',
   },
   {
     key: '2',
@@ -19,6 +21,8 @@ export const icpSegments = [
     facilitiesTotal: 17,
     peopleActive: 12,
     peopleTotal: 58,
+    criteria:
+      'Identify 3PL companies in the US that have opened or announced new regional distribution centers within the last 2 years',
   },
   {
     key: '3',
@@ -29,5 +33,7 @@ export const icpSegments = [
     facilitiesTotal: 9,
     peopleActive: 6,
     peopleTotal: 22,
+    criteria:
+      'Identify manufacturing companies in the US with warehouse staff turnover above 30% annually over the last year',
   },
 ]
