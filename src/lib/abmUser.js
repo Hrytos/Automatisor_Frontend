@@ -1,6 +1,8 @@
 import { supabase } from './supabaseClient.js'
 
 let cachedUser = null
+/** Deduplicate concurrent getCurrentAbmUser / first-login provision (Strict Mode, parallel page loads). */
+let inflight = null
 
 function emailLocalPart(email) {
   return String(email || '')
@@ -14,10 +16,26 @@ function emailDomain(email) {
   return part.trim().toLowerCase() || null
 }
 
+async function findUsersByEmail(email) {
+  // Prefer exact lowercase match; also catch legacy mixed-case rows via ilike.
+  const { data, error } = await supabase
+    .from('automatisor_user')
+    .select('user_id, org_id, email, full_name, first_name, last_name, designation, created_at')
+    .ilike('email', email)
+    .order('created_at', { ascending: true })
+
+  if (error) throw new Error(`Failed to load automatisor_user: ${error.message}`)
+  return data || []
+}
+
 /**
  * First-time login: create empty org + user + default team (no portfolio data).
+ * Re-checks email before insert so parallel calls don't multiply rows.
  */
 async function provisionNewUser(email) {
+  const existing = await findUsersByEmail(email)
+  if (existing.length) return existing[0]
+
   const domain = emailDomain(email)
   const companyName = domain || `${emailLocalPart(email) || 'New'}'s Company`
   const displayName = emailLocalPart(email) || email
@@ -40,9 +58,15 @@ async function provisionNewUser(email) {
       full_name: displayName,
       first_name: displayName.split(' ')[0] || displayName,
     })
-    .select('user_id, org_id, email, full_name, first_name, last_name, designation')
+    .select('user_id, org_id, email, full_name, first_name, last_name, designation, created_at')
     .single()
-  if (userErr) throw new Error(`Failed to create user: ${userErr.message}`)
+
+  // Unique race: another tab/request created the same email under this org (or we raced).
+  if (userErr) {
+    const again = await findUsersByEmail(email)
+    if (again.length) return again[0]
+    throw new Error(`Failed to create user: ${userErr.message}`)
+  }
 
   const { data: team, error: teamErr } = await supabase
     .from('automatisor_team')
@@ -57,24 +81,26 @@ async function provisionNewUser(email) {
     .single()
   if (teamErr) throw new Error(`Failed to create team: ${teamErr.message}`)
 
-  const { error: memErr } = await supabase.from('automatisor_team_member').insert({
+  const memberPayload = {
     team_id: team.team_id,
     user_id: user.user_id,
     org_id: org.org_id,
     role: 'admin',
-  })
+  }
+  let { error: memErr } = await supabase.from('automatisor_team_member').insert(memberPayload)
+  if (memErr && /org_id/i.test(memErr.message)) {
+    ;({ error: memErr } = await supabase.from('automatisor_team_member').insert({
+      team_id: team.team_id,
+      user_id: user.user_id,
+      role: 'admin',
+    }))
+  }
   if (memErr) throw new Error(`Failed to create team membership: ${memErr.message}`)
 
   return user
 }
 
-/**
- * Current ABM person row (automatisor_user), resolved from the Supabase Auth session email.
- * Cached for the page session. Never falls back to another user's workspace.
- */
-export async function getCurrentAbmUser() {
-  if (cachedUser) return cachedUser
-
+async function loadCurrentAbmUser() {
   const {
     data: { session },
     error: sessionError,
@@ -88,22 +114,38 @@ export async function getCurrentAbmUser() {
     throw new Error('Not signed in — no auth email on session.')
   }
 
-  const { data, error } = await supabase
-    .from('automatisor_user')
-    .select('user_id, org_id, email, full_name, first_name, last_name, designation')
-    .ilike('email', email)
-    .maybeSingle()
-
-  if (error) throw new Error(`Failed to load automatisor_user: ${error.message}`)
-
-  if (data) {
-    cachedUser = data
-    return cachedUser
+  const matches = await findUsersByEmail(email)
+  if (matches.length) {
+    if (matches.length > 1) {
+      console.warn(
+        `[abmUser] ${matches.length} automatisor_user rows for ${email}; using oldest. Clean up duplicates in DB.`,
+      )
+    }
+    return matches[0]
   }
 
-  // New login email → own empty org/team (not the seeded Modex workspace)
-  cachedUser = await provisionNewUser(email)
-  return cachedUser
+  // New login email → own empty org/team (not another user's workspace)
+  return provisionNewUser(email)
+}
+
+/**
+ * Current ABM person row (automatisor_user), resolved from the Supabase Auth session email.
+ * Cached for the page session. Never falls back to another user's workspace.
+ */
+export async function getCurrentAbmUser() {
+  if (cachedUser) return cachedUser
+  if (inflight) return inflight
+
+  inflight = loadCurrentAbmUser()
+    .then((user) => {
+      cachedUser = user
+      return user
+    })
+    .finally(() => {
+      inflight = null
+    })
+
+  return inflight
 }
 
 export async function getOrgId() {
@@ -113,4 +155,5 @@ export async function getOrgId() {
 
 export function clearAbmUserCache() {
   cachedUser = null
+  inflight = null
 }
