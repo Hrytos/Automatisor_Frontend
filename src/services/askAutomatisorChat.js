@@ -1,12 +1,32 @@
 import { getAskContext } from '../api/askContext.js'
 import { getSolution } from '../api/solution.js'
-import { findOrCreateSignalSession, getSessionMessages, appendMessages } from '../api/abmChat.js'
+import {
+  FACILITY_REPORT_SIGNAL_PREFIX,
+  appendMessages,
+  createFacilityReportSession,
+  findOrCreateSignalSession,
+  getSessionMessages,
+  listFacilityReportSessions,
+  openFacilityReportSession,
+} from '../api/abmChat.js'
 import systemPromptTemplate from '../prompts/ask-automatisor.md?raw'
+import facilityPromptTemplate from '../prompts/ask-automatisor-facility.md?raw'
 import { serializeContextTier, SCOPE_LABEL } from '../utils/contextSerialize.js'
 
 // Cost-sensitive Ask model — see https://developers.openai.com/api/docs/models/gpt-5.6-luna
 const MODEL = 'gpt-5.6-luna'
 const MAX_HISTORY = 20
+
+/** Facility Research (site report) Ask — uses ask-automatisor-facility.md */
+export const FACILITY_REPORT_SIGNAL_KEY = FACILITY_REPORT_SIGNAL_PREFIX
+
+export function isFacilityReportSession(signalKey) {
+  return (
+    typeof signalKey === 'string' &&
+    (signalKey === FACILITY_REPORT_SIGNAL_KEY ||
+      signalKey.startsWith(`${FACILITY_REPORT_SIGNAL_KEY}:`))
+  )
+}
 
 function getApiKey() {
   const key = import.meta.env.VITE_OPENAI_API_KEY
@@ -98,9 +118,40 @@ const FOLLOW_UP_SHAPE = [
   'Do not force section headings unless the user explicitly asks for a structured breakdown.',
 ].join('\n')
 
-function buildSystemPrompt(contextData, signalMeta, scope, solution, signalKey, isFirstReply) {
-  const highStr = serializeContextTier(contextData.high)
-  const allStr = serializeContextTier(contextData.all)
+function serializeContext(contextData) {
+  if (contextData?.preSerialized) {
+    return {
+      high: contextData.high || '(none)',
+      all: contextData.all || '(none)',
+    }
+  }
+  return {
+    high: serializeContextTier(contextData?.high) || '(none)',
+    all: serializeContextTier(contextData?.all) || '(none)',
+  }
+}
+
+function buildFacilitySystemPrompt(contextData, signalMeta, solution) {
+  const { high, all } = serializeContext(contextData)
+  const facilityLabel =
+    signalMeta?.facilityAddress ||
+    signalMeta?.description ||
+    signalMeta?.signal ||
+    'This facility'
+
+  const userContext =
+    (solution && String(solution).trim()) ||
+    '(empty — no solution/role on file. Apply EMPTY USER CONTEXT HANDLING for context-dependent questions.)'
+
+  return facilityPromptTemplate
+    .replaceAll('{{CONTEXT_HIGH}}', high)
+    .replaceAll('{{CONTEXT_ALL}}', all)
+    .replaceAll('{{USER_CONTEXT}}', userContext)
+    .replaceAll('{{FACILITY_LABEL}}', facilityLabel)
+}
+
+function buildSignalSystemPrompt(contextData, signalMeta, scope, solution, signalKey, isFirstReply) {
+  const { high, all } = serializeContext(contextData)
 
   const focusSignal = signalMeta?.signal
     ? `${signalMeta.signal}${signalMeta.description ? ` — ${signalMeta.description}` : ''}`
@@ -112,8 +163,8 @@ function buildSystemPrompt(contextData, signalMeta, scope, solution, signalKey, 
     'No solution description is on file. Do not claim the site is or is not a fit for a specific offering — answer only what the research supports, and say that the offering has not been defined.'
 
   return systemPromptTemplate
-    .replaceAll('{{CONTEXT_HIGH}}', highStr)
-    .replaceAll('{{CONTEXT_ALL}}', allStr)
+    .replaceAll('{{CONTEXT_HIGH}}', high)
+    .replaceAll('{{CONTEXT_ALL}}', all)
     .replaceAll('{{FOCUS_SIGNAL}}', focusSignal)
     .replaceAll('{{SCOPE_LABEL}}', scopeLabel)
     .replaceAll('{{SOLUTION}}', solutionStr)
@@ -122,10 +173,35 @@ function buildSystemPrompt(contextData, signalMeta, scope, solution, signalKey, 
 }
 
 /**
- * Open (find-or-create) a session and return sessionId + existing messages.
+ * Open (find-or-create) a signal session and return sessionId + existing messages.
  */
 export async function openAskSession({ accountId, contextScope, signalKey }) {
+  if (isFacilityReportSession(signalKey)) {
+    const { session, sessions, messages } = await openFacilityReportSession({
+      accountId,
+      contextScope,
+    })
+    return { sessionId: session.sessionId, messages, session, sessions }
+  }
+
   const sessionId = await findOrCreateSignalSession({ accountId, contextScope, signalKey })
+  const messages = await getSessionMessages(sessionId)
+  return { sessionId, messages, session: null, sessions: [] }
+}
+
+/** List facility report chats for History UI. */
+export async function listFacilityAskSessions({ accountId, contextScope }) {
+  return listFacilityReportSessions({ accountId, contextScope })
+}
+
+/** Start a brand-new facility report chat (New Chat). */
+export async function createFacilityAskSession({ accountId, contextScope }) {
+  const session = await createFacilityReportSession({ accountId, contextScope })
+  return { sessionId: session.sessionId, messages: [], session }
+}
+
+/** Load messages for a selected history session. */
+export async function loadAskSessionMessages(sessionId) {
   const messages = await getSessionMessages(sessionId)
   return { sessionId, messages }
 }
@@ -141,14 +217,10 @@ export async function sendAskMessage({ sessionId, accountId, contextScope, signa
   ])
 
   const isFirstReply = !history.some((m) => m.role === 'assistant')
-  const systemPrompt = buildSystemPrompt(
-    contextData,
-    signalMeta,
-    contextScope,
-    solution,
-    signalKey,
-    isFirstReply,
-  )
+  const systemPrompt = isFacilityReportSession(signalKey)
+    ? buildFacilitySystemPrompt(contextData, signalMeta, solution)
+    : buildSignalSystemPrompt(contextData, signalMeta, contextScope, solution, signalKey, isFirstReply)
+
   const recentHistory = history.slice(-MAX_HISTORY)
 
   const apiMessages = [
@@ -182,7 +254,7 @@ export async function sendAskMessage({ sessionId, accountId, contextScope, signa
     { role: 'user', content: userText, created_at: now },
     { role: 'assistant', content: reply, created_at: now },
   ]
-  const updatedMessages = await appendMessages(sessionId, newMessages)
+  const { messages: updatedMessages, title } = await appendMessages(sessionId, newMessages)
 
-  return { reply, messages: updatedMessages }
+  return { reply, messages: updatedMessages, title }
 }

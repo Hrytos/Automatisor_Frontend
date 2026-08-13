@@ -3,7 +3,6 @@ import { Input, Tag, Avatar, Button, Space, Typography } from 'antd'
 import { CloseOutlined, PlusOutlined, UserAddOutlined } from '@ant-design/icons'
 import Drawer from './AppDrawer.jsx'
 import { primaryTagStyle, brandNavy } from './tagStyles.js'
-import { campaign } from './campaign.js'
 
 const { Text } = Typography
 
@@ -43,11 +42,12 @@ function TeamRow({ member, isOwner, onMakeOwner, onRemove }) {
   )
 }
 
-function EditCohortPanel({ open, onClose }) {
-  const [name, setName] = useState(campaign.name)
-  const [tags, setTags] = useState(campaign.tags)
-  const [team, setTeam] = useState(campaign.team)
-  const [ownerName, setOwnerName] = useState(campaign.team[0]?.name)
+function EditCohortPanel({ open, onClose, campaign }) {
+  const initial = campaign || { name: '', tags: [], team: [] }
+  const [name, setName] = useState(initial.name)
+  const [tags, setTags] = useState(initial.tags || [])
+  const [team, setTeam] = useState(initial.team?.length ? initial.team : [])
+  const [ownerName, setOwnerName] = useState(initial.team?.[0]?.name || '')
 
   const [addingTag, setAddingTag] = useState(false)
   const [tagInput, setTagInput] = useState('')

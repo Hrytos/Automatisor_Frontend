@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { Modal, Checkbox, Avatar, Button, Typography, Space } from 'antd'
-import { campaign } from './campaign.js'
-
 const { Text } = Typography
+
+const FALLBACK_TEAM = [{ name: 'Team member', label: 'T', background: '#fa8c16', color: '#fff' }]
 
 function TeamMemberRow({ member, checked, onToggle }) {
   return (
@@ -47,7 +47,7 @@ function ShareFacilityModal({ open, onClose }) {
       ]}
     >
       <Space orientation="vertical" size={0} style={{ width: '100%' }}>
-        {campaign.team.map((member, i) => (
+        {FALLBACK_TEAM.map((member, i) => (
           <TeamMemberRow
             key={i}
             member={member}

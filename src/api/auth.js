@@ -1,4 +1,11 @@
 import { supabase } from '../lib/supabaseClient.js'
+import { clearAbmUserCache } from '../lib/abmUser.js'
+import { clearTeamIdCache } from '../lib/teamId.js'
+
+function clearTenancyCaches() {
+  clearAbmUserCache()
+  clearTeamIdCache()
+}
 
 export async function sendOtp(email) {
   const { error } = await supabase.auth.signInWithOtp({ email })
@@ -8,6 +15,7 @@ export async function sendOtp(email) {
 export async function verifyOtp(email, token) {
   const { data, error } = await supabase.auth.verifyOtp({ email, token, type: 'email' })
   if (error) throw error
+  clearTenancyCaches()
   return data.session
 }
 
@@ -20,11 +28,15 @@ export async function getSession() {
 export function onAuthStateChange(callback) {
   const {
     data: { subscription },
-  } = supabase.auth.onAuthStateChange((_event, session) => callback(session))
+  } = supabase.auth.onAuthStateChange((_event, session) => {
+    if (!session) clearTenancyCaches()
+    callback(session)
+  })
   return subscription
 }
 
 export async function signOut() {
+  clearTenancyCaches()
   const { error } = await supabase.auth.signOut()
   if (error) throw error
 }

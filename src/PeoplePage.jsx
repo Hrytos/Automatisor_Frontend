@@ -1,8 +1,14 @@
+<<<<<<< HEAD
 import { useState } from 'react'
 import { Typography, Table, Select, Avatar, Space, Tooltip, Button, Tag } from 'antd'
 import { LinkedinFilled, StarOutlined, StarFilled, SyncOutlined } from '@ant-design/icons'
+=======
+import { useCallback, useEffect, useState } from 'react'
+import { Typography, Table, Select, Avatar, Space, Tooltip, Button, Spin, Alert } from 'antd'
+import { LinkedinFilled, StarOutlined, StarFilled, UserAddOutlined, SyncOutlined } from '@ant-design/icons'
+>>>>>>> 8293ed388aea797d244d886f418ee6f81874c890
 import { brandOrange } from './tagStyles.js'
-import { peopleDirectory } from './peopleDirectory.js'
+import { listPeopleDirectory, updatePerson } from './api/people.js'
 import AddPeopleModal from './AddPeopleModal.jsx'
 
 const { Title, Text } = Typography
@@ -21,32 +27,6 @@ const DEPARTMENT_OPTIONS = [
 
 const SENIORITY_OPTIONS = ['C-Suite', 'Functional Leadership', 'Mid-level Management', 'Execution']
 
-function DepartmentCell({ row }) {
-  const [department, setDepartment] = useState(row.department)
-  return (
-    <Select
-      value={department}
-      size="small"
-      style={{ width: 160 }}
-      options={DEPARTMENT_OPTIONS.map((option) => ({ value: option, label: option }))}
-      onChange={setDepartment}
-    />
-  )
-}
-
-function SeniorityCell({ row }) {
-  const [seniority, setSeniority] = useState(row.seniority)
-  return (
-    <Select
-      value={seniority}
-      size="small"
-      style={{ width: 180 }}
-      options={SENIORITY_OPTIONS.map((option) => ({ value: option, label: option }))}
-      onChange={setSeniority}
-    />
-  )
-}
-
 function PersonActions() {
   const [starred, setStarred] = useState(false)
 
@@ -63,9 +43,44 @@ function PersonActions() {
   )
 }
 
+<<<<<<< HEAD
 function PeoplePage({ filter, onClearFilter }) {
+=======
+function PeoplePage() {
+  const [people, setPeople] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
+>>>>>>> 8293ed388aea797d244d886f418ee6f81874c890
   const [addPeopleOpen, setAddPeopleOpen] = useState(false)
   const [pulling, setPulling] = useState(false)
+
+  const loadPeople = useCallback(async () => {
+    const rows = await listPeopleDirectory()
+    setPeople(rows)
+  }, [])
+
+  useEffect(() => {
+    setLoading(true)
+    setError(null)
+    loadPeople()
+      .catch((err) => {
+        console.error('Failed to load people directory', err)
+        setError(err.message || 'Failed to load people')
+      })
+      .finally(() => setLoading(false))
+  }, [loadPeople])
+
+  const updateRow = async (rowKey, patch) => {
+    const row = people.find((p) => p.key === rowKey)
+    if (!row) return
+    setPeople((prev) => prev.map((p) => (p.key === rowKey ? { ...p, ...patch } : p)))
+    try {
+      await updatePerson(row.accountId, row.personKey, patch)
+    } catch (err) {
+      console.error('Failed to update person', err)
+      await loadPeople()
+    }
+  }
 
   const handlePullFromCrm = () => {
     setPulling(true)
@@ -101,27 +116,48 @@ function PeoplePage({ filter, onClearFilter }) {
       key: 'account',
       render: (account) => (
         <Space size={8} align="center">
-          {account.logo ? (
+          {account?.logo ? (
             <Avatar src={account.logo} shape="square" size={24} />
           ) : (
             <Avatar shape="square" size={24}>
-              {account.name.charAt(0)}
+              {(account?.name || '?').charAt(0)}
             </Avatar>
           )}
-          <span>{account.name}</span>
+          <span>{account?.name}</span>
         </Space>
       ),
     },
-    { title: 'Cohorts', dataIndex: 'cohorts', key: 'cohorts' },
+    {
+      title: 'Cohorts',
+      dataIndex: 'cohorts',
+      key: 'cohorts',
+      render: (cohorts) => (cohorts > 0 ? cohorts : '-'),
+    },
     {
       title: 'Department',
       key: 'department',
-      render: (_, row) => <DepartmentCell row={row} />,
+      render: (_, row) => (
+        <Select
+          value={row.department}
+          size="small"
+          style={{ width: 160 }}
+          options={DEPARTMENT_OPTIONS.map((option) => ({ value: option, label: option }))}
+          onChange={(value) => updateRow(row.key, { department: value })}
+        />
+      ),
     },
     {
       title: 'Seniority',
       key: 'seniority',
-      render: (_, row) => <SeniorityCell row={row} />,
+      render: (_, row) => (
+        <Select
+          value={row.seniority}
+          size="small"
+          style={{ width: 180 }}
+          options={SENIORITY_OPTIONS.map((option) => ({ value: option, label: option }))}
+          onChange={(value) => updateRow(row.key, { seniority: value })}
+        />
+      ),
     },
     {
       title: 'Actions',
@@ -152,6 +188,7 @@ function PeoplePage({ filter, onClearFilter }) {
           + Add People
         </Button>
       </div>
+<<<<<<< HEAD
       {filter && (
         <Space size={8} wrap style={{ marginBottom: 12 }}>
           {filter.accountName && (
@@ -173,8 +210,28 @@ function PeoplePage({ filter, onClearFilter }) {
         rowKey="key"
         pagination={false}
         bordered
+=======
+      {loading ? (
+        <Spin />
+      ) : error ? (
+        <Alert type="error" showIcon title={error} />
+      ) : (
+        <Table
+          className="app-table-bordered"
+          columns={columns}
+          dataSource={people}
+          rowKey="key"
+          pagination={false}
+          bordered
+          locale={{ emptyText: 'No people yet. Add people to an account to see them here.' }}
+        />
+      )}
+      <AddPeopleModal
+        open={addPeopleOpen}
+        onClose={() => setAddPeopleOpen(false)}
+        onAdded={() => loadPeople()}
+>>>>>>> 8293ed388aea797d244d886f418ee6f81874c890
       />
-      <AddPeopleModal open={addPeopleOpen} onClose={() => setAddPeopleOpen(false)} />
     </div>
   )
 }

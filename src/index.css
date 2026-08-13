@@ -220,7 +220,7 @@ strong {
   border-color: #D0D0D0 !important;
 }
 
-/* Google Places (New) widget — force light theme to match Ant Design inputs */
+/* Google Places (New) widget ΓÇö force light theme to match Ant Design inputs */
 .place-autocomplete-mount {
   width: 100%;
   min-height: 32px;
@@ -280,6 +280,7 @@ strong {
   color: rgba(0, 0, 0, 0.45) !important;
 }
 
+
 .scope-switch.ant-switch-checked {
   background: #F25C19 !important;
 }
@@ -288,6 +289,9 @@ strong {
   background: #030149 !important;
 }
 
+.research-section-header-row > td {
+  background: #E8EAF0 !important;
+}
 
 .research-group-header-row > td {
   background: #F5F6F9 !important;

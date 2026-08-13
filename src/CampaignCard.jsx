@@ -12,7 +12,6 @@ import {
 import { primaryTagStyle, avatarMaxStyle, brandOrange } from './tagStyles.js'
 import AddAccountModal from './AddAccountModal.jsx'
 import EditCohortPanel from './EditCohortPanel.jsx'
-import { campaign } from './campaign.js'
 
 const { Text } = Typography
 
@@ -27,7 +26,7 @@ function Field({ label, children, style }) {
   )
 }
 
-function CampaignCard({ onAccountAdded }) {
+function CampaignCard({ campaign, onAccountAdded }) {
   const [addAccountOpen, setAddAccountOpen] = useState(false)
   const [editCohortOpen, setEditCohortOpen] = useState(false)
   const [cohortPaused, setCohortPaused] = useState(false)
@@ -35,13 +34,26 @@ function CampaignCard({ onAccountAdded }) {
   const [following, setFollowing] = useState(false)
   const [archived, setArchived] = useState(false)
 
-  const startedOn = campaign.startedOn
-    ? new Date(campaign.startedOn).toLocaleDateString('en-US', {
+  const data = campaign || {
+    name: 'Campaign',
+    tags: [],
+    team: [],
+    status: 'Active',
+    startedOn: null,
+    latestUpdate: '',
+  }
+
+  const startedOn = data.startedOn
+    ? new Date(data.startedOn).toLocaleDateString('en-US', {
         month: 'short',
         day: 'numeric',
         year: 'numeric',
       })
     : '-'
+
+  const team = data.team?.length
+    ? data.team
+    : [{ name: 'Team', label: 'T', background: '#fa8c16', color: '#fff' }]
 
   return (
     <Card
@@ -59,10 +71,10 @@ function CampaignCard({ onAccountAdded }) {
       >
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, minWidth: 0 }}>
           <Text strong style={{ fontSize: 18, lineHeight: 1.3 }}>
-            {campaign.name}
+            {data.name}
           </Text>
           <Space size={[6, 4]} wrap>
-            {campaign.tags.map((tag) => (
+            {(data.tags || []).map((tag) => (
               <Tag key={tag} style={primaryTagStyle}>
                 {tag}
               </Tag>
@@ -107,7 +119,7 @@ function CampaignCard({ onAccountAdded }) {
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px 28px', alignItems: 'flex-end', minWidth: 0, flex: 1 }}>
           <Field label="Team">
             <Avatar.Group max={{ count: 3, style: avatarMaxStyle }}>
-              {campaign.team.map((person, i) =>
+              {team.map((person, i) =>
                 person.src ? (
                   <Avatar key={i} src={person.src} />
                 ) : (
@@ -115,21 +127,21 @@ function CampaignCard({ onAccountAdded }) {
                     key={i}
                     style={{ backgroundColor: person.background || '#fa8c16', color: person.color || '#fff' }}
                   >
-                    {person.label}
+                    {person.label || (person.name || '?').charAt(0)}
                   </Avatar>
                 ),
               )}
             </Avatar.Group>
           </Field>
           <Field label="Status">
-            <Text>{campaign.status}</Text>
+            <Text>{data.status}</Text>
           </Field>
           <Field label="Started on">
             <Text>{startedOn}</Text>
           </Field>
           <Field label="Latest update" style={{ flex: '1 1 220px', maxWidth: 420 }}>
-            <Text ellipsis={{ tooltip: campaign.latestUpdate }} style={{ maxWidth: '100%', display: 'block' }}>
-              {campaign.latestUpdate}
+            <Text ellipsis={{ tooltip: data.latestUpdate }} style={{ maxWidth: '100%', display: 'block' }}>
+              {data.latestUpdate || '—'}
             </Text>
           </Field>
         </div>
@@ -148,7 +160,7 @@ function CampaignCard({ onAccountAdded }) {
       </div>
 
       <AddAccountModal open={addAccountOpen} onClose={() => setAddAccountOpen(false)} onAdded={onAccountAdded} />
-      <EditCohortPanel open={editCohortOpen} onClose={() => setEditCohortOpen(false)} />
+      <EditCohortPanel open={editCohortOpen} onClose={() => setEditCohortOpen(false)} campaign={data} />
     </Card>
   )
 }

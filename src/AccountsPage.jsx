@@ -1,7 +1,6 @@
-import { useState } from 'react'
-import { Typography, Table, Tag, Avatar, Space, Progress, Tooltip, Button } from 'antd'
+import { useCallback, useEffect, useState } from 'react'
+import { Typography, Table, Tag, Avatar, Space, Progress, Tooltip, Button, Spin, Alert } from 'antd'
 import {
-  LoadingOutlined,
   FileTextOutlined,
   StarOutlined,
   StarFilled,
@@ -10,7 +9,8 @@ import {
   ArrowDownOutlined,
 } from '@ant-design/icons'
 import { primaryTagStyle, circleTagStyle, brandOrange } from './tagStyles.js'
-import { accountsDirectory } from './accountsDirectory.js'
+import { listAccounts } from './api/accounts.js'
+import { computeAccountIcpFitPercent, listIcpSegments } from './api/icp.js'
 import AddAccountModal from './AddAccountModal.jsx'
 import Drawer from './AppDrawer.jsx'
 import FacilitiesPanel from './FacilitiesPanel.jsx'
@@ -51,29 +51,8 @@ function SignalTags({ tags }) {
 }
 
 function FacilitiesCell({ row, onOpen }) {
-  const [state, setState] = useState(row.facilitiesState)
-  const [count] = useState(row.facilitiesCount ?? 3)
-
-  if (state === 'find') {
-    return (
-      <Tag
-        style={{ ...primaryTagStyle, cursor: 'pointer' }}
-        onClick={() => {
-          setState('finding')
-          setTimeout(() => setState('found'), 1800)
-        }}
-      >
-        Find
-      </Tag>
-    )
-  }
-  if (state === 'finding') {
-    return (
-      <Tag style={{ ...primaryTagStyle, cursor: 'default' }} icon={<LoadingOutlined spin />}>
-        Finding
-      </Tag>
-    )
-  }
+  const count = row.facilitiesCount ?? 0
+  if (count <= 0) return <EmptyCell />
   return (
     <span style={{ cursor: 'pointer' }} onClick={onOpen}>
       {count} found
@@ -113,11 +92,39 @@ function AccountActions({ onNotes }) {
   )
 }
 
+<<<<<<< HEAD
 function AccountsPage({ onOpenFacilities, onOpenPeople, filter, onClearFilter }) {
+=======
+function AccountsPage() {
+  const [accounts, setAccounts] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
+>>>>>>> 8293ed388aea797d244d886f418ee6f81874c890
   const [pulling, setPulling] = useState(false)
   const [addAccountOpen, setAddAccountOpen] = useState(false)
   const [panel, setPanel] = useState(null)
   const [icpFitSortDir, setIcpFitSortDir] = useState(null)
+
+  const loadAccounts = useCallback(async () => {
+    const [rows, segments] = await Promise.all([listAccounts(), listIcpSegments()])
+    setAccounts(
+      rows.map((row) => ({
+        ...row,
+        icpFit: computeAccountIcpFitPercent(row.id, segments, row.icpIds),
+      })),
+    )
+  }, [])
+
+  useEffect(() => {
+    setLoading(true)
+    setError(null)
+    loadAccounts()
+      .catch((err) => {
+        console.error('Failed to load accounts', err)
+        setError(err.message || 'Failed to load accounts')
+      })
+      .finally(() => setLoading(false))
+  }, [loadAccounts])
 
   const handlePullFromCrm = () => {
     setPulling(true)
@@ -146,7 +153,7 @@ function AccountsPage({ onOpenFacilities, onOpenPeople, filter, onClearFilter })
             <Avatar src={row.logo} shape="square" size={24} />
           ) : (
             <Avatar shape="square" size={24}>
-              {name.charAt(0)}
+              {(name || '?').charAt(0)}
             </Avatar>
           )}
           <span>{name}</span>
@@ -160,15 +167,16 @@ function AccountsPage({ onOpenFacilities, onOpenPeople, filter, onClearFilter })
     },
     {
       title: 'Account level Signals',
-      dataIndex: 'accountLevelSignals',
+      dataIndex: 'accountLevelBuyingSignals',
       key: 'accountLevelSignals',
       render: (tags, row) => (
-        <div style={{ cursor: 'pointer' }} onClick={() => openPanel('signals', row)}>
+        <div style={{ cursor: tags?.length ? 'pointer' : 'default' }} onClick={() => tags?.length && openPanel('signals', row)}>
           <SignalTags tags={tags} />
         </div>
       ),
     },
     {
+<<<<<<< HEAD
       title: (
         <span>
           ICP Fit
@@ -176,24 +184,31 @@ function AccountsPage({ onOpenFacilities, onOpenPeople, filter, onClearFilter })
         </span>
       ),
       dataIndex: 'icpFit',
+=======
+      title: 'ICP-Fit',
+>>>>>>> 8293ed388aea797d244d886f418ee6f81874c890
       key: 'icpFit',
-      render: (icpFit, row) => (
-        <Space size={8} align="center" style={{ cursor: 'pointer' }} onClick={() => openPanel('icpFit', row)}>
-          <Progress
-            percent={icpFit}
-            steps={5}
-            strokeColor={brandOrange}
-            showInfo={false}
-            style={{ minWidth: 100 }}
-          />
-          <Text>{icpFit}%</Text>
-        </Space>
-      ),
+      render: (_, row) => {
+        const icpFit = row.icpFit
+        if (icpFit == null) return <EmptyCell />
+        return (
+          <Space size={8} align="center" style={{ cursor: 'pointer' }} onClick={() => openPanel('icpFit', row)}>
+            <Progress
+              percent={icpFit}
+              steps={5}
+              strokeColor={brandOrange}
+              showInfo={false}
+              style={{ minWidth: 100 }}
+            />
+            <Text>{icpFit}%</Text>
+          </Space>
+        )
+      },
     },
     {
       title: 'People',
-      dataIndex: 'people',
       key: 'people',
+<<<<<<< HEAD
       render: (people, row) => {
         const matchingSegments = icpFitRows.filter((r) => r.fitment !== 'Low').map((r) => r.segment)
         return (
@@ -201,6 +216,11 @@ function AccountsPage({ onOpenFacilities, onOpenPeople, filter, onClearFilter })
             {people}
           </span>
         )
+=======
+      render: (_, row) => {
+        const count = row.people?.length ?? 0
+        return count > 0 ? count : <EmptyCell />
+>>>>>>> 8293ed388aea797d244d886f418ee6f81874c890
       },
     },
     {
@@ -220,7 +240,7 @@ function AccountsPage({ onOpenFacilities, onOpenPeople, filter, onClearFilter })
           <Avatar src={panel.row.logo} shape="square" size={24} />
         ) : (
           <Avatar shape="square" size={24}>
-            {panel.row.name.charAt(0)}
+            {(panel.row.name || '?').charAt(0)}
           </Avatar>
         )}
         <span>{panel.row.name}</span>
@@ -249,6 +269,7 @@ function AccountsPage({ onOpenFacilities, onOpenPeople, filter, onClearFilter })
           + Add Account
         </Button>
       </div>
+<<<<<<< HEAD
       {filter && (
         <Tag color="blue" closable onClose={onClearFilter} style={{ marginBottom: 12 }}>
           ICP Segment: {filter.segment}
@@ -261,15 +282,43 @@ function AccountsPage({ onOpenFacilities, onOpenPeople, filter, onClearFilter })
         rowKey="key"
         pagination={false}
         bordered
+=======
+      {loading ? (
+        <Spin />
+      ) : error ? (
+        <Alert type="error" showIcon title={error} />
+      ) : (
+        <Table
+          className="app-table-bordered"
+          columns={columns}
+          dataSource={accounts}
+          rowKey="id"
+          pagination={false}
+          bordered
+        />
+      )}
+      <AddAccountModal
+        open={addAccountOpen}
+        onClose={() => setAddAccountOpen(false)}
+        onAdded={() => {
+          loadAccounts().catch((err) => console.error('Failed to refresh accounts', err))
+        }}
+>>>>>>> 8293ed388aea797d244d886f418ee6f81874c890
       />
-      <AddAccountModal open={addAccountOpen} onClose={() => setAddAccountOpen(false)} />
       <Drawer open={!!panel} onClose={closePanel} title={panelTitle}>
+<<<<<<< HEAD
         {panel?.type === 'facilities' && <FacilitiesPanel accountId={panel.row.key} />}
         {panel?.type === 'signals' && <AccountLevelSignalsPanel accountId={panel.row.key} />}
         {panel?.type === 'notes' && <NotesPanel accountId={panel.row.key} />}
         {panel?.type === 'icpFit' && (
           <AccountIcpFitPanel onOpenFacilities={(segment) => onOpenFacilities?.(panel.row.name, segment)} />
         )}
+=======
+        {panel?.type === 'facilities' && <FacilitiesPanel accountId={panel.row.id} />}
+        {panel?.type === 'signals' && <AccountLevelSignalsPanel accountId={panel.row.id} />}
+        {panel?.type === 'notes' && <NotesPanel accountId={panel.row.id} />}
+        {panel?.type === 'icpFit' && <AccountIcpFitPanel accountId={panel.row.id} />}
+>>>>>>> 8293ed388aea797d244d886f418ee6f81874c890
       </Drawer>
     </div>
   )

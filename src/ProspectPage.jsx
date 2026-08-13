@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 import { useState } from 'react'
 import { Typography, Card, Table, Tag, Tooltip, Space, Avatar, Button } from 'antd'
 import {
@@ -12,23 +13,21 @@ import { cohorts } from './cohorts.js'
 import { campaign } from './campaign.js'
 import { brandOrange } from './tagStyles.js'
 import NewCohortModal from './NewCohortModal.jsx'
+=======
+import { useEffect, useState } from 'react'
+import { Typography, Card, Table, Tag, Tooltip, Space, Avatar, Button, Spin, Alert } from 'antd'
+import { SelectOutlined, PauseOutlined, CaretRightFilled, StarOutlined, StarFilled, UserAddOutlined } from '@ant-design/icons'
+import { brandOrange } from './tagStyles.js'
+import { listProjects } from './api/projects.js'
+>>>>>>> 8293ed388aea797d244d886f418ee6f81874c890
 
 function OwnerCell({ name }) {
-  const member = campaign.team.find((person) => person.name === name)
-
   return (
     <Space size={8} align="center">
-      {member?.src ? (
-        <Avatar size={24} src={member.src} />
-      ) : (
-        <Avatar
-          size={24}
-          style={{ backgroundColor: member?.background || '#fa8c16', color: member?.color || '#fff', fontSize: 12 }}
-        >
-          {member?.label || name.charAt(0)}
-        </Avatar>
-      )}
-      <span>{name}</span>
+      <Avatar size={24} style={{ backgroundColor: '#fa8c16', color: '#fff', fontSize: 12 }}>
+        {(name || '?').charAt(0)}
+      </Avatar>
+      <span>{name || '—'}</span>
     </Space>
   )
 }
@@ -63,6 +62,7 @@ function CohortActions() {
 }
 
 function ProspectPage({ onOpenCohort }) {
+<<<<<<< HEAD
   const [cohortList, setCohortList] = useState(cohorts)
   const [newCohortOpen, setNewCohortOpen] = useState(false)
 
@@ -82,6 +82,31 @@ function ProspectPage({ onOpenCohort }) {
     }
     setCohortList((prev) => [...prev, newCohort])
   }
+=======
+  const [projects, setProjects] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
+
+  useEffect(() => {
+    let cancelled = false
+    setLoading(true)
+    setError(null)
+    listProjects()
+      .then((rows) => {
+        if (!cancelled) setProjects(rows)
+      })
+      .catch((err) => {
+        console.error('Failed to load projects', err)
+        if (!cancelled) setError(err.message || 'Failed to load projects')
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+>>>>>>> 8293ed388aea797d244d886f418ee6f81874c890
 
   const columns = [
     {
@@ -152,6 +177,7 @@ function ProspectPage({ onOpenCohort }) {
           </Button>
         }
       >
+<<<<<<< HEAD
         <Table
           className="app-table-bordered"
           columns={columns}
@@ -160,6 +186,24 @@ function ProspectPage({ onOpenCohort }) {
           pagination={false}
           bordered
         />
+=======
+        {error && <Alert type="error" showIcon title={error} style={{ marginBottom: 16 }} />}
+        {loading ? (
+          <div style={{ display: 'flex', justifyContent: 'center', padding: 48 }}>
+            <Spin />
+          </div>
+        ) : (
+          <Table
+            className="app-table-bordered"
+            columns={columns}
+            dataSource={projects}
+            rowKey="id"
+            pagination={false}
+            bordered
+            locale={{ emptyText: 'No projects yet for this team.' }}
+          />
+        )}
+>>>>>>> 8293ed388aea797d244d886f418ee6f81874c890
       </Card>
       <NewCohortModal
         open={newCohortOpen}

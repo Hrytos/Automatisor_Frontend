@@ -11,7 +11,14 @@ import {
 } from '@ant-design/icons'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { openAskSession, sendAskMessage } from './services/askAutomatisorChat.js'
+import {
+  createFacilityAskSession,
+  isFacilityReportSession,
+  listFacilityAskSessions,
+  loadAskSessionMessages,
+  openAskSession,
+  sendAskMessage,
+} from './services/askAutomatisorChat.js'
 import { chatBubbleTint, borderGray, brandNavy } from './tagStyles.js'
 
 const { Text } = Typography
@@ -20,9 +27,10 @@ const { TextArea } = Input
 // Module-level guard so React StrictMode double-mount cannot seed the same session twice.
 const seededSessionKeys = new Set()
 
-function sessionSeedKey(accountId, contextScope, signalKey) {
-  return `${accountId}|${contextScope}|${signalKey}`
+function sessionSeedKey(accountId, contextScope, signalKey, sessionId) {
+  return `${accountId}|${contextScope}|${signalKey}|${sessionId || ''}`
 }
+
 function AssistantBubble({ content }) {
   return (
     <div>
@@ -74,13 +82,11 @@ function UserBubble({ content }) {
  *
  * Required props for live chat (all four must be provided together):
  *   accountId       — ABM account UUID
- *   contextScope    — 'account' | 'oconomowoc' | 'indianapolis'
- *   signalKey       — signal row key (string) or 'fitment' / messaging keys
+ *   contextScope    — 'account' | 'oconomowoc' | 'indianapolis' | site address
+ *   signalKey       — signal row key, 'fitment', messaging keys, or 'facility-report'
  *   signalMeta      — { signal, description } for system prompt focus
  *
- * Optional:
- *   initialQuestion — auto-sent once when the session has no history yet
- *   header / decision — layout above the chat thread
+ * Facility report sessions (`facility-report`) support History + New Chat.
  */
 function AskAutomatisorPanel({
   open,
@@ -97,45 +103,49 @@ function AskAutomatisorPanel({
 }) {
   const [messages, setMessages] = useState([])
   const [sessionId, setSessionId] = useState(null)
+  const [sessions, setSessions] = useState([])
+  const [historyOpen, setHistoryOpen] = useState(false)
   const [question, setQuestion] = useState('')
   const [loading, setLoading] = useState(false)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState(null)
   const bottomRef = useRef(null)
+  const historyRef = useRef(null)
   const loadingRef = useRef(false)
   const signalMetaRef = useRef(signalMeta)
   signalMetaRef.current = signalMeta
 
   const hasLiveChat = !!(accountId && contextScope && signalKey)
+  const facilityChat = isFacilityReportSession(signalKey)
 
   // Open session, load history, and seed the first question when history is empty.
-  // loadingRef guards concurrent open within one mount; seededSessionKeys guards
-  // StrictMode double-mount so the same session is not seeded twice.
   useEffect(() => {
     if (!open || !hasLiveChat) return
     if (loadingRef.current) return
     loadingRef.current = true
     setLoading(true)
     setError(null)
+    setHistoryOpen(false)
 
     openAskSession({ accountId, contextScope, signalKey })
-      .then(async ({ sessionId: sid, messages: msgs }) => {
+      .then(async ({ sessionId: sid, messages: msgs, sessions: facilitySessions }) => {
         setSessionId(sid)
         setMessages(msgs)
+        if (facilityChat) setSessions(facilitySessions || [])
         setLoading(false)
         loadingRef.current = false
 
         const seed = typeof initialQuestion === 'string' ? initialQuestion.trim() : ''
         if (!seed || msgs.length > 0) return
 
-        const seedKey = sessionSeedKey(accountId, contextScope, signalKey)
+        const seedKey = sessionSeedKey(accountId, contextScope, signalKey, sid)
         if (seededSessionKeys.has(seedKey)) return
         seededSessionKeys.add(seedKey)
 
         setSending(true)
         setMessages([{ role: 'user', content: seed }])
         try {
-          const { messages: updated } = await sendAskMessage({
+          const { messages: updated, title } = await sendAskMessage({
             sessionId: sid,
             accountId,
             contextScope,
@@ -144,6 +154,13 @@ function AskAutomatisorPanel({
             userText: seed,
           })
           setMessages(updated)
+          if (facilityChat && title) {
+            setSessions((prev) =>
+              prev.map((s) =>
+                s.sessionId === sid ? { ...s, title, displayLabel: title } : s,
+              ),
+            )
+          }
         } catch (err) {
           seededSessionKeys.delete(seedKey)
           setError(err.message)
@@ -157,13 +174,86 @@ function AskAutomatisorPanel({
         setLoading(false)
         loadingRef.current = false
       })
-  }, [open, accountId, contextScope, signalKey, hasLiveChat, initialQuestion])
+
+    return () => {
+      loadingRef.current = false
+    }
+  }, [open, accountId, contextScope, signalKey, hasLiveChat, initialQuestion, facilityChat])
 
   useEffect(() => {
     if (bottomRef.current) {
       bottomRef.current.scrollIntoView({ behavior: 'smooth' })
     }
   }, [messages, sending])
+
+  useEffect(() => {
+    if (!historyOpen) return undefined
+    const onClickOutside = (e) => {
+      if (historyRef.current && !historyRef.current.contains(e.target)) {
+        setHistoryOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', onClickOutside)
+    return () => document.removeEventListener('mousedown', onClickOutside)
+  }, [historyOpen])
+
+  const refreshFacilitySessions = async () => {
+    if (!facilityChat || !accountId || !contextScope) return
+    const list = await listFacilityAskSessions({ accountId, contextScope })
+    setSessions(list)
+  }
+
+  const handleNewChat = async () => {
+    if (!facilityChat || !accountId || !contextScope || sending) return
+    setError(null)
+    setHistoryOpen(false)
+    setLoading(true)
+    try {
+      const { sessionId: sid, messages: msgs, session } = await createFacilityAskSession({
+        accountId,
+        contextScope,
+      })
+      setSessionId(sid)
+      setMessages(msgs)
+      setSessions((prev) => [session, ...prev.filter((s) => s.sessionId !== sid)])
+    } catch (err) {
+      setError(err.message || 'Could not start a new chat.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleHistorySelect = async (session) => {
+    if (!session?.sessionId || session.sessionId === sessionId) {
+      setHistoryOpen(false)
+      return
+    }
+    setHistoryOpen(false)
+    setLoading(true)
+    setError(null)
+    try {
+      const { messages: msgs } = await loadAskSessionMessages(session.sessionId)
+      setSessionId(session.sessionId)
+      setMessages(msgs)
+    } catch (err) {
+      setError(err.message || 'Could not load conversation.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const toggleHistory = async () => {
+    if (!facilityChat) return
+    const next = !historyOpen
+    setHistoryOpen(next)
+    if (next) {
+      try {
+        await refreshFacilitySessions()
+      } catch (err) {
+        setError(err.message || 'Could not load chat history.')
+      }
+    }
+  }
 
   const sendQuestion = async () => {
     const text = question.trim()
@@ -181,7 +271,7 @@ function AskAutomatisorPanel({
     setMessages((prev) => [...prev, { role: 'user', content: text }])
 
     try {
-      const { messages: updated } = await sendAskMessage({
+      const { messages: updated, title } = await sendAskMessage({
         sessionId,
         accountId,
         contextScope,
@@ -190,6 +280,13 @@ function AskAutomatisorPanel({
         userText: text,
       })
       setMessages(updated)
+      if (facilityChat && title) {
+        setSessions((prev) =>
+          prev.map((s) =>
+            s.sessionId === sessionId ? { ...s, title, displayLabel: title } : s,
+          ),
+        )
+      }
     } catch (err) {
       setError(err.message)
       setMessages((prev) => prev.slice(0, -1))
@@ -226,19 +323,100 @@ function AskAutomatisorPanel({
           <Divider style={{ margin: '16px 0', borderColor: borderGray }} />
         )}
 
-        <div style={{ display: 'flex', gap: 16, fontSize: 16, color: 'rgba(0,0,0,0.55)', marginBottom: 12 }}>
+        <div
+          ref={historyRef}
+          style={{
+            display: 'flex',
+            gap: 16,
+            fontSize: 16,
+            color: 'rgba(0,0,0,0.55)',
+            marginBottom: 12,
+            position: 'relative',
+          }}
+        >
           <Tooltip title="Save to Notes">
             <SnippetsOutlined style={{ cursor: 'pointer' }} />
           </Tooltip>
-          {showChatControls && (
+          {(facilityChat || showChatControls) && (
             <>
               <Tooltip title="History">
-                <HistoryOutlined style={{ cursor: 'pointer' }} />
+                <HistoryOutlined
+                  style={{ cursor: 'pointer' }}
+                  onClick={facilityChat ? toggleHistory : undefined}
+                />
               </Tooltip>
               <Tooltip title="New Chat">
-                <PlusCircleOutlined style={{ cursor: 'pointer' }} />
+                <PlusCircleOutlined
+                  style={{
+                    cursor: facilityChat && (sending || loading) ? 'not-allowed' : 'pointer',
+                  }}
+                  onClick={facilityChat ? handleNewChat : undefined}
+                />
               </Tooltip>
             </>
+          )}
+
+          {facilityChat && historyOpen && (
+            <div
+              style={{
+                position: 'absolute',
+                top: 28,
+                left: 0,
+                zIndex: 20,
+                width: 360,
+                maxHeight: 320,
+                overflow: 'auto',
+                background: '#fff',
+                border: `1px solid ${borderGray}`,
+                borderRadius: 8,
+                boxShadow: '0 8px 24px rgba(0,0,0,0.12)',
+                padding: 8,
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  padding: '4px 8px 10px',
+                }}
+              >
+                <Text strong>History</Text>
+                <Button type="link" size="small" onClick={handleNewChat} disabled={loading || sending}>
+                  + New chat
+                </Button>
+              </div>
+              {sessions.length === 0 ? (
+                <Text type="secondary" style={{ display: 'block', padding: '8px 12px' }}>
+                  No previous chats.
+                </Text>
+              ) : (
+                sessions.map((session) => (
+                  <button
+                    key={session.sessionId}
+                    type="button"
+                    onClick={() => handleHistorySelect(session)}
+                    style={{
+                      display: 'block',
+                      width: '100%',
+                      textAlign: 'left',
+                      border: 'none',
+                      background: session.sessionId === sessionId ? '#F5F6F9' : 'transparent',
+                      borderRadius: 6,
+                      padding: '10px 12px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <Text style={{ display: 'block' }}>{session.displayLabel}</Text>
+                    {session.updatedAt ? (
+                      <Text type="secondary" style={{ fontSize: 11 }}>
+                        {new Date(session.updatedAt).toLocaleString()}
+                      </Text>
+                    ) : null}
+                  </button>
+                ))
+              )}
+            </div>
           )}
         </div>
 
@@ -251,7 +429,9 @@ function AskAutomatisorPanel({
 
           {!loading && messages.length === 0 && !sending && (
             <Text type="secondary" style={{ fontSize: 13 }}>
-              Ask a question about this signal or account context to get started.
+              {facilityChat
+                ? 'Ask a question about this facility report to get started.'
+                : 'Ask a question about this signal or account context to get started.'}
             </Text>
           )}
 
@@ -311,7 +491,9 @@ function AskAutomatisorPanel({
           }}
         >
           <TextArea
-            placeholder="Ask about this signal or context…"
+            placeholder={
+              facilityChat ? 'Ask about this facility report…' : 'Ask about this signal or context…'
+            }
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             onKeyDown={handleKeyDown}

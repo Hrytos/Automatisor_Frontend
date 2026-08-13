@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 import { useState } from 'react'
 import { Typography, Card, Table, Tag, Tooltip, Space, Button, Modal, Input } from 'antd'
 import { FolderAddFilled, StarOutlined, StarFilled, EditOutlined } from '@ant-design/icons'
@@ -6,6 +7,14 @@ import { brandOrange } from './tagStyles.js'
 import AddIcpSegmentPanel from './AddIcpSegmentPanel.jsx'
 import AskTag from './AskTag.jsx'
 import AskAutomatisorPanel from './AskAutomatisorPanel.jsx'
+=======
+import { useCallback, useEffect, useState } from 'react'
+import { Typography, Card, Table, Tag, Tooltip, Space, Button, Spin, Alert, message } from 'antd'
+import { FolderAddFilled, StarOutlined, StarFilled, UserAddOutlined, SelectOutlined } from '@ant-design/icons'
+import { brandOrange } from './tagStyles.js'
+import AddIcpSegmentPanel from './AddIcpSegmentPanel.jsx'
+import { listIcpSegments } from './services/icpSegments.js'
+>>>>>>> 8293ed388aea797d244d886f418ee6f81874c890
 
 const { Title, Text } = Typography
 
@@ -33,8 +42,15 @@ function SegmentActions({ onEdit }) {
   )
 }
 
+<<<<<<< HEAD
 function DiscoverPage({ onOpenAccountsForSegment, onOpenFacilitiesForSegment, onOpenPeopleForSegment }) {
   const [segmentList, setSegmentList] = useState(icpSegments)
+=======
+function DiscoverPage() {
+  const [segments, setSegments] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
+>>>>>>> 8293ed388aea797d244d886f418ee6f81874c890
   const [addSegmentOpen, setAddSegmentOpen] = useState(false)
   const [chatKey, setChatKey] = useState(null)
   const [editKey, setEditKey] = useState(null)
@@ -52,6 +68,22 @@ function DiscoverPage({ onOpenAccountsForSegment, onOpenFacilitiesForSegment, on
     setSegmentList((prev) => prev.map((row) => (row.key === editKey ? { ...row, segment: editName } : row)))
     closeEdit()
   }
+
+  const loadSegments = useCallback(async () => {
+    const rows = await listIcpSegments()
+    setSegments(rows)
+  }, [])
+
+  useEffect(() => {
+    setLoading(true)
+    setError(null)
+    loadSegments()
+      .catch((err) => {
+        console.error('Failed to load ICP segments', err)
+        setError(err.message || 'Failed to load ICP segments')
+      })
+      .finally(() => setLoading(false))
+  }, [loadSegments])
 
   const columns = [
     {
@@ -126,6 +158,7 @@ function DiscoverPage({ onOpenAccountsForSegment, onOpenFacilitiesForSegment, on
           </Button>
         }
       >
+<<<<<<< HEAD
         <Table
           className="app-table-bordered"
           columns={columns}
@@ -174,6 +207,36 @@ function DiscoverPage({ onOpenAccountsForSegment, onOpenFacilitiesForSegment, on
       >
         <Input value={editName} onChange={(e) => setEditName(e.target.value)} />
       </Modal>
+=======
+        {loading ? (
+          <Spin />
+        ) : error ? (
+          <Alert type="error" showIcon title={error} />
+        ) : (
+          <Table
+            className="app-table-bordered"
+            columns={columns}
+            dataSource={segments}
+            rowKey="key"
+            pagination={false}
+            bordered
+            locale={{ emptyText: 'No ICP segments yet. Create one to get started.' }}
+          />
+        )}
+      </Card>
+      <AddIcpSegmentPanel
+        open={addSegmentOpen}
+        onClose={() => setAddSegmentOpen(false)}
+        onCreated={async () => {
+          try {
+            await loadSegments()
+            message.success('ICP segment created')
+          } catch (err) {
+            console.error('Failed to refresh ICP segments', err)
+          }
+        }}
+      />
+>>>>>>> 8293ed388aea797d244d886f418ee6f81874c890
     </div>
   )
 }

@@ -1,20 +1,57 @@
 import { useEffect, useState } from 'react'
 import { Typography, Breadcrumb, Table, Switch, Space, Tag, Spin, Alert } from 'antd'
-import { reportMetadataToFields } from './facilityResearch.js'
+import { getReportUiMeta, reportMetadataToFields } from './facilityResearch.js'
 import {
   findResearchRowByAddress,
   listCustomerSiteResearch,
 } from './api/customerSitesResearch.js'
 import AskButton from './AskButton.jsx'
 import AskAutomatisorPanel from './AskAutomatisorPanel.jsx'
+import { FACILITY_REPORT_SIGNAL_KEY } from './services/askAutomatisorChat.js'
+import { facilityAddressToScope } from './utils/contextSerialize.js'
 
 const { Title, Text } = Typography
 
 const confidenceColor = { High: 'green', All: 'default', Medium: 'gold', Low: 'red' }
 
+const reportUi = getReportUiMeta()
+
+function buildTableRows(filteredFields) {
+  const tableRows = []
+  let lastSection = null
+  let lastGroup = null
+
+  filteredFields.forEach((row, index) => {
+    if (row.section && row.section !== lastSection) {
+      tableRows.push({
+        key: `section-${row.sectionId || row.section}`,
+        isSectionHeader: true,
+        section: row.section,
+        sectionDescription: row.sectionDescription,
+      })
+      lastSection = row.section
+      lastGroup = null
+    }
+    if (row.group !== lastGroup) {
+      tableRows.push({
+        key: `group-${row.sectionId || 'sec'}-${row.group}`,
+        isGroupHeader: true,
+        group: row.group,
+      })
+      lastGroup = row.group
+    }
+    tableRows.push({
+      key: `${row.sectionId || 'sec'}-${row.group}-${row.field}-${index}`,
+      ...row,
+    })
+  })
+
+  return tableRows
+}
+
 function FacilityResearchPage({ accountId, accountName, address, onBackToFacilities }) {
   const [confidenceHighOnly, setConfidenceHighOnly] = useState(false)
-  const [scopeIsSite, setScopeIsSite] = useState(false)
+  const [scopeIsSite, setScopeIsSite] = useState(true)
   const [reportMetadata, setReportMetadata] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -57,42 +94,53 @@ function FacilityResearchPage({ accountId, accountName, address, onBackToFacilit
     scopeIsSite,
     confidenceHighOnly,
   })
+  const tableRows = buildTableRows(filteredFields)
 
-  const tableRows = []
-  let lastGroup = null
-  filteredFields.forEach((row, index) => {
-    if (row.group !== lastGroup) {
-      tableRows.push({ key: `group-${row.group}`, isGroupHeader: true, group: row.group })
-      lastGroup = row.group
-    }
-    tableRows.push({ key: `${row.group}-${row.field}-${index}`, ...row })
-  })
-
-  const groupHeaderCell = (row) => (row.isGroupHeader ? { colSpan: 0 } : {})
+  const hideValueCols = (row) => (row.isSectionHeader || row.isGroupHeader ? { colSpan: 0 } : {})
 
   const columns = [
     {
       title: 'Field',
       dataIndex: 'field',
       key: 'field',
-      onCell: (row) => (row.isGroupHeader ? { colSpan: 4 } : {}),
-      render: (field, row) =>
-        row.isGroupHeader ? (
-          <Text strong style={{ color: '#030149' }}>
-            {row.group}
-          </Text>
-        ) : (
-          field
-        ),
+      onCell: (row) => {
+        if (row.isSectionHeader || row.isGroupHeader) return { colSpan: 4 }
+        return {}
+      },
+      render: (field, row) => {
+        if (row.isSectionHeader) {
+          return (
+            <div>
+              <Text strong style={{ color: '#030149', fontSize: 15 }}>
+                {row.section}
+              </Text>
+              {row.sectionDescription ? (
+                <Text type="secondary" style={{ display: 'block', fontSize: 12, marginTop: 2 }}>
+                  {row.sectionDescription}
+                </Text>
+              ) : null}
+            </div>
+          )
+        }
+        if (row.isGroupHeader) {
+          return (
+            <Text strong style={{ color: '#030149' }}>
+              {row.group}
+            </Text>
+          )
+        }
+        return field
+      },
     },
-    { title: 'Value', dataIndex: 'value', key: 'value', onCell: groupHeaderCell },
-    { title: 'Description', dataIndex: 'description', key: 'description', onCell: groupHeaderCell },
+    { title: 'Value', dataIndex: 'value', key: 'value', onCell: hideValueCols },
+    { title: 'Description', dataIndex: 'description', key: 'description', onCell: hideValueCols },
     {
       title: 'Confidence',
       dataIndex: 'confidence',
       key: 'confidence',
-      onCell: groupHeaderCell,
-      render: (confidence) => <Tag color={confidenceColor[confidence] || 'default'}>{confidence}</Tag>,
+      onCell: hideValueCols,
+      render: (confidence) =>
+        confidence ? <Tag color={confidenceColor[confidence] || 'default'}>{confidence}</Tag> : null,
     },
   ]
 
@@ -109,11 +157,11 @@ function FacilityResearchPage({ accountId, accountName, address, onBackToFacilit
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 24, marginBottom: 24 }}>
         <div>
           <Title level={3} style={{ marginBottom: 4 }}>
-            Research
+            {reportUi.report_title || 'Research'}
           </Title>
           <Text type="secondary" style={{ display: 'block', maxWidth: 720 }}>
-            Automatisor executes a deep research about the account and facility to identify insights related to
-            various aspects - operations, labor, business, finance, customer, infra etc.
+            {reportUi.report_subtitle ||
+              'Automatisor executes a deep research about the account and facility to identify insights related to various aspects - operations, labor, business, finance, customer, infra etc.'}
           </Text>
         </div>
         <div
@@ -166,7 +214,11 @@ function FacilityResearchPage({ accountId, accountName, address, onBackToFacilit
           rowKey="key"
           pagination={false}
           bordered
-          rowClassName={(row) => (row.isGroupHeader ? 'research-group-header-row' : '')}
+          rowClassName={(row) => {
+            if (row.isSectionHeader) return 'research-section-header-row'
+            if (row.isGroupHeader) return 'research-group-header-row'
+            return ''
+          }}
           locale={{ emptyText: 'No fields match the selected scope / confidence.' }}
         />
       )}
@@ -174,6 +226,14 @@ function FacilityResearchPage({ accountId, accountName, address, onBackToFacilit
         open={askOpen}
         onClose={() => setAskOpen(false)}
         titleSuffix={address}
+        accountId={accountId}
+        contextScope={facilityAddressToScope(address) || address}
+        signalKey={FACILITY_REPORT_SIGNAL_KEY}
+        signalMeta={{
+          signal: 'Facility research report',
+          description: address,
+          facilityAddress: address,
+        }}
         showChatControls
       />
     </div>

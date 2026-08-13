@@ -11,7 +11,7 @@ import {
   UsergroupAddOutlined,
 } from '@ant-design/icons'
 import { primaryTagStyle, circleTagStyle, brandOrange } from './tagStyles.js'
-import { listAccounts, setAccountPaused, clearAllMessagingAndSequences } from './api/accounts.js'
+import { listAccounts, listAccountsForProject, setAccountPaused, clearAllMessagingAndSequences } from './api/accounts.js'
 import { clearFacilityCohort } from './api/facilities.js'
 import { runFitmentForAccount } from './services/fitment.js'
 import FacilitiesPanel from './FacilitiesPanel.jsx'
@@ -110,7 +110,7 @@ function SignalTags({ tags }) {
   )
 }
 
-function AccountsTable({ refreshToken }) {
+function AccountsTable({ refreshToken, projectId }) {
   const [accounts, setAccounts] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -161,10 +161,14 @@ function AccountsTable({ refreshToken }) {
     }
   }, [])
 
+  const loadAccountRows = useCallback(async () => {
+    return projectId ? listAccountsForProject(projectId) : listAccounts()
+  }, [projectId])
+
   const fetchAccounts = useCallback(async () => {
     setLoading(true)
     try {
-      const rows = await listAccounts()
+      const rows = await loadAccountRows()
       setAccounts(rows)
       setError(null)
     } catch (err) {
@@ -172,19 +176,18 @@ function AccountsTable({ refreshToken }) {
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [loadAccountRows])
 
-  // Wipe messaging + sequences once on first mount (page refresh).
-  // Ask chat wipe lives in App so Facilities and Prospect share the same reset.
+  // Initial load (+ optional legacy messaging wipe no-op).
   useEffect(() => {
     let cancelled = false
     ;(async () => {
       setLoading(true)
       try {
-        await clearAllMessagingAndSequences()
+        await clearAllMessagingAndSequences().catch(() => {})
         if (cancelled) return
         setCampaignPanels({})
-        const rows = await listAccounts()
+        const rows = await loadAccountRows()
         if (!cancelled) {
           setAccounts(rows)
           setError(null)
@@ -198,7 +201,7 @@ function AccountsTable({ refreshToken }) {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [loadAccountRows])
 
   useEffect(() => {
     if (refreshToken === 0) return
@@ -244,7 +247,7 @@ function AccountsTable({ refreshToken }) {
         } catch (fitmentErr) {
           console.error('[fitment] Fitment classification failed (facilities will still surface):', fitmentErr)
         }
-        const updated = await listAccounts()
+        const updated = await loadAccountRows()
         setAccounts(updated)
         setStage(accountId, STAGE.FACILITIES_READY)
       } catch (err) {
@@ -284,7 +287,7 @@ function AccountsTable({ refreshToken }) {
   const handleCohortChange = useCallback(
     async ({ accountId, previouslySelected, nowSelected }) => {
       try {
-        const updated = await listAccounts()
+        const updated = await loadAccountRows()
         setAccounts(updated)
       } catch (err) {
         console.error('Failed to refresh accounts after cohort change', err)
@@ -293,7 +296,7 @@ function AccountsTable({ refreshToken }) {
         startPostSelectionDiscovery(accountId)
       }
     },
-    [startPostSelectionDiscovery],
+    [startPostSelectionDiscovery, loadAccountRows],
   )
 
   const clickableCell = (title, isClickable, cellStyle = {}) => (record) => {

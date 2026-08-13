@@ -1,48 +1,82 @@
-import { useState } from 'react'
-import { Input, Typography, Table, Tag, Avatar, Space, Button, Tooltip } from 'antd'
+import { useEffect, useState } from 'react'
+import { Input, Typography, Table, Tag, Avatar, Space, Button, Tooltip, Spin, Alert, message } from 'antd'
 import { CloseOutlined } from '@ant-design/icons'
 import Drawer from './AppDrawer.jsx'
 import AskButton from './AskButton.jsx'
 import AskTag from './AskTag.jsx'
+import { findIcpMatches, saveIcpSegment } from './services/icpSegments.js'
 
 const { Text } = Typography
 
 const fitmentColor = { High: 'green', Medium: 'gold', Low: 'red' }
 
-const defaultMatchingResults = [
-  {
-    key: '1',
-    fitment: 'High',
-    facility: '7551 W Morris St, Indianapolis, IN 46231',
-    account: { name: 'Target', logo: 'https://logo.clearbit.com/target.com' },
-    peopleActive: 12,
-    peopleTotal: 87,
-  },
-  {
-    key: '2',
-    fitment: 'Medium',
-    facility: '1100 Valley Rd, Oconomowoc, WI 53066',
-    account: { name: 'Target', logo: 'https://logo.clearbit.com/target.com' },
-    peopleActive: 6,
-    peopleTotal: 54,
-  },
-  {
-    key: '3',
-    fitment: 'Low',
-    facility: '2859 Rohr Rd, Groveport, OH 43125',
-    account: { name: 'G&B Fulfillment', logo: null },
-    peopleActive: 3,
-    peopleTotal: 41,
-  },
-]
-
-function AddIcpSegmentPanel({ open, onClose }) {
+function AddIcpSegmentPanel({ open, onClose, onCreated }) {
   const [segmentName, setSegmentName] = useState('')
   const [criteria, setCriteria] = useState('')
   const [showResults, setShowResults] = useState(false)
-  const [matchingResults, setMatchingResults] = useState(defaultMatchingResults)
+  const [matchingResults, setMatchingResults] = useState([])
+  const [matching, setMatching] = useState(false)
+  const [matchError, setMatchError] = useState(null)
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    if (open) return
+    setSegmentName('')
+    setCriteria('')
+    setShowResults(false)
+    setMatchingResults([])
+    setMatching(false)
+    setMatchError(null)
+    setSaving(false)
+  }, [open])
 
   const removeResult = (key) => setMatchingResults((prev) => prev.filter((row) => row.key !== key))
+
+  const handleMatch = async () => {
+    setMatching(true)
+    setMatchError(null)
+    setShowResults(true)
+    try {
+      const rows = await findIcpMatches(criteria)
+      setMatchingResults(rows)
+      if (!rows.length) {
+        message.info('No facilities with research data matched this ICP criteria')
+      }
+    } catch (err) {
+      console.error('ICP match failed', err)
+      setMatchError(err.message || 'Failed to match ICP criteria')
+      setMatchingResults([])
+    } finally {
+      setMatching(false)
+    }
+  }
+
+  const handleCreate = async () => {
+    if (!segmentName.trim()) {
+      message.warning('Enter a segment name')
+      return
+    }
+    if (!matchingResults.length) {
+      message.warning('Add at least one matching facility before creating the segment')
+      return
+    }
+
+    setSaving(true)
+    try {
+      await saveIcpSegment({
+        segmentName,
+        criteria,
+        matches: matchingResults,
+      })
+      onClose()
+      await onCreated?.()
+    } catch (err) {
+      console.error('Failed to create ICP segment', err)
+      message.error(err.message || 'Failed to create ICP segment')
+    } finally {
+      setSaving(false)
+    }
+  }
 
   const resultColumns = [
     {
@@ -67,7 +101,7 @@ function AddIcpSegmentPanel({ open, onClose }) {
             <Avatar src={account.logo} shape="square" size={24} />
           ) : (
             <Avatar shape="square" size={24}>
-              {account.name.charAt(0)}
+              {(account.name || '?').charAt(0)}
             </Avatar>
           )}
           <span>{account.name}</span>
@@ -119,7 +153,7 @@ function AddIcpSegmentPanel({ open, onClose }) {
           />
           <div className="ask-automatisor-input-footer">
             <div style={{ marginLeft: 'auto' }}>
-              <AskButton onClick={() => setShowResults(true)} />
+              <AskButton onClick={handleMatch} disabled={matching || !criteria.trim()} />
             </div>
           </div>
         </div>
@@ -130,17 +164,32 @@ function AddIcpSegmentPanel({ open, onClose }) {
           <Text type="secondary" style={{ display: 'block', marginBottom: 12 }}>
             Here are the accounts and facilities that match your criteria
           </Text>
-          <Table
-            className="app-table-bordered"
-            columns={resultColumns}
-            dataSource={matchingResults}
-            rowKey="key"
-            pagination={false}
-            bordered
-          />
-          <Button type="primary" style={{ marginTop: 16 }}>
-            Create Segment
-          </Button>
+          {matching ? (
+            <Spin tip="Scoring facilities with research data…" />
+          ) : matchError ? (
+            <Alert type="error" showIcon title={matchError} />
+          ) : (
+            <>
+              <Table
+                className="app-table-bordered"
+                columns={resultColumns}
+                dataSource={matchingResults}
+                rowKey="key"
+                pagination={false}
+                bordered
+                locale={{ emptyText: 'No matching facilities with research data.' }}
+              />
+              <Button
+                type="primary"
+                style={{ marginTop: 16 }}
+                loading={saving}
+                disabled={!matchingResults.length}
+                onClick={handleCreate}
+              >
+                Create Segment
+              </Button>
+            </>
+          )}
         </div>
       )}
     </Drawer>

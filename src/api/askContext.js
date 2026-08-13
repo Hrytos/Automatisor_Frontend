@@ -65,7 +65,12 @@ export async function getAskContext(accountId, scope) {
     return unpackContextColumn(getSiteLevelContextFromRows(rows, scope) || {})
   }
 
+  // Facility-report Ask: scope may be a full site address (any researched facility).
+  if (typeof scope === 'string' && scope.trim()) {
+    return unpackContextColumn(getSiteLevelContextFromRows(rows, scope.trim()) || {})
+  }
+
   throw new Error(
-    `Unknown context scope: "${scope}". Expected account | oconomowoc | indianapolis | messaging.`,
+    `Unknown context scope: "${scope}". Expected account | oconomowoc | indianapolis | messaging | site address.`,
   )
 }
