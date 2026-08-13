@@ -12,20 +12,23 @@ import AccountsPage from './AccountsPage.jsx'
 import PeoplePage from './PeoplePage.jsx'
 import ProfilePage from './ProfilePage.jsx'
 import AuthPage from './AuthPage.jsx'
-import { cohorts } from './cohorts.js'
 import { clearAllAbmPocChats } from './api/abmChat.js'
 import { getSession, onAuthStateChange } from './api/auth.js'
+import { getProject } from './api/projects.js'
+import { getCampaignForProject } from './api/campaigns.js'
 import { POST_LOGIN_NAV_ID } from './authConfig.js'
 
 function App() {
   const [accountsRefreshToken, setAccountsRefreshToken] = useState(0)
   const [activeNavId, setActiveNavId] = useState('prospect')
   const [selectedCohortId, setSelectedCohortId] = useState(null)
+  const [selectedCohort, setSelectedCohort] = useState(null)
+  const [selectedCampaign, setSelectedCampaign] = useState(null)
+  const [cohortLoading, setCohortLoading] = useState(false)
   const [selectedFacility, setSelectedFacility] = useState(null)
   const [chatsReady, setChatsReady] = useState(false)
   const [session, setSession] = useState(undefined)
 
-  // undefined = checking for an existing session, null = logged out.
   useEffect(() => {
     let cancelled = false
     getSession()
@@ -42,8 +45,6 @@ function App() {
     }
   }, [])
 
-  // Wipe signal/fitment Ask chats on refresh; facility report chats persist in automatisor_chatbot.
-  // Gate the shell until wipe finishes so Ask cannot reload stale history mid-delete.
   useEffect(() => {
     let cancelled = false
     clearAllAbmPocChats()
@@ -56,6 +57,35 @@ function App() {
     }
   }, [])
 
+  useEffect(() => {
+    if (!selectedCohortId) {
+      setSelectedCohort(null)
+      setSelectedCampaign(null)
+      return
+    }
+    let cancelled = false
+    setCohortLoading(true)
+    Promise.all([getProject(selectedCohortId), getCampaignForProject(selectedCohortId)])
+      .then(([project, campaign]) => {
+        if (cancelled) return
+        setSelectedCohort(project)
+        setSelectedCampaign(campaign)
+      })
+      .catch((err) => {
+        console.error('Failed to load cohort', err)
+        if (!cancelled) {
+          setSelectedCohort(null)
+          setSelectedCampaign(null)
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setCohortLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [selectedCohortId])
+
   const handleAuthenticated = () => setActiveNavId(POST_LOGIN_NAV_ID)
 
   const handleNavChange = (id) => {
@@ -65,7 +95,6 @@ function App() {
   }
 
   const showCohortList = activeNavId === 'prospect' && !selectedCohortId
-  const selectedCohort = cohorts.find((c) => c.id === selectedCohortId)
 
   if (session === undefined) {
     return (
@@ -110,6 +139,10 @@ function App() {
           ) : (
             <FacilitiesPage onOpenFacility={setSelectedFacility} />
           )
+        ) : cohortLoading ? (
+          <div style={{ display: 'flex', justifyContent: 'center', padding: 48 }}>
+            <Spin />
+          </div>
         ) : (
           <>
             {selectedCohort && (
@@ -120,8 +153,11 @@ function App() {
                 ]}
               />
             )}
-            <CampaignCard onAccountAdded={() => setAccountsRefreshToken((t) => t + 1)} />
-            <AccountsTable refreshToken={accountsRefreshToken} />
+            <CampaignCard
+              campaign={selectedCampaign}
+              onAccountAdded={() => setAccountsRefreshToken((t) => t + 1)}
+            />
+            <AccountsTable refreshToken={accountsRefreshToken} projectId={selectedCohortId} />
           </>
         )}
       </div>

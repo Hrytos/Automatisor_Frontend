@@ -1,0 +1,277 @@
+import { supabase } from '../lib/supabaseClient.js'
+import { getTeamId } from '../lib/teamId.js'
+import { logoUrlForDomain, resolveAccountLogo } from '../utils/logo.js'
+import { buildGoogleMapsSearchLink } from '../lib/googleMaps.js'
+
+const AVATAR_COLORS = ['#fa8c16', '#4C6FFF', '#13c2c2', '#eb2f96', '#722ed1', '#52c41a']
+
+async function loadResearchByPlatformAccountIds(accountIds) {
+  if (!accountIds.length) return new Map()
+  const { data, error } = await supabase
+    .from('automatisor_customer_sites')
+    .select(
+      'account_id, site_address, account_level_signals, facility_level_signals, account_level_insights, facility_level_insights',
+    )
+    .in('account_id', accountIds)
+
+  if (error) {
+    console.warn('[portfolio] research load failed', error.message)
+    return new Map()
+  }
+
+  const byAccount = new Map()
+  for (const row of data || []) {
+    if (!row.account_id) continue
+    if (!byAccount.has(row.account_id)) byAccount.set(row.account_id, [])
+    byAccount.get(row.account_id).push(row)
+  }
+  return byAccount
+}
+
+function signalTitles(rows, key) {
+  const seen = new Set()
+  const out = []
+  for (const row of rows || []) {
+    for (const item of row[key] || []) {
+      const title = String(item?.signal || item?.field || '').trim()
+      if (!title || seen.has(title)) continue
+      seen.add(title)
+      out.push(title)
+    }
+  }
+  return out
+}
+
+/**
+ * Accounts page — team portfolio → platform accounts.
+ */
+export async function listTeamAccounts(teamId) {
+  const tid = teamId || (await getTeamId())
+
+  const { data: links, error } = await supabase
+    .from('automatisor_team_account')
+    .select('account_id, created_at')
+    .eq('team_id', tid)
+    .order('created_at', { ascending: true })
+  if (error) throw new Error(`Failed to load team accounts: ${error.message}`)
+
+  const accountIds = (links || []).map((l) => l.account_id)
+  if (!accountIds.length) return []
+
+  const [{ data: accounts, error: acctErr }, researchByAccount, siteLinks, contactLinks] =
+    await Promise.all([
+      supabase
+        .from('accounts')
+        .select('account_id, company_name, account_domain, industry, metadata')
+        .in('account_id', accountIds),
+      loadResearchByPlatformAccountIds(accountIds),
+      supabase
+        .from('automatisor_team_site')
+        .select('account_id')
+        .eq('team_id', tid)
+        .in('account_id', accountIds),
+      supabase
+        .from('automatisor_team_contact')
+        .select('account_id')
+        .eq('team_id', tid)
+        .in('account_id', accountIds),
+    ])
+
+  if (acctErr) throw new Error(acctErr.message)
+
+  const sitesByAccount = new Map()
+  for (const row of siteLinks.data || []) {
+    sitesByAccount.set(row.account_id, (sitesByAccount.get(row.account_id) || 0) + 1)
+  }
+  const peopleByAccount = new Map()
+  for (const row of contactLinks.data || []) {
+    peopleByAccount.set(row.account_id, (peopleByAccount.get(row.account_id) || 0) + 1)
+  }
+
+  const byId = new Map((accounts || []).map((a) => [a.account_id, a]))
+
+  return accountIds
+    .map((accountId) => {
+      const account = byId.get(accountId)
+      if (!account) return null
+      const research = researchByAccount.get(accountId) || []
+      const facilitiesCount = sitesByAccount.get(accountId) || 0
+      const peopleCount = peopleByAccount.get(accountId) || 0
+      const domain = account.account_domain
+      return {
+        id: account.account_id,
+        accountId: account.account_id,
+        name: account.company_name,
+        domain,
+        logo: resolveAccountLogo(null, domain) || logoUrlForDomain(domain),
+        active_state: 'New Account',
+        paused: false,
+        goal: '',
+        sequenceSelection: { min: 3, max: 5 },
+        note: '',
+        icpIds: [],
+        facilities: facilitiesCount ? `${facilitiesCount} discovered` : null,
+        facilitiesCount,
+        accountLevelBuyingSignals: signalTitles(research, 'account_level_signals'),
+        facilityLevelBuyingSignals: signalTitles(research, 'facility_level_signals'),
+        people: Array.from({ length: Math.min(peopleCount, 5) }, (_, i) => ({
+          label: '?',
+          background: AVATAR_COLORS[i % AVATAR_COLORS.length],
+          color: '#fff',
+        })),
+        engagement: null,
+        engagement_heatmap: null,
+      }
+    })
+    .filter(Boolean)
+}
+
+/**
+ * Project cohort accounts (Prospect → open cohort table).
+ */
+export async function listProjectAccounts(projectId) {
+  const { data: links, error } = await supabase
+    .from('automatisor_project_account')
+    .select('account_id, created_at')
+    .eq('project_id', projectId)
+    .order('created_at', { ascending: true })
+  if (error) throw new Error(`Failed to load project accounts: ${error.message}`)
+
+  const accountIds = (links || []).map((l) => l.account_id)
+  if (!accountIds.length) return []
+
+  // Reuse team-account shaping for the same account ids
+  const teamRows = await listTeamAccounts()
+  const wanted = new Set(accountIds)
+  return teamRows.filter((row) => wanted.has(row.id))
+}
+
+/**
+ * Facilities page — team sites → account_sites + accounts.
+ */
+export async function listTeamFacilities(teamId) {
+  const tid = teamId || (await getTeamId())
+
+  const { data: links, error } = await supabase
+    .from('automatisor_team_site')
+    .select('site_id, account_id, created_at')
+    .eq('team_id', tid)
+    .order('created_at', { ascending: true })
+  if (error) throw new Error(`Failed to load team sites: ${error.message}`)
+  if (!links?.length) return []
+
+  const siteIds = links.map((l) => l.site_id)
+  const accountIds = [...new Set(links.map((l) => l.account_id))]
+
+  const [{ data: sites, error: siteErr }, { data: accounts, error: acctErr }] = await Promise.all([
+    supabase
+      .from('account_sites')
+      .select('site_id, account_id, full_address, street, city, state, zip, country')
+      .in('site_id', siteIds),
+    supabase.from('accounts').select('account_id, company_name, account_domain').in('account_id', accountIds),
+  ])
+  if (siteErr) throw new Error(siteErr.message)
+  if (acctErr) throw new Error(acctErr.message)
+
+  const siteById = new Map((sites || []).map((s) => [s.site_id, s]))
+  const acctById = new Map((accounts || []).map((a) => [a.account_id, a]))
+
+  return links
+    .map((link) => {
+      const site = siteById.get(link.site_id)
+      const account = acctById.get(link.account_id)
+      if (!site || !account) return null
+      const address = site.full_address || [site.street, site.city, site.state, site.zip].filter(Boolean).join(', ')
+      return {
+        key: `${link.account_id}:${link.site_id}`,
+        facilityKey: link.site_id,
+        siteId: link.site_id,
+        accountId: link.account_id,
+        address,
+        notes: '',
+        google_map_url: buildGoogleMapsSearchLink(address),
+        preAssessmentStatus: '',
+        fitment: null,
+        ownership: 'Added by me',
+        account: {
+          name: account.company_name,
+          logo: logoUrlForDomain(account.account_domain),
+        },
+      }
+    })
+    .filter(Boolean)
+}
+
+/**
+ * People page — team_contact → contacts + accounts.
+ */
+export async function listTeamPeople(teamId) {
+  const tid = teamId || (await getTeamId())
+
+  const { data: links, error } = await supabase
+    .from('automatisor_team_contact')
+    .select('id, contact_id, account_id, metadata, created_at')
+    .eq('team_id', tid)
+    .order('created_at', { ascending: true })
+  if (error) throw new Error(`Failed to load team contacts: ${error.message}`)
+  if (!links?.length) return []
+
+  const contactIds = links.map((l) => l.contact_id)
+  const accountIds = [...new Set(links.map((l) => l.account_id))]
+
+  const [{ data: contacts, error: cErr }, { data: accounts, error: aErr }] = await Promise.all([
+    supabase
+      .from('contacts')
+      .select('id, account_id, full_name, job_title, location, linkedin_url')
+      .in('id', contactIds),
+    supabase.from('accounts').select('account_id, company_name, account_domain').in('account_id', accountIds),
+  ])
+  if (cErr) throw new Error(cErr.message)
+  if (aErr) throw new Error(aErr.message)
+
+  const contactById = new Map((contacts || []).map((c) => [c.id, c]))
+  const acctById = new Map((accounts || []).map((a) => [a.account_id, a]))
+
+  return links
+    .map((link) => {
+      const person = contactById.get(link.contact_id)
+      const account = acctById.get(link.account_id)
+      if (!person || !account) return null
+      const meta = link.metadata && typeof link.metadata === 'object' ? link.metadata : {}
+      return {
+        key: `${link.account_id}:${link.contact_id}`,
+        personKey: link.contact_id,
+        contactId: link.contact_id,
+        teamContactId: link.id,
+        accountId: link.account_id,
+        name: person.full_name || '',
+        linkedinUrl: person.linkedin_url || '',
+        designation: person.job_title || '',
+        location: person.location || '',
+        cohorts: Number.isFinite(Number(meta.cohorts)) ? Number(meta.cohorts) : 0,
+        department: meta.department || 'Others',
+        seniority: meta.seniority || 'Execution',
+        isTarget: !!meta.isTarget,
+        account: {
+          name: account.company_name,
+          logo: logoUrlForDomain(account.account_domain),
+        },
+      }
+    })
+    .filter(Boolean)
+}
+
+export async function updateTeamPersonMetadata(teamContactId, patch) {
+  const { data, error } = await supabase
+    .from('automatisor_team_contact')
+    .select('metadata')
+    .eq('id', teamContactId)
+    .single()
+  if (error) throw error
+  const metadata = { ...(data.metadata || {}), ...patch }
+  const { error: updateError } = await supabase
+    .from('automatisor_team_contact')
+    .update({ metadata })
+    .eq('id', teamContactId)
+  if (updateError) throw updateError
+}

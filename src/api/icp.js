@@ -1,11 +1,7 @@
 import { supabase } from '../lib/supabaseClient.js'
-import { getCustomerId } from '../lib/customerId.js'
 import { getTeamId } from '../lib/teamId.js'
-import { unwrapFacilities } from './facilities.js'
-import { logoUrlForDomain } from '../utils/logo.js'
 
 const ICP_TABLE = 'ABM_poc_icp'
-const ACCOUNT_TABLE = 'ABM_poc'
 
 const VALID_FITMENT = new Set(['High', 'Medium', 'Low'])
 
@@ -16,17 +12,6 @@ function asIdList(raw) {
 
 function normalizeFitment(value) {
   return VALID_FITMENT.has(value) ? value : 'Medium'
-}
-
-function resolveLogo(logo, domain) {
-  if (logo && !String(logo).includes('logo.clearbit.com/')) return logo
-  return logoUrlForDomain(domain) || logo || null
-}
-
-function unwrapPeople(raw) {
-  if (Array.isArray(raw)) return raw
-  if (raw && typeof raw === 'object' && Array.isArray(raw.people)) return raw.people
-  return []
 }
 
 /**
@@ -102,29 +87,41 @@ export async function getIcpSegment(icpId) {
 }
 
 /**
- * Accounts + facilities + people for ICP matching under this customer.
+ * Accounts + facilities + people for ICP matching (team portfolio).
  */
-export async function listAccountsForIcpMatching(customerId = getCustomerId()) {
-  const { data, error } = await supabase
-    .from(ACCOUNT_TABLE)
-    .select('id, account_name, account_domain, account_logo, facilities, people, icp_ids')
-    .eq('customer_id', customerId)
-    .order('created_at', { ascending: true })
-  if (error) throw error
+export async function listAccountsForIcpMatching() {
+  const { listTeamAccounts, listTeamFacilities, listTeamPeople } = await import('./portfolio.js')
+  const [accounts, facilities, people] = await Promise.all([
+    listTeamAccounts(),
+    listTeamFacilities(),
+    listTeamPeople(),
+  ])
 
-  return (data || []).map((row) => {
-    const facilities = unwrapFacilities(row.facilities).list
-    const people = unwrapPeople(row.people)
+  return accounts.map((row) => {
+    const accountFacilities = facilities
+      .filter((f) => f.accountId === row.id)
+      .map((f) => ({
+        key: f.siteId || f.facilityKey,
+        address: f.address,
+        inCohort: false,
+      }))
+    const accountPeople = people
+      .filter((p) => p.accountId === row.id)
+      .map((p) => ({
+        key: p.contactId || p.personKey,
+        name: p.name,
+        isTarget: p.isTarget,
+      }))
     return {
       id: row.id,
-      name: row.account_name,
-      domain: row.account_domain,
-      logo: resolveLogo(row.account_logo, row.account_domain),
-      facilities,
-      people,
-      peopleTotal: people.length,
-      peopleActive: people.filter((p) => p.isTarget).length || people.length,
-      icpIds: asIdList(row.icp_ids),
+      name: row.name,
+      domain: row.domain,
+      logo: row.logo,
+      facilities: accountFacilities,
+      people: accountPeople,
+      peopleTotal: accountPeople.length,
+      peopleActive: accountPeople.filter((p) => p.isTarget).length || accountPeople.length,
+      icpIds: asIdList(row.icpIds),
     }
   })
 }
@@ -154,32 +151,11 @@ export async function createIcpSegment({
 }
 
 /**
- * Append icpId to each account's icp_ids JSON array (no duplicates).
+ * Legacy ABM_poc.icp_ids stamp — no-op on the new portfolio model.
+ * ICP membership lives in ABM_poc_icp.matches.
  */
-export async function appendIcpIdToAccounts(accountIds, icpId) {
-  const ids = [...new Set((accountIds || []).map(String).filter(Boolean))]
-  const icp = String(icpId || '')
-  if (!ids.length || !icp) return
-
-  await Promise.all(
-    ids.map(async (accountId) => {
-      const { data, error } = await supabase
-        .from(ACCOUNT_TABLE)
-        .select('icp_ids')
-        .eq('id', accountId)
-        .single()
-      if (error) throw error
-
-      const current = asIdList(data?.icp_ids)
-      if (current.includes(icp)) return
-
-      const { error: updateError } = await supabase
-        .from(ACCOUNT_TABLE)
-        .update({ icp_ids: [...current, icp] })
-        .eq('id', accountId)
-      if (updateError) throw updateError
-    }),
-  )
+export async function appendIcpIdToAccounts(_accountIds, _icpId) {
+  return
 }
 
 const FITMENT_SCORE = { High: 90, Medium: 55, Low: 25 }
@@ -194,8 +170,12 @@ function bestFitment(fitments) {
 /**
  * Best facility-level ICP fitment for one account inside a segment.
  */
+function matchAccountId(m, accountId) {
+  return m.abm_account_id === accountId || m.account_id === accountId
+}
+
 export function accountFitmentInSegment(segment, accountId) {
-  const accountMatches = (segment.matches || []).filter((m) => m.abm_account_id === accountId)
+  const accountMatches = (segment.matches || []).filter((m) => matchAccountId(m, accountId))
   return bestFitment(accountMatches.map((m) => m.fitment)) || null
 }
 
@@ -208,7 +188,7 @@ export function computeAccountIcpFitPercent(accountId, segments, icpIds = []) {
   const linkedIds = asIdList(icpIds)
   const relevant = (segments || []).filter((seg) => {
     if (linkedIds.length) return linkedIds.includes(seg.icpId)
-    return (seg.matches || []).some((m) => m.abm_account_id === accountId)
+    return (seg.matches || []).some((m) => matchAccountId(m, accountId))
   })
   if (!relevant.length) return null
 
@@ -223,24 +203,14 @@ export function computeAccountIcpFitPercent(accountId, segments, icpIds = []) {
 }
 
 /**
- * Segments linked on an account via ABM_poc.icp_ids, with that account's matches.
+ * Segments that mention this account in matches (platform account_id).
  */
 export async function listIcpSegmentsForAccount(accountId, teamId) {
-  const { data: account, error } = await supabase
-    .from(ACCOUNT_TABLE)
-    .select('icp_ids')
-    .eq('id', accountId)
-    .single()
-  if (error) throw error
-
-  const icpIds = asIdList(account?.icp_ids)
-  if (!icpIds.length) return []
-
   const segments = await listIcpSegments(teamId)
   return segments
-    .filter((seg) => icpIds.includes(seg.icpId))
+    .filter((seg) => (seg.matches || []).some((m) => matchAccountId(m, accountId)))
     .map((seg) => {
-      const accountMatches = (seg.matches || []).filter((m) => m.abm_account_id === accountId)
+      const accountMatches = (seg.matches || []).filter((m) => matchAccountId(m, accountId))
       const fitment =
         accountFitmentInSegment(seg, accountId) || normalizeFitment(seg.fitment)
       return {

@@ -31,41 +31,10 @@ function normalizeResearchStatus(status) {
   return status
 }
 
-/**
- * Flatten every facility under accounts for this customer_id into directory rows
- * for the Facilities landing page.
- */
-export async function listFacilitiesDirectory(customerId = getCustomerId()) {
-  const { data, error } = await supabase
-    .from(TABLE)
-    .select('id, account_name, account_domain, account_logo, customer_id, facilities')
-    .eq('customer_id', customerId)
-    .order('created_at', { ascending: true })
-  if (error) throw error
-
-  const rows = []
-  for (const account of data || []) {
-    const list = unwrapFacilities(account.facilities).list
-    const logo = resolveStoredLogo(account.account_logo, account.account_domain)
-    for (const facility of list) {
-      rows.push({
-        key: `${account.id}:${facility.key}`,
-        facilityKey: facility.key,
-        accountId: account.id,
-        address: facility.address,
-        notes: facility.notes || '',
-        google_map_url: facility.google_map_url,
-        preAssessmentStatus: normalizeResearchStatus(facility.preAssessmentStatus),
-        fitment: ['Yes', 'No', 'Maybe'].includes(facility.fitment) ? facility.fitment : null,
-        ownership: facility.ownership || 'Added by me',
-        account: {
-          name: account.account_name,
-          logo,
-        },
-      })
-    }
-  }
-  return rows
+/** Facilities landing page — team portfolio sites. */
+export async function listFacilitiesDirectory() {
+  const { listTeamFacilities } = await import('./portfolio.js')
+  return listTeamFacilities()
 }
 
 function resolveStoredLogo(logo, domain) {
@@ -74,10 +43,22 @@ function resolveStoredLogo(logo, domain) {
   return logoUrlForDomain(domain) || logo || null
 }
 
+/** Facilities for one platform account (from team portfolio). */
 export async function listFacilities(accountId) {
-  const { data, error } = await supabase.from(TABLE).select('facilities').eq('id', accountId).single()
-  if (error) throw error
-  return unwrapFacilities(data.facilities).list
+  const { listTeamFacilities } = await import('./portfolio.js')
+  const rows = await listTeamFacilities()
+  return rows
+    .filter((r) => r.accountId === accountId)
+    .map((r) => ({
+      key: r.siteId || r.facilityKey,
+      address: r.address,
+      notes: r.notes || '',
+      google_map_url: r.google_map_url,
+      preAssessmentStatus: r.preAssessmentStatus || '',
+      fitment: r.fitment,
+      ownership: r.ownership,
+      inCohort: false,
+    }))
 }
 
 export async function updateFacility(accountId, facilityKey, patch) {
@@ -94,17 +75,9 @@ export async function updateFacility(accountId, facilityKey, patch) {
 }
 
 /** Clear every facility's cohort flag (workflow default: none selected). */
-export async function clearFacilityCohort(accountId) {
-  const { data, error } = await supabase.from(TABLE).select('facilities').eq('id', accountId).single()
-  if (error) throw error
-  const { wrapper, list } = unwrapFacilities(data.facilities)
-  const updated = list.map((f) => ({ ...f, inCohort: false }))
-  const { error: updateError } = await supabase
-    .from(TABLE)
-    .update({ facilities: wrapFacilities(wrapper, updated) })
-    .eq('id', accountId)
-  if (updateError) throw updateError
-  return updated
+/** Cohort flags now live on project_site membership; no-op for platform account ids. */
+export async function clearFacilityCohort(_accountId) {
+  return []
 }
 
 /**
