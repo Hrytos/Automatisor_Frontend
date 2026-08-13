@@ -107,7 +107,8 @@ function AccountIcpFitPanel({ accountId, onOpenFacilities, hideFacilities }) {
         onClose={() => setChatKey(null)}
         accountId={accountId}
         contextScope="account"
-        signalKey={chatRow ? `icp-fit:${chatRow.key}` : undefined}
+        topic="icp"
+        topicRef={chatRow?.key}
         decision={
           chatRow && (
             <Space orientation="vertical" size={12} style={{ width: '100%' }}>

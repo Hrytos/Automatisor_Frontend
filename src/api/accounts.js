@@ -62,10 +62,44 @@ export async function addAccounts(rows, { projectId } = {}) {
         { project_id: projectId, team_id: teamId, account_id: accountId },
         { onConflict: 'project_id,account_id' },
       )
+      await linkTargetedPeopleToProject(teamId, projectId, accountId)
     }
     created.push({ id: accountId, account_name: name, account_domain: domain })
   }
   return created
+}
+
+async function linkTargetedPeopleToProject(teamId, projectId, accountId) {
+  const { data: teamPeople, error } = await supabase
+    .from('automatisor_team_contact')
+    .select('contact_id, metadata')
+    .eq('team_id', teamId)
+    .eq('account_id', accountId)
+  if (error) throw new Error(`Failed to load team contacts: ${error.message}`)
+
+  const targeted = (teamPeople || []).filter((row) => {
+    const meta = row.metadata && typeof row.metadata === 'object' ? row.metadata : {}
+    return !!meta.isTarget
+  })
+
+  for (const person of targeted) {
+    const { data: exists, error: findErr } = await supabase
+      .from('automatisor_project_contact')
+      .select('id')
+      .eq('project_id', projectId)
+      .eq('contact_id', person.contact_id)
+      .maybeSingle()
+    if (findErr) throw new Error(`Failed to look up project contact: ${findErr.message}`)
+    if (exists) continue
+
+    const { error: insErr } = await supabase.from('automatisor_project_contact').insert({
+      project_id: projectId,
+      team_id: teamId,
+      account_id: accountId,
+      contact_id: person.contact_id,
+    })
+    if (insErr) throw new Error(`Failed to add project contact: ${insErr.message}`)
+  }
 }
 
 function asMeta(raw) {

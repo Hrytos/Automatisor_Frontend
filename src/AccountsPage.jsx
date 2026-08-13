@@ -221,7 +221,7 @@ function AccountsPage({ onOpenFacilities, onOpenPeople, filter, onClearFilter })
       title: 'People',
       key: 'people',
       render: (_, row) => {
-        const count = row.people?.length ?? 0
+        const count = row.peopleCount ?? row.people?.length ?? 0
         if (count <= 0) return <EmptyCell />
         return (
           <span style={{ cursor: 'pointer' }} onClick={() => onOpenPeople?.(row.name, matchingSegmentIds(row))}>

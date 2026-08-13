@@ -51,6 +51,10 @@ export async function updatePerson(accountId, personKey, patch) {
     await updateTeamPersonMetadata(data.id, metaPatch)
   }
 
+  if (patch.isTarget !== undefined) {
+    await syncProjectContactsForTarget(tid, accountId, personKey, !!patch.isTarget)
+  }
+
   const contactPatch = {}
   if (patch.name !== undefined) contactPatch.full_name = patch.name
   if (patch.designation !== undefined) contactPatch.job_title = patch.designation
@@ -113,4 +117,48 @@ export async function addPeople(accountId, rows) {
   }
 
   return additions
+}
+
+/**
+ * Target checkbox → cohort membership.
+ * When a person is marked Target, they join every project that already includes this account.
+ * Unchecking Target removes them from those project_contact rows.
+ */
+export async function syncProjectContactsForTarget(teamId, accountId, contactId, isTarget) {
+  if (!isTarget) {
+    const { error } = await supabase
+      .from('automatisor_project_contact')
+      .delete()
+      .eq('team_id', teamId)
+      .eq('account_id', accountId)
+      .eq('contact_id', contactId)
+    if (error) throw new Error(`Failed to remove project contact: ${error.message}`)
+    return
+  }
+
+  const { data: projectLinks, error } = await supabase
+    .from('automatisor_project_account')
+    .select('project_id')
+    .eq('team_id', teamId)
+    .eq('account_id', accountId)
+  if (error) throw new Error(`Failed to load project accounts: ${error.message}`)
+
+  for (const link of projectLinks || []) {
+    const { data: exists, error: findErr } = await supabase
+      .from('automatisor_project_contact')
+      .select('id')
+      .eq('project_id', link.project_id)
+      .eq('contact_id', contactId)
+      .maybeSingle()
+    if (findErr) throw new Error(`Failed to look up project contact: ${findErr.message}`)
+    if (exists) continue
+
+    const { error: insErr } = await supabase.from('automatisor_project_contact').insert({
+      project_id: link.project_id,
+      team_id: teamId,
+      account_id: accountId,
+      contact_id: contactId,
+    })
+    if (insErr) throw new Error(`Failed to add project contact: ${insErr.message}`)
+  }
 }

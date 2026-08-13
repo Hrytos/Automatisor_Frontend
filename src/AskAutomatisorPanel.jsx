@@ -13,7 +13,7 @@ import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import {
   createFacilityAskSession,
-  isFacilityReportSession,
+  isFacilityReportTopic,
   listFacilityAskSessions,
   loadAskSessionMessages,
   openAskSession,
@@ -27,8 +27,8 @@ const { TextArea } = Input
 // Module-level guard so React StrictMode double-mount cannot seed the same session twice.
 const seededSessionKeys = new Set()
 
-function sessionSeedKey(accountId, contextScope, signalKey, sessionId) {
-  return `${accountId}|${contextScope}|${signalKey}|${sessionId || ''}`
+function sessionSeedKey(accountId, contextScope, topic, topicRef, sessionId) {
+  return `${accountId}|${contextScope}|${topic}|${topicRef || ''}|${sessionId || ''}`
 }
 
 function AssistantBubble({ content }) {
@@ -81,19 +81,21 @@ function UserBubble({ content }) {
  * AskAutomatisorPanel
  *
  * Required props for live chat (all four must be provided together):
- *   accountId       — ABM account UUID
- *   contextScope    — 'account' | 'oconomowoc' | 'indianapolis' | site address
- *   signalKey       — signal row key, 'fitment', messaging keys, or 'facility-report'
+ *   accountId       — platform account UUID
+ *   contextScope    — 'account' | 'messaging' | site address
+ *   topic           — CHAT_TOPIC.signal | fitment | icp | messaging | facility_report
+ *   topicRef        — signal key, icp id, or messaging subkey (not used for facility_report)
  *   signalMeta      — { signal, description } for system prompt focus
  *
- * Facility report sessions (`facility-report`) support History + New Chat.
+ * Facility report sessions support History + New Chat.
  */
 function AskAutomatisorPanel({
   open,
   onClose,
   accountId,
   contextScope,
-  signalKey,
+  topic,
+  topicRef = '',
   signalMeta,
   initialQuestion,
   header,
@@ -115,8 +117,8 @@ function AskAutomatisorPanel({
   const signalMetaRef = useRef(signalMeta)
   signalMetaRef.current = signalMeta
 
-  const hasLiveChat = !!(accountId && contextScope && signalKey)
-  const facilityChat = isFacilityReportSession(signalKey)
+  const hasLiveChat = !!(accountId && contextScope && topic)
+  const facilityChat = isFacilityReportTopic(topic)
 
   // Open session, load history, and seed the first question when history is empty.
   useEffect(() => {
@@ -127,7 +129,7 @@ function AskAutomatisorPanel({
     setError(null)
     setHistoryOpen(false)
 
-    openAskSession({ accountId, contextScope, signalKey })
+    openAskSession({ accountId, contextScope, topic, topicRef })
       .then(async ({ sessionId: sid, messages: msgs, sessions: facilitySessions }) => {
         setSessionId(sid)
         setMessages(msgs)
@@ -138,7 +140,7 @@ function AskAutomatisorPanel({
         const seed = typeof initialQuestion === 'string' ? initialQuestion.trim() : ''
         if (!seed || msgs.length > 0) return
 
-        const seedKey = sessionSeedKey(accountId, contextScope, signalKey, sid)
+        const seedKey = sessionSeedKey(accountId, contextScope, topic, topicRef, sid)
         if (seededSessionKeys.has(seedKey)) return
         seededSessionKeys.add(seedKey)
 
@@ -149,7 +151,7 @@ function AskAutomatisorPanel({
             sessionId: sid,
             accountId,
             contextScope,
-            signalKey,
+            topic,
             signalMeta: signalMetaRef.current,
             userText: seed,
           })
@@ -178,7 +180,7 @@ function AskAutomatisorPanel({
     return () => {
       loadingRef.current = false
     }
-  }, [open, accountId, contextScope, signalKey, hasLiveChat, initialQuestion, facilityChat])
+  }, [open, accountId, contextScope, topic, topicRef, hasLiveChat, initialQuestion, facilityChat])
 
   useEffect(() => {
     if (bottomRef.current) {
@@ -275,7 +277,7 @@ function AskAutomatisorPanel({
         sessionId,
         accountId,
         contextScope,
-        signalKey,
+        topic,
         signalMeta,
         userText: text,
       })

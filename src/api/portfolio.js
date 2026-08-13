@@ -6,13 +6,14 @@ import { getCampaignForProject } from './campaigns.js'
 
 const AVATAR_COLORS = ['#fa8c16', '#4C6FFF', '#13c2c2', '#eb2f96', '#722ed1', '#52c41a']
 
-async function loadResearchByPlatformAccountIds(accountIds) {
+async function loadResearchByPlatformAccountIds(accountIds, teamId) {
   if (!accountIds.length) return new Map()
   const { data, error } = await supabase
     .from('automatisor_customer_sites')
     .select(
-      'account_id, site_address, account_level_signals, facility_level_signals, account_level_insights, facility_level_insights',
+      'account_id, site_id, account_level_signals, facility_level_signals, account_level_insights, facility_level_insights',
     )
+    .eq('team_id', teamId)
     .in('account_id', accountIds)
 
   if (error) {
@@ -65,7 +66,7 @@ export async function listTeamAccounts(teamId) {
         .from('accounts')
         .select('account_id, company_name, account_domain, industry, metadata')
         .in('account_id', accountIds),
-      loadResearchByPlatformAccountIds(accountIds),
+      loadResearchByPlatformAccountIds(accountIds, tid),
       supabase
         .from('automatisor_team_site')
         .select('account_id')
@@ -116,6 +117,7 @@ export async function listTeamAccounts(teamId) {
         facilitiesCount,
         accountLevelBuyingSignals: signalTitles(research, 'account_level_signals'),
         facilityLevelBuyingSignals: signalTitles(research, 'facility_level_signals'),
+        peopleCount,
         people: Array.from({ length: Math.min(peopleCount, 5) }, (_, i) => ({
           label: '?',
           background: AVATAR_COLORS[i % AVATAR_COLORS.length],
@@ -146,15 +148,39 @@ export async function listProjectAccounts(projectId) {
   const wanted = new Set(accountIds)
   const rows = teamRows.filter((row) => wanted.has(row.id))
 
+  const { data: peopleLinks, error: peopleErr } = await supabase
+    .from('automatisor_project_contact')
+    .select('account_id')
+    .eq('project_id', projectId)
+  if (peopleErr) throw new Error(`Failed to load project contacts: ${peopleErr.message}`)
+
+  const peopleByAccount = new Map()
+  for (const row of peopleLinks || []) {
+    peopleByAccount.set(row.account_id, (peopleByAccount.get(row.account_id) || 0) + 1)
+  }
+
+  const withCohortPeople = rows.map((row) => {
+    const peopleCount = peopleByAccount.get(row.id) || 0
+    return {
+      ...row,
+      peopleCount,
+      people: Array.from({ length: Math.min(peopleCount, 5) }, (_, i) => ({
+        label: '?',
+        background: AVATAR_COLORS[i % AVATAR_COLORS.length],
+        color: '#fff',
+      })),
+    }
+  })
+
   try {
     const campaign = await getCampaignForProject(projectId)
-    return rows.map((row) => ({
+    return withCohortPeople.map((row) => ({
       ...row,
       goal: campaign.goal || '',
       sequenceSelection: campaign.sequenceSelection || { min: 3, max: 5 },
     }))
   } catch {
-    return rows
+    return withCohortPeople
   }
 }
 

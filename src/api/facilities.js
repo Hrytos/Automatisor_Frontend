@@ -1,5 +1,4 @@
 import { supabase } from '../lib/supabaseClient.js'
-import { getCustomerId } from '../lib/customerId.js'
 import { getTeamId } from '../lib/teamId.js'
 import { normalizeDomain } from '../utils/domain.js'
 import { facilitiesAddressMatch } from '../utils/facilityAddress.js'
@@ -93,7 +92,6 @@ export async function addFacilityForCustomer({
   address,
   placeId = null,
   googleMapUrl = null,
-  customerId = getCustomerId(),
 }) {
   const name = String(accountName || '').trim()
   const normalizedDomain = normalizeDomain(domain)
@@ -179,8 +177,8 @@ export async function addFacilityForCustomer({
     await ensureCustomerSiteResearchRow({
       abmAccountId: accountId,
       accountId,
+      siteId: inserted.site_id,
       siteAddress: trimmedAddress,
-      customerId,
     })
   } catch (err) {
     console.warn('[facilities] Failed to create customer_sites research row', err)

@@ -331,7 +331,7 @@ function FacilitiesPanel({ accountId, onCohortChange }) {
         onClose={() => setChatKey(null)}
         accountId={accountId}
         contextScope={chatScope}
-        signalKey="fitment"
+        topic="fitment"
         signalMeta={
           chatRow
             ? {

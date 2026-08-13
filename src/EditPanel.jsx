@@ -738,7 +738,7 @@ function EditPanel({ record, projectId, onWorkflowChange, tableStage, panelState
   ]
 
   const messagingAskKey = messagingAsk
-    ? `messaging:${messagingAsk.department}:${messagingAsk.kind}`
+    ? `${messagingAsk.department}:${messagingAsk.kind}`
     : null
   const messagingAskMeta = messagingAsk
     ? messagingAsk.kind === 'signals'
@@ -771,7 +771,8 @@ function EditPanel({ record, projectId, onWorkflowChange, tableStage, panelState
         onClose={() => setMessagingAsk(null)}
         accountId={accountId}
         contextScope="messaging"
-        signalKey={messagingAskKey}
+        topic="messaging"
+        topicRef={messagingAskKey}
         signalMeta={messagingAskMeta}
         initialQuestion={messagingAskQuestion}
         header={

@@ -7,7 +7,7 @@ import {
 } from './api/customerSitesResearch.js'
 import AskButton from './AskButton.jsx'
 import AskAutomatisorPanel from './AskAutomatisorPanel.jsx'
-import { FACILITY_REPORT_SIGNAL_KEY } from './services/askAutomatisorChat.js'
+import { CHAT_TOPIC } from './services/askAutomatisorChat.js'
 import { facilityAddressToScope } from './utils/contextSerialize.js'
 
 const { Title, Text } = Typography
@@ -228,7 +228,7 @@ function FacilityResearchPage({ accountId, accountName, address, onBackToFacilit
         titleSuffix={address}
         accountId={accountId}
         contextScope={facilityAddressToScope(address) || address}
-        signalKey={FACILITY_REPORT_SIGNAL_KEY}
+        topic={CHAT_TOPIC.FACILITY_REPORT}
         signalMeta={{
           signal: 'Facility research report',
           description: address,

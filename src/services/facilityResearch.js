@@ -25,7 +25,7 @@ export async function promoteRunningFacilities(accountId, facilities) {
   await Promise.all(
     facilities.map(async (f) => {
       if (f.preAssessmentStatus !== 'running') return
-      if (!isAddressResearchReady(research, f.address)) return
+      if (!isAddressResearchReady(research, f.address, f.facilityKey ?? f.key)) return
       const facilityKey = f.facilityKey ?? f.key
       await updateFacility(accountId, facilityKey, { preAssessmentStatus: 'done' })
       promotedKeys.add(String(facilityKey))
@@ -63,7 +63,7 @@ export async function promoteRunningDirectoryRows(rows) {
       const research = await listCustomerSiteResearch(accountId)
       await Promise.all(
         accountRows.map(async (row) => {
-          if (!isAddressResearchReady(research, row.address)) return
+          if (!isAddressResearchReady(research, row.address, row.siteId || row.facilityKey)) return
           await updateFacility(accountId, row.facilityKey, { preAssessmentStatus: 'done' })
           doneKeys.add(row.key)
         }),

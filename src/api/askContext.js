@@ -28,7 +28,7 @@ function mergeTier(packs, tierKey) {
 
 /**
  * Reads the context pack for a given account + scope from
- * automatisor_customer_sites (matched by abm_account_id / site_address).
+ * automatisor_customer_sites (team_id + account_id, address via account_sites.site_id).
  *
  * Each context column stores:
  *   { "high": <High Confidence context object>, "all": <All context object> }

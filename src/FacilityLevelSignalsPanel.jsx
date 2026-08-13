@@ -289,7 +289,8 @@ function FacilityLevelSignalsPanel({ accountId }) {
         onClose={() => setChatKey(null)}
         accountId={accountId}
         contextScope={chatRow ? facilityAddressToScope(chatRow.facility) : undefined}
-        signalKey={chatKey}
+        topic="signal"
+        topicRef={chatKey}
         signalMeta={chatRow ? { signal: chatRow.signal, description: chatRow.description } : undefined}
         initialQuestion="explain this signal with evidence"
         decision={chatRow && <SignalDecision row={chatRow} />}

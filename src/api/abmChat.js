@@ -1,74 +1,18 @@
 import { supabase } from '../lib/supabaseClient.js'
-import { getCustomerId } from '../lib/customerId.js'
+import { getTeamId } from '../lib/teamId.js'
 
-/** Prefix for Facility Research Ask sessions (multi-chat). */
-export const FACILITY_REPORT_SIGNAL_PREFIX = 'facility-report'
-
-/**
- * Find an existing session or create a new one.
- * Returns the session_id (uuid — the table's primary key).
- *
- * Uses VITE_ABM_CHAT_CUSTOMER_ID (must exist in automatisor_customer).
- *
- * Signal / fitment / messaging: one session per (account, scope, signalKey).
- * Facility report: use createFacilityReportSession / listFacilityReportSessions instead.
- */
-export async function findOrCreateSignalSession({ accountId, contextScope, signalKey }) {
-  // 1. Try to find an existing session
-  const { data: existing, error: findError } = await supabase
-    .from('automatisor_chatbot')
-    .select('session_id')
-    .eq('abm_account_id', accountId)
-    .eq('abm_context_scope', contextScope)
-    .eq('abm_signal_key', signalKey)
-    .maybeSingle()
-
-  if (findError) throw new Error(`Session lookup failed: ${findError.message}`)
-  if (existing) return existing.session_id
-
-  // 2. Try to insert a new session
-  const { data: created, error: createError } = await supabase
-    .from('automatisor_chatbot')
-    .insert({
-      customer_id: getCustomerId(),
-      site_id: null,
-      chat_type: 'ABM-poc',
-      messages: [],
-      abm_account_id: accountId,
-      abm_context_scope: contextScope,
-      abm_signal_key: signalKey,
-    })
-    .select('session_id')
-    .single()
-
-  // 3. If the insert raced and hit the unique constraint (409), fetch the row that won
-  if (createError) {
-    const isConflict =
-      createError.code === '23505' ||
-      String(createError.message).toLowerCase().includes('duplicate') ||
-      String(createError.details || '').toLowerCase().includes('already exists')
-
-    if (isConflict) {
-      const { data: raced, error: raceError } = await supabase
-        .from('automatisor_chatbot')
-        .select('session_id')
-        .eq('abm_account_id', accountId)
-        .eq('abm_context_scope', contextScope)
-        .eq('abm_signal_key', signalKey)
-        .maybeSingle()
-
-      if (raceError) throw new Error(`Session conflict recovery failed: ${raceError.message}`)
-      if (raced) return raced.session_id
-    }
-    throw new Error(`Session create failed: ${createError.message}`)
-  }
-
-  return created.session_id
+export const CHAT_TOPIC = {
+  SIGNAL: 'signal',
+  FITMENT: 'fitment',
+  ICP: 'icp',
+  MESSAGING: 'messaging',
+  FACILITY_REPORT: 'facility_report',
 }
 
-function facilitySignalKeyFilter() {
-  // Matches legacy `facility-report` and new `facility-report:<uuid>` keys
-  return `${FACILITY_REPORT_SIGNAL_PREFIX}%`
+const SESSION_SELECT = 'session_id, title, created_at, updated_at, topic, topic_ref, abm_context_scope'
+
+function asTopicRef(topicRef) {
+  return String(topicRef || '')
 }
 
 function formatSessionTitle(row) {
@@ -85,67 +29,118 @@ function formatSessionTitle(row) {
   return 'New chat'
 }
 
-/**
- * List Facility Research Ask sessions for this account + site scope.
- */
-export async function listFacilityReportSessions({ accountId, contextScope }) {
-  const { data, error } = await supabase
-    .from('automatisor_chatbot')
-    .select('session_id, title, created_at, updated_at, abm_signal_key, abm_context_scope')
-    .eq('customer_id', getCustomerId())
-    .eq('chat_type', 'ABM-poc')
-    .eq('abm_account_id', accountId)
-    .eq('abm_context_scope', contextScope)
-    .like('abm_signal_key', facilitySignalKeyFilter())
-    .order('updated_at', { ascending: false })
-
-  if (error) throw new Error(`Failed to list chat sessions: ${error.message}`)
-
-  return (data || []).map((row) => ({
+function mapSession(row) {
+  if (!row) return null
+  return {
     sessionId: row.session_id,
     title: row.title,
     displayLabel: formatSessionTitle(row),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
-    signalKey: row.abm_signal_key,
-  }))
-}
-
-/**
- * Create a new empty Facility Research chat session.
- */
-export async function createFacilityReportSession({ accountId, contextScope, title = null }) {
-  const signalKey = `${FACILITY_REPORT_SIGNAL_PREFIX}:${crypto.randomUUID()}`
-  const { data, error } = await supabase
-    .from('automatisor_chatbot')
-    .insert({
-      customer_id: getCustomerId(),
-      site_id: null,
-      chat_type: 'ABM-poc',
-      title: title || null,
-      messages: [],
-      abm_account_id: accountId,
-      abm_context_scope: contextScope,
-      abm_signal_key: signalKey,
-    })
-    .select('session_id, title, created_at, updated_at, abm_signal_key')
-    .single()
-
-  if (error) throw new Error(`Failed to create chat session: ${error.message}`)
-
-  return {
-    sessionId: data.session_id,
-    title: data.title,
-    displayLabel: formatSessionTitle(data),
-    createdAt: data.created_at,
-    updatedAt: data.updated_at,
-    signalKey: data.abm_signal_key,
+    topic: row.topic,
+    topicRef: row.topic_ref || '',
   }
 }
 
 /**
- * Open the most recent facility session for this site, or create one if none exist.
+ * One reusable session per team + account + scope + topic + topic_ref.
+ * Facility-report chats are created separately (many per site).
  */
+export async function findOrCreateChatSession({ accountId, contextScope, topic, topicRef = '' }) {
+  if (!accountId || !contextScope || !topic) {
+    throw new Error('accountId, contextScope, and topic are required')
+  }
+  const teamId = await getTeamId()
+  const ref = asTopicRef(topicRef)
+
+  const { data: existing, error: findError } = await supabase
+    .from('automatisor_chatbot')
+    .select('session_id')
+    .eq('team_id', teamId)
+    .eq('abm_account_id', accountId)
+    .eq('abm_context_scope', contextScope)
+    .eq('topic', topic)
+    .eq('topic_ref', ref)
+    .maybeSingle()
+
+  if (findError) throw new Error(`Session lookup failed: ${findError.message}`)
+  if (existing) return existing.session_id
+
+  const { data: created, error: createError } = await supabase
+    .from('automatisor_chatbot')
+    .insert({
+      team_id: teamId,
+      site_id: null,
+      messages: [],
+      abm_account_id: accountId,
+      abm_context_scope: contextScope,
+      topic,
+      topic_ref: ref,
+    })
+    .select('session_id')
+    .single()
+
+  if (createError) {
+    const isConflict =
+      createError.code === '23505' ||
+      String(createError.message).toLowerCase().includes('duplicate') ||
+      String(createError.details || '').toLowerCase().includes('already exists')
+
+    if (isConflict) {
+      const { data: raced, error: raceError } = await supabase
+        .from('automatisor_chatbot')
+        .select('session_id')
+        .eq('team_id', teamId)
+        .eq('abm_account_id', accountId)
+        .eq('abm_context_scope', contextScope)
+        .eq('topic', topic)
+        .eq('topic_ref', ref)
+        .maybeSingle()
+      if (raceError) throw new Error(`Session conflict recovery failed: ${raceError.message}`)
+      if (raced) return raced.session_id
+    }
+    throw new Error(`Session create failed: ${createError.message}`)
+  }
+
+  return created.session_id
+}
+
+export async function listFacilityReportSessions({ accountId, contextScope }) {
+  const teamId = await getTeamId()
+  const { data, error } = await supabase
+    .from('automatisor_chatbot')
+    .select(SESSION_SELECT)
+    .eq('team_id', teamId)
+    .eq('abm_account_id', accountId)
+    .eq('abm_context_scope', contextScope)
+    .eq('topic', CHAT_TOPIC.FACILITY_REPORT)
+    .order('updated_at', { ascending: false })
+
+  if (error) throw new Error(`Failed to list chat sessions: ${error.message}`)
+  return (data || []).map(mapSession)
+}
+
+export async function createFacilityReportSession({ accountId, contextScope, title = null }) {
+  const teamId = await getTeamId()
+  const { data, error } = await supabase
+    .from('automatisor_chatbot')
+    .insert({
+      team_id: teamId,
+      site_id: null,
+      title: title || null,
+      messages: [],
+      abm_account_id: accountId,
+      abm_context_scope: contextScope,
+      topic: CHAT_TOPIC.FACILITY_REPORT,
+      topic_ref: '',
+    })
+    .select(SESSION_SELECT)
+    .single()
+
+  if (error) throw new Error(`Failed to create chat session: ${error.message}`)
+  return mapSession(data)
+}
+
 export async function openFacilityReportSession({ accountId, contextScope }) {
   const sessions = await listFacilityReportSessions({ accountId, contextScope })
   if (sessions.length) {
@@ -157,9 +152,6 @@ export async function openFacilityReportSession({ accountId, contextScope }) {
   return { session: created, sessions: [created], messages: [] }
 }
 
-/**
- * Load all messages for a session (returns [] if none).
- */
 export async function getSessionMessages(sessionId) {
   const { data, error } = await supabase
     .from('automatisor_chatbot')
@@ -171,12 +163,6 @@ export async function getSessionMessages(sessionId) {
   return Array.isArray(data?.messages) ? data.messages : []
 }
 
-/**
- * Append new messages to the session's messages array.
- * Auto-titles from the first user message when the session had no title yet
- * (same pattern as Automatisor chat.py).
- * Returns the full updated messages array.
- */
 export async function appendMessages(sessionId, newMessages) {
   const { data: row, error: loadError } = await supabase
     .from('automatisor_chatbot')
@@ -197,15 +183,10 @@ export async function appendMessages(sessionId, newMessages) {
   }
 
   const { error } = await supabase.from('automatisor_chatbot').update(patch).eq('session_id', sessionId)
-
   if (error) throw new Error(`Failed to save messages: ${error.message}`)
   return { messages: updated, title: patch.title ?? row?.title ?? null }
 }
 
-/**
- * @deprecated No longer called on refresh — Ask chats persist.
- * Kept as a no-op so older imports do not delete sessions.
- */
 export async function clearAllAbmPocChats() {
   return
 }

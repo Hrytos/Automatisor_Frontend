@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Typography, Table, Tag, Tooltip, Space, Avatar, Button, Spin, Alert } from 'antd'
 import {
   CaretRightFilled,
@@ -95,7 +95,7 @@ function SortToggleIcon({ direction, onClick }) {
   )
 }
 
-function ResearchTag({ status, onOpenResearch }) {
+function ResearchTag({ status, onOpenResearch, onRequest }) {
   if (status === 'done') {
     return (
       <Tag style={{ ...preAssessmentTagStyle, cursor: 'pointer' }} onClick={onOpenResearch}>
@@ -241,7 +241,9 @@ function FacilitiesPage({ onOpenFacility, filter, onClearFilter }) {
     )
   }
   if (groupByAccount) {
-    displayedFacilities = [...displayedFacilities].sort((a, b) => a.account.name.localeCompare(b.account.name))
+    displayedFacilities = [...displayedFacilities].sort((a, b) =>
+      (a.account?.name || '').localeCompare(b.account?.name || ''),
+    )
   }
 
   const chatRow = facilities.find((row) => row.key === chatKey) || null
@@ -293,7 +295,13 @@ function FacilitiesPage({ onOpenFacility, filter, onClearFilter }) {
       ),
       dataIndex: 'preAssessmentStatus',
       key: 'research',
-      render: (status, row) => <ResearchTag status={status} onOpenResearch={() => onOpenFacility?.(row)} />,
+      render: (status, row) => (
+        <ResearchTag
+          status={status}
+          onOpenResearch={() => onOpenFacility?.(row)}
+          onRequest={() => startResearch(row)}
+        />
+      ),
     },
     {
       title: (
@@ -374,7 +382,7 @@ function FacilitiesPage({ onOpenFacility, filter, onClearFilter }) {
         onClose={() => setChatKey(null)}
         accountId={chatRow?.accountId}
         contextScope={chatScope}
-        signalKey="fitment"
+        topic="fitment"
         signalMeta={
           chatRow
             ? {

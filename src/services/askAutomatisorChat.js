@@ -1,10 +1,10 @@
 import { getAskContext } from '../api/askContext.js'
 import { getSolution } from '../api/solution.js'
 import {
-  FACILITY_REPORT_SIGNAL_PREFIX,
+  CHAT_TOPIC,
   appendMessages,
   createFacilityReportSession,
-  findOrCreateSignalSession,
+  findOrCreateChatSession,
   getSessionMessages,
   listFacilityReportSessions,
   openFacilityReportSession,
@@ -13,19 +13,13 @@ import systemPromptTemplate from '../prompts/ask-automatisor.md?raw'
 import facilityPromptTemplate from '../prompts/ask-automatisor-facility.md?raw'
 import { serializeContextTier, SCOPE_LABEL } from '../utils/contextSerialize.js'
 
-// Cost-sensitive Ask model — see https://developers.openai.com/api/docs/models/gpt-5.6-luna
 const MODEL = 'gpt-5.6-luna'
 const MAX_HISTORY = 20
 
-/** Facility Research (site report) Ask — uses ask-automatisor-facility.md */
-export const FACILITY_REPORT_SIGNAL_KEY = FACILITY_REPORT_SIGNAL_PREFIX
+export { CHAT_TOPIC }
 
-export function isFacilityReportSession(signalKey) {
-  return (
-    typeof signalKey === 'string' &&
-    (signalKey === FACILITY_REPORT_SIGNAL_KEY ||
-      signalKey.startsWith(`${FACILITY_REPORT_SIGNAL_KEY}:`))
-  )
+export function isFacilityReportTopic(topic) {
+  return topic === CHAT_TOPIC.FACILITY_REPORT
 }
 
 function getApiKey() {
@@ -38,7 +32,7 @@ function getApiKey() {
  * The Ask drawer opens from three different places, and each needs a different
  * job. Without this, every session drifts into a fitment verdict.
  */
-function buildSessionTask(signalMeta, signalKey) {
+function buildSessionTask(signalMeta, topic) {
   const verdict = signalMeta?.fitmentVerdict
   if (verdict) {
     return [
@@ -65,7 +59,7 @@ function buildSessionTask(signalMeta, signalKey) {
     ].join('\n')
   }
 
-  if (typeof signalKey === 'string' && signalKey.startsWith('messaging:')) {
+  if (topic === CHAT_TOPIC.MESSAGING) {
     return [
       'Explain the reasoning behind the messaging shown on screen — why these signals were selected for this department, or why this strategy follows from them.',
       '',
@@ -150,7 +144,7 @@ function buildFacilitySystemPrompt(contextData, signalMeta, solution) {
     .replaceAll('{{FACILITY_LABEL}}', facilityLabel)
 }
 
-function buildSignalSystemPrompt(contextData, signalMeta, scope, solution, signalKey, isFirstReply) {
+function buildSignalSystemPrompt(contextData, signalMeta, scope, solution, topic, isFirstReply) {
   const { high, all } = serializeContext(contextData)
 
   const focusSignal = signalMeta?.signal
@@ -168,15 +162,15 @@ function buildSignalSystemPrompt(contextData, signalMeta, scope, solution, signa
     .replaceAll('{{FOCUS_SIGNAL}}', focusSignal)
     .replaceAll('{{SCOPE_LABEL}}', scopeLabel)
     .replaceAll('{{SOLUTION}}', solutionStr)
-    .replaceAll('{{SESSION_TASK}}', buildSessionTask(signalMeta, signalKey))
+    .replaceAll('{{SESSION_TASK}}', buildSessionTask(signalMeta, topic))
     .replaceAll('{{RESPONSE_SHAPE}}', isFirstReply ? FIRST_REPLY_SHAPE : FOLLOW_UP_SHAPE)
 }
 
 /**
  * Open (find-or-create) a signal session and return sessionId + existing messages.
  */
-export async function openAskSession({ accountId, contextScope, signalKey }) {
-  if (isFacilityReportSession(signalKey)) {
+export async function openAskSession({ accountId, contextScope, topic, topicRef = '' }) {
+  if (isFacilityReportTopic(topic)) {
     const { session, sessions, messages } = await openFacilityReportSession({
       accountId,
       contextScope,
@@ -184,7 +178,7 @@ export async function openAskSession({ accountId, contextScope, signalKey }) {
     return { sessionId: session.sessionId, messages, session, sessions }
   }
 
-  const sessionId = await findOrCreateSignalSession({ accountId, contextScope, signalKey })
+  const sessionId = await findOrCreateChatSession({ accountId, contextScope, topic, topicRef })
   const messages = await getSessionMessages(sessionId)
   return { sessionId, messages, session: null, sessions: [] }
 }
@@ -209,7 +203,7 @@ export async function loadAskSessionMessages(sessionId) {
 /**
  * Send a user message, get an LLM reply, persist both, and return updated messages.
  */
-export async function sendAskMessage({ sessionId, accountId, contextScope, signalKey, signalMeta, userText }) {
+export async function sendAskMessage({ sessionId, accountId, contextScope, topic, signalMeta, userText }) {
   const [contextData, history, solution] = await Promise.all([
     getAskContext(accountId, contextScope),
     getSessionMessages(sessionId),
@@ -217,9 +211,9 @@ export async function sendAskMessage({ sessionId, accountId, contextScope, signa
   ])
 
   const isFirstReply = !history.some((m) => m.role === 'assistant')
-  const systemPrompt = isFacilityReportSession(signalKey)
+  const systemPrompt = isFacilityReportTopic(topic)
     ? buildFacilitySystemPrompt(contextData, signalMeta, solution)
-    : buildSignalSystemPrompt(contextData, signalMeta, contextScope, solution, signalKey, isFirstReply)
+    : buildSignalSystemPrompt(contextData, signalMeta, contextScope, solution, topic, isFirstReply)
 
   const recentHistory = history.slice(-MAX_HISTORY)
 

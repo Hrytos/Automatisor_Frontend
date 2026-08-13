@@ -420,7 +420,7 @@ function AccountsTable({ refreshToken, projectId }) {
       width: 90,
       onCell: (record) => {
         const stage = getStage(record.id)
-        if (canShowPeople(stage) && record.people?.length > 0) {
+        if (canShowPeople(stage) && (record.peopleCount > 0 || record.people?.length > 0)) {
           return {
             onClick: () => openPanel('People', record),
             style: { cursor: 'pointer' },
@@ -434,11 +434,12 @@ function AccountsTable({ refreshToken, projectId }) {
           return <LoadingTag label="Loading" />
         }
         if (!canShowPeople(stage)) return <EmptyCell />
-        if (!record.people?.length) return <EmptyCell />
+        const peopleCount = record.peopleCount ?? record.people?.length ?? 0
+        if (!peopleCount) return <EmptyCell />
         return (
           <Space size={6}>
             <UsergroupAddOutlined />
-            <Text>{record.people.length}</Text>
+            <Text>{peopleCount}</Text>
           </Space>
         )
       },
