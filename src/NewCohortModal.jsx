@@ -160,6 +160,7 @@ function NewCohortModal({ open, onClose, onCreate }) {
           <Alert type="info" showIcon title={`Select accounts for Cohort: ${name}`} style={{ marginBottom: 16 }} />
           <Table
             className="app-table-bordered"
+            size="middle"
             tableLayout="fixed"
             columns={accountColumns}
             dataSource={accountsDirectory}

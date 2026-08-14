@@ -76,11 +76,18 @@ function DiscoverPage({ onOpenAccountsForSegment, onOpenFacilitiesForSegment, on
       title: 'Segment',
       dataIndex: 'segment',
       key: 'segment',
+      width: 320,
+      render: (segment) => (
+        <Tooltip title={segment}>
+          <span className="ellipsis-cell">{segment}</span>
+        </Tooltip>
+      ),
     },
     {
       title: 'ICP Fitment',
       dataIndex: 'fitment',
       key: 'fitment',
+      width: 160,
       render: (fitment, row) => (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <Tag color={fitmentColor[fitment]}>{fitment}</Tag>
@@ -92,6 +99,7 @@ function DiscoverPage({ onOpenAccountsForSegment, onOpenFacilitiesForSegment, on
       title: 'Accounts',
       dataIndex: 'accounts',
       key: 'accounts',
+      width: 100,
       render: (accounts, row) => (
         <span style={{ cursor: 'pointer' }} onClick={() => onOpenAccountsForSegment?.(row.segment)}>
           {accounts}
@@ -101,6 +109,7 @@ function DiscoverPage({ onOpenAccountsForSegment, onOpenFacilitiesForSegment, on
     {
       title: 'Facilities',
       key: 'facilities',
+      width: 110,
       render: (_, row) => (
         <span style={{ cursor: 'pointer' }} onClick={() => onOpenFacilitiesForSegment?.(row.segment)}>
           {row.facilitiesActive} of {row.facilitiesTotal}
@@ -110,6 +119,7 @@ function DiscoverPage({ onOpenAccountsForSegment, onOpenFacilitiesForSegment, on
     {
       title: 'People',
       key: 'people',
+      width: 110,
       render: (_, row) => (
         <span style={{ cursor: 'pointer' }} onClick={() => onOpenPeopleForSegment?.(row.segment)}>
           {row.peopleActive} of {row.peopleTotal}
@@ -119,6 +129,7 @@ function DiscoverPage({ onOpenAccountsForSegment, onOpenFacilitiesForSegment, on
     {
       title: 'Actions',
       key: 'actions',
+      width: 110,
       render: (_, row) => <SegmentActions onEdit={() => openEdit(row)} />,
     },
   ]
@@ -134,7 +145,7 @@ function DiscoverPage({ onOpenAccountsForSegment, onOpenFacilitiesForSegment, on
       </Text>
       <Card
         title={
-          <Title level={3} style={{ margin: 0 }}>
+          <Title level={4} style={{ margin: 0 }}>
             ICP Segments
           </Title>
         }
@@ -151,6 +162,8 @@ function DiscoverPage({ onOpenAccountsForSegment, onOpenFacilitiesForSegment, on
         ) : (
           <Table
             className="app-table-bordered"
+            size="middle"
+            tableLayout="fixed"
             columns={columns}
             dataSource={segments}
             rowKey="key"

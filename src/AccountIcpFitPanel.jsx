@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Typography, Table, Tag, Spin, Alert, Space } from 'antd'
-import { SelectOutlined } from '@ant-design/icons'
+import { Typography, Table, Tag, Spin, Alert, Space, Tooltip } from 'antd'
 import AskTag from './AskTag.jsx'
 import AskAutomatisorPanel from './AskAutomatisorPanel.jsx'
 import { listIcpSegmentsForAccount } from './api/icp.js'
@@ -9,7 +8,12 @@ const { Text } = Typography
 
 const fitmentColor = { High: 'green', Medium: 'gold', Low: 'red' }
 
-function AccountIcpFitPanel({ accountId, onOpenFacilities, hideFacilities }) {
+function AccountIcpFitPanel({
+  accountId,
+  onOpenFacilities,
+  hideFacilities,
+  description = 'Evaluate fitment of Account against each ICP segment',
+}) {
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -51,17 +55,18 @@ function AccountIcpFitPanel({ accountId, onOpenFacilities, hideFacilities }) {
       title: 'Segment',
       dataIndex: 'segment',
       key: 'segment',
+      width: 320,
       render: (segment) => (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-          <span>{segment}</span>
-          <SelectOutlined />
-        </div>
+        <Tooltip title={segment}>
+          <span className="ellipsis-cell">{segment}</span>
+        </Tooltip>
       ),
     },
     {
       title: 'ICP Fitment',
       dataIndex: 'fitment',
       key: 'fitment',
+      width: 160,
       render: (fitment, row) => (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <Tag color={fitmentColor[fitment]}>{fitment}</Tag>
@@ -73,6 +78,7 @@ function AccountIcpFitPanel({ accountId, onOpenFacilities, hideFacilities }) {
       title: 'Facilities',
       dataIndex: 'facilities',
       key: 'facilities',
+      width: 110,
       render: (facilities, row) => (
         <span style={{ cursor: 'pointer' }} onClick={() => onOpenFacilities?.(row.segment)}>
           {facilities}
@@ -84,7 +90,7 @@ function AccountIcpFitPanel({ accountId, onOpenFacilities, hideFacilities }) {
   return (
     <div>
       <Text type="secondary" style={{ display: 'block', marginBottom: 20 }}>
-        Evaluate fitment of Account against each ICP segment
+        {description}
       </Text>
       {loading ? (
         <Spin />
@@ -93,11 +99,14 @@ function AccountIcpFitPanel({ accountId, onOpenFacilities, hideFacilities }) {
       ) : (
         <Table
           className="app-table-bordered"
+          size="middle"
+          tableLayout="fixed"
           columns={columns}
           dataSource={rows}
           rowKey="key"
           pagination={false}
           bordered
+          scroll={{ y: 360 }}
           locale={{ emptyText: 'This account is not linked to any ICP segments yet.' }}
         />
       )}

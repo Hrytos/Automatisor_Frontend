@@ -158,7 +158,7 @@ function ProspectPage({ onOpenCohort }) {
       </Text>
       <Card
         title={
-          <Title level={3} style={{ margin: 0 }}>
+          <Title level={4} style={{ margin: 0 }}>
             Cohorts
           </Title>
         }
@@ -176,10 +176,11 @@ function ProspectPage({ onOpenCohort }) {
         ) : (
           <Table
             className="app-table-bordered"
+            size="middle"
             columns={columns}
             dataSource={projects}
             rowKey="id"
-            pagination={false}
+            pagination={{ pageSize: 20, showSizeChanger: true, pageSizeOptions: [10, 20, 50] }}
             bordered
             locale={{ emptyText: 'No projects yet for this team.' }}
           />

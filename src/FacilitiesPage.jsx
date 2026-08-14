@@ -1,12 +1,13 @@
 ﻿import { useCallback, useEffect, useRef, useState } from 'react'
-import { Typography, Table, Tag, Tooltip, Space, Avatar, Button, Spin, Alert } from 'antd'
+import { Typography, Table, Tag, Tooltip, Space, Avatar, Button, Spin, Alert, Progress, Breadcrumb } from 'antd'
 import {
   CaretRightFilled,
   LoadingOutlined,
   EyeOutlined,
   FileTextOutlined,
   ShareAltOutlined,
-  UserAddOutlined,
+  StarOutlined,
+  StarFilled,
   ClusterOutlined,
   ArrowUpOutlined,
   ArrowDownOutlined,
@@ -17,9 +18,11 @@ import AskTag from './AskTag.jsx'
 import AskAutomatisorPanel from './AskAutomatisorPanel.jsx'
 import ShareFacilityModal from './ShareFacilityModal.jsx'
 import NotesPanel from './NotesPanel.jsx'
+import AccountIcpFitPanel from './AccountIcpFitPanel.jsx'
 import Drawer from './AppDrawer.jsx'
 import AddFacilityPanel from './AddFacilityPanel.jsx'
 import { listFacilitiesDirectory, updateFacility } from './api/facilities.js'
+import { listIcpSegments, computeAccountIcpFitPercent } from './api/icp.js'
 import { hasFitmentVerdict } from './services/fitment.js'
 import {
   promoteRunningDirectoryRows,
@@ -121,9 +124,9 @@ function ResearchTag({ status, onOpenResearch, onRequest }) {
 }
 
 function RowActions({ accountId }) {
-  const [following, setFollowing] = useState(false)
   const [shareOpen, setShareOpen] = useState(false)
   const [notesOpen, setNotesOpen] = useState(false)
+  const [starred, setStarred] = useState(false)
 
   return (
     <>
@@ -131,15 +134,16 @@ function RowActions({ accountId }) {
         <Tooltip title="Notes">
           <FileTextOutlined style={{ cursor: 'pointer' }} onClick={() => setNotesOpen(true)} />
         </Tooltip>
-        <Tooltip title="Share">
+        <Tooltip title="Star">
+          {starred ? (
+            <StarFilled style={{ cursor: 'pointer', color: brandOrange }} onClick={() => setStarred(false)} />
+          ) : (
+            <StarOutlined style={{ cursor: 'pointer' }} onClick={() => setStarred(true)} />
+          )}
+        </Tooltip>
+        {/* <Tooltip title="Share">
           <ShareAltOutlined style={{ cursor: 'pointer' }} onClick={() => setShareOpen(true)} />
-        </Tooltip>
-        <Tooltip title="Follow">
-          <UserAddOutlined
-            style={{ cursor: 'pointer', color: following ? brandOrange : undefined }}
-            onClick={() => setFollowing((prev) => !prev)}
-          />
-        </Tooltip>
+        </Tooltip> */}
       </Space>
       <ShareFacilityModal open={shareOpen} onClose={() => setShareOpen(false)} />
       <Drawer title="Notes" open={notesOpen} onClose={() => setNotesOpen(false)}>
@@ -158,6 +162,9 @@ function FacilitiesPage({ onOpenFacility, filter, onClearFilter }) {
   const [groupByAccount, setGroupByAccount] = useState(false)
   const [researchSortDir, setResearchSortDir] = useState(null)
   const [fitmentSortDir, setFitmentSortDir] = useState(null)
+  const [icpFitSortDir, setIcpFitSortDir] = useState(null)
+  const [icpSegments, setIcpSegments] = useState([])
+  const [icpFitPanelRow, setIcpFitPanelRow] = useState(null)
   const facilitiesRef = useRef([])
   facilitiesRef.current = facilities
 
@@ -178,6 +185,12 @@ function FacilitiesPage({ onOpenFacility, filter, onClearFilter }) {
       })
       .finally(() => setLoading(false))
   }, [loadFacilities])
+
+  useEffect(() => {
+    listIcpSegments()
+      .then(setIcpSegments)
+      .catch((err) => console.error('Failed to load ICP segments', err))
+  }, [])
 
   // While any site is Running, poll research readiness (shared DB state with cohort panel).
   useEffect(() => {
@@ -224,6 +237,8 @@ function FacilitiesPage({ onOpenFacility, filter, onClearFilter }) {
 
   const toggleSort = (setDir) => setDir((prev) => (prev === 'desc' ? 'asc' : 'desc'))
 
+  const icpFitFor = (row) => computeAccountIcpFitPercent(row.accountId, icpSegments)
+
   let displayedFacilities = facilities
   if (filter?.accountName) {
     displayedFacilities = displayedFacilities.filter((f) => f.account?.name === filter.accountName)
@@ -240,6 +255,12 @@ function FacilitiesPage({ onOpenFacility, filter, onClearFilter }) {
       (a, b) => sign * (fitmentRank(a.fitment) - fitmentRank(b.fitment)),
     )
   }
+  if (icpFitSortDir) {
+    const sign = icpFitSortDir === 'asc' ? -1 : 1
+    displayedFacilities = [...displayedFacilities].sort(
+      (a, b) => sign * ((icpFitFor(b) ?? -1) - (icpFitFor(a) ?? -1)),
+    )
+  }
   if (groupByAccount) {
     displayedFacilities = [...displayedFacilities].sort((a, b) => a.account.name.localeCompare(b.account.name))
   }
@@ -252,10 +273,15 @@ function FacilitiesPage({ onOpenFacility, filter, onClearFilter }) {
       title: 'Facility',
       dataIndex: 'address',
       key: 'address',
+      width: 340,
       render: (address, row) => (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-          <Text>{address}</Text>
-          <Tag color={ownershipColor[row.ownership] || 'blue'}>{row.ownership}</Tag>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, minWidth: 0 }}>
+          <Tooltip title={address}>
+            <span className="ellipsis-cell">{address}</span>
+          </Tooltip>
+          <Tag color={ownershipColor[row.ownership] || 'blue'} style={{ flexShrink: 0 }}>
+            {row.ownership}
+          </Tag>
         </div>
       ),
     },
@@ -271,6 +297,7 @@ function FacilitiesPage({ onOpenFacility, filter, onClearFilter }) {
       ),
       dataIndex: 'account',
       key: 'account',
+      width: 200,
       render: (account) => (
         <Space size={8} align="center">
           {account.logo ? (
@@ -293,6 +320,7 @@ function FacilitiesPage({ onOpenFacility, filter, onClearFilter }) {
       ),
       dataIndex: 'preAssessmentStatus',
       key: 'research',
+      width: 160,
       render: (status, row) => (
         <ResearchTag
           status={status}
@@ -304,12 +332,13 @@ function FacilitiesPage({ onOpenFacility, filter, onClearFilter }) {
     {
       title: (
         <span>
-          Fitment
+          Solution Fit
           <SortToggleIcon direction={fitmentSortDir} onClick={() => toggleSort(setFitmentSortDir)} />
         </span>
       ),
       dataIndex: 'fitment',
       key: 'fitment',
+      width: 160,
       render: (fitment, row) => {
         const canClassify = !!facilityAddressToScope(row.address)
         const hasVerdict = hasFitmentVerdict(fitment)
@@ -325,8 +354,35 @@ function FacilitiesPage({ onOpenFacility, filter, onClearFilter }) {
       },
     },
     {
+      title: (
+        <span>
+          ICP Fit
+          <SortToggleIcon direction={icpFitSortDir} onClick={() => toggleSort(setIcpFitSortDir)} />
+        </span>
+      ),
+      key: 'icpFit',
+      width: 180,
+      render: (_, row) => {
+        const icpFit = icpFitFor(row)
+        if (icpFit == null) return <Text>-</Text>
+        return (
+          <Space size={8} align="center" style={{ cursor: 'pointer' }} onClick={() => setIcpFitPanelRow(row)}>
+            <Progress
+              percent={icpFit}
+              steps={5}
+              strokeColor={brandOrange}
+              showInfo={false}
+              style={{ minWidth: 100 }}
+            />
+            <Text>{icpFit}%</Text>
+          </Space>
+        )
+      },
+    },
+    {
       title: 'Actions',
       key: 'actions',
+      width: 140,
       render: (_, row) => <RowActions accountId={row.accountId} />,
     },
   ]
@@ -357,10 +413,12 @@ function FacilitiesPage({ onOpenFacility, filter, onClearFilter }) {
       ) : (
         <Table
           className="app-table-bordered"
+          size="middle"
+          tableLayout="fixed"
           columns={columns}
           dataSource={displayedFacilities}
           rowKey="key"
-          pagination={false}
+          pagination={{ pageSize: 20, showSizeChanger: true, pageSizeOptions: [20, 50, 100] }}
           bordered
         />
       )}
@@ -412,6 +470,25 @@ function FacilitiesPage({ onOpenFacility, filter, onClearFilter }) {
           )
         }
       />
+      <Drawer
+        open={!!icpFitPanelRow}
+        onClose={() => setIcpFitPanelRow(null)}
+        title={
+          icpFitPanelRow && (
+            <Breadcrumb
+              items={[{ title: icpFitPanelRow.account.name }, { title: icpFitPanelRow.address }]}
+            />
+          )
+        }
+      >
+        {icpFitPanelRow && (
+          <AccountIcpFitPanel
+            accountId={icpFitPanelRow.accountId}
+            hideFacilities
+            description="Evaluate fitment of Facility against each ICP segment"
+          />
+        )}
+      </Drawer>
     </div>
   )
 }
