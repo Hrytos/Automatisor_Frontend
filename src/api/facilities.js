@@ -62,15 +62,21 @@ export async function listFacilities(accountId) {
 }
 
 export async function updateFacility(accountId, facilityKey, patch) {
-  const { data, error } = await supabase.from(TABLE).select('facilities').eq('id', accountId).single()
+  const siteId = String(facilityKey)
+  const { data, error } = await supabase
+    .from('account_sites')
+    .select('site_id, metadata')
+    .eq('site_id', siteId)
+    .eq('account_id', accountId)
+    .maybeSingle()
   if (error) throw error
-  const { wrapper, list } = unwrapFacilities(data.facilities)
-  const key = String(facilityKey)
-  const updated = list.map((f) => (String(f.key) === key ? { ...f, ...patch } : f))
+  if (!data) throw new Error('Facility not found')
+
+  const metadata = { ...(data.metadata && typeof data.metadata === 'object' ? data.metadata : {}), ...patch }
   const { error: updateError } = await supabase
-    .from(TABLE)
-    .update({ facilities: wrapFacilities(wrapper, updated) })
-    .eq('id', accountId)
+    .from('account_sites')
+    .update({ metadata })
+    .eq('site_id', siteId)
   if (updateError) throw updateError
 }
 
@@ -85,18 +91,31 @@ export async function clearFacilityCohort(_accountId) {
  * fitmentsByKey: { [facilityKey]: { fitment?: 'Yes'|'No'|'Maybe', ... } }
  */
 export async function applyFacilityFitments(accountId, fitmentsByKey) {
-  const { data, error } = await supabase.from(TABLE).select('facilities').eq('id', accountId).single()
+  const keys = Object.keys(fitmentsByKey || {})
+  if (!keys.length) return
+
+  const { data: sites, error } = await supabase
+    .from('account_sites')
+    .select('site_id, metadata')
+    .eq('account_id', accountId)
+    .in('site_id', keys)
   if (error) throw error
-  const { wrapper, list } = unwrapFacilities(data.facilities)
-  const updated = list.map((f) => {
-    const patch = fitmentsByKey[f.key] ?? fitmentsByKey[String(f.key)]
-    return patch ? { ...f, ...patch } : f
-  })
-  const { error: updateError } = await supabase
-    .from(TABLE)
-    .update({ facilities: wrapFacilities(wrapper, updated) })
-    .eq('id', accountId)
-  if (updateError) throw updateError
+
+  await Promise.all(
+    (sites || []).map(async (site) => {
+      const patch = fitmentsByKey[site.site_id] ?? fitmentsByKey[String(site.site_id)]
+      if (!patch) return
+      const metadata = {
+        ...(site.metadata && typeof site.metadata === 'object' ? site.metadata : {}),
+        ...patch,
+      }
+      const { error: updateError } = await supabase
+        .from('account_sites')
+        .update({ metadata })
+        .eq('site_id', site.site_id)
+      if (updateError) throw updateError
+    }),
+  )
 }
 
 function nextFacilityKey(list) {

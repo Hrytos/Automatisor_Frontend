@@ -166,7 +166,7 @@ export async function listTeamFacilities(teamId) {
   const [{ data: sites, error: siteErr }, { data: accounts, error: acctErr }] = await Promise.all([
     supabase
       .from('account_sites')
-      .select('site_id, account_id, full_address, street, city, state, zip, country')
+      .select('site_id, account_id, full_address, street, city, state, zip, country, metadata')
       .in('site_id', siteIds),
     supabase.from('accounts').select('account_id, company_name, account_domain').in('account_id', accountIds),
   ])
@@ -182,17 +182,20 @@ export async function listTeamFacilities(teamId) {
       const account = acctById.get(link.account_id)
       if (!site || !account) return null
       const address = site.full_address || [site.street, site.city, site.state, site.zip].filter(Boolean).join(', ')
+      const meta = site.metadata && typeof site.metadata === 'object' ? site.metadata : {}
+      const preAssessmentStatus =
+        meta.preAssessmentStatus === 'none' || !meta.preAssessmentStatus ? '' : meta.preAssessmentStatus
       return {
         key: `${link.account_id}:${link.site_id}`,
         facilityKey: link.site_id,
         siteId: link.site_id,
         accountId: link.account_id,
         address,
-        notes: '',
+        notes: meta.notes || '',
         google_map_url: buildGoogleMapsSearchLink(address),
-        preAssessmentStatus: '',
-        fitment: null,
-        ownership: 'Added by me',
+        preAssessmentStatus,
+        fitment: meta.fitment ?? null,
+        ownership: meta.ownership || 'Added by me',
         account: {
           name: account.company_name,
           logo: logoUrlForDomain(account.account_domain),

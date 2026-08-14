@@ -95,7 +95,7 @@ function SortToggleIcon({ direction, onClick }) {
   )
 }
 
-function ResearchTag({ status, onOpenResearch }) {
+function ResearchTag({ status, onOpenResearch, onRequest }) {
   if (status === 'done') {
     return (
       <Tag style={{ ...preAssessmentTagStyle, cursor: 'pointer' }} onClick={onOpenResearch}>
@@ -293,7 +293,13 @@ function FacilitiesPage({ onOpenFacility, filter, onClearFilter }) {
       ),
       dataIndex: 'preAssessmentStatus',
       key: 'research',
-      render: (status, row) => <ResearchTag status={status} onOpenResearch={() => onOpenFacility?.(row)} />,
+      render: (status, row) => (
+        <ResearchTag
+          status={status}
+          onOpenResearch={() => onOpenFacility?.(row)}
+          onRequest={() => startResearch(row)}
+        />
+      ),
     },
     {
       title: (
