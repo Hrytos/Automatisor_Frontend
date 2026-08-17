@@ -3,8 +3,8 @@ import { Typography, Breadcrumb, Table, Switch, Space, Tag, Spin, Alert } from '
 import { getReportUiMeta, reportMetadataToFields } from './facilityResearch.js'
 import {
   findResearchRowByAddress,
-  listCustomerSiteResearch,
-} from './api/customerSitesResearch.js'
+  listTeamResearch,
+} from './api/teamResearch.js'
 import AskButton from './AskButton.jsx'
 import AskAutomatisorPanel from './AskAutomatisorPanel.jsx'
 import { CHAT_TOPIC } from './services/askAutomatisorChat.js'
@@ -68,11 +68,11 @@ function FacilityResearchPage({ accountId, accountName, address, onBackToFacilit
 
     setLoading(true)
     setError(null)
-    listCustomerSiteResearch(accountId)
+    listTeamResearch(accountId)
       .then((rows) => {
         if (cancelled) return
         const row = findResearchRowByAddress(rows, address)
-        const meta = row?.report_metadata
+        const meta = row?.site_report
         setReportMetadata(meta && typeof meta === 'object' && !Array.isArray(meta) ? meta : null)
       })
       .catch((err) => {

@@ -3,6 +3,11 @@ import { getTeamId } from '../lib/teamId.js'
 
 const DEFAULT_SOLUTIONS = [{ key: 1, description: '', goodFit: '', badFit: '' }]
 
+function textField(value) {
+  if (value == null) return ''
+  return typeof value === 'string' ? value.trim() : String(value).trim()
+}
+
 function parseSolutionPayload(raw) {
   if (!raw) return { solutions: [...DEFAULT_SOLUTIONS] }
 
@@ -35,9 +40,9 @@ export function formatSolutionForPrompt(raw) {
   for (const [index, s] of solutions.entries()) {
     const label = solutions.length > 1 ? `Solution ${index + 1}` : 'Solution'
     const blocks = []
-    if (s.description?.trim()) blocks.push(s.description.trim())
-    if (s.goodFit?.trim()) blocks.push(`Good fit: ${s.goodFit.trim()}`)
-    if (s.badFit?.trim()) blocks.push(`Bad fit: ${s.badFit.trim()}`)
+    if (textField(s.description)) blocks.push(textField(s.description))
+    if (textField(s.goodFit)) blocks.push(`Good fit: ${textField(s.goodFit)}`)
+    if (textField(s.badFit)) blocks.push(`Bad fit: ${textField(s.badFit)}`)
     if (blocks.length) parts.push(`${label}\n${blocks.join('\n')}`)
   }
   return parts.join('\n\n').trim()

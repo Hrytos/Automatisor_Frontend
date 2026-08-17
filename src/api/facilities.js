@@ -3,7 +3,7 @@ import { getTeamId } from '../lib/teamId.js'
 import { normalizeDomain } from '../utils/domain.js'
 import { facilitiesAddressMatch } from '../utils/facilityAddress.js'
 import { buildGoogleMapsSearchLink } from '../lib/googleMaps.js'
-import { ensureCustomerSiteResearchRow } from './customerSitesResearch.js'
+import { ensureTeamSiteResearchRow } from './teamResearch.js'
 import { addAccounts } from './accounts.js'
 
 function asMeta(raw) {
@@ -57,6 +57,7 @@ export async function listFacilities(accountId) {
       notes: r.notes || '',
       google_map_url: r.google_map_url,
       preAssessmentStatus: normalizeResearchStatus(r.preAssessmentStatus),
+      storedPreAssessmentStatus: normalizeResearchStatus(r.storedPreAssessmentStatus),
       researchReady: !!r.researchReady,
       fitment: r.fitment,
       ownership: r.ownership,
@@ -176,14 +177,13 @@ export async function addFacilityForCustomer({
   if (linkErr) throw linkErr
 
   try {
-    await ensureCustomerSiteResearchRow({
-      abmAccountId: accountId,
+    await ensureTeamSiteResearchRow({
       accountId,
       siteId: inserted.site_id,
       siteAddress: trimmedAddress,
     })
   } catch (err) {
-    console.warn('[facilities] Failed to create customer_sites research row', err)
+    console.warn('[facilities] Failed to create team site research row', err)
   }
 
   return {

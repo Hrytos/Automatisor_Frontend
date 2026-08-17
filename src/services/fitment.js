@@ -3,8 +3,8 @@ import { getAskContext } from '../api/askContext.js'
 import { getSolution } from '../api/solution.js'
 import {
   isAddressResearchReady,
-  listCustomerSiteResearch,
-} from '../api/customerSitesResearch.js'
+  listTeamResearch,
+} from '../api/teamResearch.js'
 import { serializeContextTier } from '../utils/contextSerialize.js'
 import fitmentPromptTemplate from '../prompts/fitment.md?raw'
 
@@ -24,7 +24,7 @@ function getApiKey() {
 function buildFitmentPrompt(solution, siteLabel, contextData) {
   const highStr = serializeContextTier(contextData.high)
   const allStr = serializeContextTier(contextData.all)
-  const solutionStr = solution || '(no solution description provided — default to Maybe)'
+  const solutionStr = textField(solution) || '(no solution description provided — default to Maybe)'
 
   return fitmentPromptTemplate
     .replaceAll('{{SOLUTION}}', solutionStr)
@@ -76,7 +76,7 @@ export async function runFitmentForAccount(accountId) {
   const [facilities, solution, researchRows] = await Promise.all([
     listFacilities(accountId),
     getSolution(accountId),
-    listCustomerSiteResearch(accountId),
+    listTeamResearch(accountId),
   ])
 
   if (!facilities.length) return

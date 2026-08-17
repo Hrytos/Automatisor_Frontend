@@ -1,25 +1,38 @@
 import { addressesMatch } from '../utils/addresses.js'
+import { getTeamSolutions } from './solution.js'
 import {
   getAccountLevelInsightsFromRows,
   getAccountLevelSignalsFromRows,
   getFacilityLevelInsightsFromResearch,
   getFacilityLevelSignalRowsFromResearch,
-  listCustomerSiteResearch,
-} from './customerSitesResearch.js'
+  listTeamResearch,
+} from './teamResearch.js'
 import { listFacilities } from './facilities.js'
 
-/** Signals tab — risk / cost of not automating (account level). */
-export async function listAccountLevelSignals(accountId) {
-  const rows = await listCustomerSiteResearch(accountId)
-  return getAccountLevelSignalsFromRows(rows)
+async function solutionReadOptions(solutionKey) {
+  const { solutions } = await getTeamSolutions()
+  const keys = (solutions || []).map((s) => String(s.key))
+  const labels = Object.fromEntries(
+    (solutions || []).map((s, i) => [String(s.key), `Solution ${i + 1}`]),
+  )
+  return { solutionKey, solutionKeys: keys, solutionLabels: labels }
 }
 
-/**
- * Flat facility_level_signals rows from Supabase (all sites).
- */
-export async function listFacilityLevelSignalRows(accountId) {
-  const rows = await listCustomerSiteResearch(accountId)
-  return getFacilityLevelSignalRowsFromResearch(rows)
+/** Signals tab — risk / cost of not automating (account level), scoped to a team solution. */
+export async function listAccountLevelSignals(accountId, { solutionKey } = {}) {
+  const [rows, opts] = await Promise.all([
+    listTeamResearch(accountId),
+    solutionReadOptions(solutionKey),
+  ])
+  return getAccountLevelSignalsFromRows(rows, { ...opts, solutionKey })
+}
+
+export async function listFacilityLevelSignalRows(accountId, { solutionKey } = {}) {
+  const [rows, opts] = await Promise.all([
+    listTeamResearch(accountId),
+    solutionReadOptions(solutionKey),
+  ])
+  return getFacilityLevelSignalRowsFromResearch(rows, { ...opts, solutionKey })
 }
 
 /** True when at least one facility_level_signals row matches this address. */
@@ -28,13 +41,9 @@ export function facilityHasSiteSignals(address, signalRows) {
   return signalRows.some((row) => row.facility && addressesMatch(address, row.facility))
 }
 
-/**
- * Signals tab for facilities — risk/cost rows scoped to each site (like insights).
- * Returns [{ facility, rows: [...] }] for team facilities that have signals.
- */
-export async function listFacilityLevelSignals(accountId, { inCohortOnly = true } = {}) {
+export async function listFacilityLevelSignals(accountId, { inCohortOnly = true, solutionKey } = {}) {
   const [signals, facilities] = await Promise.all([
-    listFacilityLevelSignalRows(accountId),
+    listFacilityLevelSignalRows(accountId, { solutionKey }),
     listFacilities(accountId),
   ])
   const targets = inCohortOnly ? facilities.filter((f) => f.inCohort) : facilities
@@ -47,28 +56,29 @@ export async function listFacilityLevelSignals(accountId, { inCohortOnly = true 
         .filter((row) => row.facility && addressesMatch(facility.address, row.facility))
         .map((row) => ({
           ...row,
-          key: String(row.key ?? `${facility.address}-${row.signal}`),
+          key: String(row.key ?? `${facility.address}-${row.signal}-${row.solutionKey || ''}`),
           facility: facility.address,
         })),
     }))
     .filter((group) => group.rows.length > 0)
 }
 
-/** Insights tab — value / description / confidence (account level). */
-export async function listAccountLevelInsights(accountId) {
-  const rows = await listCustomerSiteResearch(accountId)
-  return getAccountLevelInsightsFromRows(rows)
+/** Insights tab — value / description / confidence (account level), scoped to a team solution. */
+export async function listAccountLevelInsights(accountId, { solutionKey } = {}) {
+  const [rows, opts] = await Promise.all([
+    listTeamResearch(accountId),
+    solutionReadOptions(solutionKey),
+  ])
+  return getAccountLevelInsightsFromRows(rows, { ...opts, solutionKey })
 }
 
-/**
- * Insights tab for facilities — value / description rows for team sites.
- */
-export async function listFacilityLevelInsights(accountId, { inCohortOnly = true } = {}) {
-  const [rows, facilities] = await Promise.all([
-    listCustomerSiteResearch(accountId),
+export async function listFacilityLevelInsights(accountId, { inCohortOnly = true, solutionKey } = {}) {
+  const [rows, facilities, opts] = await Promise.all([
+    listTeamResearch(accountId),
     inCohortOnly ? listFacilities(accountId) : Promise.resolve(null),
+    solutionReadOptions(solutionKey),
   ])
-  const insights = getFacilityLevelInsightsFromResearch(rows)
+  const insights = getFacilityLevelInsightsFromResearch(rows, { ...opts, solutionKey })
   if (!inCohortOnly) return insights
 
   const scoped = (facilities || []).filter((f) => f.inCohort)

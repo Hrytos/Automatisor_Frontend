@@ -1,5 +1,5 @@
 /**
- * Map automatisor_customer_sites.report_metadata into Facility Research rows
+ * Map automatisor_site_research.site_report into Facility Research rows
  * using Automatisor report_section_structure.json (labels, order, table types).
  *
  * Leaf shape:
@@ -290,5 +290,5 @@ export function getReportUiMeta() {
   }
 }
 
-/** @deprecated Use reportMetadataToFields with DB report_metadata instead. */
+/** @deprecated Use reportMetadataToFields with DB site_report instead. */
 export const facilityResearchFields = []

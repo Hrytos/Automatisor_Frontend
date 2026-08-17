@@ -2,7 +2,7 @@
  * Shared context serialization utilities.
  * Used by both Ask Automatisor chat and the fitment classifier.
  *
- * The context stored in automatisor_customer_sites uses four table_type shapes:
+ * The context stored in team account/site research tables uses four table_type shapes:
  *   key_value            → rows[{ field, label, value, description }]
  *   group                → tables[{ title, rows[...] }]
  *   operational_snapshot → operations[{ operation, fields[...] }]
@@ -110,7 +110,8 @@ export function serializeContextTier(tier) {
 
 /**
  * True when this address maps to a legacy POC scope key (oconomowoc / indianapolis).
- * Fitment eligibility is driven by research data on automatisor_customer_sites, not this helper.
+ * Fitment eligibility is driven by research data on team_site_data + site_research,
+ * not this helper.
  */
 export function isPocFacilityAddress(address) {
   return facilityAddressToScope(address) != null

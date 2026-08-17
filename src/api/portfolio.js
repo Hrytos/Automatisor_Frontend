@@ -3,46 +3,55 @@ import { getTeamId } from '../lib/teamId.js'
 import { logoUrlForDomain, resolveAccountLogo } from '../utils/logo.js'
 import { buildGoogleMapsSearchLink } from '../lib/googleMaps.js'
 import { getCampaignForProject } from './campaigns.js'
-import { isFacilityResearchReady } from './customerSitesResearch.js'
+import { isFacilityPreAssessmentReady, isFacilityResearchReady, signalTitlesFromRows } from './teamResearch.js'
 
 const AVATAR_COLORS = ['#fa8c16', '#4C6FFF', '#13c2c2', '#eb2f96', '#722ed1', '#52c41a']
 
 async function loadResearchByPlatformAccountIds(accountIds, teamId) {
   if (!accountIds.length) return new Map()
-  const { data, error } = await supabase
-    .from('automatisor_customer_sites')
-    .select(
-      'account_id, site_id, account_level_signals, facility_level_signals, account_level_insights, facility_level_insights',
-    )
-    .eq('team_id', teamId)
-    .in('account_id', accountIds)
 
-  if (error) {
-    console.warn('[portfolio] research load failed', error.message)
-    return new Map()
+  const [{ data: accountRows, error: acctErr }, { data: siteRows, error: siteErr }] =
+    await Promise.all([
+      supabase
+        .from('automatisor_team_account_data')
+        .select('account_id, account_level_signals, account_level_insights')
+        .eq('team_id', teamId)
+        .in('account_id', accountIds),
+      supabase
+        .from('automatisor_team_site_data')
+        .select('account_id, site_id, facility_level_signals, facility_level_insights')
+        .eq('team_id', teamId)
+        .in('account_id', accountIds),
+    ])
+
+  if (acctErr) {
+    console.warn('[portfolio] account research load failed', acctErr.message)
+  }
+  if (siteErr) {
+    console.warn('[portfolio] site research load failed', siteErr.message)
   }
 
   const byAccount = new Map()
-  for (const row of data || []) {
+  for (const accountId of accountIds) {
+    byAccount.set(accountId, { account: null, sites: [] })
+  }
+  for (const row of accountRows || []) {
     if (!row.account_id) continue
-    if (!byAccount.has(row.account_id)) byAccount.set(row.account_id, [])
-    byAccount.get(row.account_id).push(row)
+    const entry = byAccount.get(row.account_id) || { account: null, sites: [] }
+    entry.account = row
+    byAccount.set(row.account_id, entry)
+  }
+  for (const row of siteRows || []) {
+    if (!row.account_id) continue
+    const entry = byAccount.get(row.account_id) || { account: null, sites: [] }
+    entry.sites.push(row)
+    byAccount.set(row.account_id, entry)
   }
   return byAccount
 }
 
 function signalTitles(rows, key) {
-  const seen = new Set()
-  const out = []
-  for (const row of rows || []) {
-    for (const item of row[key] || []) {
-      const title = String(item?.signal || item?.field || '').trim()
-      if (!title || seen.has(title)) continue
-      seen.add(title)
-      out.push(title)
-    }
-  }
-  return out
+  return signalTitlesFromRows(rows, key)
 }
 
 /**
@@ -97,7 +106,7 @@ export async function listTeamAccounts(teamId) {
     .map((accountId) => {
       const account = byId.get(accountId)
       if (!account) return null
-      const research = researchByAccount.get(accountId) || []
+      const research = researchByAccount.get(accountId) || { account: null, sites: [] }
       const facilitiesCount = sitesByAccount.get(accountId) || 0
       const peopleCount = peopleByAccount.get(accountId) || 0
       const domain = account.account_domain
@@ -116,8 +125,11 @@ export async function listTeamAccounts(teamId) {
         icpIds: [],
         facilities: facilitiesCount ? `${facilitiesCount} discovered` : null,
         facilitiesCount,
-        accountLevelBuyingSignals: signalTitles(research, 'account_level_signals'),
-        facilityLevelBuyingSignals: signalTitles(research, 'facility_level_signals'),
+        accountLevelBuyingSignals: signalTitles(
+          research.account ? [research.account] : [],
+          'account_level_signals',
+        ),
+        facilityLevelBuyingSignals: signalTitles(research.sites, 'facility_level_signals'),
         peopleCount,
         people: Array.from({ length: Math.min(peopleCount, 5) }, (_, i) => ({
           label: '?',
@@ -219,14 +231,28 @@ export async function listTeamFacilities(teamId) {
   if (acctErr) throw new Error(acctErr.message)
 
   const { data: researchRows, error: researchErr } = await supabase
-    .from('automatisor_customer_sites')
-    .select('site_id, facility_level_signals, site_level_context')
+    .from('automatisor_team_site_data')
+    .select(`
+      site_id,
+      facility_level_signals,
+      automatisor_site_research ( site_level_context, site_report )
+    `)
     .eq('team_id', tid)
     .in('site_id', siteIds)
   if (researchErr) {
     console.warn('[portfolio] site research load failed', researchErr.message)
   }
-  const researchBySiteId = new Map((researchRows || []).map((r) => [r.site_id, r]))
+  const researchBySiteId = new Map(
+    (researchRows || []).map((r) => [
+      r.site_id,
+      {
+        site_id: r.site_id,
+        facility_level_signals: r.facility_level_signals,
+        site_level_context: r.automatisor_site_research?.site_level_context ?? {},
+        site_report: r.automatisor_site_research?.site_report ?? {},
+      },
+    ]),
+  )
 
   const siteById = new Map((sites || []).map((s) => [s.site_id, s]))
   const acctById = new Map((accounts || []).map((a) => [a.account_id, a]))
@@ -238,10 +264,18 @@ export async function listTeamFacilities(teamId) {
       if (!site || !account) return null
       const address = site.full_address || [site.street, site.city, site.state, site.zip].filter(Boolean).join(', ')
       const meta = site.metadata && typeof site.metadata === 'object' ? site.metadata : {}
-      const researchReady = isFacilityResearchReady(researchBySiteId.get(link.site_id))
+      const researchRow = researchBySiteId.get(link.site_id)
+      const reportReady = isFacilityPreAssessmentReady(researchRow)
+      const researchReady = isFacilityResearchReady(researchRow)
       const storedStatus = meta.preAssessmentStatus || ''
       const preAssessmentStatus =
-        storedStatus === 'running' ? 'running' : researchReady ? 'done' : storedStatus
+        storedStatus === 'running'
+          ? reportReady
+            ? 'done'
+            : 'running'
+          : reportReady
+            ? 'done'
+            : storedStatus
       return {
         key: `${link.account_id}:${link.site_id}`,
         facilityKey: link.site_id,
@@ -251,6 +285,7 @@ export async function listTeamFacilities(teamId) {
         notes: meta.notes || '',
         google_map_url: meta.google_map_url || buildGoogleMapsSearchLink(address),
         preAssessmentStatus,
+        storedPreAssessmentStatus: storedStatus,
         researchReady,
         fitment: meta.fitment ?? null,
         ownership: meta.ownership || 'Added by me',

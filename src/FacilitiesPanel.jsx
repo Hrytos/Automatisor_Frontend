@@ -88,7 +88,8 @@ function FitmentDecision({ fitment, onChange }) {
  * (shared with Facilities page via runFacilityResearch):
  *   '' | 'running' | 'done'  →  Request → Running → View
  *
- * View only when facility_level_signals + site_level_context exist for that address.
+ * View only when facility_level_signals + site_level_context exist for that address
+ * (signals on team_site_data; context on site_research).
  * Running persists across refresh until that data appears (account_sites.metadata.preAssessmentStatus).
  */
 function FacilitiesPanel({ accountId, onCohortChange }) {

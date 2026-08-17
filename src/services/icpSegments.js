@@ -11,8 +11,8 @@ import {
   findResearchRowByAddress,
   getAccountLevelSignalsFromRows,
   isFacilityResearchReady,
-  listCustomerSiteResearch,
-} from '../api/customerSitesResearch.js'
+  listTeamResearch,
+} from '../api/teamResearch.js'
 import { serializeContextTier } from '../utils/contextSerialize.js'
 import { logoUrlForDomain } from '../utils/logo.js'
 import icpPromptTemplate from '../prompts/icp-segment.md?raw'
@@ -110,7 +110,7 @@ export async function findIcpMatches(criteria, { includeLow = false } = {}) {
 
   for (const account of accounts) {
     if (!account.facilities?.length) continue
-    const researchRows = await listCustomerSiteResearch(account.id)
+    const researchRows = await listTeamResearch(account.id)
     const accountSignals = getAccountLevelSignalsFromRows(researchRows)
 
     for (const facility of account.facilities) {

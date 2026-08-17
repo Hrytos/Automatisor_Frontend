@@ -3,8 +3,8 @@ import {
   getAccountLevelContextFromRows,
   getSiteLevelContextFromRows,
   isNonEmptyObject,
-  listCustomerSiteResearch,
-} from './customerSitesResearch.js'
+  listTeamResearch,
+} from './teamResearch.js'
 
 const MESSAGING_SCOPES = ['account', 'oconomowoc', 'indianapolis']
 
@@ -28,7 +28,8 @@ function mergeTier(packs, tierKey) {
 
 /**
  * Reads the context pack for a given account + scope from
- * automatisor_customer_sites (team_id + account_id, address via account_sites.site_id).
+ * automatisor_account_research + automatisor_site_research (platform-level),
+ * merged via teamResearch.js helpers.
  *
  * Each context column stores:
  *   { "high": <High Confidence context object>, "all": <All context object> }
@@ -37,7 +38,7 @@ function mergeTier(packs, tierKey) {
  * pre-serialized strings (high/all), marked with preSerialized: true.
  */
 export async function getAskContext(accountId, scope) {
-  const rows = await listCustomerSiteResearch(accountId)
+  const rows = await listTeamResearch(accountId)
 
   if (scope === 'messaging') {
     const packs = MESSAGING_SCOPES.map((s) => {

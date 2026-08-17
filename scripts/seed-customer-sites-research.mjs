@@ -1,27 +1,18 @@
 /**
- * Seed automatisor_customer_sites ABM research rows from ABM_poc.
+ * Seed team account + site research from ABM_poc (legacy import path).
  *
- * Prerequisites: run supabase/migrate_abm_customer_sites_research.sql first.
+ * Prerequisites:
+ *   supabase/migrate_team_account_site_data.sql
+ *   supabase/migrate_team_account_site_research.sql
  *
- * Usage (from repo root):
+ * Prefer SQL backfill from automatisor_customer_sites when that table still exists.
+ * Use this script only for fresh ABM_poc imports.
+ *
+ * Usage:
  *   node scripts/seed-customer-sites-research.mjs
- *
- * Loads VITE_* from .env.local
  */
 import { createClient } from '@supabase/supabase-js'
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
-
-function loadEnvLocal() {
-  const path = resolve(process.cwd(), '.env.local')
-  const text = readFileSync(path, 'utf8')
-  for (const line of text.split(/\r?\n/)) {
-    if (!line || line.trim().startsWith('#')) continue
-    const m = line.match(/^([^#=]+)=(.*)$/)
-    if (!m) continue
-    process.env[m[1].trim()] = m[2].trim()
-  }
-}
+import { loadEnvLocal, resolveTeamId } from './lib/scriptEnv.mjs'
 
 function unwrapFacilities(raw) {
   if (Array.isArray(raw)) return raw
@@ -65,6 +56,15 @@ function filterByFacility(rows, address) {
   return rows.filter((row) => addressesMatch(row.facility || row.address, address))
 }
 
+function normalizeDomain(domain) {
+  return String(domain || '')
+    .toLowerCase()
+    .replace(/^https?:\/\//, '')
+    .replace(/^www\./, '')
+    .split('/')[0]
+    .trim()
+}
+
 loadEnvLocal()
 
 const url = process.env.VITE_SUPABASE_URL
@@ -78,13 +78,17 @@ if (!url || !key || !customerId) {
 
 const sb = createClient(url, key)
 
-const probe = await sb
-  .from('automatisor_customer_sites')
-  .select('site_address, abm_account_id, account_level_signals, site_level_context')
-  .limit(1)
+let teamId
+try {
+  teamId = await resolveTeamId(sb)
+} catch (err) {
+  console.error(err.message)
+  process.exit(1)
+}
 
+const probe = await sb.from('automatisor_site_research').select('id').limit(1)
 if (probe.error) {
-  console.error('Columns missing or table unreadable. Run migrate_abm_customer_sites_research.sql first.')
+  console.error('Run supabase/migrate_team_account_site_research.sql first.')
   console.error(probe.error.message)
   process.exit(1)
 }
@@ -92,17 +96,18 @@ if (probe.error) {
 const { data: accounts, error: accErr } = await sb
   .from('ABM_poc')
   .select(
-    'id, account_name, customer_id, facilities, account_level_signals, facility_level_signals, account_level_insights, facility_level_insights, account_level_context, site_level_context_oconomowoc, site_level_context_indianapolis',
+    'id, account_name, account_domain, customer_id, facilities, account_level_signals, facility_level_signals, account_level_insights, facility_level_insights, account_level_context, site_level_context_oconomowoc, site_level_context_indianapolis',
   )
   .eq('customer_id', customerId)
 
 if (accErr || !accounts?.length) {
-  console.warn('ABM_poc is retired. Skip this seed; research already lives on automatisor_customer_sites.')
+  console.warn('ABM_poc is retired or empty. Skip this seed; use SQL backfill instead.')
   if (accErr) console.warn(accErr.message)
   process.exit(0)
 }
 
-let upserted = 0
+let accountUpserts = 0
+let siteUpserts = 0
 let skipped = 0
 
 for (const account of accounts || []) {
@@ -113,6 +118,58 @@ for (const account of accounts || []) {
   const facilityInsights = asList(account.facility_level_insights, 'insights')
   const accountContext = account.account_level_context || {}
 
+  const domain = normalizeDomain(account.account_domain)
+  let platformAccountId = null
+  if (domain) {
+    const { data: platformAcct } = await sb
+      .from('accounts')
+      .select('account_id')
+      .eq('account_domain', domain)
+      .maybeSingle()
+    platformAccountId = platformAcct?.account_id || null
+  }
+  if (!platformAccountId) {
+    console.warn(`  skip (no platform account): ${account.account_name}`)
+    skipped += facilities.length
+    continue
+  }
+
+  const accountResearchPayload = {
+    account_id: platformAccountId,
+    account_level_context: accountContext,
+    account_report: {},
+    updated_at: new Date().toISOString(),
+  }
+
+  const { data: accountResearch, error: acctResearchErr } = await sb
+    .from('automatisor_account_research')
+    .upsert(accountResearchPayload, { onConflict: 'account_id' })
+    .select('id')
+    .single()
+  if (acctResearchErr) {
+    console.error(`Account research upsert failed for ${account.account_name}:`, acctResearchErr.message)
+    process.exit(1)
+  }
+
+  const accountDataPayload = {
+    team_id: teamId,
+    account_id: platformAccountId,
+    account_research_id: accountResearch.id,
+    account_level_signals: accountSignals,
+    account_level_insights: accountInsights,
+    notes: '',
+    updated_at: new Date().toISOString(),
+  }
+
+  const { error: acctInsErr } = await sb
+    .from('automatisor_team_account_data')
+    .upsert(accountDataPayload, { onConflict: 'team_id,account_id' })
+  if (acctInsErr) {
+    console.error(`Account data upsert failed for ${account.account_name}:`, acctInsErr.message)
+    process.exit(1)
+  }
+  accountUpserts += 1
+
   for (const facility of facilities) {
     const siteAddress = String(facility.address || '').trim()
     if (!siteAddress) {
@@ -120,56 +177,59 @@ for (const account of accounts || []) {
       continue
     }
 
-    const row = {
-      customer_id: customerId,
-      site_id: null,
-      account_id: null,
-      assigned_via: 'dev_added_site',
-      site_address: siteAddress,
-      abm_account_id: account.id,
-      notes: facility.notes || '',
-      account_level_signals: accountSignals,
-      facility_level_signals: filterByFacility(facilitySignals, siteAddress),
-      account_level_insights: accountInsights,
-      facility_level_insights: filterByFacility(facilityInsights, siteAddress),
-      account_level_context: accountContext,
+    const { data: sites } = await sb
+      .from('account_sites')
+      .select('site_id, full_address')
+      .eq('account_id', platformAccountId)
+
+    const matched = (sites || []).find((s) => addressesMatch(s.full_address, siteAddress))
+    if (!matched?.site_id) {
+      console.warn(`  skip site (no account_sites match): ${siteAddress}`)
+      skipped += 1
+      continue
+    }
+
+    const siteResearchPayload = {
+      site_id: matched.site_id,
+      account_id: platformAccountId,
       site_level_context: siteContextForAddress(siteAddress, account),
+      site_report: {},
       updated_at: new Date().toISOString(),
     }
 
-    // Upsert on (customer_id, site_address) unique index
-    const { data: existing, error: findErr } = await sb
-      .from('automatisor_customer_sites')
-      .select('customer_site_id')
-      .eq('customer_id', customerId)
-      .eq('site_address', siteAddress)
-      .maybeSingle()
-
-    if (findErr) {
-      console.error(`Lookup failed for ${siteAddress}:`, findErr.message)
+    const { data: siteResearch, error: siteResearchErr } = await sb
+      .from('automatisor_site_research')
+      .upsert(siteResearchPayload, { onConflict: 'site_id' })
+      .select('id')
+      .single()
+    if (siteResearchErr) {
+      console.error(`Site research upsert failed for ${siteAddress}:`, siteResearchErr.message)
       process.exit(1)
     }
 
-    if (existing?.customer_site_id) {
-      const { error: updErr } = await sb
-        .from('automatisor_customer_sites')
-        .update(row)
-        .eq('customer_site_id', existing.customer_site_id)
-      if (updErr) {
-        console.error(`Update failed for ${siteAddress}:`, updErr.message)
-        process.exit(1)
-      }
-    } else {
-      const { error: insErr } = await sb.from('automatisor_customer_sites').insert(row)
-      if (insErr) {
-        console.error(`Insert failed for ${siteAddress}:`, insErr.message)
-        process.exit(1)
-      }
+    const siteDataPayload = {
+      team_id: teamId,
+      site_id: matched.site_id,
+      account_id: platformAccountId,
+      site_research_id: siteResearch.id,
+      facility_level_signals: filterByFacility(facilitySignals, siteAddress),
+      facility_level_insights: filterByFacility(facilityInsights, siteAddress),
+      notes: facility.notes || '',
+      updated_at: new Date().toISOString(),
     }
 
-    upserted += 1
+    const { error: siteErr } = await sb
+      .from('automatisor_team_site_data')
+      .upsert(siteDataPayload, { onConflict: 'team_id,site_id' })
+    if (siteErr) {
+      console.error(`Site data upsert failed for ${siteAddress}:`, siteErr.message)
+      process.exit(1)
+    }
+    siteUpserts += 1
     console.log(`OK  ${account.account_name} → ${siteAddress}`)
   }
 }
 
-console.log(`\nDone. Upserted ${upserted} site row(s), skipped ${skipped}.`)
+console.log(
+  `\nDone. Account rows ${accountUpserts}, site rows ${siteUpserts}, skipped ${skipped}.`,
+)
