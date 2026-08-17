@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+﻿import { useCallback, useEffect, useRef, useState } from 'react'
 import { Typography, Table, Tag, Tooltip, Space, Avatar, Button, Spin, Alert } from 'antd'
 import {
   CaretRightFilled,
@@ -25,6 +25,7 @@ import {
   promoteRunningDirectoryRows,
   runFacilityResearch,
 } from './services/facilityResearch.js'
+import { runFitmentForDirectoryRows } from './services/fitment.js'
 import { facilityAddressToScope } from './utils/contextSerialize.js'
 
 const { Title, Text } = Typography
@@ -37,12 +38,6 @@ const preAssessmentTagStyle = {
   alignItems: 'center',
   justifyContent: 'center',
   gap: 6,
-}
-
-const ownershipColor = {
-  'Added by me': 'blue',
-  'Shared with me': 'purple',
-  Wishlist: 'gold',
 }
 
 const fitmentOptions = ['Yes', 'No', 'Maybe']
@@ -163,9 +158,12 @@ function FacilitiesPage({ onOpenFacility, filter, onClearFilter }) {
 
   const loadFacilities = useCallback(async () => {
     const rows = await listFacilitiesDirectory()
-    // running ΓåÆ done only when signals + site_level_context exist; never clear running.
     const synced = await promoteRunningDirectoryRows(rows)
-    setFacilities(synced)
+    await runFitmentForDirectoryRows(synced).catch((err) =>
+      console.error('[fitment] Directory fitment pass failed', err),
+    )
+    const refreshed = await listFacilitiesDirectory()
+    setFacilities(refreshed)
   }, [])
 
   useEffect(() => {
@@ -247,19 +245,18 @@ function FacilitiesPage({ onOpenFacility, filter, onClearFilter }) {
   }
 
   const chatRow = facilities.find((row) => row.key === chatKey) || null
-  const chatScope = chatRow ? facilityAddressToScope(chatRow.address) || 'account' : undefined
+  const chatScope = chatRow
+    ? chatRow.researchReady
+      ? chatRow.address
+      : facilityAddressToScope(chatRow.address) || 'account'
+    : undefined
 
   const columns = [
     {
       title: 'Facility',
       dataIndex: 'address',
       key: 'address',
-      render: (address, row) => (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-          <Text>{address}</Text>
-          <Tag color={ownershipColor[row.ownership] || 'blue'}>{row.ownership}</Tag>
-        </div>
-      ),
+      render: (address) => <Text>{address}</Text>,
     },
     {
       title: (
@@ -313,11 +310,8 @@ function FacilitiesPage({ onOpenFacility, filter, onClearFilter }) {
       dataIndex: 'fitment',
       key: 'fitment',
       render: (fitment, row) => {
-        const canClassify = !!facilityAddressToScope(row.address)
-        const hasVerdict = hasFitmentVerdict(fitment)
-        // Non-POC sites have no context ΓÇö never invent a verdict.
-        if (!canClassify) return <Text>-</Text>
-        if (row.preAssessmentStatus !== 'done' || !hasVerdict) return <Text>-</Text>
+        if (!row.researchReady) return <Text>-</Text>
+        if (row.preAssessmentStatus !== 'done' || !hasFitmentVerdict(fitment)) return <Text>-</Text>
         return (
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
             <Text>{fitment}</Text>

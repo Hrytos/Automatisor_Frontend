@@ -369,17 +369,18 @@ console.log(`Project sites linked: ${siteLinks}`)
 
 let contactLinks = 0
 for (const { account } of platformByAbmId.values()) {
-  const { data: contacts } = await sb
-    .from('contacts')
+  const { data: teamContacts } = await sb
+    .from('automatisor_team_contact')
     .select('id, account_id')
+    .eq('team_id', teamId)
     .eq('account_id', account.account_id)
     .limit(50)
-  for (const contact of contacts || []) {
+  for (const teamContact of teamContacts || []) {
     const { data: exists } = await sb
       .from('automatisor_project_contact')
       .select('id')
       .eq('project_id', projectId)
-      .eq('contact_id', contact.id)
+      .eq('team_contact_id', teamContact.id)
       .maybeSingle()
     if (exists) {
       await sb.from('automatisor_project_contact').update({ team_id: teamId }).eq('id', exists.id)
@@ -390,7 +391,7 @@ for (const { account } of platformByAbmId.values()) {
       project_id: projectId,
       team_id: teamId,
       account_id: account.account_id,
-      contact_id: contact.id,
+      team_contact_id: teamContact.id,
     })
     if (!insErr) contactLinks += 1
   }

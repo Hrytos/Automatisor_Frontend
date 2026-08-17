@@ -72,7 +72,7 @@ export async function addAccounts(rows, { projectId } = {}) {
 async function linkTargetedPeopleToProject(teamId, projectId, accountId) {
   const { data: teamPeople, error } = await supabase
     .from('automatisor_team_contact')
-    .select('contact_id, metadata')
+    .select('id, metadata')
     .eq('team_id', teamId)
     .eq('account_id', accountId)
   if (error) throw new Error(`Failed to load team contacts: ${error.message}`)
@@ -87,7 +87,7 @@ async function linkTargetedPeopleToProject(teamId, projectId, accountId) {
       .from('automatisor_project_contact')
       .select('id')
       .eq('project_id', projectId)
-      .eq('contact_id', person.contact_id)
+      .eq('team_contact_id', person.id)
       .maybeSingle()
     if (findErr) throw new Error(`Failed to look up project contact: ${findErr.message}`)
     if (exists) continue
@@ -96,7 +96,7 @@ async function linkTargetedPeopleToProject(teamId, projectId, accountId) {
       project_id: projectId,
       team_id: teamId,
       account_id: accountId,
-      contact_id: person.contact_id,
+      team_contact_id: person.id,
     })
     if (insErr) throw new Error(`Failed to add project contact: ${insErr.message}`)
   }

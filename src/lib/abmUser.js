@@ -73,8 +73,8 @@ async function provisionNewUser(email) {
     .insert({
       org_id: org.org_id,
       name: `${companyName} Team`,
-      solution: null,
-      note: '',
+      solution: { solutions: [{ key: 1, description: '', goodFit: '', badFit: '' }] },
+      note: [],
       note_comments: [],
     })
     .select('team_id')

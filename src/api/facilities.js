@@ -52,10 +52,12 @@ export async function listFacilities(accountId) {
     .filter((r) => r.accountId === accountId)
     .map((r) => ({
       key: r.siteId || r.facilityKey,
+      siteId: r.siteId,
       address: r.address,
       notes: r.notes || '',
       google_map_url: r.google_map_url,
       preAssessmentStatus: normalizeResearchStatus(r.preAssessmentStatus),
+      researchReady: !!r.researchReady,
       fitment: r.fitment,
       ownership: r.ownership,
       inCohort: false,

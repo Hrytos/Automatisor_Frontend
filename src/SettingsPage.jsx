@@ -1,21 +1,64 @@
-import { useState } from 'react'
-import { Typography, Button, Input, Space, Tooltip } from 'antd'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Typography, Button, Input, Space, Tooltip, Spin, Alert } from 'antd'
 import { DeleteOutlined } from '@ant-design/icons'
 import { borderGray } from './tagStyles.js'
+import { getTeamSolutions, saveTeamSolutions } from './api/solution.js'
 
 const { Title, Text } = Typography
 const { TextArea } = Input
 
 function SettingsPage() {
-  const [solutions, setSolutions] = useState([{ key: 1 }])
+  const saveTimer = useRef(null)
+  const [solutions, setSolutions] = useState([{ key: 1, description: '', goodFit: '', badFit: '' }])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
+
+  useEffect(() => {
+    getTeamSolutions()
+      .then(({ solutions: loaded }) => {
+        if (loaded?.length) setSolutions(loaded)
+      })
+      .catch((err) => setError(err.message))
+      .finally(() => setLoading(false))
+  }, [])
+
+  const persistSolutions = useCallback((next) => {
+    clearTimeout(saveTimer.current)
+    saveTimer.current = setTimeout(() => {
+      saveTeamSolutions(next).catch((err) => console.error('Failed to save solution', err))
+    }, 800)
+  }, [])
+
+  const updateSolutionField = (key, field, value) => {
+    setSolutions((prev) => {
+      const next = prev.map((solution) =>
+        solution.key === key ? { ...solution, [field]: value } : solution,
+      )
+      persistSolutions(next)
+      return next
+    })
+  }
 
   const addSolution = () => {
-    setSolutions((prev) => [...prev, { key: (prev[prev.length - 1]?.key || 0) + 1 }])
+    setSolutions((prev) => {
+      const nextKey = (prev[prev.length - 1]?.key || 0) + 1
+      const next = [...prev, { key: nextKey, description: '', goodFit: '', badFit: '' }]
+      persistSolutions(next)
+      return next
+    })
   }
 
   const removeSolution = (key) => {
-    setSolutions((prev) => prev.filter((solution) => solution.key !== key))
+    setSolutions((prev) => {
+      const next = prev.filter((solution) => solution.key !== key)
+      const safe = next.length ? next : [{ key: 1, description: '', goodFit: '', badFit: '' }]
+      persistSolutions(safe)
+      return safe
+    })
   }
+
+  if (loading) return <Spin />
+  if (error) return <Alert type="error" title={error} />
 
   return (
     <div>
@@ -39,20 +82,28 @@ function SettingsPage() {
               <Text strong style={{ fontSize: 16 }}>
                 Solution {index + 1}
               </Text>
-              <Tooltip title="Delete">
-                <DeleteOutlined style={{ cursor: 'pointer' }} onClick={() => removeSolution(solution.key)} />
-              </Tooltip>
+              {solutions.length > 1 && (
+                <Tooltip title="Delete">
+                  <DeleteOutlined style={{ cursor: 'pointer' }} onClick={() => removeSolution(solution.key)} />
+                </Tooltip>
+              )}
             </div>
             <Space orientation="vertical" size={12} style={{ width: '100%' }}>
               <TextArea
+                value={solution.description}
+                onChange={(e) => updateSolutionField(solution.key, 'description', e.target.value)}
                 placeholder="Describe your solution in detail. The more details you add, the better Automatisor can personalise recommendations"
                 autoSize={{ minRows: 4, maxRows: 8 }}
               />
               <TextArea
+                value={solution.goodFit}
+                onChange={(e) => updateSolutionField(solution.key, 'goodFit', e.target.value)}
                 placeholder="Describe warehouses and facilities that are a good fit for the solution"
                 autoSize={{ minRows: 4, maxRows: 8 }}
               />
               <TextArea
+                value={solution.badFit}
+                onChange={(e) => updateSolutionField(solution.key, 'badFit', e.target.value)}
                 placeholder="Describe warehouses and facilities that are a bad fit for the solution"
                 autoSize={{ minRows: 4, maxRows: 8 }}
               />

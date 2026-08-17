@@ -109,16 +109,16 @@ export function serializeContextTier(tier) {
 }
 
 /**
- * True only for the two POC sites that have real context columns.
+ * True when this address maps to a legacy POC scope key (oconomowoc / indianapolis).
+ * Fitment eligibility is driven by research data on automatisor_customer_sites, not this helper.
  */
 export function isPocFacilityAddress(address) {
   return facilityAddressToScope(address) != null
 }
 
 /**
- * Map a facility address to its context scope key.
- * Returns null for any address that is not one of the two POC sites —
- * never fall back to oconomowoc for unknown facilities.
+ * Legacy scope keys for the two seeded POC addresses.
+ * Ask/fitment for other sites use the full address + site_id research row instead.
  */
 export function facilityAddressToScope(address) {
   if (!address) return null

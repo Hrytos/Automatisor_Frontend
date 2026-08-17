@@ -22,7 +22,7 @@ import { avatarMaxStyle, pillTagStyle, brandNavy, brandOrange, accentTint, accen
 import AskTag from './AskTag.jsx'
 import AskAutomatisorPanel from './AskAutomatisorPanel.jsx'
 import SequenceTimeline from './SequenceTimeline.jsx'
-import { listPeople } from './api/people.js'
+import { listProjectPeople } from './api/people.js'
 import { getMessagingContent } from './api/messaging.js'
 import { listCampaignSequence, updateSequenceDays } from './api/sequence.js'
 import { setActiveState } from './api/accounts.js'
@@ -285,7 +285,7 @@ function EditPanel({ record, projectId, onWorkflowChange, tableStage, panelState
   useEffect(() => {
     let cancelled = false
     setLoading(true)
-    Promise.all([listPeople(accountId), getMessagingContent(projectId)])
+    Promise.all([listProjectPeople(projectId, accountId), getMessagingContent(projectId)])
       .then(([fetchedPeople, fetchedMessaging]) => {
         if (cancelled) return
         const messaging = fetchedMessaging && typeof fetchedMessaging === 'object' ? fetchedMessaging : {}

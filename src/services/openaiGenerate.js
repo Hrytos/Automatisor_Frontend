@@ -3,7 +3,7 @@ import { listAccountLevelSignals, listFacilityLevelSignals } from '../api/signal
 import { setMessagingContent } from '../api/messaging.js'
 import { setCampaignSequenceBundle } from '../api/sequence.js'
 import { getCampaignForProject } from '../api/campaigns.js'
-import { listPeople } from '../api/people.js'
+import { listProjectPeople } from '../api/people.js'
 import { DEPARTMENTS, SENIORITIES, allDepartmentSeniorityPairs } from '../constants/campaign.js'
 import formulateMessagingPrompt from '../prompts/formulate-messaging.md?raw'
 import createCampaignPrompt from '../prompts/create-campaign.md?raw'
@@ -447,7 +447,10 @@ export async function createAllCampaigns(accountId, { sequenceSelection, project
     }
   }
 
-  const people = await listPeople(accountId)
+  const people = projectId ? await listProjectPeople(projectId, accountId) : []
+  if (!people.length && projectId) {
+    throw new Error('Add targeted people to this cohort before creating campaigns')
+  }
   const campaigns = []
 
   for (const department of DEPARTMENTS) {

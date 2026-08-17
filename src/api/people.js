@@ -1,13 +1,16 @@
 import { supabase } from '../lib/supabaseClient.js'
 import { getTeamId } from '../lib/teamId.js'
-import { listTeamPeople, updateTeamPersonMetadata } from './portfolio.js'
+import { listTeamPeople, updateTeamPersonFields, updateTeamPersonMetadata } from './portfolio.js'
+
+const DEFAULT_DEPARTMENT = 'Others'
+const DEFAULT_SENIORITY = 'Execution'
 
 /** People landing page — team_contact → contacts. */
 export async function listPeopleDirectory() {
   return listTeamPeople()
 }
 
-/** People for one platform account (panels / edit). */
+/** People for one platform account (team portfolio panels). */
 export async function listPeople(accountId) {
   const rows = await listTeamPeople()
   return rows
@@ -26,14 +29,73 @@ export async function listPeople(accountId) {
 }
 
 /**
- * Update department/seniority/isTarget on team_contact.metadata.
- * PeoplePage passes accountId + personKey; we resolve team_contact by contact_id.
+ * People in an open cohort — membership from project_contact.team_contact_id;
+ * identity + dept/seniority from team_contact → contacts.
+ */
+export async function listProjectPeople(projectId, accountId) {
+  if (!projectId || !accountId) return []
+  const tid = await getTeamId()
+
+  const { data: links, error } = await supabase
+    .from('automatisor_project_contact')
+    .select('team_contact_id')
+    .eq('project_id', projectId)
+    .eq('team_id', tid)
+    .eq('account_id', accountId)
+  if (error) throw new Error(`Failed to load project contacts: ${error.message}`)
+  if (!links?.length) return []
+
+  const teamContactIds = links.map((l) => l.team_contact_id)
+  const { data: teamLinks, error: tErr } = await supabase
+    .from('automatisor_team_contact')
+    .select('id, contact_id, department, seniority, metadata')
+    .eq('team_id', tid)
+    .eq('account_id', accountId)
+    .in('id', teamContactIds)
+  if (tErr) throw tErr
+  if (!teamLinks?.length) return []
+
+  const contactIds = teamLinks.map((t) => t.contact_id)
+  const { data: contacts, error: cErr } = await supabase
+    .from('contacts')
+    .select('id, full_name, job_title, location, linkedin_url')
+    .in('id', contactIds)
+  if (cErr) throw cErr
+
+  const contactById = new Map((contacts || []).map((c) => [c.id, c]))
+  const teamById = new Map((teamLinks || []).map((t) => [t.id, t]))
+
+  return links
+    .map((link) => {
+      const team = teamById.get(link.team_contact_id)
+      if (!team) return null
+      const person = contactById.get(team.contact_id)
+      if (!person) return null
+      const meta = team.metadata && typeof team.metadata === 'object' ? team.metadata : {}
+      return {
+        key: team.contact_id,
+        name: person.full_name || '',
+        designation: person.job_title || '',
+        location: person.location || '',
+        linkedinUrl: person.linkedin_url || '',
+        department: team.department || meta.department || DEFAULT_DEPARTMENT,
+        seniority: team.seniority || meta.seniority || DEFAULT_SENIORITY,
+        isTarget: true,
+        cohorts: Number.isFinite(Number(meta.cohorts)) ? Number(meta.cohorts) : 1,
+      }
+    })
+    .filter(Boolean)
+}
+
+/**
+ * Update department/seniority on team_contact columns; isTarget on metadata.
+ * Identity fields (name, title, etc.) still update master contacts.
  */
 export async function updatePerson(accountId, personKey, patch) {
   const tid = await getTeamId()
   const { data, error } = await supabase
     .from('automatisor_team_contact')
-    .select('id, metadata')
+    .select('id, department, seniority, metadata')
     .eq('team_id', tid)
     .eq('account_id', accountId)
     .eq('contact_id', personKey)
@@ -41,18 +103,24 @@ export async function updatePerson(accountId, personKey, patch) {
   if (error) throw error
   if (!data) throw new Error('Team contact not found')
 
+  const fieldPatch = {}
+  if (patch.department !== undefined) fieldPatch.department = patch.department
+  if (patch.seniority !== undefined) fieldPatch.seniority = patch.seniority
+
   const metaPatch = {}
-  if (patch.department !== undefined) metaPatch.department = patch.department
-  if (patch.seniority !== undefined) metaPatch.seniority = patch.seniority
   if (patch.isTarget !== undefined) metaPatch.isTarget = !!patch.isTarget
   if (patch.cohorts !== undefined) metaPatch.cohorts = Number(patch.cohorts) || 0
+
+  if (Object.keys(fieldPatch).length) {
+    await updateTeamPersonFields(data.id, fieldPatch)
+  }
 
   if (Object.keys(metaPatch).length) {
     await updateTeamPersonMetadata(data.id, metaPatch)
   }
 
   if (patch.isTarget !== undefined) {
-    await syncProjectContactsForTarget(tid, accountId, personKey, !!patch.isTarget)
+    await syncProjectContactsForTarget(tid, accountId, data.id, !!patch.isTarget)
   }
 
   const contactPatch = {}
@@ -95,12 +163,9 @@ export async function addPeople(accountId, rows) {
       team_id: tid,
       account_id: accountId,
       contact_id: contact.id,
-      metadata: {
-        department: r.department || 'Others',
-        seniority: r.seniority || 'Execution',
-        isTarget: false,
-        cohorts: 0,
-      },
+      department: r.department || DEFAULT_DEPARTMENT,
+      seniority: r.seniority || DEFAULT_SENIORITY,
+      metadata: { isTarget: false, cohorts: 0 },
     })
     if (linkErr) throw linkErr
 
@@ -120,18 +185,16 @@ export async function addPeople(accountId, rows) {
 }
 
 /**
- * Target checkbox → cohort membership.
- * When a person is marked Target, they join every project that already includes this account.
- * Unchecking Target removes them from those project_contact rows.
+ * Target checkbox → cohort membership on automatisor_project_contact (team_contact_id).
  */
-export async function syncProjectContactsForTarget(teamId, accountId, contactId, isTarget) {
+export async function syncProjectContactsForTarget(teamId, accountId, teamContactId, isTarget) {
   if (!isTarget) {
     const { error } = await supabase
       .from('automatisor_project_contact')
       .delete()
       .eq('team_id', teamId)
       .eq('account_id', accountId)
-      .eq('contact_id', contactId)
+      .eq('team_contact_id', teamContactId)
     if (error) throw new Error(`Failed to remove project contact: ${error.message}`)
     return
   }
@@ -148,7 +211,7 @@ export async function syncProjectContactsForTarget(teamId, accountId, contactId,
       .from('automatisor_project_contact')
       .select('id')
       .eq('project_id', link.project_id)
-      .eq('contact_id', contactId)
+      .eq('team_contact_id', teamContactId)
       .maybeSingle()
     if (findErr) throw new Error(`Failed to look up project contact: ${findErr.message}`)
     if (exists) continue
@@ -157,7 +220,7 @@ export async function syncProjectContactsForTarget(teamId, accountId, contactId,
       project_id: link.project_id,
       team_id: teamId,
       account_id: accountId,
-      contact_id: contactId,
+      team_contact_id: teamContactId,
     })
     if (insErr) throw new Error(`Failed to add project contact: ${insErr.message}`)
   }

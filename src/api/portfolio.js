@@ -3,6 +3,7 @@ import { getTeamId } from '../lib/teamId.js'
 import { logoUrlForDomain, resolveAccountLogo } from '../utils/logo.js'
 import { buildGoogleMapsSearchLink } from '../lib/googleMaps.js'
 import { getCampaignForProject } from './campaigns.js'
+import { isFacilityResearchReady } from './customerSitesResearch.js'
 
 const AVATAR_COLORS = ['#fa8c16', '#4C6FFF', '#13c2c2', '#eb2f96', '#722ed1', '#52c41a']
 
@@ -217,6 +218,16 @@ export async function listTeamFacilities(teamId) {
   if (siteErr) throw new Error(siteErr.message)
   if (acctErr) throw new Error(acctErr.message)
 
+  const { data: researchRows, error: researchErr } = await supabase
+    .from('automatisor_customer_sites')
+    .select('site_id, facility_level_signals, site_level_context')
+    .eq('team_id', tid)
+    .in('site_id', siteIds)
+  if (researchErr) {
+    console.warn('[portfolio] site research load failed', researchErr.message)
+  }
+  const researchBySiteId = new Map((researchRows || []).map((r) => [r.site_id, r]))
+
   const siteById = new Map((sites || []).map((s) => [s.site_id, s]))
   const acctById = new Map((accounts || []).map((a) => [a.account_id, a]))
 
@@ -227,6 +238,10 @@ export async function listTeamFacilities(teamId) {
       if (!site || !account) return null
       const address = site.full_address || [site.street, site.city, site.state, site.zip].filter(Boolean).join(', ')
       const meta = site.metadata && typeof site.metadata === 'object' ? site.metadata : {}
+      const researchReady = isFacilityResearchReady(researchBySiteId.get(link.site_id))
+      const storedStatus = meta.preAssessmentStatus || ''
+      const preAssessmentStatus =
+        storedStatus === 'running' ? 'running' : researchReady ? 'done' : storedStatus
       return {
         key: `${link.account_id}:${link.site_id}`,
         facilityKey: link.site_id,
@@ -235,7 +250,8 @@ export async function listTeamFacilities(teamId) {
         address,
         notes: meta.notes || '',
         google_map_url: meta.google_map_url || buildGoogleMapsSearchLink(address),
-        preAssessmentStatus: meta.preAssessmentStatus || '',
+        preAssessmentStatus,
+        researchReady,
         fitment: meta.fitment ?? null,
         ownership: meta.ownership || 'Added by me',
         account: {
@@ -255,7 +271,7 @@ export async function listTeamPeople(teamId) {
 
   const { data: links, error } = await supabase
     .from('automatisor_team_contact')
-    .select('id, contact_id, account_id, metadata, created_at')
+    .select('id, contact_id, account_id, department, seniority, metadata, created_at')
     .eq('team_id', tid)
     .order('created_at', { ascending: true })
   if (error) throw new Error(`Failed to load team contacts: ${error.message}`)
@@ -294,8 +310,8 @@ export async function listTeamPeople(teamId) {
         designation: person.job_title || '',
         location: person.location || '',
         cohorts: Number.isFinite(Number(meta.cohorts)) ? Number(meta.cohorts) : 0,
-        department: meta.department || 'Others',
-        seniority: meta.seniority || 'Execution',
+        department: link.department || meta.department || 'Others',
+        seniority: link.seniority || meta.seniority || 'Execution',
         isTarget: !!meta.isTarget,
         account: {
           name: account.company_name,
@@ -304,6 +320,18 @@ export async function listTeamPeople(teamId) {
       }
     })
     .filter(Boolean)
+}
+
+export async function updateTeamPersonFields(teamContactId, patch) {
+  const allowed = {}
+  if (patch.department !== undefined) allowed.department = patch.department
+  if (patch.seniority !== undefined) allowed.seniority = patch.seniority
+  if (!Object.keys(allowed).length) return
+  const { error: updateError } = await supabase
+    .from('automatisor_team_contact')
+    .update(allowed)
+    .eq('id', teamContactId)
+  if (updateError) throw updateError
 }
 
 export async function updateTeamPersonMetadata(teamContactId, patch) {

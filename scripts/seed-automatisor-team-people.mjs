@@ -177,25 +177,29 @@ async function ensureTeamContact(sb, teamId, accountId, contactId, metadata) {
       })
       .eq('id', exists.id)
     if (error) throw new Error(`team_contact update: ${error.message}`)
-    return false
+    return { id: exists.id, created: false }
   }
 
-  const { error } = await sb.from('automatisor_team_contact').insert({
-    team_id: teamId,
-    account_id: accountId,
-    contact_id: contactId,
-    metadata,
-  })
+  const { data, error } = await sb
+    .from('automatisor_team_contact')
+    .insert({
+      team_id: teamId,
+      account_id: accountId,
+      contact_id: contactId,
+      metadata,
+    })
+    .select('id')
+    .single()
   if (error) throw new Error(`team_contact insert: ${error.message}`)
-  return true
+  return { id: data.id, created: true }
 }
 
-async function ensureProjectContact(sb, projectId, teamId, accountId, contactId) {
+async function ensureProjectContact(sb, projectId, teamId, accountId, teamContactId) {
   const { data: exists } = await sb
     .from('automatisor_project_contact')
     .select('id')
     .eq('project_id', projectId)
-    .eq('contact_id', contactId)
+    .eq('team_contact_id', teamContactId)
     .maybeSingle()
   if (exists) return false
 
@@ -203,7 +207,7 @@ async function ensureProjectContact(sb, projectId, teamId, accountId, contactId)
     project_id: projectId,
     team_id: teamId,
     account_id: accountId,
-    contact_id: contactId,
+    team_contact_id: teamContactId,
   })
   if (error) throw new Error(`project_contact insert: ${error.message}`)
   return true
@@ -304,7 +308,14 @@ for (const row of abmRows || []) {
         abm_key: person.key ?? null,
       }
 
-      if (await ensureTeamContact(sb, teamId, account.account_id, contactId, metadata)) {
+      const { id: teamContactId, created: teamCreated } = await ensureTeamContact(
+        sb,
+        teamId,
+        account.account_id,
+        contactId,
+        metadata,
+      )
+      if (teamCreated) {
         teamLinksAdded += 1
         console.log(`  + team ${person.name}`)
       }
@@ -313,7 +324,7 @@ for (const row of abmRows || []) {
       if (person.isTarget) {
         for (const projectId of projectIds) {
           if (!projectAccountIds.has(`${projectId}:${account.account_id}`)) continue
-          if (await ensureProjectContact(sb, projectId, teamId, account.account_id, contactId)) {
+          if (await ensureProjectContact(sb, projectId, teamId, account.account_id, teamContactId)) {
             projectLinksAdded += 1
           }
         }

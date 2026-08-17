@@ -1,7 +1,11 @@
 import { listFacilities, applyFacilityFitments } from '../api/facilities.js'
 import { getAskContext } from '../api/askContext.js'
 import { getSolution } from '../api/solution.js'
-import { serializeContextTier, facilityAddressToScope, SCOPE_LABEL } from '../utils/contextSerialize.js'
+import {
+  isAddressResearchReady,
+  listCustomerSiteResearch,
+} from '../api/customerSitesResearch.js'
+import { serializeContextTier } from '../utils/contextSerialize.js'
 import fitmentPromptTemplate from '../prompts/fitment.md?raw'
 
 const MODEL = 'gpt-4o-mini'
@@ -17,8 +21,7 @@ function getApiKey() {
   return key
 }
 
-function buildFitmentPrompt(solution, scope, contextData) {
-  const siteLabel = SCOPE_LABEL[scope] ?? scope
+function buildFitmentPrompt(solution, siteLabel, contextData) {
   const highStr = serializeContextTier(contextData.high)
   const allStr = serializeContextTier(contextData.all)
   const solutionStr = solution || '(no solution description provided — default to Maybe)'
@@ -30,8 +33,8 @@ function buildFitmentPrompt(solution, scope, contextData) {
     .replaceAll('{{CONTEXT_ALL}}', allStr)
 }
 
-async function classifyFacilityFit({ solution, scope, contextData }) {
-  const prompt = buildFitmentPrompt(solution, scope, contextData)
+async function classifyFacilityFit({ solution, siteLabel, contextScope, contextData }) {
+  const prompt = buildFitmentPrompt(solution, siteLabel, contextData)
 
   const res = await fetch('https://api.openai.com/v1/chat/completions', {
     method: 'POST',
@@ -66,16 +69,14 @@ async function classifyFacilityFit({ solution, scope, contextData }) {
 }
 
 /**
- * Classify fitment for facilities under an account and write verdicts only.
- * Does not change preAssessmentStatus — research View is driven by
- * signals + site_level_context via facilityResearch.
- *
- * Existing Yes/No/Maybe verdicts are never overwritten.
+ * Classify fitment for facilities that have research data (signals + site context).
+ * Does not change preAssessmentStatus. Existing verdicts are never overwritten.
  */
 export async function runFitmentForAccount(accountId) {
-  const [facilities, solution] = await Promise.all([
+  const [facilities, solution, researchRows] = await Promise.all([
     listFacilities(accountId),
     getSolution(accountId),
+    listCustomerSiteResearch(accountId),
   ])
 
   if (!facilities.length) return
@@ -84,21 +85,24 @@ export async function runFitmentForAccount(accountId) {
 
   const classifications = await Promise.all(
     facilities.map(async (facility) => {
-      const address = facility.address ?? facility.name ?? ''
-      const scope = facilityAddressToScope(address)
+      const address = facility.address ?? ''
+      const siteId = facility.siteId ?? facility.key
 
-      // Only Indianapolis + Oconomowoc have context columns
-      if (!scope) return null
-
-      // Preserve any existing verdict — do not re-classify.
+      if (!isAddressResearchReady(researchRows, address, siteId)) return null
       if (hasFitmentVerdict(facility.fitment)) return null
 
       let verdict = 'Maybe'
       try {
-        const contextData = await getAskContext(accountId, scope)
-        verdict = await classifyFacilityFit({ solution, scope, contextData })
+        const contextScope = address || siteId
+        const contextData = await getAskContext(accountId, contextScope)
+        const siteLabel = address ? `Site: ${address}` : `Site ${siteId}`
+        verdict = await classifyFacilityFit({
+          solution,
+          siteLabel,
+          contextData,
+        })
       } catch (err) {
-        console.error(`[fitment] Failed to classify facility "${address}":`, err)
+        console.error(`[fitment] Failed to classify facility "${address || siteId}":`, err)
       }
       return { key: facility.key, verdict }
     }),
@@ -112,4 +116,19 @@ export async function runFitmentForAccount(accountId) {
   if (!Object.keys(fitmentsByKey).length) return
 
   await applyFacilityFitments(accountId, fitmentsByKey)
+}
+
+/** Classify research-ready directory rows that still lack a verdict. */
+export async function runFitmentForDirectoryRows(rows) {
+  const accountIds = [
+    ...new Set(
+      (rows || [])
+        .filter((r) => r.researchReady && !hasFitmentVerdict(r.fitment))
+        .map((r) => r.accountId)
+        .filter(Boolean),
+    ),
+  ]
+  for (const accountId of accountIds) {
+    await runFitmentForAccount(accountId)
+  }
 }

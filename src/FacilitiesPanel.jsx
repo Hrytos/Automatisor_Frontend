@@ -14,6 +14,7 @@ import AskAutomatisorPanel from './AskAutomatisorPanel.jsx'
 import { listFacilities, updateFacility } from './api/facilities.js'
 import { hasFitmentVerdict } from './services/fitment.js'
 import { promoteRunningFacilities, runFacilityResearch } from './services/facilityResearch.js'
+import { runFitmentForAccount } from './services/fitment.js'
 import { facilityAddressToScope } from './utils/contextSerialize.js'
 
 function displayFitment(fitment) {
@@ -116,13 +117,25 @@ function FacilitiesPanel({ accountId, onCohortChange }) {
     const facilities = await listFacilities(accountId)
     const normalized = facilities.map((row) => ({
       ...row,
-      // Keep null/empty — do not invent Maybe for sites without a real verdict.
+      researchReady: !!row.researchReady,
       fitment: displayFitment(row.fitment),
-      // Preserve 'running' from DB after refresh (do not coerce to Request).
       preAssessmentStatus: row.preAssessmentStatus === 'none' ? '' : row.preAssessmentStatus || '',
     }))
     const synced = await promoteRunningFacilities(accountId, normalized)
-    setRows(synced)
+    await runFitmentForAccount(accountId).catch((err) =>
+      console.error('[fitment] Account fitment pass failed', err),
+    )
+    const refreshed = await listFacilities(accountId)
+    const resynced = await promoteRunningFacilities(
+      accountId,
+      refreshed.map((row) => ({
+        ...row,
+        researchReady: !!row.researchReady,
+        fitment: displayFitment(row.fitment),
+        preAssessmentStatus: row.preAssessmentStatus === 'none' ? '' : row.preAssessmentStatus || '',
+      })),
+    )
+    setRows(resynced)
   }, [accountId])
 
   useEffect(() => {
@@ -180,7 +193,11 @@ function FacilitiesPanel({ accountId, onCohortChange }) {
   }
 
   const chatRow = rows.find((row) => row.key === chatKey) || null
-  const chatScope = chatRow ? facilityAddressToScope(chatRow.address) || 'account' : undefined
+  const chatScope = chatRow
+    ? chatRow.researchReady
+      ? chatRow.address
+      : facilityAddressToScope(chatRow.address) || 'account'
+    : undefined
 
   let displayedRows = rows
   if (researchSortDir) {
@@ -276,8 +293,7 @@ function FacilitiesPanel({ accountId, onCohortChange }) {
       key: 'fitment',
       width: 150,
       render: (fitment, row) => {
-        const canClassify = !!facilityAddressToScope(row.address)
-        if (!canClassify || row.preAssessmentStatus !== 'done' || !hasFitmentVerdict(fitment)) {
+        if (!row.researchReady || row.preAssessmentStatus !== 'done' || !hasFitmentVerdict(fitment)) {
           return <Text>-</Text>
         }
         return (
