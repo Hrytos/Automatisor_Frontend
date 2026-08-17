@@ -4,7 +4,6 @@ import {
   FileTextOutlined,
   StarOutlined,
   StarFilled,
-  UserAddOutlined,
   SyncOutlined,
   ArrowUpOutlined,
   ArrowDownOutlined,
@@ -76,7 +75,6 @@ function SortToggleIcon({ direction, onClick }) {
 
 function AccountActions({ onNotes }) {
   const [starred, setStarred] = useState(false)
-  const [following, setFollowing] = useState(false)
 
   return (
     <Space size={14} style={{ fontSize: 16 }}>
@@ -89,12 +87,6 @@ function AccountActions({ onNotes }) {
         ) : (
           <StarOutlined style={{ cursor: 'pointer' }} onClick={() => setStarred(true)} />
         )}
-      </Tooltip>
-      <Tooltip title="Follow">
-        <UserAddOutlined
-          style={{ cursor: 'pointer', color: following ? brandOrange : undefined }}
-          onClick={() => setFollowing((prev) => !prev)}
-        />
       </Tooltip>
     </Space>
   )
@@ -195,7 +187,7 @@ function AccountsPage({ onOpenFacilities, onOpenPeople, filter, onClearFilter })
     {
       title: (
         <span>
-          ICP-Fit
+          ICP Fit
           <SortToggleIcon direction={icpFitSortDir} onClick={toggleIcpFitSort} />
         </span>
       ),
@@ -282,10 +274,11 @@ function AccountsPage({ onOpenFacilities, onOpenPeople, filter, onClearFilter })
       ) : (
         <Table
           className="app-table-bordered"
+          size="middle"
           columns={columns}
           dataSource={sortedAccounts}
           rowKey="id"
-          pagination={false}
+          pagination={{ pageSize: 20, showSizeChanger: true, pageSizeOptions: [10, 20, 50] }}
           bordered
         />
       )}

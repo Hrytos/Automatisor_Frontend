@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Typography, Table, Select, Avatar, Space, Tooltip, Button, Spin, Alert, message, Tag } from 'antd'
-import { LinkedinFilled, StarOutlined, StarFilled, UserAddOutlined, SyncOutlined } from '@ant-design/icons'
+import { FileTextOutlined, LinkedinFilled, StarOutlined, StarFilled, SyncOutlined } from '@ant-design/icons'
 import { brandOrange } from './tagStyles.js'
 import { listPeopleDirectory, updatePerson } from './api/people.js'
 import AddPeopleModal from './AddPeopleModal.jsx'
+import Drawer from './AppDrawer.jsx'
+import NotesPanel from './NotesPanel.jsx'
 
 const { Title, Text } = Typography
 
@@ -21,24 +23,22 @@ const DEPARTMENT_OPTIONS = [
 
 const SENIORITY_OPTIONS = ['C-Suite', 'Functional Leadership', 'Mid-level Management', 'Execution']
 
-function PersonActions() {
+const SCOPE_OPTIONS = ['Corporate/HQ', 'Regional/ Multi-Site', 'Site']
+
+function PersonActions({ onNotes }) {
   const [starred, setStarred] = useState(false)
-  const [following, setFollowing] = useState(false)
 
   return (
     <Space size={14} style={{ fontSize: 16 }}>
+      <Tooltip title="Notes">
+        <FileTextOutlined style={{ cursor: 'pointer' }} onClick={onNotes} />
+      </Tooltip>
       <Tooltip title="Star">
         {starred ? (
           <StarFilled style={{ cursor: 'pointer', color: brandOrange }} onClick={() => setStarred(false)} />
         ) : (
           <StarOutlined style={{ cursor: 'pointer' }} onClick={() => setStarred(true)} />
         )}
-      </Tooltip>
-      <Tooltip title="Follow">
-        <UserAddOutlined
-          style={{ cursor: 'pointer', color: following ? brandOrange : undefined }}
-          onClick={() => setFollowing((prev) => !prev)}
-        />
       </Tooltip>
     </Space>
   )
@@ -49,6 +49,7 @@ function PeoplePage({ filter, onClearFilter }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [addPeopleOpen, setAddPeopleOpen] = useState(false)
+  const [notesAccountId, setNotesAccountId] = useState(null)
 
   const loadPeople = useCallback(async () => {
     const rows = await listPeopleDirectory()
@@ -91,6 +92,7 @@ function PeoplePage({ filter, onClearFilter }) {
       title: 'Name',
       dataIndex: 'name',
       key: 'name',
+      width: '13%',
       render: (name, row) => (
         <Space size={6} style={{ whiteSpace: 'nowrap' }}>
           <Text>{name}</Text>
@@ -103,12 +105,23 @@ function PeoplePage({ filter, onClearFilter }) {
         </Space>
       ),
     },
-    { title: 'Designation', dataIndex: 'designation', key: 'designation' },
-    { title: 'Location', dataIndex: 'location', key: 'location' },
+    {
+      title: 'Designation',
+      dataIndex: 'designation',
+      key: 'designation',
+      width: '17%',
+      render: (designation) => (
+        <Tooltip title={designation}>
+          <span className="ellipsis-cell">{designation}</span>
+        </Tooltip>
+      ),
+    },
+    { title: 'Location', dataIndex: 'location', key: 'location', width: '12%' },
     {
       title: 'Account',
       dataIndex: 'account',
       key: 'account',
+      width: '12%',
       render: (account) => (
         <Space size={8} align="center">
           {account?.logo ? (
@@ -123,19 +136,14 @@ function PeoplePage({ filter, onClearFilter }) {
       ),
     },
     {
-      title: 'Cohorts',
-      dataIndex: 'cohorts',
-      key: 'cohorts',
-      render: (cohorts) => (cohorts > 0 ? cohorts : '-'),
-    },
-    {
       title: 'Department',
       key: 'department',
+      width: '13%',
       render: (_, row) => (
         <Select
           value={row.department}
           size="small"
-          style={{ width: 160 }}
+          style={{ width: '100%' }}
           options={DEPARTMENT_OPTIONS.map((option) => ({ value: option, label: option }))}
           onChange={(value) => updateRow(row.key, { department: value })}
         />
@@ -144,20 +152,36 @@ function PeoplePage({ filter, onClearFilter }) {
     {
       title: 'Seniority',
       key: 'seniority',
+      width: '14%',
       render: (_, row) => (
         <Select
           value={row.seniority}
           size="small"
-          style={{ width: 180 }}
+          style={{ width: '100%' }}
           options={SENIORITY_OPTIONS.map((option) => ({ value: option, label: option }))}
           onChange={(value) => updateRow(row.key, { seniority: value })}
         />
       ),
     },
     {
+      title: 'Scope',
+      key: 'scope',
+      width: '11%',
+      render: (_, row) => (
+        <Select
+          value={row.scope}
+          size="small"
+          style={{ width: '100%' }}
+          options={SCOPE_OPTIONS.map((option) => ({ value: option, label: option }))}
+          onChange={(value) => updateRow(row.key, { scope: value })}
+        />
+      ),
+    },
+    {
       title: 'Actions',
       key: 'actions',
-      render: () => <PersonActions />,
+      width: '8%',
+      render: (_, row) => <PersonActions onNotes={() => setNotesAccountId(row.accountId)} />,
     },
   ]
 
@@ -198,10 +222,12 @@ function PeoplePage({ filter, onClearFilter }) {
       ) : (
         <Table
           className="app-table-bordered"
+          size="middle"
+          tableLayout="fixed"
           columns={columns}
           dataSource={filteredPeople}
           rowKey="key"
-          pagination={false}
+          pagination={{ pageSize: 20, showSizeChanger: true, pageSizeOptions: [20, 50, 100] }}
           bordered
           locale={{ emptyText: 'No people yet. Add people to an account to see them here.' }}
         />
@@ -211,6 +237,9 @@ function PeoplePage({ filter, onClearFilter }) {
         onClose={() => setAddPeopleOpen(false)}
         onAdded={() => loadPeople()}
       />
+      <Drawer title="Notes" open={!!notesAccountId} onClose={() => setNotesAccountId(null)}>
+        {notesAccountId && <NotesPanel accountId={notesAccountId} />}
+      </Drawer>
     </div>
   )
 }

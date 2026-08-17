@@ -68,7 +68,7 @@ function SettingsPage() {
 
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
         <Title level={4} style={{ margin: 0 }}>
-          Describe the solutions your company offers
+          Section 1: Describe the solutions your company offers
         </Title>
         <Button type="primary" onClick={addSolution}>
           + Add Solution
@@ -89,24 +89,39 @@ function SettingsPage() {
               )}
             </div>
             <Space orientation="vertical" size={12} style={{ width: '100%' }}>
-              <TextArea
-                value={solution.description}
-                onChange={(e) => updateSolutionField(solution.key, 'description', e.target.value)}
-                placeholder="Describe your solution in detail. The more details you add, the better Automatisor can personalise recommendations"
-                autoSize={{ minRows: 4, maxRows: 8 }}
-              />
-              <TextArea
-                value={solution.goodFit}
-                onChange={(e) => updateSolutionField(solution.key, 'goodFit', e.target.value)}
-                placeholder="Describe warehouses and facilities that are a good fit for the solution"
-                autoSize={{ minRows: 4, maxRows: 8 }}
-              />
-              <TextArea
-                value={solution.badFit}
-                onChange={(e) => updateSolutionField(solution.key, 'badFit', e.target.value)}
-                placeholder="Describe warehouses and facilities that are a bad fit for the solution"
-                autoSize={{ minRows: 4, maxRows: 8 }}
-              />
+              <div>
+                <Text strong style={{ display: 'block', marginBottom: 8 }}>
+                  Describe it in detail
+                </Text>
+                <TextArea
+                  value={solution.description}
+                  onChange={(e) => updateSolutionField(solution.key, 'description', e.target.value)}
+                  placeholder="Describe your solution in detail. The more details you add, the better Automatisor can personalise recommendations"
+                  autoSize={{ minRows: 4, maxRows: 8 }}
+                />
+              </div>
+              <div>
+                <Text strong style={{ display: 'block', marginBottom: 8 }}>
+                  What does a good fit facility look like?
+                </Text>
+                <TextArea
+                  value={solution.goodFit}
+                  onChange={(e) => updateSolutionField(solution.key, 'goodFit', e.target.value)}
+                  placeholder="Describe warehouses and facilities that are a good fit for the solution"
+                  autoSize={{ minRows: 4, maxRows: 8 }}
+                />
+              </div>
+              <div>
+                <Text strong style={{ display: 'block', marginBottom: 8 }}>
+                  What does a bad fit facility look like?
+                </Text>
+                <TextArea
+                  value={solution.badFit}
+                  onChange={(e) => updateSolutionField(solution.key, 'badFit', e.target.value)}
+                  placeholder="Describe warehouses and facilities that are a bad fit for the solution"
+                  autoSize={{ minRows: 4, maxRows: 8 }}
+                />
+              </div>
             </Space>
           </div>
         ))}

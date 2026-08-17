@@ -220,6 +220,16 @@ strong {
   border-color: #D0D0D0 !important;
 }
 
+/* Single-line truncation for long freeform table text; pair with a Tooltip
+   showing the full value. Requires a bounded column width (tableLayout="fixed"). */
+.ellipsis-cell {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Google Places (New) widget ΓÇö force light theme to match Ant Design inputs */
 .place-autocomplete-mount {
   width: 100%;
