@@ -26,6 +26,35 @@ function mergeTier(packs, tierKey) {
     .join('\n\n')
 }
 
+function mergeAccountAndSiteContext(rows, siteScopeOrAddress) {
+  const accountRaw = getAccountLevelContextFromRows(rows)
+  const siteRaw = getSiteLevelContextFromRows(rows, siteScopeOrAddress)
+  const accountPack = unpackContextColumn(isNonEmptyObject(accountRaw) ? accountRaw : {})
+  const sitePack = unpackContextColumn(isNonEmptyObject(siteRaw) ? siteRaw : {})
+  if (!isNonEmptyObject(accountRaw) && !isNonEmptyObject(siteRaw)) {
+    return unpackContextColumn({})
+  }
+  if (!isNonEmptyObject(accountRaw)) return sitePack
+  if (!isNonEmptyObject(siteRaw)) return accountPack
+  return {
+    high: mergeTier(
+      [
+        { scope: 'account', pack: accountPack },
+        { scope: siteScopeOrAddress, pack: sitePack },
+      ],
+      'high',
+    ),
+    all: mergeTier(
+      [
+        { scope: 'account', pack: accountPack },
+        { scope: siteScopeOrAddress, pack: sitePack },
+      ],
+      'all',
+    ),
+    preSerialized: true,
+  }
+}
+
 /**
  * Reads the context pack for a given account + scope from
  * automatisor_account_research + automatisor_site_research (platform-level),
@@ -63,12 +92,12 @@ export async function getAskContext(accountId, scope) {
   }
 
   if (scope === 'oconomowoc' || scope === 'indianapolis') {
-    return unpackContextColumn(getSiteLevelContextFromRows(rows, scope) || {})
+    return mergeAccountAndSiteContext(rows, scope)
   }
 
-  // Facility-report Ask: scope may be a full site address (any researched facility).
+  // Facility-report Ask: merge account + site context for any researched facility address.
   if (typeof scope === 'string' && scope.trim()) {
-    return unpackContextColumn(getSiteLevelContextFromRows(rows, scope.trim()) || {})
+    return mergeAccountAndSiteContext(rows, scope.trim())
   }
 
   throw new Error(

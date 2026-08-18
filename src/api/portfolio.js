@@ -3,7 +3,7 @@ import { getTeamId } from '../lib/teamId.js'
 import { logoUrlForDomain, resolveAccountLogo } from '../utils/logo.js'
 import { buildGoogleMapsSearchLink } from '../lib/googleMaps.js'
 import { getCampaignForProject } from './campaigns.js'
-import { isFacilityPreAssessmentReady, isFacilityResearchReady, signalTitlesFromRows } from './teamResearch.js'
+import { isFacilityPipelineComplete, isFacilityResearchReady, signalTitlesFromRows } from './teamResearch.js'
 
 const AVATAR_COLORS = ['#fa8c16', '#4C6FFF', '#13c2c2', '#eb2f96', '#722ed1', '#52c41a']
 
@@ -230,28 +230,67 @@ export async function listTeamFacilities(teamId) {
   if (siteErr) throw new Error(siteErr.message)
   if (acctErr) throw new Error(acctErr.message)
 
-  const { data: researchRows, error: researchErr } = await supabase
-    .from('automatisor_team_site_data')
-    .select(`
-      site_id,
-      facility_level_signals,
-      automatisor_site_research ( site_level_context, site_report )
-    `)
-    .eq('team_id', tid)
-    .in('site_id', siteIds)
+  const [{ data: researchRows, error: researchErr }, { data: accountResearchRows, error: acctResearchErr }] =
+    await Promise.all([
+      supabase
+        .from('automatisor_team_site_data')
+        .select(`
+          site_id,
+          account_id,
+          facility_level_signals,
+          automatisor_site_research ( site_level_context, site_report )
+        `)
+        .eq('team_id', tid)
+        .in('site_id', siteIds),
+      supabase
+        .from('automatisor_team_account_data')
+        .select(`
+          account_id,
+          account_level_signals,
+          automatisor_account_research ( account_level_context, account_report )
+        `)
+        .eq('team_id', tid)
+        .in('account_id', accountIds),
+    ])
   if (researchErr) {
     console.warn('[portfolio] site research load failed', researchErr.message)
   }
+  if (acctResearchErr) {
+    console.warn('[portfolio] account research load failed', acctResearchErr.message)
+  }
+
+  const accountResearchByAccountId = new Map(
+    (accountResearchRows || []).map((r) => {
+      const nested = r.automatisor_account_research
+      const base = Array.isArray(nested) ? nested[0] : nested
+      return [
+        r.account_id,
+        {
+          account_level_context: base?.account_level_context ?? {},
+          account_report: base?.account_report ?? {},
+          account_level_signals: r.account_level_signals ?? {},
+        },
+      ]
+    }),
+  )
+
   const researchBySiteId = new Map(
-    (researchRows || []).map((r) => [
-      r.site_id,
-      {
-        site_id: r.site_id,
-        facility_level_signals: r.facility_level_signals,
-        site_level_context: r.automatisor_site_research?.site_level_context ?? {},
-        site_report: r.automatisor_site_research?.site_report ?? {},
-      },
-    ]),
+    (researchRows || []).map((r) => {
+      const accountResearch = accountResearchByAccountId.get(r.account_id) || {}
+      return [
+        r.site_id,
+        {
+          site_id: r.site_id,
+          account_id: r.account_id,
+          facility_level_signals: r.facility_level_signals,
+          site_level_context: r.automatisor_site_research?.site_level_context ?? {},
+          site_report: r.automatisor_site_research?.site_report ?? {},
+          account_level_context: accountResearch.account_level_context ?? {},
+          account_report: accountResearch.account_report ?? {},
+          account_level_signals: accountResearch.account_level_signals ?? {},
+        },
+      ]
+    }),
   )
 
   const siteById = new Map((sites || []).map((s) => [s.site_id, s]))
@@ -265,16 +304,18 @@ export async function listTeamFacilities(teamId) {
       const address = site.full_address || [site.street, site.city, site.state, site.zip].filter(Boolean).join(', ')
       const meta = site.metadata && typeof site.metadata === 'object' ? site.metadata : {}
       const researchRow = researchBySiteId.get(link.site_id)
-      const reportReady = isFacilityPreAssessmentReady(researchRow)
+      const pipelineComplete = isFacilityPipelineComplete(researchRow)
       const researchReady = isFacilityResearchReady(researchRow)
       const storedStatus = meta.preAssessmentStatus || ''
       const preAssessmentStatus =
-        storedStatus === 'running'
-          ? reportReady
+        storedStatus === 'done'
+          ? pipelineComplete
             ? 'done'
             : 'running'
-          : reportReady
-            ? 'done'
+          : storedStatus === 'running'
+            ? pipelineComplete
+              ? 'done'
+              : 'running'
             : storedStatus
       return {
         key: `${link.account_id}:${link.site_id}`,
@@ -288,7 +329,6 @@ export async function listTeamFacilities(teamId) {
         storedPreAssessmentStatus: storedStatus,
         researchReady,
         fitment: meta.fitment ?? null,
-        ownership: meta.ownership || 'Added by me',
         account: {
           name: account.company_name,
           logo: logoUrlForDomain(account.account_domain),

@@ -65,6 +65,17 @@ export async function addAccounts(rows, { projectId } = {}) {
       await linkTargetedPeopleToProject(teamId, projectId, accountId)
     }
     created.push({ id: accountId, account_name: name, account_domain: domain })
+
+    const { ensureTeamAccountResearchRow } = await import('./teamResearch.js')
+    const { processAccountPipeline } = await import('../services/researchPipeline.js')
+    try {
+      await ensureTeamAccountResearchRow(accountId, teamId)
+      processAccountPipeline(accountId).catch((err) =>
+        console.error('[accounts] Account pipeline failed after add', err),
+      )
+    } catch (err) {
+      console.warn('[accounts] Failed to start account research pipeline', err)
+    }
   }
   return created
 }
@@ -117,14 +128,4 @@ export async function setAccountPaused(id, paused) {
   const metadata = { ...asMeta(data?.metadata), paused: !!paused }
   const { error: updateError } = await supabase.from('accounts').update({ metadata }).eq('account_id', id)
   if (updateError) throw updateError
-}
-
-/** Workflow column is local UI state in AccountsTable. */
-export async function setActiveState(_id, _activeState) {
-  return
-}
-
-/** Legacy no-op — messaging/sequence live on automatisor_campaign. */
-export async function clearAllMessagingAndSequences() {
-  return
 }

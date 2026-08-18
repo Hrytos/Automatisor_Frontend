@@ -1,8 +1,9 @@
-import { useState } from 'react'
-import { Modal, Steps, Input, Button, Typography, Table, Space, Avatar, Tag, Progress, Alert, ConfigProvider } from 'antd'
+import { useEffect, useState } from 'react'
+import { Modal, Steps, Input, Button, Typography, Table, Space, Avatar, Tag, Progress, Alert, ConfigProvider, Spin } from 'antd'
 import { CloseOutlined } from '@ant-design/icons'
 import { primaryTagStyle, circleTagStyle, brandOrange, borderGray } from './tagStyles.js'
-import { accountsDirectory } from './accountsDirectory.js'
+import { listAccounts } from './api/accounts.js'
+import { computeAccountIcpFitPercent, listIcpSegments } from './api/icp.js'
 
 const MODAL_WIDTH = 900
 const MODAL_BODY_MAX_HEIGHT = 560
@@ -41,9 +42,21 @@ function SignalTags({ tags }) {
 }
 
 function facilitiesLabel(row) {
-  if (row.facilitiesState === 'found') return `${row.facilitiesCount ?? 3} found`
-  if (row.facilitiesState === 'finding') return 'Finding'
+  if ((row.facilitiesCount ?? 0) > 0) return `${row.facilitiesCount} found`
   return 'Find'
+}
+
+function mapAccountRow(row, segments) {
+  return {
+    key: row.id,
+    id: row.id,
+    name: row.name,
+    logo: row.logo,
+    facilitiesCount: row.facilitiesCount ?? 0,
+    accountLevelSignals: row.accountLevelBuyingSignals || [],
+    icpFit: computeAccountIcpFitPercent(row.id, segments, row.icpIds),
+    people: row.peopleCount ?? 0,
+  }
 }
 
 const accountColumns = [
@@ -83,12 +96,15 @@ const accountColumns = [
     dataIndex: 'icpFit',
     key: 'icpFit',
     width: 130,
-    render: (icpFit) => (
-      <Space size={8} align="center" style={{ whiteSpace: 'nowrap' }}>
-        <Progress percent={icpFit} steps={5} strokeColor={brandOrange} showInfo={false} style={{ width: 70 }} />
-        <Text>{icpFit}%</Text>
-      </Space>
-    ),
+    render: (icpFit) =>
+      icpFit == null ? (
+        <span>-</span>
+      ) : (
+        <Space size={8} align="center" style={{ whiteSpace: 'nowrap' }}>
+          <Progress percent={icpFit} steps={5} strokeColor={brandOrange} showInfo={false} style={{ width: 70 }} />
+          <Text>{icpFit}%</Text>
+        </Space>
+      ),
   },
   { title: 'People', dataIndex: 'people', key: 'people', width: 90 },
 ]
@@ -97,6 +113,31 @@ function NewCohortModal({ open, onClose, onCreate }) {
   const [step, setStep] = useState(0)
   const [name, setName] = useState('')
   const [selectedKeys, setSelectedKeys] = useState([])
+  const [accounts, setAccounts] = useState([])
+  const [loadingAccounts, setLoadingAccounts] = useState(false)
+  const [accountsError, setAccountsError] = useState(null)
+
+  useEffect(() => {
+    if (!open) return
+    let cancelled = false
+    setLoadingAccounts(true)
+    setAccountsError(null)
+    Promise.all([listAccounts(), listIcpSegments()])
+      .then(([rows, segments]) => {
+        if (cancelled) return
+        setAccounts(rows.map((row) => mapAccountRow(row, segments)))
+      })
+      .catch((err) => {
+        if (cancelled) return
+        setAccountsError(err.message || 'Failed to load accounts')
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingAccounts(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [open])
 
   const reset = () => {
     setStep(0)
@@ -109,7 +150,7 @@ function NewCohortModal({ open, onClose, onCreate }) {
     reset()
   }
 
-  const selectedAccounts = accountsDirectory.filter((account) => selectedKeys.includes(account.key))
+  const selectedAccounts = accounts.filter((account) => selectedKeys.includes(account.key))
 
   const removeAccount = (key) => setSelectedKeys((prev) => prev.filter((k) => k !== key))
 
@@ -158,18 +199,25 @@ function NewCohortModal({ open, onClose, onCreate }) {
       {step === 1 && (
         <div>
           <Alert type="info" showIcon title={`Select accounts for Cohort: ${name}`} style={{ marginBottom: 16 }} />
-          <Table
-            className="app-table-bordered"
-            size="middle"
-            tableLayout="fixed"
-            columns={accountColumns}
-            dataSource={accountsDirectory}
-            rowKey="key"
-            rowSelection={{ selectedRowKeys: selectedKeys, onChange: setSelectedKeys }}
-            pagination={false}
-            bordered
-            scroll={{ y: 320 }}
-          />
+          {loadingAccounts ? (
+            <Spin />
+          ) : accountsError ? (
+            <Alert type="error" showIcon title={accountsError} />
+          ) : (
+            <Table
+              className="app-table-bordered"
+              size="middle"
+              tableLayout="fixed"
+              columns={accountColumns}
+              dataSource={accounts}
+              rowKey="key"
+              rowSelection={{ selectedRowKeys: selectedKeys, onChange: setSelectedKeys }}
+              pagination={false}
+              bordered
+              scroll={{ y: 320 }}
+              locale={{ emptyText: 'No accounts on your team portfolio yet.' }}
+            />
+          )}
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 16 }}>
             <Button type="primary" onClick={() => setStep(2)}>
               Select Accounts

@@ -13,7 +13,7 @@ or
 - **No** — the facility has signals that actively contradict the solution, or the solution is clearly irrelevant to the operations described.
 - **Maybe** — there are some matching signals but also gaps, contradictions, or insufficient information to be confident. Default to Maybe when the solution is not provided or is too vague to evaluate.
 
-Classify based on the evidence in the context. Do not invent signals. Use the well-verified findings first; supplement with additional findings only when they add relevant information.
+Classify based on the evidence in the signals and context. Do not invent signals. Use the well-verified findings first; supplement with additional findings only when they add relevant information.
 
 ## SELLER'S SOLUTION
 
@@ -22,6 +22,14 @@ Classify based on the evidence in the context. Do not invent signals. Use the we
 ## FACILITY
 
 {{SITE_LABEL}}
+
+## ACCOUNT-LEVEL SIGNALS
+
+{{ACCOUNT_SIGNALS}}
+
+## FACILITY-LEVEL SIGNALS
+
+{{FACILITY_SIGNALS}}
 
 ## WELL-VERIFIED FINDINGS
 

@@ -1,33 +1,62 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Typography, Button, Input, Space, Tooltip, Spin, Alert } from 'antd'
-import { DeleteOutlined } from '@ant-design/icons'
+import { CheckCircleOutlined, DeleteOutlined, SyncOutlined } from '@ant-design/icons'
 import { borderGray } from './tagStyles.js'
 import { getTeamSolutions, saveTeamSolutions } from './api/solution.js'
 
 const { Title, Text } = Typography
 const { TextArea } = Input
 
+const EMPTY_SOLUTION = { key: 1, name: '', description: '', goodFit: '', badFit: '' }
+
 function SettingsPage() {
   const saveTimer = useRef(null)
-  const [solutions, setSolutions] = useState([{ key: 1, description: '', goodFit: '', badFit: '' }])
+  const syncPopTimer = useRef(null)
+  const [solutions, setSolutions] = useState([EMPTY_SOLUTION])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+  const [saving, setSaving] = useState(false)
+  const [synced, setSynced] = useState(false)
+  const [syncPop, setSyncPop] = useState(false)
+
+  const markSynced = useCallback(() => {
+    setSynced(true)
+    setSyncPop(true)
+    clearTimeout(syncPopTimer.current)
+    syncPopTimer.current = setTimeout(() => setSyncPop(false), 550)
+  }, [])
 
   useEffect(() => {
     getTeamSolutions()
-      .then(({ solutions: loaded }) => {
+      .then(({ solutions: loaded, updatedAt }) => {
         if (loaded?.length) setSolutions(loaded)
+        if (updatedAt) setSynced(true)
       })
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false))
   }, [])
 
-  const persistSolutions = useCallback((next) => {
-    clearTimeout(saveTimer.current)
-    saveTimer.current = setTimeout(() => {
-      saveTeamSolutions(next).catch((err) => console.error('Failed to save solution', err))
-    }, 800)
-  }, [])
+  const persistSolutions = useCallback(
+    (next) => {
+      clearTimeout(saveTimer.current)
+      saveTimer.current = setTimeout(() => {
+        setSaving(true)
+        saveTeamSolutions(next)
+          .then(() => markSynced())
+          .catch((err) => console.error('Failed to save solution', err))
+          .finally(() => setSaving(false))
+      }, 800)
+    },
+    [markSynced],
+  )
+
+  useEffect(
+    () => () => {
+      clearTimeout(saveTimer.current)
+      clearTimeout(syncPopTimer.current)
+    },
+    [],
+  )
 
   const updateSolutionField = (key, field, value) => {
     setSolutions((prev) => {
@@ -42,7 +71,7 @@ function SettingsPage() {
   const addSolution = () => {
     setSolutions((prev) => {
       const nextKey = (prev[prev.length - 1]?.key || 0) + 1
-      const next = [...prev, { key: nextKey, description: '', goodFit: '', badFit: '' }]
+      const next = [...prev, { ...EMPTY_SOLUTION, key: nextKey }]
       persistSolutions(next)
       return next
     })
@@ -51,11 +80,14 @@ function SettingsPage() {
   const removeSolution = (key) => {
     setSolutions((prev) => {
       const next = prev.filter((solution) => solution.key !== key)
-      const safe = next.length ? next : [{ key: 1, description: '', goodFit: '', badFit: '' }]
+      const safe = next.length ? next : [{ ...EMPTY_SOLUTION }]
       persistSolutions(safe)
       return safe
     })
   }
+
+  const syncLabel = saving ? 'Saving…' : synced ? 'Synced' : ''
+  const syncTooltip = saving ? 'Saving…' : synced ? 'Synced' : 'Not synced yet'
 
   if (loading) return <Spin />
   if (error) return <Alert type="error" title={error} />
@@ -70,18 +102,47 @@ function SettingsPage() {
         <Title level={4} style={{ margin: 0 }}>
           Section 1: Describe the solutions your company offers
         </Title>
-        <Button type="primary" onClick={addSolution}>
-          + Add Solution
-        </Button>
+        <Space size={12}>
+          <Tooltip title={syncTooltip}>
+            <span
+              className={[
+                'settings-sync-indicator',
+                saving ? 'is-saving' : '',
+                synced && !saving ? 'is-synced' : '',
+                syncPop ? 'is-synced-pop' : '',
+              ]
+                .filter(Boolean)
+                .join(' ')}
+            >
+              <span className="settings-sync-icon">
+                {saving ? <SyncOutlined /> : synced ? <CheckCircleOutlined /> : <SyncOutlined />}
+              </span>
+              {syncLabel ? <span className="settings-sync-label">{syncLabel}</span> : null}
+            </span>
+          </Tooltip>
+          <Button type="primary" onClick={addSolution}>
+            + Add Solution
+          </Button>
+        </Space>
       </div>
 
       <Space orientation="vertical" size={16} style={{ width: '100%' }}>
         {solutions.map((solution, index) => (
           <div key={solution.key} style={{ border: `1px solid ${borderGray}`, borderRadius: 8, padding: 20 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-              <Text strong style={{ fontSize: 16 }}>
-                Solution {index + 1}
-              </Text>
+              <Input
+                value={solution.name}
+                onChange={(e) => updateSolutionField(solution.key, 'name', e.target.value)}
+                placeholder={`Solution ${index + 1}`}
+                variant="borderless"
+                style={{
+                  fontWeight: 600,
+                  fontSize: 16,
+                  padding: 0,
+                  maxWidth: 420,
+                  color: '#030149',
+                }}
+              />
               {solutions.length > 1 && (
                 <Tooltip title="Delete">
                   <DeleteOutlined style={{ cursor: 'pointer' }} onClick={() => removeSolution(solution.key)} />

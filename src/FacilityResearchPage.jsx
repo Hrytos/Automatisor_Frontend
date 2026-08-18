@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Typography, Breadcrumb, Table, Switch, Space, Tag, Spin, Alert } from 'antd'
 import { getReportUiMeta, reportMetadataToFields } from './facilityResearch.js'
 import {
-  findResearchRowByAddress,
+  getFacilityReportMetadata,
   listTeamResearch,
 } from './api/teamResearch.js'
 import AskButton from './AskButton.jsx'
@@ -71,9 +71,7 @@ function FacilityResearchPage({ accountId, accountName, address, onBackToFacilit
     listTeamResearch(accountId)
       .then((rows) => {
         if (cancelled) return
-        const row = findResearchRowByAddress(rows, address)
-        const meta = row?.site_report
-        setReportMetadata(meta && typeof meta === 'object' && !Array.isArray(meta) ? meta : null)
+        setReportMetadata(getFacilityReportMetadata(rows, address))
       })
       .catch((err) => {
         if (cancelled) return
@@ -149,8 +147,12 @@ function FacilityResearchPage({ accountId, accountName, address, onBackToFacilit
       <Breadcrumb
         style={{ marginBottom: 12 }}
         items={[
-          { title: <a onClick={onBackToFacilities}>Facilities</a> },
-          { title: accountName },
+          { title: <a onClick={() => onBackToFacilities()}>Facilities</a> },
+          {
+            title: (
+              <a onClick={() => onBackToFacilities(accountName)}>{accountName}</a>
+            ),
+          },
           { title: address },
         ]}
       />

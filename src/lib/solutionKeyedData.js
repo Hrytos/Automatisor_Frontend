@@ -41,12 +41,7 @@ export function solutionKeyedListHasItems(raw, nestedKey) {
  * Flat list for one solution, or merged across keys when solutionKey omitted.
  * Each item gets optional solutionKey / solutionLabel for UI.
  */
-export function flattenSolutionKeyedList(raw, { solutionKey, solutionKeys, nestedKey, solutionLabels } = {}) {
-  const map = normalizeSolutionKeyedList(raw, { nestedKey })
-  const keys = solutionKey
-    ? [solutionKeyString(solutionKey)]
-    : (solutionKeys || Object.keys(map)).map(solutionKeyString)
-
+function collectFlattenedItems(map, keys, solutionLabels, { multiKeyLabels = false } = {}) {
   const out = []
   for (const key of keys) {
     const items = map[key] || []
@@ -55,10 +50,29 @@ export function flattenSolutionKeyedList(raw, { solutionKey, solutionKeys, neste
       out.push({
         ...item,
         solutionKey: key,
-        solutionLabel: keys.length > 1 ? label : undefined,
+        solutionLabel: multiKeyLabels ? label : keys.length > 1 ? label : undefined,
       })
     }
   }
+  return out
+}
+
+export function flattenSolutionKeyedList(raw, { solutionKey, solutionKeys, nestedKey, solutionLabels } = {}) {
+  const map = normalizeSolutionKeyedList(raw, { nestedKey })
+  const storedKeys = Object.keys(map).map(solutionKeyString)
+  const keys = solutionKey
+    ? [solutionKeyString(solutionKey)]
+    : solutionKeys?.length
+      ? solutionKeys.map(solutionKeyString)
+      : storedKeys
+
+  let out = collectFlattenedItems(map, keys, solutionLabels)
+
+  // Signals may be stored under legacy/default keys (e.g. "1") while team solutions were renumbered.
+  if (!out.length && !solutionKey && storedKeys.length) {
+    out = collectFlattenedItems(map, storedKeys, solutionLabels, { multiKeyLabels: true })
+  }
+
   return out
 }
 

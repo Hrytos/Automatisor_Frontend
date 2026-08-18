@@ -1,5 +1,4 @@
 import {
-  appendIcpIdToAccounts,
   createIcpSegment,
   listAccountsForIcpMatching,
   listIcpSegments,
@@ -206,9 +205,6 @@ export async function saveIcpSegment({ segmentName, criteria, matches }) {
     fitment,
     matches: matchRows,
   })
-
-  const accountIds = [...new Set(matchRows.map((m) => m.abm_account_id).filter(Boolean))]
-  await appendIcpIdToAccounts(accountIds, segment.icpId)
 
   return segment
 }

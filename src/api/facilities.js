@@ -6,6 +6,17 @@ import { buildGoogleMapsSearchLink } from '../lib/googleMaps.js'
 import { ensureTeamSiteResearchRow } from './teamResearch.js'
 import { addAccounts } from './accounts.js'
 
+async function startSitePipeline(accountId, siteId, address) {
+  await updateFacility(accountId, siteId, { preAssessmentStatus: 'running' })
+  const { processAccountPipeline, processSitePipeline } = await import('../services/researchPipeline.js')
+  processAccountPipeline(accountId).catch((err) =>
+    console.error('[facilities] Account pipeline failed after site add', err),
+  )
+  processSitePipeline(accountId, siteId, { address }).catch((err) =>
+    console.error('[facilities] Site pipeline failed after add', err),
+  )
+}
+
 function asMeta(raw) {
   return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}
 }
@@ -60,18 +71,12 @@ export async function listFacilities(accountId) {
       storedPreAssessmentStatus: normalizeResearchStatus(r.storedPreAssessmentStatus),
       researchReady: !!r.researchReady,
       fitment: r.fitment,
-      ownership: r.ownership,
       inCohort: false,
     }))
 }
 
 export async function updateFacility(_accountId, facilityKey, patch) {
   await patchAccountSiteMetadata(facilityKey, patch)
-}
-
-/** Cohort flags now live on project_site membership; no-op for platform account ids. */
-export async function clearFacilityCohort(_accountId) {
-  return []
 }
 
 /**
@@ -132,6 +137,16 @@ export async function addFacilityForCustomer({
       })
       if (linkErr) throw linkErr
     }
+    try {
+      await ensureTeamSiteResearchRow({
+        accountId,
+        siteId: duplicate.site_id,
+        siteAddress: trimmedAddress,
+      })
+    } catch (err) {
+      console.warn('[facilities] Failed to ensure research row for existing site', err)
+    }
+    await startSitePipeline(accountId, duplicate.site_id, trimmedAddress)
     return {
       status: 'already_exists',
       accountId,
@@ -147,7 +162,6 @@ export async function addFacilityForCustomer({
       notes: '',
       preAssessmentStatus: '',
       fitment: null,
-      ownership: 'Added by me',
       place_id: placeId || null,
       google_map_url: mapsUrl,
     },
@@ -185,6 +199,8 @@ export async function addFacilityForCustomer({
   } catch (err) {
     console.warn('[facilities] Failed to create team site research row', err)
   }
+
+  await startSitePipeline(accountId, inserted.site_id, trimmedAddress)
 
   return {
     status: hadSites ? 'created' : 'account_created',

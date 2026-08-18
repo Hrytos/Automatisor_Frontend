@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Typography, Table, Tag, Avatar, Space, Progress, Tooltip, Button, Spin, Alert, message } from 'antd'
 import {
   FileTextOutlined,
@@ -100,8 +100,14 @@ function AccountsPage({ onOpenFacilities, onOpenPeople, filter, onClearFilter })
   const [addAccountOpen, setAddAccountOpen] = useState(false)
   const [panel, setPanel] = useState(null)
   const [icpFitSortDir, setIcpFitSortDir] = useState(null)
+  const accountsRef = useRef([])
+  accountsRef.current = accounts
 
   const loadAccounts = useCallback(async () => {
+    const { processAllPendingAccountPipelines } = await import('./services/researchPipeline.js')
+    await processAllPendingAccountPipelines().catch((err) =>
+      console.error('[pipeline] Pending account pipelines failed', err),
+    )
     const [rows, segs] = await Promise.all([listAccounts(), listIcpSegments()])
     setSegments(segs)
     setAccounts(
@@ -121,6 +127,15 @@ function AccountsPage({ onOpenFacilities, onOpenPeople, filter, onClearFilter })
         setError(err.message || 'Failed to load accounts')
       })
       .finally(() => setLoading(false))
+  }, [loadAccounts])
+
+  // Poll while any account is still missing extracted account signals.
+  useEffect(() => {
+    const id = setInterval(() => {
+      if (!accountsRef.current.some((row) => !row.accountLevelBuyingSignals?.length)) return
+      loadAccounts().catch((err) => console.error('Failed to refresh account signals', err))
+    }, 4000)
+    return () => clearInterval(id)
   }, [loadAccounts])
 
   const handlePullFromCrm = () => {

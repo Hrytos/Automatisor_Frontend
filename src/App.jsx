@@ -156,7 +156,10 @@ function App() {
               accountId={selectedFacility.accountId}
               accountName={selectedFacility.account.name}
               address={selectedFacility.address}
-              onBackToFacilities={() => setSelectedFacility(null)}
+              onBackToFacilities={(accountName) => {
+                setSelectedFacility(null)
+                if (accountName) setFacilitiesFilter({ accountName })
+              }}
             />
           ) : (
             <FacilitiesPage

@@ -13,8 +13,7 @@ import AskTag from './AskTag.jsx'
 import AskAutomatisorPanel from './AskAutomatisorPanel.jsx'
 import { listFacilities, updateFacility } from './api/facilities.js'
 import { hasFitmentVerdict } from './services/fitment.js'
-import { promoteRunningFacilities, runFacilityResearch } from './services/facilityResearch.js'
-import { runFitmentForAccount } from './services/fitment.js'
+import { promoteRunningFacilities, runFacilityResearch, processRunningFacilitiesForAccount } from './services/facilityResearch.js'
 import { facilityAddressToScope } from './utils/contextSerialize.js'
 
 function displayFitment(fitment) {
@@ -123,8 +122,8 @@ function FacilitiesPanel({ accountId, onCohortChange }) {
       preAssessmentStatus: row.preAssessmentStatus === 'none' ? '' : row.preAssessmentStatus || '',
     }))
     const synced = await promoteRunningFacilities(accountId, normalized)
-    await runFitmentForAccount(accountId).catch((err) =>
-      console.error('[fitment] Account fitment pass failed', err),
+    await processRunningFacilitiesForAccount(accountId, synced).catch((err) =>
+      console.error('[pipeline] Account running facilities failed', err),
     )
     const refreshed = await listFacilities(accountId)
     const resynced = await promoteRunningFacilities(

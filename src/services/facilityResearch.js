@@ -3,18 +3,22 @@ import {
   isAddressPreAssessmentReady,
   listTeamResearch,
 } from '../api/teamResearch.js'
-import { runFitmentForAccount } from './fitment.js'
+import {
+  processAllPendingAccountPipelines,
+  processRunningSitePipelines,
+  processSitePipeline,
+  reconcileIncompleteDoneSites,
+} from './researchPipeline.js'
 
 /**
  * Shared research flow for Facilities page + Prospect FacilitiesPanel.
  *
- * Request → running (persisted) → done (View) when site_report exists
- * OR when facility_level_signals + site_level_context are both present.
+ * Account add → account pipeline (context → account signals).
+ * Site Request / Add → running → site pipeline (site signals → fitment → done).
  */
 
 /**
- * Promote running → done when pre-assessment report or full research pipeline exists.
- * facilities items need: address, preAssessmentStatus, and facilityKey (or key).
+ * Promote running → done when pipeline completed (also set by processSitePipeline).
  */
 export async function promoteRunningFacilities(accountId, facilities) {
   if (!accountId || !facilities?.length) return facilities || []
@@ -40,41 +44,15 @@ export async function promoteRunningFacilities(accountId, facilities) {
   })
 }
 
-/**
- * Directory rows use composite key + facilityKey + accountId.
- * Promote any running sites that are research-ready.
- */
+/** Poll hook for facilities directory — account + site pipelines for running rows. */
 export async function promoteRunningDirectoryRows(rows) {
   if (!rows?.length) return rows || []
-
-  const running = rows.filter(
-    (r) => r.storedPreAssessmentStatus === 'running' || r.preAssessmentStatus === 'running',
+  await processAllPendingAccountPipelines().catch((err) =>
+    console.error('[pipeline] Pending account pipelines failed', err),
   )
-  if (!running.length) return rows
-
-  const byAccount = new Map()
-  for (const row of running) {
-    if (!row.accountId) continue
-    if (!byAccount.has(row.accountId)) byAccount.set(row.accountId, [])
-    byAccount.get(row.accountId).push(row)
-  }
-
-  const doneKeys = new Set()
-  await Promise.all(
-    [...byAccount.entries()].map(async ([accountId, accountRows]) => {
-      const research = await listTeamResearch(accountId)
-      await Promise.all(
-        accountRows.map(async (row) => {
-          if (!isAddressPreAssessmentReady(research, row.address, row.siteId || row.facilityKey)) return
-          await updateFacility(accountId, row.facilityKey, { preAssessmentStatus: 'done' })
-          doneKeys.add(row.key)
-        }),
-      )
-    }),
-  )
-
-  if (!doneKeys.size) return rows
-  return rows.map((r) => (doneKeys.has(r.key) ? { ...r, preAssessmentStatus: 'done' } : r))
+  await reconcileIncompleteDoneSites(rows)
+  await processRunningSitePipelines(rows)
+  return rows
 }
 
 export async function runFacilityResearch(accountId, facilityKey) {
@@ -82,25 +60,34 @@ export async function runFacilityResearch(accountId, facilityKey) {
     throw new Error('accountId and facilityKey are required')
   }
 
-  // Persist Running — survives refresh. Never snap back to Request from here.
+  const facilities = await listFacilities(accountId)
+  const target = facilities.find((f) => String(f.key) === String(facilityKey))
+
   await updateFacility(accountId, facilityKey, { preAssessmentStatus: 'running' })
 
   try {
-    await runFitmentForAccount(accountId)
+    await processSitePipeline(accountId, facilityKey, { address: target?.address })
   } catch (err) {
-    console.error('[research] Fitment step failed (status stays running):', err)
+    console.error('[research] Site pipeline failed (status stays running):', err)
   }
+}
 
-  // Promote this facility when report metadata or full research pipeline is present.
-  const facilities = await listFacilities(accountId)
-  const target = facilities.find((f) => String(f.key) === String(facilityKey))
-  if (target) {
-    await promoteRunningFacilities(accountId, [
-      {
-        ...target,
-        facilityKey: target.key,
-        preAssessmentStatus: 'running',
-      },
-    ])
-  }
+/** Kick pipeline for running facilities on one account (Prospect panel poll). */
+export async function processRunningFacilitiesForAccount(accountId, facilities) {
+  const running = (facilities || []).filter(
+    (f) => f.storedPreAssessmentStatus === 'running' || f.preAssessmentStatus === 'running',
+  )
+  if (!running.length) return
+
+  await processAllPendingAccountPipelines().catch((err) =>
+    console.error('[pipeline] Pending account pipelines failed', err),
+  )
+
+  await Promise.all(
+    running.map((f) =>
+      processSitePipeline(accountId, f.key, { address: f.address }).catch((err) =>
+        console.error('[pipeline] Account running facility failed', err),
+      ),
+    ),
+  )
 }

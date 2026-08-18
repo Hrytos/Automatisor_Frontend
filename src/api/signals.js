@@ -1,10 +1,12 @@
 import { addressesMatch } from '../utils/addresses.js'
 import { getTeamSolutions } from './solution.js'
+import { DEFAULT_SOLUTION_KEY } from '../lib/solutionKeyedData.js'
 import {
   getAccountLevelInsightsFromRows,
   getAccountLevelSignalsFromRows,
   getFacilityLevelInsightsFromResearch,
   getFacilityLevelSignalRowsFromResearch,
+  getTeamAccountResearch,
   listTeamResearch,
 } from './teamResearch.js'
 import { listFacilities } from './facilities.js'
@@ -18,13 +20,24 @@ async function solutionReadOptions(solutionKey) {
   return { solutionKey, solutionKeys: keys, solutionLabels: labels }
 }
 
+function withStableRowKeys(rows) {
+  return (rows || []).map((row, index) => ({
+    ...row,
+    key: row.key ?? `${row.solutionKey || DEFAULT_SOLUTION_KEY}-${row.signal || row.field || index}`,
+  }))
+}
+
 /** Signals tab — risk / cost of not automating (account level), scoped to a team solution. */
 export async function listAccountLevelSignals(accountId, { solutionKey } = {}) {
-  const [rows, opts] = await Promise.all([
-    listTeamResearch(accountId),
-    solutionReadOptions(solutionKey),
-  ])
-  return getAccountLevelSignalsFromRows(rows, { ...opts, solutionKey })
+  const accountRow = await getTeamAccountResearch(accountId)
+  if (!accountRow) return []
+
+  const opts =
+    solutionKey != null && solutionKey !== ''
+      ? { ...(await solutionReadOptions(solutionKey)), solutionKey }
+      : {}
+
+  return withStableRowKeys(getAccountLevelSignalsFromRows([accountRow], opts))
 }
 
 export async function listFacilityLevelSignalRows(accountId, { solutionKey } = {}) {
@@ -65,11 +78,15 @@ export async function listFacilityLevelSignals(accountId, { inCohortOnly = true,
 
 /** Insights tab — value / description / confidence (account level), scoped to a team solution. */
 export async function listAccountLevelInsights(accountId, { solutionKey } = {}) {
-  const [rows, opts] = await Promise.all([
-    listTeamResearch(accountId),
-    solutionReadOptions(solutionKey),
-  ])
-  return getAccountLevelInsightsFromRows(rows, { ...opts, solutionKey })
+  const accountRow = await getTeamAccountResearch(accountId)
+  if (!accountRow) return []
+
+  const opts =
+    solutionKey != null && solutionKey !== ''
+      ? { ...(await solutionReadOptions(solutionKey)), solutionKey }
+      : {}
+
+  return withStableRowKeys(getAccountLevelInsightsFromRows([accountRow], opts))
 }
 
 export async function listFacilityLevelInsights(accountId, { inCohortOnly = true, solutionKey } = {}) {

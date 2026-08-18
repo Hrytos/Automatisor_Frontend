@@ -28,7 +28,6 @@ import {
   promoteRunningDirectoryRows,
   runFacilityResearch,
 } from './services/facilityResearch.js'
-import { runFitmentForDirectoryRows } from './services/fitment.js'
 import { facilityAddressToScope } from './utils/contextSerialize.js'
 
 const { Title, Text } = Typography
@@ -41,12 +40,6 @@ const preAssessmentTagStyle = {
   alignItems: 'center',
   justifyContent: 'center',
   gap: 6,
-}
-
-const ownershipColor = {
-  'Added by me': 'blue',
-  'Shared with me': 'purple',
-  Wishlist: 'gold',
 }
 
 const fitmentOptions = ['Yes', 'No', 'Maybe']
@@ -171,10 +164,7 @@ function FacilitiesPage({ onOpenFacility, filter, onClearFilter }) {
 
   const loadFacilities = useCallback(async () => {
     const rows = await listFacilitiesDirectory()
-    const synced = await promoteRunningDirectoryRows(rows)
-    await runFitmentForDirectoryRows(synced).catch((err) =>
-      console.error('[fitment] Directory fitment pass failed', err),
-    )
+    await promoteRunningDirectoryRows(rows)
     const refreshed = await listFacilitiesDirectory()
     setFacilities(refreshed)
   }, [])
@@ -284,15 +274,10 @@ function FacilitiesPage({ onOpenFacility, filter, onClearFilter }) {
       dataIndex: 'address',
       key: 'address',
       width: 340,
-      render: (address, row) => (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, minWidth: 0 }}>
-          <Tooltip title={address}>
-            <span className="ellipsis-cell">{address}</span>
-          </Tooltip>
-          <Tag color={ownershipColor[row.ownership] || 'blue'} style={{ flexShrink: 0 }}>
-            {row.ownership}
-          </Tag>
-        </div>
+      render: (address) => (
+        <Tooltip title={address}>
+          <span className="ellipsis-cell">{address}</span>
+        </Tooltip>
       ),
     },
     {

@@ -1,7 +1,7 @@
 import { supabase } from '../lib/supabaseClient.js'
 import { getTeamId } from '../lib/teamId.js'
 
-const DEFAULT_SOLUTIONS = [{ key: 1, description: '', goodFit: '', badFit: '' }]
+const DEFAULT_SOLUTIONS = [{ key: 1, name: '', description: '', goodFit: '', badFit: '' }]
 
 function textField(value) {
   if (value == null) return ''
@@ -16,6 +16,7 @@ function parseSolutionPayload(raw) {
       return {
         solutions: raw.solutions.map((s, i) => ({
           key: s.key ?? i + 1,
+          name: s.name ?? '',
           description: s.description ?? '',
           goodFit: s.goodFit ?? '',
           badFit: s.badFit ?? '',
@@ -30,7 +31,7 @@ function parseSolutionPayload(raw) {
     const parsed = JSON.parse(text)
     return parseSolutionPayload(parsed)
   } catch {
-    return { solutions: [{ key: 1, description: text, goodFit: '', badFit: '' }] }
+    return { solutions: [{ key: 1, name: '', description: text, goodFit: '', badFit: '' }] }
   }
 }
 
@@ -38,7 +39,8 @@ export function formatSolutionForPrompt(raw) {
   const { solutions } = parseSolutionPayload(raw)
   const parts = []
   for (const [index, s] of solutions.entries()) {
-    const label = solutions.length > 1 ? `Solution ${index + 1}` : 'Solution'
+    const fallback = solutions.length > 1 ? `Solution ${index + 1}` : 'Solution'
+    const label = textField(s.name) || fallback
     const blocks = []
     if (textField(s.description)) blocks.push(textField(s.description))
     if (textField(s.goodFit)) blocks.push(`Good fit: ${textField(s.goodFit)}`)
@@ -52,11 +54,11 @@ async function loadSolutionRow() {
   const teamId = await getTeamId()
   const { data, error } = await supabase
     .from('automatisor_team')
-    .select('solution')
+    .select('solution, updated_at')
     .eq('team_id', teamId)
     .single()
   if (error) throw new Error(`Failed to load solution: ${error.message}`)
-  return { teamId, solution: data?.solution ?? null }
+  return { teamId, solution: data?.solution ?? null, updatedAt: data?.updated_at ?? null }
 }
 
 /**
@@ -69,8 +71,8 @@ export async function getSolution(_accountId) {
 }
 
 export async function getTeamSolutions() {
-  const { solution } = await loadSolutionRow()
-  return parseSolutionPayload(solution)
+  const { solution, updatedAt } = await loadSolutionRow()
+  return { ...parseSolutionPayload(solution), updatedAt }
 }
 
 export async function updateSolution(solution) {
@@ -79,13 +81,17 @@ export async function updateSolution(solution) {
     typeof solution === 'string'
       ? parseSolutionPayload(solution)
       : solution ?? { solutions: DEFAULT_SOLUTIONS }
-  const { error } = await supabase
+  const updatedAt = new Date().toISOString()
+  const { data, error } = await supabase
     .from('automatisor_team')
-    .update({ solution: value, updated_at: new Date().toISOString() })
+    .update({ solution: value, updated_at: updatedAt })
     .eq('team_id', teamId)
+    .select('updated_at')
+    .single()
   if (error) throw new Error(`Failed to update solution: ${error.message}`)
+  return data?.updated_at ?? updatedAt
 }
 
 export async function saveTeamSolutions(solutions) {
-  await updateSolution({ solutions })
+  return updateSolution({ solutions })
 }

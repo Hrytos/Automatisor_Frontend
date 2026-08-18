@@ -25,7 +25,6 @@ import SequenceTimeline from './SequenceTimeline.jsx'
 import { listProjectPeople } from './api/people.js'
 import { getMessagingContent } from './api/messaging.js'
 import { listCampaignSequence, updateSequenceDays } from './api/sequence.js'
-import { setActiveState } from './api/accounts.js'
 import { patchCampaignForProject } from './api/campaigns.js'
 import { formulateMessaging, createAllCampaigns } from './services/openaiGenerate.js'
 import { DEPARTMENTS, SENIORITIES } from './constants/campaign.js'
@@ -426,7 +425,6 @@ function EditPanel({ record, projectId, onWorkflowChange, tableStage, panelState
         sequenceSelection,
         status: 'ready_campaign',
       })
-      await setActiveState(accountId, STAGE.LAUNCH_CAMPAIGN)
       setTableStage(STAGE.LAUNCH_CAMPAIGN)
       message.success('Campaigns created for all departments and seniorities')
     } catch (err) {
@@ -448,7 +446,6 @@ function EditPanel({ record, projectId, onWorkflowChange, tableStage, panelState
     setLaunching(true)
     setActionError(null)
     try {
-      await setActiveState(accountId, STAGE.CAMPAIGN_IN_PROGRESS)
       setFunnel(EDIT_STEP.LAUNCHED, 'campaign', { goalAtFormulate, status: 'launched' })
       setTableStage(STAGE.CAMPAIGN_IN_PROGRESS)
       message.success('Campaign launched')

@@ -12,9 +12,6 @@ export const SITE_RESEARCH_TABLE = 'automatisor_site_research'
 export const ACCOUNT_DATA_TABLE = 'automatisor_team_account_data'
 export const SITE_DATA_TABLE = 'automatisor_team_site_data'
 
-/** @deprecated */ export const ACCOUNT_TABLE = ACCOUNT_DATA_TABLE
-/** @deprecated */ export const SITE_TABLE = SITE_DATA_TABLE
-
 const SCOPE_SITE_ADDRESS = {
   oconomowoc: '1100 Valley Rd, Oconomowoc, WI 53066',
   indianapolis: '7551 W Morris St, Indianapolis, IN 46231',
@@ -53,6 +50,61 @@ function isNonEmptyList(value) {
   if (solutionKeyedListHasItems(value, { nestedKey: 'signals' })) return true
   if (solutionKeyedListHasItems(value, { nestedKey: 'insights' })) return true
   return Array.isArray(value) ? value.length > 0 : false
+}
+
+function isReportLeaf(node) {
+  return isNonEmptyObject(node) && Object.prototype.hasOwnProperty.call(node, 'value')
+}
+
+function mergeScopedPayload(a, b) {
+  if (!isNonEmptyObject(a) && !isNonEmptyObject(b)) return {}
+  const out = { ...(isNonEmptyObject(a) ? a : {}) }
+  if (!isNonEmptyObject(b)) return out
+  for (const [key, value] of Object.entries(b)) {
+    if (isNonEmptyObject(value) && isNonEmptyObject(out[key])) {
+      out[key] = mergeScopedPayload(out[key], value)
+    } else {
+      out[key] = value
+    }
+  }
+  return out
+}
+
+function mergeReportNodes(accountNode, siteNode) {
+  if (siteNode == null) return accountNode ?? {}
+  if (accountNode == null) return siteNode ?? {}
+
+  if (isReportLeaf(accountNode) || isReportLeaf(siteNode)) {
+    const accountLeaf = isReportLeaf(accountNode) ? accountNode : {}
+    const siteLeaf = isReportLeaf(siteNode) ? siteNode : {}
+    return {
+      ...accountLeaf,
+      ...siteLeaf,
+      value: mergeScopedPayload(accountLeaf.value, siteLeaf.value),
+      description: mergeScopedPayload(accountLeaf.description, siteLeaf.description),
+    }
+  }
+
+  if (!isNonEmptyObject(accountNode) || !isNonEmptyObject(siteNode)) {
+    return isNonEmptyObject(siteNode) ? siteNode : accountNode
+  }
+
+  const keys = new Set([...Object.keys(accountNode), ...Object.keys(siteNode)])
+  const out = {}
+  for (const key of keys) {
+    out[key] = mergeReportNodes(accountNode[key], siteNode[key])
+  }
+  return out
+}
+
+/** Deep-merge account-scoped and site-scoped report parts for display / Ask. */
+export function mergeReportMetadata(accountReport, siteReport) {
+  const account = isNonEmptyObject(accountReport) ? accountReport : {}
+  const site = isNonEmptyObject(siteReport) ? siteReport : {}
+  if (!Object.keys(account).length && !Object.keys(site).length) return {}
+  if (!Object.keys(account).length) return { ...site }
+  if (!Object.keys(site).length) return { ...account }
+  return mergeReportNodes(account, site)
 }
 
 function readSignalsOrInsights(raw, { solutionKey, solutionKeys, solutionLabels, nestedKey } = {}) {
@@ -148,7 +200,7 @@ function mergeResearchView(accountRow, siteRows) {
     facility_level_signals: site.facility_level_signals || {},
     facility_level_insights: site.facility_level_insights || {},
     site_level_context: site.site_level_context || {},
-    site_report: isNonEmptyObject(site.site_report) ? site.site_report : accountRow?.account_report || {},
+    site_report: mergeReportMetadata(accountRow?.account_report, site.site_report),
     account_report: accountRow?.account_report || {},
     notes: site.notes || accountRow?.notes || '',
     updated_at: site.updated_at,
@@ -223,9 +275,6 @@ export async function listTeamResearch(accountId, teamId) {
   ])
   return mergeResearchView(accountRow, siteRows)
 }
-
-/** @deprecated use listTeamResearch */
-export const listCustomerSiteResearch = listTeamResearch
 
 export function findResearchRowBySiteId(rows, siteId) {
   if (!siteId || !rows?.length) return null
@@ -330,38 +379,57 @@ export function getSiteLevelContextFromRows(rows, scopeOrAddress) {
   return row?.site_level_context || null
 }
 
-export function getSiteReportFromRows(rows, address, siteId) {
+export function getFacilityReportMetadata(rows, address, siteId) {
   const row = findResearchRow(rows, { siteId, address })
-  return isNonEmptyObject(row?.site_report) ? row.site_report : null
+  if (!row) return null
+  const merged = mergeReportMetadata(row.account_report, row.site_report)
+  return isNonEmptyObject(merged) ? merged : null
 }
 
-/** @deprecated use getSiteReportFromRows */
-export const getReportMetadataFromRows = getSiteReportFromRows
+export function getSiteReportFromRows(rows, address, siteId) {
+  return getFacilityReportMetadata(rows, address, siteId)
+}
+
+export function hasAccountContext(researchRow) {
+  return isNonEmptyObject(researchRow?.account_level_context)
+}
+
+export function hasAccountSignals(researchRow) {
+  return isNonEmptyList(researchRow?.account_level_signals)
+}
+
+export function hasSiteContext(researchRow) {
+  if (!researchRow?.site_id) return false
+  return isNonEmptyObject(researchRow.site_level_context)
+}
+
+export function hasSiteSignals(researchRow) {
+  if (!researchRow?.site_id) return false
+  return isNonEmptyList(researchRow.facility_level_signals)
+}
+
+/** Account context + extracted account signals (independent of sites). */
+export function needsAccountSignalExtraction(researchRow) {
+  return hasAccountContext(researchRow) && !hasAccountSignals(researchRow)
+}
+
+/** Site context + site signals + account signals (account may come from merged row). */
+export function isFacilityPipelineComplete(researchRow) {
+  if (!researchRow?.site_id) return false
+  return hasSiteContext(researchRow) && hasSiteSignals(researchRow) && hasAccountSignals(researchRow)
+}
 
 export function isFacilityResearchReady(researchRow) {
-  if (!researchRow?.site_id) return false
-  return (
-    isNonEmptyList(researchRow.facility_level_signals) && isNonEmptyObject(researchRow.site_level_context)
-  )
+  return isFacilityPipelineComplete(researchRow)
 }
 
-/** Pre-assessment report exists (site_report on platform research). */
-export function isFacilityReportReady(researchRow) {
-  if (!researchRow?.site_id) return false
-  return isNonEmptyObject(researchRow.site_report)
-}
-
-/** View / Running→Done: report metadata OR full signals+context pipeline. */
+/** Running → View when signals+context pipeline completed. */
 export function isFacilityPreAssessmentReady(researchRow) {
-  return isFacilityReportReady(researchRow) || isFacilityResearchReady(researchRow)
+  return isFacilityPipelineComplete(researchRow)
 }
 
 export function isAddressResearchReady(researchRows, address, siteId) {
   return isFacilityResearchReady(findResearchRow(researchRows, { siteId, address }))
-}
-
-export function isAddressReportReady(researchRows, address, siteId) {
-  return isFacilityReportReady(findResearchRow(researchRows, { siteId, address }))
 }
 
 export function isAddressPreAssessmentReady(researchRows, address, siteId) {
@@ -444,6 +512,15 @@ async function ensureSiteBaseResearch(accountId, siteId) {
   return data
 }
 
+/** Ensure platform + team account research rows exist (no site required). */
+export async function ensureTeamAccountResearchRow(accountId, teamId) {
+  const tid = teamId || (await getTeamId())
+  if (!accountId) return null
+  const accountBase = await ensureAccountBaseResearch(accountId)
+  await ensureTeamAccountSolutionData(tid, accountId, accountBase.id)
+  return getTeamAccountResearch(accountId, tid)
+}
+
 export async function ensureTeamSiteResearchRow({ accountId, siteId, siteAddress }) {
   const teamId = await getTeamId()
   const platformAccountId = accountId
@@ -481,13 +558,31 @@ export async function ensureTeamSiteResearchRow({ accountId, siteId, siteAddress
   return mergeResearchView(accountRow, [hydrated])[0]
 }
 
-/** @deprecated use ensureTeamSiteResearchRow */
-export async function ensureCustomerSiteResearchRow(opts) {
-  return ensureTeamSiteResearchRow({
-    accountId: opts.accountId || opts.abmAccountId,
-    siteId: opts.siteId,
-    siteAddress: opts.siteAddress,
-  })
+export async function saveTeamAccountSignals(accountId, accountLevelSignals, teamId) {
+  const tid = teamId || (await getTeamId())
+  const { error } = await supabase
+    .from(ACCOUNT_DATA_TABLE)
+    .update({
+      account_level_signals: accountLevelSignals,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('team_id', tid)
+    .eq('account_id', accountId)
+  if (error) throw error
 }
 
-export { asList, isNonEmptyObject, isNonEmptyList, SCOPE_SITE_ADDRESS, normalizeSolutionKeyedList }
+export async function saveTeamSiteSignals(accountId, siteId, facilityLevelSignals, teamId) {
+  const tid = teamId || (await getTeamId())
+  const { error } = await supabase
+    .from(SITE_DATA_TABLE)
+    .update({
+      facility_level_signals: facilityLevelSignals,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('team_id', tid)
+    .eq('account_id', accountId)
+    .eq('site_id', siteId)
+  if (error) throw error
+}
+
+export { asList, isNonEmptyObject }

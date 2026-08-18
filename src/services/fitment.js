@@ -2,9 +2,14 @@ import { listFacilities, applyFacilityFitments } from '../api/facilities.js'
 import { getAskContext } from '../api/askContext.js'
 import { getSolution } from '../api/solution.js'
 import {
+  findResearchRow,
+  getAccountLevelSignalsFromRows,
+  getFacilityLevelSignalRowsFromResearch,
   isAddressResearchReady,
+  isFacilityPipelineComplete,
   listTeamResearch,
 } from '../api/teamResearch.js'
+import { DEFAULT_SOLUTION_KEY } from '../lib/solutionKeyedData.js'
 import { serializeContextTier } from '../utils/contextSerialize.js'
 import fitmentPromptTemplate from '../prompts/fitment.md?raw'
 
@@ -21,7 +26,34 @@ function getApiKey() {
   return key
 }
 
-function buildFitmentPrompt(solution, siteLabel, contextData) {
+function textField(value) {
+  if (value == null) return ''
+  return typeof value === 'string' ? value.trim() : String(value).trim()
+}
+
+function formatSignalBlock(signals) {
+  if (!signals?.length) return '(none)'
+  return signals
+    .map((s) => {
+      const title = textField(s.signal || s.field)
+      const desc = textField(s.description)
+      const cost = textField(s.costOfNotAutomating)
+      const risk = textField(s.risk)
+      const confidence = textField(s.confidence)
+      return [
+        `- ${title}`,
+        desc ? `  Description: ${desc}` : '',
+        cost ? `  Cost of not automating: ${cost}` : '',
+        risk ? `  Risk: ${risk}` : '',
+        confidence ? `  Confidence: ${confidence}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n')
+    })
+    .join('\n\n')
+}
+
+function buildFitmentPrompt({ solution, siteLabel, contextData, accountSignals, facilitySignals }) {
   const highStr = serializeContextTier(contextData.high)
   const allStr = serializeContextTier(contextData.all)
   const solutionStr = textField(solution) || '(no solution description provided — default to Maybe)'
@@ -29,12 +61,14 @@ function buildFitmentPrompt(solution, siteLabel, contextData) {
   return fitmentPromptTemplate
     .replaceAll('{{SOLUTION}}', solutionStr)
     .replaceAll('{{SITE_LABEL}}', siteLabel)
+    .replaceAll('{{ACCOUNT_SIGNALS}}', formatSignalBlock(accountSignals))
+    .replaceAll('{{FACILITY_SIGNALS}}', formatSignalBlock(facilitySignals))
     .replaceAll('{{CONTEXT_HIGH}}', highStr)
     .replaceAll('{{CONTEXT_ALL}}', allStr)
 }
 
-async function classifyFacilityFit({ solution, siteLabel, contextScope, contextData }) {
-  const prompt = buildFitmentPrompt(solution, siteLabel, contextData)
+async function classifyFacilityFit(input) {
+  const prompt = buildFitmentPrompt(input)
 
   const res = await fetch('https://api.openai.com/v1/chat/completions', {
     method: 'POST',
@@ -68,14 +102,39 @@ async function classifyFacilityFit({ solution, siteLabel, contextScope, contextD
   return 'Maybe'
 }
 
+/** Classify one facility using extracted signals + merged context. */
+export async function classifySiteFitment(accountId, researchRow, { overwrite = false } = {}) {
+  if (!researchRow?.site_id || !isFacilityPipelineComplete(researchRow)) {
+    return 'Maybe'
+  }
+
+  const address = researchRow.site_address || ''
+  const siteLabel = address ? `Site: ${address}` : `Site ${researchRow.site_id}`
+  const solution = await getSolution(accountId)
+  const contextData = await getAskContext(accountId, address || researchRow.site_id)
+
+  const signalOpts = { solutionKey: DEFAULT_SOLUTION_KEY, nestedKey: 'signals' }
+  const accountSignals = getAccountLevelSignalsFromRows([researchRow], signalOpts)
+  const facilitySignals = getFacilityLevelSignalRowsFromResearch([researchRow], signalOpts).filter(
+    (s) => String(s.siteId) === String(researchRow.site_id),
+  )
+
+  return classifyFacilityFit({
+    solution,
+    siteLabel,
+    contextData,
+    accountSignals,
+    facilitySignals,
+  })
+}
+
 /**
- * Classify fitment for facilities that have research data (signals + site context).
- * Does not change preAssessmentStatus. Existing verdicts are never overwritten.
+ * Classify fitment for facilities with completed pipeline.
+ * Fitment is stored in account_sites.metadata.fitment (Yes/No/Maybe).
  */
 export async function runFitmentForAccount(accountId) {
-  const [facilities, solution, researchRows] = await Promise.all([
+  const [facilities, researchRows] = await Promise.all([
     listFacilities(accountId),
-    getSolution(accountId),
     listTeamResearch(accountId),
   ])
 
@@ -87,20 +146,14 @@ export async function runFitmentForAccount(accountId) {
     facilities.map(async (facility) => {
       const address = facility.address ?? ''
       const siteId = facility.siteId ?? facility.key
+      const row = findResearchRow(researchRows, { siteId, address })
 
       if (!isAddressResearchReady(researchRows, address, siteId)) return null
       if (hasFitmentVerdict(facility.fitment)) return null
 
       let verdict = 'Maybe'
       try {
-        const contextScope = address || siteId
-        const contextData = await getAskContext(accountId, contextScope)
-        const siteLabel = address ? `Site: ${address}` : `Site ${siteId}`
-        verdict = await classifyFacilityFit({
-          solution,
-          siteLabel,
-          contextData,
-        })
+        verdict = await classifySiteFitment(accountId, row)
       } catch (err) {
         console.error(`[fitment] Failed to classify facility "${address || siteId}":`, err)
       }

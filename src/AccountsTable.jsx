@@ -12,7 +12,6 @@ import {
 } from '@ant-design/icons'
 import { primaryTagStyle, circleTagStyle, brandOrange } from './tagStyles.js'
 import { listAccounts, listAccountsForProject, setAccountPaused } from './api/accounts.js'
-import { clearFacilityCohort } from './api/facilities.js'
 import { runFitmentForAccount } from './services/fitment.js'
 import FacilitiesPanel from './FacilitiesPanel.jsx'
 import AccountLevelSignalsPanel from './AccountLevelSignalsPanel.jsx'
@@ -238,7 +237,6 @@ function AccountsTable({ refreshToken, projectId }) {
 
     schedule(accountId, async () => {
       try {
-        await clearFacilityCohort(accountId)
         try {
           await runFitmentForAccount(accountId)
         } catch (fitmentErr) {

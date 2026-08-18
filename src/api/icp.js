@@ -150,14 +150,6 @@ export async function createIcpSegment({
   return toDiscoverRow(data)
 }
 
-/**
- * Legacy icp_ids stamp — no-op on the new portfolio model.
- * ICP membership lives in ABM_poc_icp.matches.
- */
-export async function appendIcpIdToAccounts(_accountIds, _icpId) {
-  return
-}
-
 const FITMENT_SCORE = { High: 90, Medium: 55, Low: 25 }
 
 function bestFitment(fitments) {

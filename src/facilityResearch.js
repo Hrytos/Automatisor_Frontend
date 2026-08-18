@@ -289,6 +289,3 @@ export function getReportUiMeta() {
     report_subtitle: 'Operational Intelligence & Automation Fit Analysis',
   }
 }
-
-/** @deprecated Use reportMetadataToFields with DB site_report instead. */
-export const facilityResearchFields = []
