@@ -12,20 +12,16 @@ import {
 import systemPromptTemplate from '../prompts/ask-automatisor.md?raw'
 import facilityPromptTemplate from '../prompts/ask-automatisor-facility.md?raw'
 import { serializeContextTier, SCOPE_LABEL } from '../utils/contextSerialize.js'
+import { createChatCompletion, getAssistantContent } from '../lib/openaiClient.js'
+import { DEFAULT_OPENAI_MODEL } from '../lib/openaiModel.js'
 
-const MODEL = 'gpt-5.6-luna'
+const MODEL = DEFAULT_OPENAI_MODEL
 const MAX_HISTORY = 20
 
 export { CHAT_TOPIC }
 
 export function isFacilityReportTopic(topic) {
   return topic === CHAT_TOPIC.FACILITY_REPORT
-}
-
-function getApiKey() {
-  const key = import.meta.env.VITE_OPENAI_API_KEY
-  if (!key) throw new Error('Missing VITE_OPENAI_API_KEY in .env.local (restart Vite after adding it)')
-  return key
 }
 
 /**
@@ -223,24 +219,12 @@ export async function sendAskMessage({ sessionId, accountId, contextScope, topic
     { role: 'user', content: userText },
   ]
 
-  const res = await fetch('https://api.openai.com/v1/chat/completions', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${getApiKey()}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      model: MODEL,
-      messages: apiMessages,
-    }),
+  const payload = await createChatCompletion({
+    model: MODEL,
+    messages: apiMessages,
   })
 
-  const payload = await res.json().catch(() => ({}))
-  if (!res.ok) {
-    throw new Error(payload?.error?.message || `OpenAI request failed (${res.status})`)
-  }
-
-  const reply = payload?.choices?.[0]?.message?.content
+  const reply = getAssistantContent(payload)
   if (!reply) throw new Error('OpenAI returned an empty response')
 
   const now = new Date().toISOString()

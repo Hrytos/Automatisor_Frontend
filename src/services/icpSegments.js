@@ -13,16 +13,12 @@ import {
   listTeamResearch,
 } from '../api/teamResearch.js'
 import { serializeContextTier } from '../utils/contextSerialize.js'
+import { createChatCompletion, getAssistantContent } from '../lib/openaiClient.js'
+import { DEFAULT_OPENAI_MODEL } from '../lib/openaiModel.js'
 import { logoUrlForDomain } from '../utils/logo.js'
 import icpPromptTemplate from '../prompts/icp-segment.md?raw'
 
-const MODEL = 'gpt-4o-mini'
-
-function getApiKey() {
-  const key = import.meta.env.VITE_OPENAI_API_KEY
-  if (!key) throw new Error('Missing VITE_OPENAI_API_KEY in .env.local')
-  return key
-}
+const MODEL = DEFAULT_OPENAI_MODEL
 
 function unpackContextColumn(raw) {
   const value = raw ?? {}
@@ -57,32 +53,18 @@ function buildIcpPrompt({ criteria, accountName, facilityAddress, accountSignals
 async function classifyIcpFitment(input) {
   const prompt = buildIcpPrompt(input)
 
-  const res = await fetch('https://api.openai.com/v1/chat/completions', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${getApiKey()}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
+  try {
+    const payload = await createChatCompletion({
       model: MODEL,
       response_format: { type: 'json_object' },
       messages: [{ role: 'user', content: prompt }],
-    }),
-  })
-
-  const payload = await res.json().catch(() => ({}))
-  if (!res.ok) {
-    console.error('[icp] OpenAI error:', payload?.error?.message)
-    return 'Low'
-  }
-
-  try {
-    const text = payload?.choices?.[0]?.message?.content ?? ''
+    })
+    const text = getAssistantContent(payload)
     const parsed = JSON.parse(text)
     const verdict = parsed?.fitment
     if (VALID_FITMENT.has(verdict)) return verdict
-  } catch {
-    // fall through
+  } catch (err) {
+    console.error('[icp] OpenAI error:', err.message)
   }
 
   console.warn('[icp] Unexpected model output — defaulting to Low')

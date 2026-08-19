@@ -10,20 +10,16 @@ import {
   listTeamResearch,
 } from '../api/teamResearch.js'
 import { DEFAULT_SOLUTION_KEY } from '../lib/solutionKeyedData.js'
+import { createChatCompletion, getAssistantContent } from '../lib/openaiClient.js'
+import { DEFAULT_OPENAI_MODEL } from '../lib/openaiModel.js'
 import { serializeContextTier } from '../utils/contextSerialize.js'
 import fitmentPromptTemplate from '../prompts/fitment.md?raw'
 
-const MODEL = 'gpt-4o-mini'
+const MODEL = DEFAULT_OPENAI_MODEL
 const VALID_VERDICTS = new Set(['Yes', 'No', 'Maybe'])
 
 export function hasFitmentVerdict(fitment) {
   return VALID_VERDICTS.has(fitment)
-}
-
-function getApiKey() {
-  const key = import.meta.env.VITE_OPENAI_API_KEY
-  if (!key) throw new Error('Missing VITE_OPENAI_API_KEY in .env.local')
-  return key
 }
 
 function textField(value) {
@@ -70,32 +66,18 @@ function buildFitmentPrompt({ solution, siteLabel, contextData, accountSignals, 
 async function classifyFacilityFit(input) {
   const prompt = buildFitmentPrompt(input)
 
-  const res = await fetch('https://api.openai.com/v1/chat/completions', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${getApiKey()}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
+  try {
+    const payload = await createChatCompletion({
       model: MODEL,
       response_format: { type: 'json_object' },
       messages: [{ role: 'user', content: prompt }],
-    }),
-  })
-
-  const payload = await res.json().catch(() => ({}))
-  if (!res.ok) {
-    console.error('[fitment] OpenAI error:', payload?.error?.message)
-    return 'Maybe'
-  }
-
-  try {
-    const text = payload?.choices?.[0]?.message?.content ?? ''
+    })
+    const text = getAssistantContent(payload)
     const parsed = JSON.parse(text)
     const verdict = parsed?.fitment
     if (VALID_VERDICTS.has(verdict)) return verdict
-  } catch {
-    // fall through
+  } catch (err) {
+    console.error('[fitment] OpenAI error:', err.message)
   }
 
   console.warn('[fitment] Unexpected model output — defaulting to Maybe')

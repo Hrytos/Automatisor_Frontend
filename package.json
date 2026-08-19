@@ -13,7 +13,9 @@
     "seed:project": "node scripts/seed-automatisor-project.mjs",
     "seed:team-portfolio": "node scripts/seed-automatisor-team-portfolio.mjs",
     "seed:team-people": "node scripts/seed-automatisor-team-people.mjs",
-    "migrate:icp-team": "node scripts/migrate-icp-to-team.mjs"
+    "migrate:icp-team": "node scripts/migrate-icp-to-team.mjs",
+    "regenerate:signals": "node scripts/regenerate-team-signals.mjs",
+    "regenerate:fitment": "node scripts/regenerate-team-fitment.mjs"
   },
   "dependencies": {
     "@ant-design/icons": "^6.3.2",

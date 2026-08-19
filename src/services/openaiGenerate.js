@@ -5,46 +5,25 @@ import { setCampaignSequenceBundle } from '../api/sequence.js'
 import { getCampaignForProject } from '../api/campaigns.js'
 import { listProjectPeople } from '../api/people.js'
 import { DEPARTMENTS, SENIORITIES, allDepartmentSeniorityPairs } from '../constants/campaign.js'
+import { createChatCompletion, getAssistantContent } from '../lib/openaiClient.js'
+import { DEFAULT_OPENAI_MODEL, REASONING_MODELS } from '../lib/openaiModel.js'
 import formulateMessagingPrompt from '../prompts/formulate-messaging.md?raw'
 import createCampaignPrompt from '../prompts/create-campaign.md?raw'
 
-const MODEL = 'gpt-4o-mini'
-// Campaign sequence generation benefits from stronger reasoning (no duplicate
-// phrasing across seniorities, reliable literal CTA, sticking to `max` emails).
-const CAMPAIGN_MODEL = 'gpt-5-mini'
-// GPT-5/o-series reasoning models reject an explicit temperature (only default=1 is allowed).
-const REASONING_MODELS = /^(gpt-5|o1|o3|o4)/i
-
-function getApiKey() {
-  const key = import.meta.env.VITE_OPENAI_API_KEY
-  if (!key) {
-    throw new Error('Missing VITE_OPENAI_API_KEY in .env.local (restart Vite after adding it)')
-  }
-  return key
-}
+const MODEL = DEFAULT_OPENAI_MODEL
+const CAMPAIGN_MODEL = DEFAULT_OPENAI_MODEL
 
 async function chatJson(system, user, model = MODEL) {
-  const res = await fetch('https://api.openai.com/v1/chat/completions', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${getApiKey()}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      model,
-      ...(REASONING_MODELS.test(model) ? {} : { temperature: 0.4 }),
-      response_format: { type: 'json_object' },
-      messages: [
-        { role: 'system', content: system },
-        { role: 'user', content: user },
-      ],
-    }),
+  const payload = await createChatCompletion({
+    model,
+    ...(REASONING_MODELS.test(model) ? {} : { temperature: 0.4 }),
+    response_format: { type: 'json_object' },
+    messages: [
+      { role: 'system', content: system },
+      { role: 'user', content: user },
+    ],
   })
-  const payload = await res.json().catch(() => ({}))
-  if (!res.ok) {
-    throw new Error(payload?.error?.message || `OpenAI request failed (${res.status})`)
-  }
-  const text = payload?.choices?.[0]?.message?.content
+  const text = getAssistantContent(payload)
   if (!text) throw new Error('OpenAI returned an empty response')
   try {
     return JSON.parse(text)

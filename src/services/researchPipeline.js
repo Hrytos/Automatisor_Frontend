@@ -29,7 +29,7 @@ function sitePipelineKey(accountId, siteId) {
 /**
  * Account pipeline (independent of sites):
  *   1. Wait for platform account context
- *   2. Extract 6 account signals → team_account_data
+ *   2. Extract up to 6 account signals → team_account_data
  */
 export async function processAccountPipeline(accountId, { force = false } = {}) {
   if (!accountId) {
@@ -77,11 +77,11 @@ export async function processAccountPipeline(accountId, { force = false } = {}) 
 /**
  * Site pipeline:
  *   1. Wait for site context (+ account signals from account pipeline)
- *   2. Extract 6 site signals
+ *   2. Extract up to 6 site signals
  *   3. Classify fitment
  *   4. Mark facility done (View)
  */
-export async function processSitePipeline(accountId, siteId, { address } = {}) {
+export async function processSitePipeline(accountId, siteId, { address, force = false } = {}) {
   if (!accountId || !siteId) {
     return { status: 'invalid' }
   }
@@ -102,8 +102,13 @@ export async function processSitePipeline(accountId, siteId, { address } = {}) {
   }
 
   if (!hasAccountSignals(row)) {
-    const accountResult = await processAccountPipeline(accountId)
+    const accountResult = await processAccountPipeline(accountId, { force })
     if (accountResult.status !== 'complete') {
+      return { status: 'waiting_for_account_signals' }
+    }
+  } else if (force) {
+    const accountResult = await processAccountPipeline(accountId, { force: true })
+    if (accountResult.status !== 'complete' && accountResult.status !== 'in_progress') {
       return { status: 'waiting_for_account_signals' }
     }
   }
@@ -217,4 +222,77 @@ export async function processRunningSitePipelines(rows) {
       ),
     ),
   )
+}
+
+/** Re-extract account + site signals for team portfolio (force overwrite). */
+export async function regenerateAllTeamSignals(teamId, { accountIds: onlyAccountIds } = {}) {
+  const tid = teamId || (await getTeamId())
+  const solution = await getSolution()
+
+  let accountQuery = supabase
+    .from('automatisor_team_account')
+    .select('account_id')
+    .eq('team_id', tid)
+  if (onlyAccountIds?.length) {
+    accountQuery = accountQuery.in('account_id', onlyAccountIds)
+  }
+  const { data: accountLinks, error: acctErr } = await accountQuery
+  if (acctErr) throw acctErr
+
+  const accountIds = (accountLinks || []).map((r) => r.account_id).filter(Boolean)
+  const accountResults = []
+
+  for (const accountId of accountIds) {
+    const result = await processAccountPipeline(accountId, { force: true })
+    accountResults.push({ accountId, ...result })
+  }
+
+  let siteQuery = supabase
+    .from('automatisor_team_site')
+    .select('account_id, site_id')
+    .eq('team_id', tid)
+  if (onlyAccountIds?.length) {
+    siteQuery = siteQuery.in('account_id', onlyAccountIds)
+  }
+  const { data: siteLinks, error: siteErr } = await siteQuery
+  if (siteErr) throw siteErr
+
+  const siteResults = []
+  for (const link of siteLinks || []) {
+    const { data: siteRow } = await supabase
+      .from('account_sites')
+      .select('full_address, street, city, state, zip')
+      .eq('site_id', link.site_id)
+      .maybeSingle()
+    const address =
+      siteRow?.full_address ||
+      [siteRow?.street, siteRow?.city, siteRow?.state, siteRow?.zip].filter(Boolean).join(', ')
+
+    const rows = await listTeamResearch(link.account_id, tid)
+    const row = findResearchRow(rows, { siteId: link.site_id, address })
+    if (!hasSiteContext(row)) {
+      siteResults.push({ accountId: link.account_id, siteId: link.site_id, status: 'waiting_for_context' })
+      continue
+    }
+
+    const siteSignals = await extractSiteSignals({
+      solution,
+      siteContext: row.site_level_context,
+      siteLabel: address || `Site ${link.site_id}`,
+    })
+    await saveTeamSiteSignals(
+      link.account_id,
+      link.site_id,
+      toSolutionKeyedList(siteSignals, DEFAULT_SOLUTION_KEY),
+      tid,
+    )
+    siteResults.push({
+      accountId: link.account_id,
+      siteId: link.site_id,
+      status: 'complete',
+      count: siteSignals.length,
+    })
+  }
+
+  return { accountResults, siteResults }
 }
