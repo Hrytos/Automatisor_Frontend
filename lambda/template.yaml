@@ -1,0 +1,70 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: OpenAI chat proxy for ABM POC (browser -> Lambda -> OpenAI)
+
+Parameters:
+  SupabaseUrl:
+    Type: String
+    Description: Same value as VITE_SUPABASE_URL
+  SupabaseAnonKey:
+    Type: String
+    NoEcho: true
+    Description: Same value as VITE_SUPABASE_ANON_KEY
+  OpenAIApiKey:
+    Type: String
+    NoEcho: true
+    Description: OpenAI API key (never expose in the frontend)
+  AllowedOrigin:
+    Type: String
+    Default: '*'
+    Description: Amplify app origin, e.g. https://main.xxxxx.amplifyapp.com (comma-separated for multiple)
+
+Globals:
+  Function:
+    Timeout: 120
+    MemorySize: 256
+    Runtime: nodejs20.x
+    Architectures:
+      - arm64
+
+Resources:
+  OpenAIChatHttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: $default
+      CorsConfiguration:
+        AllowOrigins:
+          - !Ref AllowedOrigin
+        AllowMethods:
+          - POST
+          - OPTIONS
+        AllowHeaders:
+          - Authorization
+          - Content-Type
+        MaxAge: 86400
+
+  OpenAIChatFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: index.handler
+      CodeUri: openai-chat/
+      Environment:
+        Variables:
+          SUPABASE_URL: !Ref SupabaseUrl
+          SUPABASE_ANON_KEY: !Ref SupabaseAnonKey
+          OPENAI_API_KEY: !Ref OpenAIApiKey
+          ALLOWED_ORIGIN: !Ref AllowedOrigin
+      Events:
+        ChatPost:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref OpenAIChatHttpApi
+            Path: /openai/chat
+            Method: POST
+
+Outputs:
+  OpenAIChatUrl:
+    Description: Set VITE_OPENAI_LAMBDA_URL to this value in Amplify
+    Value: !Sub
+      - '${ApiEndpoint}/openai/chat'
+      - ApiEndpoint: !GetAtt OpenAIChatHttpApi.ApiEndpoint

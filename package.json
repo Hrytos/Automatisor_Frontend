@@ -15,7 +15,9 @@
     "seed:team-people": "node scripts/seed-automatisor-team-people.mjs",
     "migrate:icp-team": "node scripts/migrate-icp-to-team.mjs",
     "regenerate:signals": "node scripts/regenerate-team-signals.mjs",
-    "regenerate:fitment": "node scripts/regenerate-team-fitment.mjs"
+    "regenerate:fitment": "node scripts/regenerate-team-fitment.mjs",
+    "deploy:openai-function": "node scripts/deploy-openai-function.mjs",
+    "deploy:openai-lambda": "node scripts/deploy-openai-lambda.mjs"
   },
   "dependencies": {
     "@ant-design/icons": "^6.3.2",

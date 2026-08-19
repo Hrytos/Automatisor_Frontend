@@ -520,3 +520,48 @@ strong {
   }
 }
 
+.settings-floating-save {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 8px 8px 18px;
+  border-radius: 999px;
+  background: #fff;
+  border: 1px solid #e4e6ef;
+  box-shadow:
+    0 8px 32px rgba(3, 1, 73, 0.1),
+    0 2px 8px rgba(0, 0, 0, 0.04);
+  transform: translateX(-50%);
+  animation: settings-save-enter 0.22s ease-out;
+}
+
+.settings-floating-save-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: #5c607a;
+  white-space: nowrap;
+}
+
+.settings-floating-save-btn.ant-btn {
+  height: 36px;
+  min-width: 72px;
+  padding-inline: 20px;
+  border-radius: 999px;
+  font-weight: 600;
+  box-shadow: none;
+}
+
+@keyframes settings-save-enter {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+}

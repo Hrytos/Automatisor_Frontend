@@ -296,3 +296,67 @@ export async function regenerateAllTeamSignals(teamId, { accountIds: onlyAccount
 
   return { accountResults, siteResults }
 }
+
+/**
+ * After solution change: re-extract account + site signals and re-classify fitment.
+ * Uses processSitePipeline(force) so fitment is included.
+ */
+export async function regenerateTeamPortfolioAfterSolutionChange(teamId, { onProgress } = {}) {
+  const tid = teamId || (await getTeamId())
+
+  const { data: accountLinks, error: acctErr } = await supabase
+    .from('automatisor_team_account')
+    .select('account_id')
+    .eq('team_id', tid)
+  if (acctErr) throw acctErr
+
+  const accountIds = (accountLinks || []).map((r) => r.account_id).filter(Boolean)
+  const accountResults = []
+
+  for (let i = 0; i < accountIds.length; i += 1) {
+    const accountId = accountIds[i]
+    onProgress?.({
+      phase: 'account',
+      current: i + 1,
+      total: accountIds.length,
+      accountId,
+    })
+    const result = await processAccountPipeline(accountId, { force: true })
+    accountResults.push({ accountId, ...result })
+  }
+
+  const { data: siteLinks, error: siteErr } = await supabase
+    .from('automatisor_team_site')
+    .select('account_id, site_id')
+    .eq('team_id', tid)
+  if (siteErr) throw siteErr
+
+  const siteResults = []
+  const sites = siteLinks || []
+
+  for (let i = 0; i < sites.length; i += 1) {
+    const link = sites[i]
+    const { data: siteRow } = await supabase
+      .from('account_sites')
+      .select('full_address, street, city, state, zip')
+      .eq('site_id', link.site_id)
+      .maybeSingle()
+    const address =
+      siteRow?.full_address ||
+      [siteRow?.street, siteRow?.city, siteRow?.state, siteRow?.zip].filter(Boolean).join(', ')
+
+    onProgress?.({
+      phase: 'site',
+      current: i + 1,
+      total: sites.length,
+      accountId: link.account_id,
+      siteId: link.site_id,
+      address,
+    })
+
+    const result = await processSitePipeline(link.account_id, link.site_id, { address, force: true })
+    siteResults.push({ accountId: link.account_id, siteId: link.site_id, ...result })
+  }
+
+  return { accountResults, siteResults }
+}
