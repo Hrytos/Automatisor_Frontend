@@ -1,10 +1,12 @@
 import { supabase } from '../lib/supabaseClient.js'
 import { clearAbmUserCache } from '../lib/abmUser.js'
 import { clearTeamIdCache } from '../lib/teamId.js'
+import { clearSelectedWorkspace } from '../lib/workspaceContext.js'
 
 function clearTenancyCaches() {
   clearAbmUserCache()
   clearTeamIdCache()
+  clearSelectedWorkspace()
 }
 
 export async function sendOtp(email) {

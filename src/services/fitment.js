@@ -12,10 +12,12 @@ import {
 import { DEFAULT_SOLUTION_KEY } from '../lib/solutionKeyedData.js'
 import { createChatCompletion, getAssistantContent } from '../lib/openaiClient.js'
 import { DEFAULT_OPENAI_MODEL } from '../lib/openaiModel.js'
+import { mapWithConcurrency } from '../lib/mapWithConcurrency.js'
 import { serializeContextTier } from '../utils/contextSerialize.js'
 import fitmentPromptTemplate from '../prompts/fitment.md?raw'
 
 const MODEL = DEFAULT_OPENAI_MODEL
+const FITMENT_SCORE_CONCURRENCY = 4
 const VALID_VERDICTS = new Set(['Yes', 'No', 'Maybe'])
 
 export function hasFitmentVerdict(fitment) {
@@ -124,24 +126,22 @@ export async function runFitmentForAccount(accountId) {
 
   const fitmentsByKey = {}
 
-  const classifications = await Promise.all(
-    facilities.map(async (facility) => {
-      const address = facility.address ?? ''
-      const siteId = facility.siteId ?? facility.key
-      const row = findResearchRow(researchRows, { siteId, address })
+  const classifications = await mapWithConcurrency(facilities, FITMENT_SCORE_CONCURRENCY, async (facility) => {
+    const address = facility.address ?? ''
+    const siteId = facility.siteId ?? facility.key
+    const row = findResearchRow(researchRows, { siteId, address })
 
-      if (!isAddressResearchReady(researchRows, address, siteId)) return null
-      if (hasFitmentVerdict(facility.fitment)) return null
+    if (!isAddressResearchReady(researchRows, address, siteId)) return null
+    if (hasFitmentVerdict(facility.fitment)) return null
 
-      let verdict = 'Maybe'
-      try {
-        verdict = await classifySiteFitment(accountId, row)
-      } catch (err) {
-        console.error(`[fitment] Failed to classify facility "${address || siteId}":`, err)
-      }
-      return { key: facility.key, verdict }
-    }),
-  )
+    let verdict = 'Maybe'
+    try {
+      verdict = await classifySiteFitment(accountId, row)
+    } catch (err) {
+      console.error(`[fitment] Failed to classify facility "${address || siteId}":`, err)
+    }
+    return { key: facility.key, verdict }
+  })
 
   for (const result of classifications) {
     if (!result) continue

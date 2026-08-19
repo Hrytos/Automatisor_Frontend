@@ -13,10 +13,15 @@ import PeoplePage from './PeoplePage.jsx'
 import ProfilePage from './ProfilePage.jsx'
 import SettingsPage from './SettingsPage.jsx'
 import AuthPage from './AuthPage.jsx'
+import OrgSelectPage from './OrgSelectPage.jsx'
 import { getSession, onAuthStateChange } from './api/auth.js'
 import { getProject } from './api/projects.js'
 import { getCampaignForProject } from './api/campaigns.js'
 import { POST_LOGIN_NAV_ID } from './authConfig.js'
+import { getCurrentAbmUser } from './lib/abmUser.js'
+import { isSuperAdmin } from './lib/superAdmin.js'
+import { getSelectedWorkspace, clearSelectedWorkspace } from './lib/workspaceContext.js'
+import { clearTeamIdCache } from './lib/teamId.js'
 
 function App() {
   const [accountsRefreshToken, setAccountsRefreshToken] = useState(0)
@@ -30,6 +35,7 @@ function App() {
   const [peopleFilter, setPeopleFilter] = useState(null)
   const [accountsFilter, setAccountsFilter] = useState(null)
   const [session, setSession] = useState(undefined)
+  const [tenancyState, setTenancyState] = useState('loading')
 
   useEffect(() => {
     let cancelled = false
@@ -76,7 +82,48 @@ function App() {
     }
   }, [selectedCohortId])
 
+  useEffect(() => {
+    if (!session) {
+      setTenancyState('loading')
+      return undefined
+    }
+
+    let cancelled = false
+    ;(async () => {
+      try {
+        const user = await getCurrentAbmUser()
+        if (!isSuperAdmin(user.user_id)) {
+          if (!cancelled) setTenancyState('ready')
+          return
+        }
+        if (getSelectedWorkspace()?.teamId) {
+          if (!cancelled) setTenancyState('ready')
+          return
+        }
+        if (!cancelled) setTenancyState('org-select')
+      } catch (err) {
+        console.error('Failed to resolve tenancy', err)
+        if (!cancelled) setTenancyState('ready')
+      }
+    })()
+
+    return () => {
+      cancelled = true
+    }
+  }, [session])
+
   const handleAuthenticated = () => setActiveNavId(POST_LOGIN_NAV_ID)
+
+  const handleWorkspaceSelected = () => {
+    setActiveNavId(POST_LOGIN_NAV_ID)
+    setTenancyState('ready')
+  }
+
+  const handleSwitchOrg = () => {
+    clearSelectedWorkspace()
+    clearTeamIdCache()
+    setTenancyState('org-select')
+  }
 
   const handleNavChange = (id) => {
     setActiveNavId(id)
@@ -123,6 +170,18 @@ function App() {
     return <AuthPage onAuthenticated={handleAuthenticated} />
   }
 
+  if (tenancyState === 'loading') {
+    return (
+      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh' }}>
+        <Spin />
+      </div>
+    )
+  }
+
+  if (tenancyState === 'org-select') {
+    return <OrgSelectPage onSelected={handleWorkspaceSelected} />
+  }
+
   return (
     <div className="app-layout">
       <NavigationPanel activeNavId={activeNavId} onNavChange={handleNavChange} />
@@ -145,7 +204,7 @@ function App() {
         ) : activeNavId === 'people' ? (
           <PeoplePage filter={peopleFilter} onClearFilter={() => setPeopleFilter(null)} />
         ) : activeNavId === 'profile' ? (
-          <ProfilePage />
+          <ProfilePage onSwitchOrg={handleSwitchOrg} />
         ) : activeNavId === 'settings' ? (
           <SettingsPage />
         ) : showCohortList ? (

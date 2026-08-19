@@ -18,6 +18,7 @@ import { supabase } from '../lib/supabaseClient.js'
 import { DEFAULT_SOLUTION_KEY, toSolutionKeyedList } from '../lib/solutionKeyedData.js'
 import { classifySiteFitment } from './fitment.js'
 import { extractAccountSignals, extractSiteSignals } from './signalExtraction.js'
+import { mapWithConcurrency } from '../lib/mapWithConcurrency.js'
 
 const activeAccountPipelines = new Set()
 const activeSitePipelines = new Set()
@@ -162,6 +163,8 @@ export async function processPendingAccountPipelines(accountIds) {
   )
 }
 
+const SITE_PIPELINE_CONCURRENCY = 2
+
 /** Scan team portfolio for accounts needing account signal extraction. */
 export async function processAllPendingAccountPipelines(teamId) {
   const tid = teamId || (await getTeamId())
@@ -215,11 +218,9 @@ export async function processRunningSitePipelines(rows) {
   const accountIds = [...new Set(running.map((r) => r.accountId).filter(Boolean))]
   await processPendingAccountPipelines(accountIds)
 
-  await Promise.all(
-    running.map((row) =>
-      processSitePipeline(row.accountId, row.siteId || row.facilityKey, { address: row.address }).catch(
-        (err) => console.error('[pipeline] Running row failed', err),
-      ),
+  await mapWithConcurrency(running, SITE_PIPELINE_CONCURRENCY, (row) =>
+    processSitePipeline(row.accountId, row.siteId || row.facilityKey, { address: row.address }).catch(
+      (err) => console.error('[pipeline] Running row failed', err),
     ),
   )
 }

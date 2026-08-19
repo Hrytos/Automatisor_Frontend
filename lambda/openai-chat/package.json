@@ -1,8 +1,5 @@
 {
   "name": "abm-openai-chat-lambda",
   "private": true,
-  "version": "1.0.0",
-  "dependencies": {
-    "@supabase/supabase-js": "^2.110.8"
-  }
+  "version": "1.0.0"
 }

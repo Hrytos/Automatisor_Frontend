@@ -1,5 +1,3 @@
-const { createClient } = require('@supabase/supabase-js')
-
 function resolveAllowOrigin(requestOrigin) {
   const configured = String(process.env.ALLOWED_ORIGIN || '*').trim()
   if (configured === '*') return '*'
@@ -14,6 +12,26 @@ function jsonHeaders(requestOrigin) {
     'Access-Control-Allow-Headers': 'authorization,content-type',
     'Content-Type': 'application/json',
   }
+}
+
+function parseBody(event) {
+  const raw = event.body || '{}'
+  if (event.isBase64Encoded) {
+    return JSON.parse(Buffer.from(raw, 'base64').toString('utf8'))
+  }
+  return JSON.parse(raw)
+}
+
+async function verifySupabaseUser(authHeader, supabaseUrl, supabaseAnonKey) {
+  const res = await fetch(`${supabaseUrl}/auth/v1/user`, {
+    headers: {
+      Authorization: authHeader,
+      apikey: supabaseAnonKey,
+    },
+  })
+  if (!res.ok) return null
+  const user = await res.json()
+  return user?.id ? user : null
 }
 
 exports.handler = async (event) => {
@@ -49,16 +67,8 @@ exports.handler = async (event) => {
       }
     }
 
-    const supabase = createClient(supabaseUrl, supabaseAnonKey, {
-      global: { headers: { Authorization: authHeader } },
-    })
-
-    const {
-      data: { user },
-      error: userError,
-    } = await supabase.auth.getUser()
-
-    if (userError || !user) {
+    const user = await verifySupabaseUser(authHeader, supabaseUrl, supabaseAnonKey)
+    if (!user) {
       return {
         statusCode: 401,
         headers: jsonHeaders(origin),
@@ -66,7 +76,7 @@ exports.handler = async (event) => {
       }
     }
 
-    const body = JSON.parse(event.body || '{}')
+    const body = parseBody(event)
 
     const openaiRes = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
@@ -85,6 +95,7 @@ exports.handler = async (event) => {
     }
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unexpected proxy error'
+    console.error('[openai-chat]', message)
     return {
       statusCode: 500,
       headers: jsonHeaders(origin),

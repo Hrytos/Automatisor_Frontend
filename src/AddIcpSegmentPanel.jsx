@@ -39,6 +39,10 @@ function AddIcpSegmentPanel({ open, onClose, onCreated }) {
     try {
       const rows = await findIcpMatches(criteria)
       setMatchingResults(rows)
+      const failed = rows.scoringFailures
+      if (failed) {
+        message.warning(`${failed} facilities could not be scored (proxy busy). Showing partial results.`)
+      }
       if (!rows.length) {
         message.info('No facilities with research data matched this ICP criteria')
       }

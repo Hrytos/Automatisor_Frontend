@@ -15,10 +15,13 @@ import {
 import { serializeContextTier } from '../utils/contextSerialize.js'
 import { createChatCompletion, getAssistantContent } from '../lib/openaiClient.js'
 import { DEFAULT_OPENAI_MODEL } from '../lib/openaiModel.js'
+import { mapWithConcurrency } from '../lib/mapWithConcurrency.js'
 import { logoUrlForDomain } from '../utils/logo.js'
 import icpPromptTemplate from '../prompts/icp-segment.md?raw'
 
 const MODEL = DEFAULT_OPENAI_MODEL
+/** Cap parallel LLM calls — uncapped Promise.all was overloading the Lambda proxy (503). */
+const ICP_SCORE_CONCURRENCY = 4
 
 function unpackContextColumn(raw) {
   const value = raw ?? {}
@@ -53,19 +56,15 @@ function buildIcpPrompt({ criteria, accountName, facilityAddress, accountSignals
 async function classifyIcpFitment(input) {
   const prompt = buildIcpPrompt(input)
 
-  try {
-    const payload = await createChatCompletion({
-      model: MODEL,
-      response_format: { type: 'json_object' },
-      messages: [{ role: 'user', content: prompt }],
-    })
-    const text = getAssistantContent(payload)
-    const parsed = JSON.parse(text)
-    const verdict = parsed?.fitment
-    if (VALID_FITMENT.has(verdict)) return verdict
-  } catch (err) {
-    console.error('[icp] OpenAI error:', err.message)
-  }
+  const payload = await createChatCompletion({
+    model: MODEL,
+    response_format: { type: 'json_object' },
+    messages: [{ role: 'user', content: prompt }],
+  })
+  const text = getAssistantContent(payload)
+  const parsed = JSON.parse(text)
+  const verdict = parsed?.fitment
+  if (VALID_FITMENT.has(verdict)) return verdict
 
   console.warn('[icp] Unexpected model output — defaulting to Low')
   return 'Low'
@@ -114,54 +113,70 @@ export async function findIcpMatches(criteria, { includeLow = false } = {}) {
     }
   }
 
-  const scored = await Promise.all(
-    candidates.map(async (c) => {
-      let fitment = 'Low'
-      try {
-        fitment = await classifyIcpFitment({
-          criteria: trimmed,
-          accountName: c.account.name,
-          facilityAddress: c.address,
-          accountSignals: formatSignalTitles(c.accountSignals),
-          facilitySignals: formatSignalTitles(c.facilitySignals),
-          contextData: c.contextData,
-        })
-      } catch (err) {
-        console.error(`[icp] Failed to score "${c.address}":`, err)
-      }
+  const scored = await mapWithConcurrency(candidates, ICP_SCORE_CONCURRENCY, async (c) => {
+    let fitment = 'Low'
+    try {
+      fitment = await classifyIcpFitment({
+        criteria: trimmed,
+        accountName: c.account.name,
+        facilityAddress: c.address,
+        accountSignals: formatSignalTitles(c.accountSignals),
+        facilitySignals: formatSignalTitles(c.facilitySignals),
+        contextData: c.contextData,
+      })
+    } catch (err) {
+      console.error(`[icp] Failed to score "${c.address}":`, err)
+      return { error: err.message || 'AI scoring failed', candidate: c }
+    }
 
-      const peopleTotal = c.account.peopleTotal || 0
-      const peopleActive = c.account.peopleActive || peopleTotal
+    const peopleTotal = c.account.peopleTotal || 0
+    const peopleActive = c.account.peopleActive || peopleTotal
 
-      return {
-        key: `${c.account.id}:${c.facility.key}`,
-        abm_account_id: c.account.id,
-        account_name: c.account.name,
-        account_logo: c.account.logo || logoUrlForDomain(c.account.domain),
-        facility_key: c.facility.key,
-        facility_address: c.address,
-        fitment: normalizeFitment(fitment),
-        people_active: peopleActive,
-        people_total: peopleTotal,
-        account_facilities_total: c.account.facilities.length,
-        // UI shape for AddIcpSegmentPanel table
-        facility: c.address,
-        account: {
-          name: c.account.name,
-          logo: c.account.logo || logoUrlForDomain(c.account.domain),
-        },
-        peopleActive,
-        peopleTotal,
-      }
-    }),
-  )
+    return {
+      key: `${c.account.id}:${c.facility.key}`,
+      abm_account_id: c.account.id,
+      account_name: c.account.name,
+      account_logo: c.account.logo || logoUrlForDomain(c.account.domain),
+      facility_key: c.facility.key,
+      facility_address: c.address,
+      fitment: normalizeFitment(fitment),
+      people_active: peopleActive,
+      people_total: peopleTotal,
+      account_facilities_total: c.account.facilities.length,
+      facility: c.address,
+      account: {
+        name: c.account.name,
+        logo: c.account.logo || logoUrlForDomain(c.account.domain),
+      },
+      peopleActive,
+      peopleTotal,
+    }
+  })
 
-  const ordered = scored.sort((a, b) => {
+  const failures = scored.filter((row) => row?.error)
+  const matches = scored.filter((row) => row && !row.error)
+
+  if (failures.length && !matches.length) {
+    throw new Error(
+      failures[0]?.error ||
+        'AI scoring unavailable. The OpenAI proxy returned errors — wait a moment and try again.',
+    )
+  }
+
+  if (failures.length) {
+    console.warn(`[icp] ${failures.length} of ${scored.length} facilities could not be scored`)
+  }
+
+  const ordered = matches.sort((a, b) => {
     const rank = { High: 0, Medium: 1, Low: 2 }
     return (rank[a.fitment] ?? 3) - (rank[b.fitment] ?? 3)
   })
 
-  return includeLow ? ordered : ordered.filter((m) => m.fitment !== 'Low')
+  const filtered = includeLow ? ordered : ordered.filter((m) => m.fitment !== 'Low')
+  if (failures.length) {
+    filtered.scoringFailures = failures.length
+  }
+  return filtered
 }
 
 /**

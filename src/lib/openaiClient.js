@@ -36,20 +36,51 @@ async function directChatCompletion(body) {
     throw new Error('Missing VITE_OPENAI_API_KEY in .env.local (dev direct mode only)')
   }
 
-  const res = await fetch(OPENAI_CHAT_URL, {
+  return chatCompletionWithRetry(OPENAI_CHAT_URL, {
+    Authorization: `Bearer ${key}`,
+    'Content-Type': 'application/json',
+  }, body)
+}
+
+function isRetryableOpenAiError(status, message) {
+  if (status === 429 || status === 503 || status === 502 || status === 504) return true
+  return /rate limit|overloaded|temporarily unavailable|timeout/i.test(String(message || ''))
+}
+
+async function sleep(ms) {
+  await new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+async function requestChatCompletion(url, headers, body) {
+  const res = await fetch(url, {
     method: 'POST',
-    headers: {
-      Authorization: `Bearer ${key}`,
-      'Content-Type': 'application/json',
-    },
+    headers,
     body: JSON.stringify(body),
   })
 
   const payload = await res.json().catch(() => ({}))
   if (!res.ok) {
-    throw new Error(payload?.error?.message || `OpenAI request failed (${res.status})`)
+    const message = payload?.error?.message || `OpenAI request failed (${res.status})`
+    const err = new Error(message)
+    err.status = res.status
+    err.retryable = isRetryableOpenAiError(res.status, message)
+    throw err
   }
   return payload
+}
+
+async function chatCompletionWithRetry(url, headers, body, { retries = 3, baseDelayMs = 1200 } = {}) {
+  let lastErr = null
+  for (let attempt = 0; attempt <= retries; attempt += 1) {
+    try {
+      return await requestChatCompletion(url, headers, body)
+    } catch (err) {
+      lastErr = err
+      if (!err?.retryable || attempt >= retries) throw err
+      await sleep(baseDelayMs * 2 ** attempt)
+    }
+  }
+  throw lastErr
 }
 
 async function lambdaChatCompletion(body) {
@@ -58,20 +89,17 @@ async function lambdaChatCompletion(body) {
     throw new Error('Missing VITE_OPENAI_LAMBDA_URL. Deploy the Lambda proxy first.')
   }
 
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: {
+  try {
+    return await chatCompletionWithRetry(url, {
       Authorization: await authHeader(),
       'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(body),
-  })
-
-  const payload = await res.json().catch(() => ({}))
-  if (!res.ok) {
-    throw new Error(payload?.error?.message || `OpenAI proxy failed (${res.status})`)
+    }, body)
+  } catch (err) {
+    if (err?.status === 503) {
+      throw new Error('OpenAI proxy is busy (503). Wait a moment and try again.')
+    }
+    throw err
   }
-  return payload
 }
 
 async function supabaseChatCompletion(body) {
