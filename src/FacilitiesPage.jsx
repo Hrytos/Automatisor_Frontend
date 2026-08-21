@@ -485,7 +485,7 @@ function FacilitiesPage({ onOpenFacility, filter, onClearFilter }) {
         {icpFitPanelRow && (
           <AccountIcpFitPanel
             accountId={icpFitPanelRow.accountId}
-            hideFacilities
+            siteId={icpFitPanelRow.siteId || icpFitPanelRow.facilityKey}
             description="Evaluate fitment of Facility against each ICP segment"
           />
         )}

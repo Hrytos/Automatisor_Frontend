@@ -90,14 +90,14 @@ export function icpSegmentContextScope(icpId) {
   return `icp_segment:${icpId}`
 }
 
-/** Session scope for one account's facilities within a segment. */
-export function icpAccountContextScope(icpId, accountId) {
-  return `icp_segment:${icpId}:${accountId}`
+/** Session scope for one facility within a segment (Account / Facilities pages). */
+export function icpFacilityContextScope(icpId, siteId) {
+  return `icp_segment:${icpId}:${siteId}`
 }
 
-/** topic_ref for account-scoped segment Ask. */
-export function icpAccountTopicRef(icpId, accountId) {
-  return `${icpId}:${accountId}`
+/** topic_ref for facility-scoped segment Ask. */
+export function icpFacilityTopicRef(icpId, siteId) {
+  return `${icpId}:${siteId}`
 }
 
 /**

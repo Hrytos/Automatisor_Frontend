@@ -46,12 +46,12 @@ const bottomItems = [
   { id: 'profile', label: 'Profile', icon: <UserOutlined /> },
 ]
 
-const recentChats = [
-  { key: '1', title: 'What is the labor situation at the Oconomowac site?' },
-  { key: '2', title: 'Current state of picking automation at the Indianapolis facility?' },
-  { key: '3', title: 'Financial performance of G&B Fulfillment?' },
-  { key: '4', title: 'Is G&B Fulfillment a good fit for our needs?' },
-]
+// const recentChats = [
+//   { key: '1', title: 'What is the labor situation at the Oconomowac site?' },
+//   { key: '2', title: 'Current state of picking automation at the Indianapolis facility?' },
+//   { key: '3', title: 'Financial performance of G&B Fulfillment?' },
+//   { key: '4', title: 'Is G&B Fulfillment a good fit for our needs?' },
+// ]
 
 function NavItem({ icon, label, collapsed, active, onClick }) {
   const content = (
@@ -159,6 +159,7 @@ function NavigationPanel({ activeNavId, onNavChange }) {
           </Space>
         </div>
 
+        {/* Recent Conversations — hidden until wired to user-scoped chat sessions
         {!collapsed && (
           <div style={{ marginTop: 24 }}>
             <Text type="secondary" style={{ fontSize: 12, paddingLeft: 12 }}>
@@ -184,6 +185,7 @@ function NavigationPanel({ activeNavId, onNavChange }) {
             </Space>
           </div>
         )}
+        */}
       </div>
 
       <div style={{ padding: '12px 12px 24px' }}>

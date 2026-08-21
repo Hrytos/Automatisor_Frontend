@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react'
 import { Typography, Table, Tag, Spin, Alert, Space, Tooltip } from 'antd'
 import AskTag from './AskTag.jsx'
 import AskAutomatisorPanel from './AskAutomatisorPanel.jsx'
-import { icpAccountContextScope, icpAccountTopicRef } from './api/icpAskContext.js'
-import { listIcpSegmentsForAccount } from './api/icp.js'
-import { CHAT_TOPIC, ICP_ASK_INITIAL_QUESTION } from './services/askAutomatisorChat.js'
+import { icpFacilityContextScope, icpFacilityTopicRef } from './api/icpAskContext.js'
+import { listIcpSiteRowsForAccount, normalizeSiteIdFilter } from './api/icp.js'
+import { CHAT_TOPIC, ICP_ASK_SITE_INITIAL_QUESTION } from './services/askAutomatisorChat.js'
 
 const { Text } = Typography
 
@@ -12,8 +12,8 @@ const fitmentColor = { High: 'green', Medium: 'gold', Low: 'red' }
 
 function AccountIcpFitPanel({
   accountId,
+  siteId = '',
   onOpenFacilities,
-  hideFacilities,
   description = 'Evaluate fitment of Account against each ICP segment',
 }) {
   const [rows, setRows] = useState([])
@@ -21,6 +21,7 @@ function AccountIcpFitPanel({
   const [error, setError] = useState(null)
   const [chatKey, setChatKey] = useState(null)
   const chatRow = rows.find((row) => row.key === chatKey) || null
+  const scopedToSite = !!String(siteId || '').trim()
 
   useEffect(() => {
     let cancelled = false
@@ -33,7 +34,7 @@ function AccountIcpFitPanel({
 
     setLoading(true)
     setError(null)
-    listIcpSegmentsForAccount(accountId)
+    listIcpSiteRowsForAccount(accountId, siteId)
       .then((data) => {
         if (!cancelled) setRows(data)
       })
@@ -50,17 +51,34 @@ function AccountIcpFitPanel({
     return () => {
       cancelled = true
     }
-  }, [accountId])
+  }, [accountId, siteId])
 
   const columns = [
     {
       title: 'Segment',
       dataIndex: 'segment',
       key: 'segment',
-      width: 320,
+      width: scopedToSite ? 320 : 240,
       render: (segment) => (
         <Tooltip title={segment}>
           <span className="ellipsis-cell">{segment}</span>
+        </Tooltip>
+      ),
+    },
+    !scopedToSite && {
+      title: 'Facility',
+      dataIndex: 'facility',
+      key: 'facility',
+      width: 240,
+      render: (facility, row) => (
+        <Tooltip title={facility}>
+          <span
+            className="ellipsis-cell"
+            style={{ cursor: onOpenFacilities ? 'pointer' : undefined }}
+            onClick={() => onOpenFacilities?.(row.segment)}
+          >
+            {facility}
+          </span>
         </Tooltip>
       ),
     },
@@ -74,17 +92,6 @@ function AccountIcpFitPanel({
           <Tag color={fitmentColor[fitment]}>{fitment}</Tag>
           <AskTag onClick={() => setChatKey(row.key)} />
         </div>
-      ),
-    },
-    !hideFacilities && {
-      title: 'Facilities',
-      dataIndex: 'facilities',
-      key: 'facilities',
-      width: 110,
-      render: (facilities, row) => (
-        <span style={{ cursor: 'pointer' }} onClick={() => onOpenFacilities?.(row.segment)}>
-          {facilities}
-        </span>
       ),
     },
   ].filter(Boolean)
@@ -109,7 +116,11 @@ function AccountIcpFitPanel({
           pagination={false}
           bordered
           scroll={{ y: 360 }}
-          locale={{ emptyText: 'This account is not linked to any ICP segments yet.' }}
+          locale={{
+            emptyText: scopedToSite
+              ? 'This facility is not linked to any ICP segments yet.'
+              : 'This account is not linked to any ICP segments yet.',
+          }}
         />
       )}
       <AskAutomatisorPanel
@@ -117,9 +128,9 @@ function AccountIcpFitPanel({
         open={!!chatRow}
         onClose={() => setChatKey(null)}
         accountId={accountId}
-        contextScope={chatRow ? icpAccountContextScope(chatRow.icpId, accountId) : ''}
+        contextScope={chatRow ? icpFacilityContextScope(chatRow.icpId, chatRow.siteId) : ''}
         topic={CHAT_TOPIC.ICP}
-        topicRef={chatRow ? icpAccountTopicRef(chatRow.icpId, accountId) : ''}
+        topicRef={chatRow ? icpFacilityTopicRef(chatRow.icpId, chatRow.siteId) : ''}
         signalMeta={
           chatRow
             ? {
@@ -127,11 +138,11 @@ function AccountIcpFitPanel({
                 segmentName: chatRow.segment,
                 segmentFitment: chatRow.fitment,
                 matches: chatRow.matches,
-                accountIdFilter: accountId,
+                siteIdFilter: normalizeSiteIdFilter(chatRow.siteId),
               }
             : undefined
         }
-        initialQuestion={ICP_ASK_INITIAL_QUESTION}
+        initialQuestion={ICP_ASK_SITE_INITIAL_QUESTION}
         titleSuffix="ICP segment"
         decision={
           chatRow && (
@@ -150,9 +161,15 @@ function AccountIcpFitPanel({
               </div>
               <div>
                 <Text strong style={{ display: 'block', marginBottom: 4 }}>
-                  Facilities for this account
+                  Facility
                 </Text>
-                <Text>{chatRow.facilities} matched · account fitment {chatRow.fitment}</Text>
+                <Text>{chatRow.facility}</Text>
+              </div>
+              <div>
+                <Text strong style={{ display: 'block', marginBottom: 4 }}>
+                  ICP fit
+                </Text>
+                <Text>{chatRow.fitment}</Text>
               </div>
             </Space>
           )

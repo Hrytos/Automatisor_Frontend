@@ -25,6 +25,9 @@ export { CHAT_TOPIC }
 export const ICP_ASK_INITIAL_QUESTION =
   'Explain why these facilities were recommended for the ICP criteria'
 
+export const ICP_ASK_SITE_INITIAL_QUESTION =
+  'Explain why this facility was recommended for the ICP criteria'
+
 export function isIcpTopic(topic) {
   return topic === CHAT_TOPIC.ICP
 }
@@ -33,11 +36,16 @@ export function isFacilityReportTopic(topic) {
   return topic === CHAT_TOPIC.FACILITY_REPORT
 }
 
+function isSingleFacilityIcpAsk(signalMeta, icpContext) {
+  if (String(signalMeta?.siteIdFilter || '').trim()) return true
+  return (icpContext?.facilityCount ?? 0) === 1
+}
+
 /**
  * The Ask drawer opens from three different places, and each needs a different
  * job. Without this, every session drifts into a fitment verdict.
  */
-function buildSessionTask(signalMeta, topic) {
+function buildSessionTask(signalMeta, topic, icpContext) {
   const verdict = signalMeta?.fitmentVerdict
   if (verdict) {
     return [
@@ -74,6 +82,21 @@ function buildSessionTask(signalMeta, topic) {
 
   if (topic === CHAT_TOPIC.ICP) {
     const rollup = signalMeta?.segmentFitment || 'Medium'
+    const segmentName = String(signalMeta?.segmentName || 'this segment').trim()
+    if (isSingleFacilityIcpAsk(signalMeta, icpContext)) {
+      return [
+        `Explain why **this facility** fits the ICP segment **${segmentName}** against the criteria on screen. ICP fit on screen is **${rollup}**.`,
+        '',
+        'This is a **single-facility** review. Write about one site only.',
+        '',
+        '- Do **not** use a "## Facilities" section, facility subheadings, or plural phrasing ("these facilities", "facilities in this segment").',
+        '- The verdict on screen is the decision of record — explain and support it; do not re-score.',
+        '- Map evidence to the ICP criteria (shifts, ground-level pick, sq ft, case volume, MHE, workflow, headcount, etc.).',
+        '- Use account-level signals/context only when they support a claim about **this** site.',
+        '- Where a criterion lacks evidence, say so briefly under a **Gaps** bullet in Details — do not invent support.',
+        '- Do not answer solution fitment (Yes/No/Maybe) unless the user explicitly asks.',
+      ].join('\n')
+    }
     return [
       `Explain why the facilities in this ICP segment were recommended against the ICP criteria. Segment rollup fitment on screen is **${rollup}**.`,
       '',
@@ -150,6 +173,37 @@ const ICP_FIRST_REPLY_SHAPE = [
   'Do not add sections after Facilities. Do not use tables unless the user asks.',
 ].join('\n')
 
+const ICP_SINGLE_FACILITY_FIRST_REPLY_SHAPE = [
+  'This is the **first** assistant reply in the session. Use exactly these two section labels, in this order:',
+  '',
+  '```markdown',
+  '## Summary',
+  '…',
+  '',
+  '## Details',
+  '…',
+  '```',
+  '',
+  '**Summary** — 2 sentences max. State the ICP fit verdict for **this facility** and the main reason it matched (or partially matched) the segment criteria. Do not say "facilities" or "this facility was recommended as a Medium-fit match for the pallet workflow ICP" — lead with the site and criteria in plain language.',
+  '',
+  '**Details** — 4–6 bullets max. One idea per bullet. Lead with a short **bold** criterion label, then one tight evidence clause. Include **Gaps** only if a major criterion lacks evidence.',
+  '',
+  'Example opening for Summary:',
+  '',
+  '```markdown',
+  '## Summary',
+  '**Medium** ICP fit for case pick to pallet at this Hatfield DC — distribution scale and dock infrastructure align, but case-pick volume and shift pattern are not verified in research.',
+  '',
+  '## Details',
+  '- **Workflow** — Yankee Candle distribution center; outbound/inbound trailer flow with appointment scheduling',
+  '- **Scale** — ~360k sq ft footprint',
+  '- **Docks** — 47 loading docks; fenced yard with staging capacity',
+  '- **Gaps** — case-pick share, shifts, and MHE type not documented',
+  '```',
+  '',
+  'Do not add a third section. Do not use ## Facilities or ### facility headings.',
+].join('\n')
+
 const FOLLOW_UP_SHAPE = [
   'This is a **follow-up** turn. Do **not** use the Summary / Details template.',
   '',
@@ -191,16 +245,20 @@ function buildFacilitySystemPrompt(contextData, signalMeta, solution) {
 }
 
 function buildIcpSystemPrompt(icpContext, signalMeta, topic, isFirstReply) {
+  const singleFacility = isSingleFacilityIcpAsk(signalMeta, icpContext)
+  const responseShape = isFirstReply
+    ? singleFacility
+      ? ICP_SINGLE_FACILITY_FIRST_REPLY_SHAPE
+      : ICP_FIRST_REPLY_SHAPE
+    : FOLLOW_UP_SHAPE
+
   return icpPromptTemplate
     .replaceAll('{{SEGMENT_NAME}}', icpContext.segmentName)
     .replaceAll('{{SEGMENT_FITMENT}}', icpContext.segmentFitment)
     .replaceAll('{{ICP_CRITERIA}}', icpContext.criteria)
     .replaceAll('{{FACILITY_EVIDENCE}}', icpContext.facilityEvidence)
-    .replaceAll('{{SESSION_TASK}}', buildSessionTask(signalMeta, topic))
-    .replaceAll(
-      '{{RESPONSE_SHAPE}}',
-      isFirstReply ? ICP_FIRST_REPLY_SHAPE : FOLLOW_UP_SHAPE,
-    )
+    .replaceAll('{{SESSION_TASK}}', buildSessionTask(signalMeta, topic, icpContext))
+    .replaceAll('{{RESPONSE_SHAPE}}', responseShape)
 }
 
 function buildSignalSystemPrompt(contextData, signalMeta, scope, solution, topic, isFirstReply) {
@@ -221,7 +279,7 @@ function buildSignalSystemPrompt(contextData, signalMeta, scope, solution, topic
     .replaceAll('{{FOCUS_SIGNAL}}', focusSignal)
     .replaceAll('{{SCOPE_LABEL}}', scopeLabel)
     .replaceAll('{{SOLUTION}}', solutionStr)
-    .replaceAll('{{SESSION_TASK}}', buildSessionTask(signalMeta, topic))
+    .replaceAll('{{SESSION_TASK}}', buildSessionTask(signalMeta, topic, null))
     .replaceAll('{{RESPONSE_SHAPE}}', isFirstReply ? FIRST_REPLY_SHAPE : FOLLOW_UP_SHAPE)
 }
 

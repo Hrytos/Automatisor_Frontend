@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabaseClient.js'
+import { getCurrentAbmUser } from '../lib/abmUser.js'
 import { getTeamId } from '../lib/teamId.js'
 
 export const CHAT_TOPIC = {
@@ -42,21 +43,40 @@ function mapSession(row) {
   }
 }
 
+/** Signed-in user + active team workspace for chat ownership. */
+async function resolveChatOwner() {
+  const [user, teamId] = await Promise.all([getCurrentAbmUser(), getTeamId()])
+  return { userId: user.user_id, teamId }
+}
+
+function selectOwnedSessions(owner, columns) {
+  return supabase
+    .from('automatisor_chatbot')
+    .select(columns)
+    .eq('user_id', owner.userId)
+    .eq('team_id', owner.teamId)
+}
+
+function updateOwnedSessions(owner, patch) {
+  return supabase
+    .from('automatisor_chatbot')
+    .update(patch)
+    .eq('user_id', owner.userId)
+    .eq('team_id', owner.teamId)
+}
+
 /**
- * One reusable session per team + account + scope + topic + topic_ref.
- * Facility-report chats are created separately (many per site).
+ * One reusable session per user + team + account + scope + topic + topic_ref.
+ * Facility-report chats are created separately (many per user per site).
  */
 export async function findOrCreateChatSession({ accountId, contextScope, topic, topicRef = '' }) {
   if (!accountId || !contextScope || !topic) {
     throw new Error('accountId, contextScope, and topic are required')
   }
-  const teamId = await getTeamId()
+  const owner = await resolveChatOwner()
   const ref = asTopicRef(topicRef)
 
-  const { data: existing, error: findError } = await supabase
-    .from('automatisor_chatbot')
-    .select('session_id')
-    .eq('team_id', teamId)
+  const { data: existing, error: findError } = await selectOwnedSessions(owner, 'session_id')
     .eq('abm_account_id', accountId)
     .eq('abm_context_scope', contextScope)
     .eq('topic', topic)
@@ -69,7 +89,8 @@ export async function findOrCreateChatSession({ accountId, contextScope, topic, 
   const { data: created, error: createError } = await supabase
     .from('automatisor_chatbot')
     .insert({
-      team_id: teamId,
+      user_id: owner.userId,
+      team_id: owner.teamId,
       site_id: null,
       messages: [],
       abm_account_id: accountId,
@@ -87,10 +108,7 @@ export async function findOrCreateChatSession({ accountId, contextScope, topic, 
       String(createError.details || '').toLowerCase().includes('already exists')
 
     if (isConflict) {
-      const { data: raced, error: raceError } = await supabase
-        .from('automatisor_chatbot')
-        .select('session_id')
-        .eq('team_id', teamId)
+      const { data: raced, error: raceError } = await selectOwnedSessions(owner, 'session_id')
         .eq('abm_account_id', accountId)
         .eq('abm_context_scope', contextScope)
         .eq('topic', topic)
@@ -106,11 +124,8 @@ export async function findOrCreateChatSession({ accountId, contextScope, topic, 
 }
 
 export async function listFacilityReportSessions({ accountId, contextScope }) {
-  const teamId = await getTeamId()
-  const { data, error } = await supabase
-    .from('automatisor_chatbot')
-    .select(SESSION_SELECT)
-    .eq('team_id', teamId)
+  const owner = await resolveChatOwner()
+  const { data, error } = await selectOwnedSessions(owner, SESSION_SELECT)
     .eq('abm_account_id', accountId)
     .eq('abm_context_scope', contextScope)
     .eq('topic', CHAT_TOPIC.FACILITY_REPORT)
@@ -121,11 +136,12 @@ export async function listFacilityReportSessions({ accountId, contextScope }) {
 }
 
 export async function createFacilityReportSession({ accountId, contextScope, title = null }) {
-  const teamId = await getTeamId()
+  const owner = await resolveChatOwner()
   const { data, error } = await supabase
     .from('automatisor_chatbot')
     .insert({
-      team_id: teamId,
+      user_id: owner.userId,
+      team_id: owner.teamId,
       site_id: null,
       title: title || null,
       messages: [],
@@ -153,23 +169,23 @@ export async function openFacilityReportSession({ accountId, contextScope }) {
 }
 
 export async function getSessionMessages(sessionId) {
-  const { data, error } = await supabase
-    .from('automatisor_chatbot')
-    .select('messages')
+  const owner = await resolveChatOwner()
+  const { data, error } = await selectOwnedSessions(owner, 'messages')
     .eq('session_id', sessionId)
-    .single()
+    .maybeSingle()
 
   if (error) throw new Error(`Failed to load messages: ${error.message}`)
+  if (!data) throw new Error('Chat session not found or access denied')
   return Array.isArray(data?.messages) ? data.messages : []
 }
 
 export async function appendMessages(sessionId, newMessages) {
-  const { data: row, error: loadError } = await supabase
-    .from('automatisor_chatbot')
-    .select('messages, title')
+  const owner = await resolveChatOwner()
+  const { data: row, error: loadError } = await selectOwnedSessions(owner, 'messages, title')
     .eq('session_id', sessionId)
-    .single()
+    .maybeSingle()
   if (loadError) throw new Error(`Failed to load messages: ${loadError.message}`)
+  if (!row) throw new Error('Chat session not found or access denied')
 
   const current = Array.isArray(row?.messages) ? row.messages : []
   const updated = [...current, ...newMessages]
@@ -182,7 +198,7 @@ export async function appendMessages(sessionId, newMessages) {
     patch.title = text.length > 60 ? `${text.slice(0, 60)}…` : text
   }
 
-  const { error } = await supabase.from('automatisor_chatbot').update(patch).eq('session_id', sessionId)
+  const { error } = await updateOwnedSessions(owner, patch).eq('session_id', sessionId)
   if (error) throw new Error(`Failed to save messages: ${error.message}`)
   return { messages: updated, title: patch.title ?? row?.title ?? null }
 }

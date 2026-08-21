@@ -219,6 +219,53 @@ export function computeAccountIcpFitPercent(accountId, segments, icpIds = []) {
   return Math.round(scores.reduce((a, b) => a + b, 0) / scores.length)
 }
 
+function matchSiteIdFromMatch(m) {
+  return String(m?.facility_key || m?.site_id || '').trim()
+}
+
+/** Facilities table row.key is `${accountId}:${siteId}` — normalize to site UUID. */
+export function normalizeSiteIdFilter(siteId) {
+  const raw = String(siteId || '').trim()
+  if (!raw) return ''
+  const colon = raw.indexOf(':')
+  return colon >= 0 ? raw.slice(colon + 1).trim() : raw
+}
+
+/**
+ * One table row per (segment, site) match for an account.
+ * Optional siteId limits rows to a single facility (Facilities ICP Fit drawer).
+ */
+export async function listIcpSiteRowsForAccount(accountId, siteId = '', teamId) {
+  const segments = await listIcpSegmentsForAccount(accountId, teamId)
+  const siteFilter = normalizeSiteIdFilter(siteId)
+  const rows = []
+
+  for (const seg of segments) {
+    for (const match of seg.matches || []) {
+      const sid = matchSiteIdFromMatch(match)
+      if (!sid) continue
+      if (siteFilter && sid !== siteFilter) continue
+
+      rows.push({
+        key: `${seg.icpId}:${sid}`,
+        icpId: seg.icpId,
+        siteId: sid,
+        segment: seg.segment,
+        criteria: seg.criteria,
+        fitment: normalizeFitment(match.fitment),
+        facility:
+          match.facility_address ||
+          match.facility ||
+          match.facility_name ||
+          sid,
+        matches: [match],
+      })
+    }
+  }
+
+  return rows
+}
+
 /**
  * Segments that mention this account in matches (platform account_id).
  */
