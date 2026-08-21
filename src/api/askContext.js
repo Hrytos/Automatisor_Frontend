@@ -26,9 +26,10 @@ function mergeTier(packs, tierKey) {
     .join('\n\n')
 }
 
-function mergeAccountAndSiteContext(rows, siteScopeOrAddress) {
+function mergeAccountAndSiteContext(rows, siteScopeOrAddressOrSiteId) {
+  const scoped = String(siteScopeOrAddressOrSiteId || '').trim()
   const accountRaw = getAccountLevelContextFromRows(rows)
-  const siteRaw = getSiteLevelContextFromRows(rows, siteScopeOrAddress)
+  const siteRaw = getSiteLevelContextFromRows(rows, scoped)
   const accountPack = unpackContextColumn(isNonEmptyObject(accountRaw) ? accountRaw : {})
   const sitePack = unpackContextColumn(isNonEmptyObject(siteRaw) ? siteRaw : {})
   if (!isNonEmptyObject(accountRaw) && !isNonEmptyObject(siteRaw)) {
@@ -36,18 +37,19 @@ function mergeAccountAndSiteContext(rows, siteScopeOrAddress) {
   }
   if (!isNonEmptyObject(accountRaw)) return sitePack
   if (!isNonEmptyObject(siteRaw)) return accountPack
+  const siteScopeLabel = SCOPE_LABEL[scoped] ?? scoped
   return {
     high: mergeTier(
       [
         { scope: 'account', pack: accountPack },
-        { scope: siteScopeOrAddress, pack: sitePack },
+        { scope: siteScopeLabel, pack: sitePack },
       ],
       'high',
     ),
     all: mergeTier(
       [
         { scope: 'account', pack: accountPack },
-        { scope: siteScopeOrAddress, pack: sitePack },
+        { scope: siteScopeLabel, pack: sitePack },
       ],
       'all',
     ),
@@ -95,12 +97,12 @@ export async function getAskContext(accountId, scope) {
     return mergeAccountAndSiteContext(rows, scope)
   }
 
-  // Facility-report Ask: merge account + site context for any researched facility address.
+  // Facility-report Ask: merge account + site context (address or site_id scope).
   if (typeof scope === 'string' && scope.trim()) {
     return mergeAccountAndSiteContext(rows, scope.trim())
   }
 
   throw new Error(
-    `Unknown context scope: "${scope}". Expected account | oconomowoc | indianapolis | messaging | site address.`,
+    `Unknown context scope: "${scope}". Expected account | oconomowoc | indianapolis | messaging | site address | site_id.`,
   )
 }

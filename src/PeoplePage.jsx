@@ -3,6 +3,7 @@ import { Typography, Table, Select, Avatar, Space, Tooltip, Button, Spin, Alert,
 import { FileTextOutlined, LinkedinFilled, StarOutlined, StarFilled, SyncOutlined } from '@ant-design/icons'
 import { brandOrange } from './tagStyles.js'
 import { listPeopleDirectory, updatePerson } from './api/people.js'
+import { accountIdsForSegmentNames, listIcpSegments } from './api/icp.js'
 import AddPeopleModal from './AddPeopleModal.jsx'
 import Drawer from './AppDrawer.jsx'
 import NotesPanel from './NotesPanel.jsx'
@@ -50,6 +51,7 @@ function PeoplePage({ filter, onClearFilter }) {
   const [error, setError] = useState(null)
   const [addPeopleOpen, setAddPeopleOpen] = useState(false)
   const [notesAccountId, setNotesAccountId] = useState(null)
+  const [segments, setSegments] = useState([])
 
   const loadPeople = useCallback(async () => {
     const rows = await listPeopleDirectory()
@@ -67,6 +69,12 @@ function PeoplePage({ filter, onClearFilter }) {
       .finally(() => setLoading(false))
   }, [loadPeople])
 
+  useEffect(() => {
+    listIcpSegments()
+      .then(setSegments)
+      .catch((err) => console.error('Failed to load ICP segments for people filter', err))
+  }, [])
+
   const updateRow = async (rowKey, patch) => {
     const row = people.find((p) => p.key === rowKey)
     if (!row) return
@@ -83,9 +91,16 @@ function PeoplePage({ filter, onClearFilter }) {
     message.info('Feature coming soon')
   }
 
-  const filteredPeople = filter?.accountName
-    ? people.filter((person) => person.account?.name === filter.accountName)
-    : people
+  let filteredPeople = people
+  if (filter?.segments?.length) {
+    const accountIds = accountIdsForSegmentNames(segments, filter.segments)
+    if (accountIds.size) {
+      filteredPeople = filteredPeople.filter((person) => accountIds.has(person.accountId))
+    }
+  }
+  if (filter?.accountName) {
+    filteredPeople = filteredPeople.filter((person) => person.account?.name === filter.accountName)
+  }
 
   const columns = [
     {
@@ -227,7 +242,7 @@ function PeoplePage({ filter, onClearFilter }) {
           columns={columns}
           dataSource={filteredPeople}
           rowKey="key"
-          pagination={{ pageSize: 20, showSizeChanger: true, pageSizeOptions: [20, 50, 100] }}
+          pagination={{ defaultPageSize: 20, showSizeChanger: true, pageSizeOptions: [20, 50, 100] }}
           bordered
           locale={{ emptyText: 'No people yet. Add people to an account to see them here.' }}
         />

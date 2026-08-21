@@ -29,10 +29,6 @@
               "label": "Headquarters address"
             },
             {
-              "field": "target_facility_addresses",
-              "label": "Target facility address"
-            },
-            {
               "field": "ownership_structure",
               "label": "Ownership structure"
             },
@@ -74,10 +70,6 @@
           "title": "Facility Profile",
           "data_path": "part_1_account_identification.facility_profile",
           "rows": [
-            {
-              "field": "full_address",
-              "label": "Full address"
-            },
             {
               "field": "building_size_sqft",
               "label": "Building size (square footage)"

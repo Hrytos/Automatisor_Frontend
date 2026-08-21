@@ -1,57 +1,74 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Input, Typography, Table, Tag, Avatar, Space, Button, Tooltip, Spin, Alert, message } from 'antd'
 import { CloseOutlined } from '@ant-design/icons'
 import Drawer from './AppDrawer.jsx'
 import AskButton from './AskButton.jsx'
 import AskTag from './AskTag.jsx'
+import AskAutomatisorPanel from './AskAutomatisorPanel.jsx'
+import {
+  patchIcpDraftSession,
+  resetIcpDraftSession,
+  useIcpDraftSession,
+} from './lib/icpDraftSession.js'
+import { CHAT_TOPIC, ICP_ASK_INITIAL_QUESTION } from './services/askAutomatisorChat.js'
 import { findIcpMatches, saveIcpSegment } from './services/icpSegments.js'
 
 const { Text } = Typography
 
 const fitmentColor = { High: 'green', Medium: 'gold', Low: 'red' }
 
+function draftMatchRow(row) {
+  return {
+    abm_account_id: row.abm_account_id,
+    facility_key: row.facility_key,
+    facility_address: row.facility_address || row.facility,
+    fitment: row.fitment,
+    account_name: row.account_name || row.account?.name,
+  }
+}
+
 function AddIcpSegmentPanel({ open, onClose, onCreated }) {
-  const [segmentName, setSegmentName] = useState('')
-  const [criteria, setCriteria] = useState('')
-  const [showResults, setShowResults] = useState(false)
-  const [matchingResults, setMatchingResults] = useState([])
-  const [matching, setMatching] = useState(false)
-  const [matchError, setMatchError] = useState(null)
-  const [saving, setSaving] = useState(false)
+  const {
+    segmentName,
+    criteria,
+    showResults,
+    matchingResults,
+    matching,
+    matchError,
+    saving,
+  } = useIcpDraftSession()
+  const [chatKey, setChatKey] = useState(null)
+  const chatRow = matchingResults.find((row) => row.key === chatKey) || null
 
-  useEffect(() => {
-    if (open) return
-    setSegmentName('')
-    setCriteria('')
-    setShowResults(false)
-    setMatchingResults([])
-    setMatching(false)
-    setMatchError(null)
-    setSaving(false)
-  }, [open])
-
-  const removeResult = (key) => setMatchingResults((prev) => prev.filter((row) => row.key !== key))
+  const removeResult = (key) =>
+    patchIcpDraftSession({
+      matchingResults: matchingResults.filter((row) => row.key !== key),
+    })
 
   const handleMatch = async () => {
-    setMatching(true)
-    setMatchError(null)
-    setShowResults(true)
+    patchIcpDraftSession({
+      matching: true,
+      matchError: null,
+      showResults: true,
+    })
     try {
       const rows = await findIcpMatches(criteria)
-      setMatchingResults(rows)
+      patchIcpDraftSession({ matchingResults: rows })
       const failed = rows.scoringFailures
       if (failed) {
         message.warning(`${failed} facilities could not be scored (proxy busy). Showing partial results.`)
       }
       if (!rows.length) {
-        message.info('No facilities with research data matched this ICP criteria')
+        message.info('No sites with account and site research data matched this ICP criteria')
       }
     } catch (err) {
       console.error('ICP match failed', err)
-      setMatchError(err.message || 'Failed to match ICP criteria')
-      setMatchingResults([])
+      patchIcpDraftSession({
+        matchError: err.message || 'Failed to match ICP criteria',
+        matchingResults: [],
+      })
     } finally {
-      setMatching(false)
+      patchIcpDraftSession({ matching: false })
     }
   }
 
@@ -65,20 +82,21 @@ function AddIcpSegmentPanel({ open, onClose, onCreated }) {
       return
     }
 
-    setSaving(true)
+    patchIcpDraftSession({ saving: true })
     try {
       await saveIcpSegment({
         segmentName,
         criteria,
         matches: matchingResults,
       })
+      resetIcpDraftSession()
       onClose()
       await onCreated?.()
     } catch (err) {
       console.error('Failed to create ICP segment', err)
       message.error(err.message || 'Failed to create ICP segment')
     } finally {
-      setSaving(false)
+      patchIcpDraftSession({ saving: false })
     }
   }
 
@@ -87,10 +105,10 @@ function AddIcpSegmentPanel({ open, onClose, onCreated }) {
       title: 'ICP Fitment',
       dataIndex: 'fitment',
       key: 'fitment',
-      render: (fitment) => (
+      render: (fitment, row) => (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <Tag color={fitmentColor[fitment]}>{fitment}</Tag>
-          <AskTag />
+          <AskTag onClick={() => setChatKey(row.key)} />
         </div>
       ),
     },
@@ -130,73 +148,123 @@ function AddIcpSegmentPanel({ open, onClose, onCreated }) {
   ]
 
   return (
-    <Drawer title="Create new Segment" open={open} onClose={onClose}>
-      <div style={{ marginBottom: 24 }}>
-        <Text strong style={{ display: 'block', marginBottom: 8 }}>
-          Segment Name
-        </Text>
-        <Input
-          className="segment-name-input"
-          value={segmentName}
-          onChange={(e) => setSegmentName(e.target.value)}
-          placeholder="Site leaders at F500 retail with acute peak picking pressure"
-        />
-      </div>
-
-      <div>
-        <Text strong style={{ display: 'block', marginBottom: 8 }}>
-          Describe ICP criteria
-        </Text>
-        <div className="ask-automatisor-input-box">
-          <textarea
-            className="ask-automatisor-textarea"
-            placeholder="Identify facilities at fortune 500 retail companies in the US with more than 40% peak pressure in picking operations over the last 3 years"
-            value={criteria}
-            onChange={(e) => setCriteria(e.target.value)}
-            style={{ minHeight: 100 }}
+    <>
+      <Drawer title="Create new Segment" open={open} onClose={onClose}>
+        <div style={{ marginBottom: 24 }}>
+          <Text strong style={{ display: 'block', marginBottom: 8 }}>
+            Segment Name
+          </Text>
+          <Input
+            className="segment-name-input"
+            value={segmentName}
+            onChange={(e) => patchIcpDraftSession({ segmentName: e.target.value })}
+            placeholder="Site leaders at F500 retail with acute peak picking pressure"
+            disabled={matching}
           />
-          <div className="ask-automatisor-input-footer">
-            <div style={{ marginLeft: 'auto' }}>
-              <AskButton onClick={handleMatch} disabled={matching || !criteria.trim()} />
+        </div>
+
+        <div>
+          <Text strong style={{ display: 'block', marginBottom: 8 }}>
+            Describe ICP criteria
+          </Text>
+          <div className="ask-automatisor-input-box">
+            <textarea
+              className="ask-automatisor-textarea"
+              placeholder="Identify facilities at fortune 500 retail companies in the US with more than 40% peak pressure in picking operations over the last 3 years"
+              value={criteria}
+              onChange={(e) => patchIcpDraftSession({ criteria: e.target.value })}
+              style={{ minHeight: 100 }}
+              disabled={matching}
+            />
+            <div className="ask-automatisor-input-footer">
+              <div style={{ marginLeft: 'auto' }}>
+                <AskButton onClick={handleMatch} disabled={matching || !criteria.trim()} />
+              </div>
             </div>
           </div>
         </div>
-      </div>
 
-      {showResults && (
-        <div style={{ marginTop: 24 }}>
-          <Text type="secondary" style={{ display: 'block', marginBottom: 12 }}>
-            Here are the accounts and facilities that match your criteria
-          </Text>
-          {matching ? (
-            <Spin tip="Scoring facilities with research data…" />
-          ) : matchError ? (
-            <Alert type="error" showIcon title={matchError} />
-          ) : (
-            <>
-              <Table
-                className="app-table-bordered"
-                columns={resultColumns}
-                dataSource={matchingResults}
-                rowKey="key"
-                pagination={false}
-                bordered
-                locale={{ emptyText: 'No matching facilities with research data.' }}
-              />
-              <Button
-                type="primary"
-                style={{ marginTop: 16 }}
-                loading={saving}
-                disabled={!matchingResults.length}
-                onClick={handleCreate}
-              >
-                Create Segment
-              </Button>
-            </>
-          )}
-        </div>
-      )}
-    </Drawer>
+        {showResults && (
+          <div style={{ marginTop: 24 }}>
+            <Text type="secondary" style={{ display: 'block', marginBottom: 12 }}>
+              Here are the accounts and facilities that match your criteria
+            </Text>
+            {matching ? (
+              <Spin tip="Scoring facilities with research data…" />
+            ) : matchError ? (
+              <Alert type="error" showIcon title={matchError} />
+            ) : (
+              <>
+                <Table
+                  className="app-table-bordered"
+                  columns={resultColumns}
+                  dataSource={matchingResults}
+                  rowKey="key"
+                  pagination={false}
+                  bordered
+                  locale={{ emptyText: 'No matching sites with account and site research data.' }}
+                />
+                <Button
+                  type="primary"
+                  style={{ marginTop: 16 }}
+                  loading={saving}
+                  disabled={!matchingResults.length}
+                  onClick={handleCreate}
+                >
+                  Create Segment
+                </Button>
+              </>
+            )}
+          </div>
+        )}
+      </Drawer>
+      <AskAutomatisorPanel
+        key={chatKey}
+        open={!!chatRow}
+        onClose={() => setChatKey(null)}
+        accountId={chatRow?.abm_account_id}
+        contextScope={chatRow?.facility_key || ''}
+        topic={CHAT_TOPIC.ICP}
+        topicRef={chatRow ? `draft:${chatRow.facility_key}` : ''}
+        signalMeta={
+          chatRow
+            ? {
+                icpCriteria: criteria,
+                segmentName: segmentName.trim() || 'Draft segment',
+                segmentFitment: chatRow.fitment,
+                matches: [draftMatchRow(chatRow)],
+                siteIdFilter: chatRow.facility_key,
+              }
+            : undefined
+        }
+        initialQuestion={ICP_ASK_INITIAL_QUESTION}
+        titleSuffix="ICP match"
+        decision={
+          chatRow && (
+            <Space orientation="vertical" size={12} style={{ width: '100%' }}>
+              <div>
+                <Text strong style={{ display: 'block', marginBottom: 4 }}>
+                  Facility
+                </Text>
+                <Text>{chatRow.facility}</Text>
+              </div>
+              <div>
+                <Text strong style={{ display: 'block', marginBottom: 4 }}>
+                  ICP Criteria
+                </Text>
+                <Text>{criteria}</Text>
+              </div>
+              <div>
+                <Text strong style={{ display: 'block', marginBottom: 4 }}>
+                  ICP fit
+                </Text>
+                <Text>{chatRow.fitment}</Text>
+              </div>
+            </Space>
+          )
+        }
+      />
+    </>
   )
 }
 

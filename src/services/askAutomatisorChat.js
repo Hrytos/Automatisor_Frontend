@@ -1,4 +1,5 @@
 import { getAskContext } from '../api/askContext.js'
+import { getIcpAskContext } from '../api/icpAskContext.js'
 import { getSolution } from '../api/solution.js'
 import {
   CHAT_TOPIC,
@@ -10,6 +11,7 @@ import {
   openFacilityReportSession,
 } from '../api/abmChat.js'
 import systemPromptTemplate from '../prompts/ask-automatisor.md?raw'
+import icpPromptTemplate from '../prompts/ask-automatisor-icp.md?raw'
 import facilityPromptTemplate from '../prompts/ask-automatisor-facility.md?raw'
 import { serializeContextTier, SCOPE_LABEL } from '../utils/contextSerialize.js'
 import { createChatCompletion, getAssistantContent } from '../lib/openaiClient.js'
@@ -19,6 +21,13 @@ const MODEL = DEFAULT_OPENAI_MODEL
 const MAX_HISTORY = 20
 
 export { CHAT_TOPIC }
+
+export const ICP_ASK_INITIAL_QUESTION =
+  'Explain why these facilities were recommended for the ICP criteria'
+
+export function isIcpTopic(topic) {
+  return topic === CHAT_TOPIC.ICP
+}
 
 export function isFacilityReportTopic(topic) {
   return topic === CHAT_TOPIC.FACILITY_REPORT
@@ -63,6 +72,20 @@ function buildSessionTask(signalMeta, topic) {
     ].join('\n')
   }
 
+  if (topic === CHAT_TOPIC.ICP) {
+    const rollup = signalMeta?.segmentFitment || 'Medium'
+    return [
+      `Explain why the facilities in this ICP segment were recommended against the ICP criteria. Segment rollup fitment on screen is **${rollup}**.`,
+      '',
+      'Each facility block includes its own ICP fit (High / Medium / Low). Those per-facility verdicts are the decision of record — explain and support them, do not re-score.',
+      '',
+      '- Map evidence to the ICP criteria dimensions (shifts, ground-level pick, sq ft, case volume, MHE, workflow, headcount, etc.).',
+      '- Use account-level signals/context only when they support a facility-level claim; do not blur site and account facts.',
+      '- Where a criterion lacks evidence, say so briefly under a **Gaps** bullet — do not invent support.',
+      '- Do not answer solution fitment (Yes/No/Maybe) unless the user explicitly asks.',
+    ].join('\n')
+  }
+
   return [
     'Explain the specific signal named above and lay out the evidence behind it: what it is, what the research shows, and why it matters commercially.',
     '',
@@ -98,6 +121,33 @@ const FIRST_REPLY_SHAPE = [
   '```',
   '',
   'Do not add a third section after Details.',
+].join('\n')
+
+const ICP_FIRST_REPLY_SHAPE = [
+  'This is the **first** assistant reply in the session. Use exactly these section labels, in this order:',
+  '',
+  '```markdown',
+  '## Overview',
+  '…',
+  '',
+  '## Facilities',
+  '',
+  '### Account Name — Facility address',
+  '**ICP fit: High**',
+  '',
+  '- **Criterion label** — one tight evidence clause',
+  '- **Another criterion** — …',
+  '- **Gaps** — only if a major criterion lacks evidence',
+  '```',
+  '',
+  '**Overview** — 2–3 sentences: segment rollup fitment, how many facilities, strongest shared pattern.',
+  '',
+  '**Facilities** — one `###` heading per facility (account + address). Under each:',
+  '- Start with **ICP fit: {High|Medium|Low}** matching the research block.',
+  '- Bullets keyed to the ICP criteria (bold label — evidence). Max 6 bullets per facility plus optional **Gaps**.',
+  '- Prefer well-verified findings; flag estimates naturally.',
+  '',
+  'Do not add sections after Facilities. Do not use tables unless the user asks.',
 ].join('\n')
 
 const FOLLOW_UP_SHAPE = [
@@ -138,6 +188,19 @@ function buildFacilitySystemPrompt(contextData, signalMeta, solution) {
     .replaceAll('{{CONTEXT_ALL}}', all)
     .replaceAll('{{USER_CONTEXT}}', userContext)
     .replaceAll('{{FACILITY_LABEL}}', facilityLabel)
+}
+
+function buildIcpSystemPrompt(icpContext, signalMeta, topic, isFirstReply) {
+  return icpPromptTemplate
+    .replaceAll('{{SEGMENT_NAME}}', icpContext.segmentName)
+    .replaceAll('{{SEGMENT_FITMENT}}', icpContext.segmentFitment)
+    .replaceAll('{{ICP_CRITERIA}}', icpContext.criteria)
+    .replaceAll('{{FACILITY_EVIDENCE}}', icpContext.facilityEvidence)
+    .replaceAll('{{SESSION_TASK}}', buildSessionTask(signalMeta, topic))
+    .replaceAll(
+      '{{RESPONSE_SHAPE}}',
+      isFirstReply ? ICP_FIRST_REPLY_SHAPE : FOLLOW_UP_SHAPE,
+    )
 }
 
 function buildSignalSystemPrompt(contextData, signalMeta, scope, solution, topic, isFirstReply) {
@@ -200,16 +263,40 @@ export async function loadAskSessionMessages(sessionId) {
  * Send a user message, get an LLM reply, persist both, and return updated messages.
  */
 export async function sendAskMessage({ sessionId, accountId, contextScope, topic, signalMeta, userText }) {
-  const [contextData, history, solution] = await Promise.all([
-    getAskContext(accountId, contextScope),
-    getSessionMessages(sessionId),
-    getSolution(accountId).catch(() => ''),
-  ])
-
+  const history = await getSessionMessages(sessionId)
   const isFirstReply = !history.some((m) => m.role === 'assistant')
-  const systemPrompt = isFacilityReportTopic(topic)
-    ? buildFacilitySystemPrompt(contextData, signalMeta, solution)
-    : buildSignalSystemPrompt(contextData, signalMeta, contextScope, solution, topic, isFirstReply)
+
+  let systemPrompt
+  if (isFacilityReportTopic(topic)) {
+    const [contextData, solution] = await Promise.all([
+      getAskContext(accountId, contextScope),
+      getSolution(accountId).catch(() => ''),
+    ])
+    systemPrompt = buildFacilitySystemPrompt(contextData, signalMeta, solution)
+  } else if (isIcpTopic(topic)) {
+    const icpContext = await getIcpAskContext({
+      criteria: signalMeta?.icpCriteria,
+      segmentName: signalMeta?.segmentName,
+      segmentFitment: signalMeta?.segmentFitment,
+      matches: signalMeta?.matches,
+      accountIdFilter: signalMeta?.accountIdFilter,
+      siteIdFilter: signalMeta?.siteIdFilter,
+    })
+    systemPrompt = buildIcpSystemPrompt(icpContext, signalMeta, topic, isFirstReply)
+  } else {
+    const [contextData, solution] = await Promise.all([
+      getAskContext(accountId, contextScope),
+      getSolution(accountId).catch(() => ''),
+    ])
+    systemPrompt = buildSignalSystemPrompt(
+      contextData,
+      signalMeta,
+      contextScope,
+      solution,
+      topic,
+      isFirstReply,
+    )
+  }
 
   const recentHistory = history.slice(-MAX_HISTORY)
 

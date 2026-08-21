@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react'
 import { Typography, Table, Tag, Spin, Alert, Space, Tooltip } from 'antd'
 import AskTag from './AskTag.jsx'
 import AskAutomatisorPanel from './AskAutomatisorPanel.jsx'
+import { icpAccountContextScope, icpAccountTopicRef } from './api/icpAskContext.js'
 import { listIcpSegmentsForAccount } from './api/icp.js'
+import { CHAT_TOPIC, ICP_ASK_INITIAL_QUESTION } from './services/askAutomatisorChat.js'
 
 const { Text } = Typography
 
@@ -115,9 +117,22 @@ function AccountIcpFitPanel({
         open={!!chatRow}
         onClose={() => setChatKey(null)}
         accountId={accountId}
-        contextScope="account"
-        topic="icp"
-        topicRef={chatRow?.key}
+        contextScope={chatRow ? icpAccountContextScope(chatRow.icpId, accountId) : ''}
+        topic={CHAT_TOPIC.ICP}
+        topicRef={chatRow ? icpAccountTopicRef(chatRow.icpId, accountId) : ''}
+        signalMeta={
+          chatRow
+            ? {
+                icpCriteria: chatRow.criteria,
+                segmentName: chatRow.segment,
+                segmentFitment: chatRow.fitment,
+                matches: chatRow.matches,
+                accountIdFilter: accountId,
+              }
+            : undefined
+        }
+        initialQuestion={ICP_ASK_INITIAL_QUESTION}
+        titleSuffix="ICP segment"
         decision={
           chatRow && (
             <Space orientation="vertical" size={12} style={{ width: '100%' }}>
@@ -132,6 +147,12 @@ function AccountIcpFitPanel({
                   ICP Criteria
                 </Text>
                 <Text>{chatRow.criteria}</Text>
+              </div>
+              <div>
+                <Text strong style={{ display: 'block', marginBottom: 4 }}>
+                  Facilities for this account
+                </Text>
+                <Text>{chatRow.facilities} matched · account fitment {chatRow.fitment}</Text>
               </div>
             </Space>
           )

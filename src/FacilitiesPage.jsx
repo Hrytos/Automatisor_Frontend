@@ -22,7 +22,7 @@ import AccountIcpFitPanel from './AccountIcpFitPanel.jsx'
 import Drawer from './AppDrawer.jsx'
 import AddFacilityPanel from './AddFacilityPanel.jsx'
 import { listFacilitiesDirectory, updateFacility } from './api/facilities.js'
-import { listIcpSegments, computeAccountIcpFitPercent } from './api/icp.js'
+import { listIcpSegments, computeAccountIcpFitPercent, segmentMatchedSiteIds } from './api/icp.js'
 import { hasFitmentVerdict } from './services/fitment.js'
 import {
   promoteRunningDirectoryRows,
@@ -234,6 +234,15 @@ function FacilitiesPage({ onOpenFacility, filter, onClearFilter }) {
   const icpFitFor = (row) => computeAccountIcpFitPercent(row.accountId, icpSegments)
 
   let displayedFacilities = facilities
+  if (filter?.segment) {
+    const seg = icpSegments.find((s) => s.segment === filter.segment)
+    const siteIds = segmentMatchedSiteIds(seg)
+    if (siteIds.size) {
+      displayedFacilities = displayedFacilities.filter((f) =>
+        siteIds.has(String(f.siteId || f.facilityKey)),
+      )
+    }
+  }
   if (filter?.accountName) {
     displayedFacilities = displayedFacilities.filter((f) => f.account?.name === filter.accountName)
   }
@@ -410,7 +419,7 @@ function FacilitiesPage({ onOpenFacility, filter, onClearFilter }) {
           columns={columns}
           dataSource={displayedFacilities}
           rowKey="key"
-          pagination={{ pageSize: 20, showSizeChanger: true, pageSizeOptions: [20, 50, 100] }}
+          pagination={{ defaultPageSize: 20, showSizeChanger: true, pageSizeOptions: [20, 50, 100] }}
           bordered
         />
       )}

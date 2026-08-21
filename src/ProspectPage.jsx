@@ -180,7 +180,7 @@ function ProspectPage({ onOpenCohort }) {
             columns={columns}
             dataSource={projects}
             rowKey="id"
-            pagination={{ pageSize: 20, showSizeChanger: true, pageSizeOptions: [10, 20, 50] }}
+            pagination={{ defaultPageSize: 20, showSizeChanger: true, pageSizeOptions: [10, 20, 50] }}
             bordered
             locale={{ emptyText: 'No projects yet for this team.' }}
           />

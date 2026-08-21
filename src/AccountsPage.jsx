@@ -293,7 +293,7 @@ function AccountsPage({ onOpenFacilities, onOpenPeople, filter, onClearFilter })
           columns={columns}
           dataSource={sortedAccounts}
           rowKey="id"
-          pagination={{ pageSize: 20, showSizeChanger: true, pageSizeOptions: [10, 20, 50] }}
+          pagination={{ defaultPageSize: 20, showSizeChanger: true, pageSizeOptions: [10, 20, 50] }}
           bordered
         />
       )}

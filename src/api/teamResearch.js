@@ -17,6 +17,12 @@ const SCOPE_SITE_ADDRESS = {
   indianapolis: '7551 W Morris St, Indianapolis, IN 46231',
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+function looksLikeSiteId(value) {
+  return UUID_RE.test(String(value || '').trim())
+}
+
 const ACCOUNT_BASE_SELECT = 'id, account_id, account_level_context, account_report, updated_at'
 const SITE_BASE_SELECT = 'id, site_id, account_id, site_level_context, site_report, updated_at'
 
@@ -276,6 +282,47 @@ export async function listTeamResearch(accountId, teamId) {
   return mergeResearchView(accountRow, siteRows)
 }
 
+/**
+ * All team portfolio sites → merged research row keyed by site_id (one batch load for ICP, etc.).
+ */
+export async function listTeamResearchSiteMap(teamId) {
+  const tid = teamId || (await getTeamId())
+  const { data: links, error: linkErr } = await supabase
+    .from('automatisor_team_site')
+    .select('account_id, site_id')
+    .eq('team_id', tid)
+  if (linkErr) throw linkErr
+  if (!links?.length) return new Map()
+
+  const accountIds = [...new Set(links.map((l) => l.account_id).filter(Boolean))]
+  const siteIds = [...new Set(links.map((l) => l.site_id).filter(Boolean))]
+  if (!siteIds.length) return new Map()
+
+  const accountRows = await Promise.all(accountIds.map((id) => getTeamAccountResearch(id, tid)))
+  const accountById = new Map(accountIds.map((id, index) => [id, accountRows[index]]))
+
+  const { data: siteDataRows, error: siteErr } = await supabase
+    .from(SITE_DATA_TABLE)
+    .select(SITE_DATA_JOIN)
+    .eq('team_id', tid)
+    .in('site_id', siteIds)
+  if (siteErr) throw siteErr
+
+  const flatSites = (siteDataRows || []).map((row) => flattenSiteRow(row)).filter(Boolean)
+  const hydratedSites = await hydrateSiteAddresses(flatSites)
+  const siteById = new Map(hydratedSites.map((row) => [String(row.site_id), row]))
+
+  const map = new Map()
+  for (const link of links) {
+    const siteRow = siteById.get(String(link.site_id))
+    if (!siteRow) continue
+    const accountRow = accountById.get(link.account_id)
+    const [merged] = mergeResearchView(accountRow, [siteRow])
+    if (merged?.site_id) map.set(String(merged.site_id), merged)
+  }
+  return map
+}
+
 export function findResearchRowBySiteId(rows, siteId) {
   if (!siteId || !rows?.length) return null
   return rows.find((row) => row.site_id && String(row.site_id) === String(siteId)) || null
@@ -372,10 +419,14 @@ export function signalTitlesFromRows(rows, field) {
   return out
 }
 
-export function getSiteLevelContextFromRows(rows, scopeOrAddress) {
-  const row = SCOPE_SITE_ADDRESS[scopeOrAddress]
-    ? findResearchRowByScope(rows, scopeOrAddress)
-    : findResearchRowByAddress(rows, scopeOrAddress)
+export function getSiteLevelContextFromRows(rows, scopeOrAddressOrSiteId) {
+  const scoped = String(scopeOrAddressOrSiteId || '').trim()
+  if (SCOPE_SITE_ADDRESS[scoped]) {
+    return findResearchRowByScope(rows, scoped)?.site_level_context || null
+  }
+  const row = looksLikeSiteId(scoped)
+    ? findResearchRowBySiteId(rows, scoped)
+    : findResearchRowByAddress(rows, scoped)
   return row?.site_level_context || null
 }
 
@@ -411,6 +462,22 @@ export function hasSiteSignals(researchRow) {
 /** Account context + extracted account signals (independent of sites). */
 export function needsAccountSignalExtraction(researchRow) {
   return hasAccountContext(researchRow) && !hasAccountSignals(researchRow)
+}
+
+/** ICP scoring eligibility — site + account context and signals on the merged row. */
+export function isIcpEligible(researchRow) {
+  if (!researchRow?.site_id) return false
+  return (
+    hasSiteContext(researchRow) &&
+    hasSiteSignals(researchRow) &&
+    hasAccountContext(researchRow) &&
+    hasAccountSignals(researchRow)
+  )
+}
+
+/** @deprecated Use isIcpEligible */
+export function isIcpSiteEligible(researchRow) {
+  return isIcpEligible(researchRow)
 }
 
 /** Site context + site signals + account signals (account may come from merged row). */

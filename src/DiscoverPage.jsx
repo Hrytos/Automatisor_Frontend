@@ -5,6 +5,9 @@ import { brandOrange } from './tagStyles.js'
 import AddIcpSegmentPanel from './AddIcpSegmentPanel.jsx'
 import AskTag from './AskTag.jsx'
 import AskAutomatisorPanel from './AskAutomatisorPanel.jsx'
+import { icpSegmentContextScope } from './api/icpAskContext.js'
+import { useIcpDraftSession } from './lib/icpDraftSession.js'
+import { CHAT_TOPIC, ICP_ASK_INITIAL_QUESTION } from './services/askAutomatisorChat.js'
 import { listIcpSegments } from './services/icpSegments.js'
 
 const { Title, Text } = Typography
@@ -41,7 +44,10 @@ function DiscoverPage({ onOpenAccountsForSegment, onOpenFacilitiesForSegment, on
   const [chatKey, setChatKey] = useState(null)
   const [editKey, setEditKey] = useState(null)
   const [editName, setEditName] = useState('')
+  const icpDraft = useIcpDraftSession()
   const chatRow = segments.find((row) => row.key === chatKey) || null
+  const icpAnchorAccountId = chatRow?.matches?.[0]?.abm_account_id || null
+  const hasDraftResults = icpDraft.showResults && !icpDraft.matching
 
   const openEdit = (row) => {
     setEditKey(row.key)
@@ -143,6 +149,46 @@ function DiscoverPage({ onOpenAccountsForSegment, onOpenFacilitiesForSegment, on
         Find Accounts and Facilities that fit ICP specifications. Create, track & work on ICP segments to prospect
         them.
       </Text>
+      {icpDraft.matching && (
+        <Alert
+          type="info"
+          showIcon
+          title="ICP matching in progress"
+          description="Scoring facilities with account and site research. You can close the panel — matching continues in the background."
+          action={
+            <Button size="small" type="primary" onClick={() => setAddSegmentOpen(true)}>
+              View progress
+            </Button>
+          }
+          style={{ marginBottom: 16 }}
+        />
+      )}
+      {!icpDraft.matching && hasDraftResults && !addSegmentOpen && (
+        <Alert
+          type={icpDraft.matchError ? 'error' : 'success'}
+          showIcon
+          title={
+            icpDraft.matchError
+              ? 'ICP matching failed'
+              : icpDraft.matchingResults.length
+                ? `ICP matching complete — ${icpDraft.matchingResults.length} facilities found`
+                : 'ICP matching complete — no matching facilities'
+          }
+          description={
+            icpDraft.matchError
+              ? icpDraft.matchError
+              : icpDraft.segmentName.trim()
+                ? `Draft segment: ${icpDraft.segmentName.trim()}`
+                : 'Review results and save your segment when ready.'
+          }
+          action={
+            <Button size="small" type="primary" onClick={() => setAddSegmentOpen(true)}>
+              Review results
+            </Button>
+          }
+          style={{ marginBottom: 16 }}
+        />
+      )}
       <Card
         title={
           <Title level={4} style={{ margin: 0 }}>
@@ -150,8 +196,8 @@ function DiscoverPage({ onOpenAccountsForSegment, onOpenFacilitiesForSegment, on
           </Title>
         }
         extra={
-          <Button type="primary" onClick={() => setAddSegmentOpen(true)}>
-            + New Segment
+          <Button type="primary" loading={icpDraft.matching} onClick={() => setAddSegmentOpen(true)}>
+            {icpDraft.matching ? 'Matching…' : '+ New Segment'}
           </Button>
         }
       >
@@ -189,6 +235,22 @@ function DiscoverPage({ onOpenAccountsForSegment, onOpenFacilitiesForSegment, on
         key={chatKey}
         open={!!chatRow}
         onClose={() => setChatKey(null)}
+        accountId={icpAnchorAccountId}
+        contextScope={chatRow ? icpSegmentContextScope(chatRow.icpId) : ''}
+        topic={CHAT_TOPIC.ICP}
+        topicRef={chatRow?.icpId || ''}
+        signalMeta={
+          chatRow
+            ? {
+                icpCriteria: chatRow.criteria,
+                segmentName: chatRow.segment,
+                segmentFitment: chatRow.fitment,
+                matches: chatRow.matches,
+              }
+            : undefined
+        }
+        initialQuestion={ICP_ASK_INITIAL_QUESTION}
+        titleSuffix="ICP segment"
         decision={
           chatRow && (
             <Space orientation="vertical" size={12} style={{ width: '100%' }}>
@@ -203,6 +265,14 @@ function DiscoverPage({ onOpenAccountsForSegment, onOpenFacilitiesForSegment, on
                   ICP Criteria
                 </Text>
                 <Text>{chatRow.criteria}</Text>
+              </div>
+              <div>
+                <Text strong style={{ display: 'block', marginBottom: 4 }}>
+                  Facilities in segment
+                </Text>
+                <Text>
+                  {chatRow.facilitiesActive} matched · rollup fitment {chatRow.fitment}
+                </Text>
               </div>
             </Space>
           )

@@ -171,6 +171,31 @@ export function accountFitmentInSegment(segment, accountId) {
   return bestFitment(accountMatches.map((m) => m.fitment)) || null
 }
 
+/** site_id set from a segment's saved facility matches. */
+export function segmentMatchedSiteIds(segment) {
+  if (!segment) return new Set()
+  return new Set(
+    (segment.matches || [])
+      .map((m) => m.facility_key || m.site_id)
+      .filter(Boolean)
+      .map(String),
+  )
+}
+
+/** Account ids referenced in one or more named segments. */
+export function accountIdsForSegmentNames(segments, segmentNames) {
+  const names = new Set(Array.isArray(segmentNames) ? segmentNames : [segmentNames].filter(Boolean))
+  const ids = new Set()
+  for (const seg of segments || []) {
+    if (!names.has(seg.segment)) continue
+    for (const m of seg.matches || []) {
+      const id = m.abm_account_id || m.account_id
+      if (id) ids.add(id)
+    }
+  }
+  return ids
+}
+
 /**
  * Percent for Accounts ICP-Fit column from linked segments.
  * Averages High=90 / Medium=55 / Low=25 across segments the account is in.
@@ -212,6 +237,7 @@ export async function listIcpSegmentsForAccount(accountId, teamId) {
         criteria: seg.criteria,
         fitment,
         facilities: accountMatches.length,
+        matches: accountMatches,
       }
     })
 }

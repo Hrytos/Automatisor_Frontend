@@ -4,13 +4,18 @@
  *
  * Usage:
  *   node scripts/add-team-portfolio.mjs --team-id <uuid> --account-id <uuid> [--account-id <uuid> ...]
+ *   node scripts/add-team-portfolio.mjs --team-id <uuid> --account-id <uuid> --kick
+ *
+ * --kick  After linking, run signal + fitment extraction for sites with platform context.
  */
+import { spawnSync } from 'node:child_process'
 import { createSupabaseClient, loadEnvLocal } from './lib/scriptEnv.mjs'
 
 function parseArgs() {
   const args = process.argv.slice(2)
   let teamId = ''
   const accountIds = []
+  let kick = false
   for (let i = 0; i < args.length; i += 1) {
     if (args[i] === '--team-id' && args[i + 1]) {
       teamId = args[i + 1].trim()
@@ -18,9 +23,11 @@ function parseArgs() {
     } else if (args[i] === '--account-id' && args[i + 1]) {
       accountIds.push(args[i + 1].trim())
       i += 1
+    } else if (args[i] === '--kick') {
+      kick = true
     }
   }
-  return { teamId, accountIds }
+  return { teamId, accountIds, kick }
 }
 
 async function ensureTeamAccount(sb, teamId, accountId) {
@@ -140,7 +147,7 @@ async function ensureResearchRows(sb, teamId, accountId, siteId) {
 
 loadEnvLocal()
 const sb = createSupabaseClient()
-const { teamId, accountIds } = parseArgs()
+const { teamId, accountIds, kick } = parseArgs()
 
 if (!teamId || !accountIds.length) {
   console.error(
@@ -194,3 +201,17 @@ const [{ count: acctTotal }, { count: siteTotal }] = await Promise.all([
 report.totals = { teamAccounts: acctTotal, teamSites: siteTotal }
 
 console.log(JSON.stringify(report, null, 2))
+
+if (kick && accountIds.length) {
+  console.log('\n--kick: extracting signals + fitment for linked accounts…')
+  for (const accountId of accountIds) {
+    const result = spawnSync(
+      process.execPath,
+      ['scripts/kick-team-account-research.mjs', '--team-id', teamId, '--account-id', accountId],
+      { stdio: 'inherit', cwd: process.cwd() },
+    )
+    if (result.status !== 0) {
+      console.error(`kick failed for account ${accountId}`)
+    }
+  }
+}

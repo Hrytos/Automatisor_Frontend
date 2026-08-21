@@ -24,24 +24,30 @@ If evidence is missing or empty, return Low.
 
 {{ACCOUNT_NAME}}
 
-## FACILITY
-
-{{FACILITY_ADDRESS}}
-
 ## ACCOUNT-LEVEL SIGNALS
 
 {{ACCOUNT_SIGNALS}}
+
+## ACCOUNT CONTEXT (well-verified)
+
+{{ACCOUNT_CONTEXT_HIGH}}
+
+## ACCOUNT CONTEXT (additional)
+
+{{ACCOUNT_CONTEXT_ALL}}
+
+## FACILITY
+
+{{FACILITY_LABEL}}
 
 ## FACILITY-LEVEL SIGNALS
 
 {{FACILITY_SIGNALS}}
 
-## WELL-VERIFIED FINDINGS
+## SITE CONTEXT (well-verified)
 
-{{CONTEXT_HIGH}}
+{{SITE_CONTEXT_HIGH}}
 
----
+## SITE CONTEXT (additional)
 
-## ADDITIONAL FINDINGS (includes estimates)
-
-{{CONTEXT_ALL}}
+{{SITE_CONTEXT_ALL}}
