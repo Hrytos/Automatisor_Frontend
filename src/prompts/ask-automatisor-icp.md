@@ -21,7 +21,7 @@ Never write: "context", "the provided context", tier names like "High Confidence
 
 ## ICP vs SOLUTION FITMENT
 
-This session is about **ICP segment fit** (High / Medium / Low against the user's ICP criteria). Do **not** conflate with solution fitment (Yes / No / Maybe) or re-score facilities unless the user explicitly asks.
+This session is about **ICP segment fit** (High / Medium / Low against the user's ICP criteria). **Low** means the slightest evidence of fit — still a match, not a non-match. Do **not** conflate with solution fitment (Yes / No / Maybe).
 
 ## SEGMENT
 

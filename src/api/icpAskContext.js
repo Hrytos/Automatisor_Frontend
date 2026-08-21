@@ -1,24 +1,9 @@
+import {
+  formatIcpSignalTitles,
+  unpackIcpContextColumn,
+} from '../lib/icpEvidence.js'
 import { asList, listTeamResearchSiteMap } from './teamResearch.js'
 import { serializeContextTier } from '../utils/contextSerialize.js'
-
-const MAX_SIGNALS = 6
-
-function unpackContextColumn(raw) {
-  const value = raw ?? {}
-  return {
-    high: value.high ?? value.report_context_high ?? {},
-    all: value.all ?? value.report_context_all ?? {},
-  }
-}
-
-function formatSignalTitles(signals) {
-  if (!signals?.length) return '(none)'
-  return signals
-    .slice(0, MAX_SIGNALS)
-    .map((s) => String(s.signal || s.field || '').trim())
-    .filter(Boolean)
-    .join('\n') || '(none)'
-}
 
 function facilityLabel(address, siteId) {
   const addr = String(address || '').trim()
@@ -56,10 +41,10 @@ function serializeFacilityBlock(match, researchRow) {
     ].join('\n')
   }
 
-  const accountSignals = formatSignalTitles(asList(researchRow.account_level_signals, 'signals'))
-  const facilitySignals = formatSignalTitles(asList(researchRow.facility_level_signals, 'signals'))
-  const accountContext = unpackContextColumn(researchRow.account_level_context)
-  const siteContext = unpackContextColumn(researchRow.site_level_context)
+  const accountSignals = formatIcpSignalTitles(asList(researchRow.account_level_signals, 'signals'))
+  const facilitySignals = formatIcpSignalTitles(asList(researchRow.facility_level_signals, 'signals'))
+  const accountContext = unpackIcpContextColumn(researchRow.account_level_context)
+  const siteContext = unpackIcpContextColumn(researchRow.site_level_context)
 
   return [
     `### ${accountName} — ${label}`,

@@ -10,6 +10,12 @@ import {
   isIcpEligible,
   listTeamResearchSiteMap,
 } from '../api/teamResearch.js'
+import {
+  filterIcpSignals,
+  formatIcpSignalTitles,
+  hasIcpScoringEvidence,
+  unpackIcpContextColumn,
+} from '../lib/icpEvidence.js'
 import { serializeContextTier } from '../utils/contextSerialize.js'
 import { createChatCompletion, getAssistantContent } from '../lib/openaiClient.js'
 import { DEFAULT_OPENAI_MODEL } from '../lib/openaiModel.js'
@@ -20,22 +26,8 @@ import icpPromptTemplate from '../prompts/icp-segment.md?raw'
 const MODEL = DEFAULT_OPENAI_MODEL
 /** Cap parallel LLM calls — uncapped Promise.all was overloading the Lambda proxy (503). */
 const ICP_SCORE_CONCURRENCY = 4
-
-function unpackContextColumn(raw) {
-  const value = raw ?? {}
-  return {
-    high: value.high ?? value.report_context_high ?? {},
-    all: value.all ?? value.report_context_all ?? {},
-  }
-}
-
-function formatSignalTitles(signals) {
-  if (!signals?.length) return '(none)'
-  return signals
-    .map((s) => String(s.signal || s.field || '').trim())
-    .filter(Boolean)
-    .join('\n') || '(none)'
-}
+/** Model-only verdict: no ICP alignment — site is omitted from match results. */
+const ICP_NO_MATCH = 'None'
 
 function facilityLabel(address, siteId) {
   const addr = String(address || '').trim()
@@ -82,9 +74,10 @@ async function classifyIcpFitment(input) {
   const parsed = JSON.parse(text)
   const verdict = parsed?.fitment
   if (VALID_FITMENT.has(verdict)) return verdict
+  if (verdict === ICP_NO_MATCH) return null
 
-  console.warn('[icp] Unexpected model output — defaulting to Low')
-  return 'Low'
+  console.warn('[icp] Unexpected model output — skipping site')
+  return null
 }
 
 function aggregateFitment(matches) {
@@ -96,9 +89,10 @@ function aggregateFitment(matches) {
 
 /**
  * Score facilities with site + account research against ICP criteria.
- * Lookup by site_id; eligibility requires site and account context + signals.
+ * Lookup by site_id; eligibility requires site and account research pipeline complete.
+ * Sites with no High/Medium evidence after filtering, or model verdict None, are skipped.
  */
-export async function findIcpMatches(criteria, { includeLow = false } = {}) {
+export async function findIcpMatches(criteria) {
   const trimmed = String(criteria || '').trim()
   if (!trimmed) throw new Error('Describe ICP criteria before matching')
 
@@ -122,10 +116,21 @@ export async function findIcpMatches(criteria, { includeLow = false } = {}) {
         researchRow.site_address ||
         facility.address ||
         ''
-      const accountSignals = asList(researchRow.account_level_signals, 'signals')
-      const facilitySignals = asList(researchRow.facility_level_signals, 'signals')
-      const accountContext = unpackContextColumn(researchRow.account_level_context)
-      const siteContext = unpackContextColumn(researchRow.site_level_context)
+      const accountSignals = filterIcpSignals(asList(researchRow.account_level_signals, 'signals'))
+      const facilitySignals = filterIcpSignals(asList(researchRow.facility_level_signals, 'signals'))
+      const accountContext = unpackIcpContextColumn(researchRow.account_level_context)
+      const siteContext = unpackIcpContextColumn(researchRow.site_level_context)
+
+      if (
+        !hasIcpScoringEvidence({
+          accountSignals,
+          facilitySignals,
+          accountContext,
+          siteContext,
+        })
+      ) {
+        continue
+      }
 
       candidates.push({
         account,
@@ -146,11 +151,12 @@ export async function findIcpMatches(criteria, { includeLow = false } = {}) {
         criteria: trimmed,
         accountName: c.account.name,
         facilityLabel: label,
-        accountSignals: formatSignalTitles(c.accountSignals),
-        facilitySignals: formatSignalTitles(c.facilitySignals),
+        accountSignals: formatIcpSignalTitles(c.accountSignals),
+        facilitySignals: formatIcpSignalTitles(c.facilitySignals),
         accountContext: c.accountContext,
         siteContext: c.siteContext,
       })
+      if (!fitment) return null
 
       const peopleTotal = c.account.peopleTotal || 0
       const peopleActive = c.account.peopleActive || peopleTotal
@@ -199,11 +205,10 @@ export async function findIcpMatches(criteria, { includeLow = false } = {}) {
     return (rank[a.fitment] ?? 3) - (rank[b.fitment] ?? 3)
   })
 
-  const filtered = includeLow ? ordered : ordered.filter((m) => m.fitment !== 'Low')
   if (failures.length) {
-    filtered.scoringFailures = failures.length
+    ordered.scoringFailures = failures.length
   }
-  return filtered
+  return ordered
 }
 
 /**
