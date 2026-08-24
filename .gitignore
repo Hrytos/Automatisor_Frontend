@@ -31,3 +31,5 @@ supabase/*
 !supabase/config.toml
 !supabase/functions/
 !supabase/functions/**
+
+src/Regulatory/

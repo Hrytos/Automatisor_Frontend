@@ -329,6 +329,8 @@ export async function listTeamFacilities(teamId) {
         storedPreAssessmentStatus: storedStatus,
         researchReady,
         fitment: meta.fitment ?? null,
+        icpScoredAt: meta.icpScoredAt ?? null,
+        icpProcessing: !!meta.icpProcessing,
         account: {
           name: account.company_name,
           logo: logoUrlForDomain(account.account_domain),

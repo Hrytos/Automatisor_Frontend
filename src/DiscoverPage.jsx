@@ -97,7 +97,16 @@ function DiscoverPage({ onOpenAccountsForSegment, onOpenFacilitiesForSegment, on
       render: (fitment, row) => (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <Tag color={fitmentColor[fitment]}>{fitment}</Tag>
-          <AskTag onClick={() => setChatKey(row.key)} />
+          <AskTag
+            onClick={async () => {
+              try {
+                await loadSegments()
+              } catch (err) {
+                console.error('Failed to refresh ICP segment before Ask', err)
+              }
+              setChatKey(row.key)
+            }}
+          />
         </div>
       ),
     },

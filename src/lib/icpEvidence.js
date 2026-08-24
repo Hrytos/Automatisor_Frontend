@@ -1,6 +1,6 @@
 import { flattenContextTier } from '../utils/contextSerialize.js'
 
-/** Signal confidence tiers used as evidence for ICP scoring and Ask. */
+/** Signal confidence tiers (used outside ICP scoring — e.g. legacy helpers). */
 const ICP_SIGNAL_CONFIDENCES = new Set(['High', 'Medium'])
 
 function hasContextTierContent(tier) {
@@ -22,16 +22,11 @@ export function filterIcpSignals(signals) {
   return signals.filter((s) => ICP_SIGNAL_CONFIDENCES.has(s?.confidence))
 }
 
-/** True when at least one High/Medium signal or context tier has content. */
+/** True when account or site context tiers have scorable content. */
 export function hasIcpScoringEvidence({
-  accountSignals = [],
-  facilitySignals = [],
   accountContext = {},
   siteContext = {},
 } = {}) {
-  if (filterIcpSignals(accountSignals).length > 0) return true
-  if (filterIcpSignals(facilitySignals).length > 0) return true
-
   const accountPack = unpackIcpContextColumn(accountContext)
   const sitePack = unpackIcpContextColumn(siteContext)
 

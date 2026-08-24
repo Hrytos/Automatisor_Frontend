@@ -16,11 +16,14 @@ function emailDomain(email) {
   return part.trim().toLowerCase() || null
 }
 
+const USER_SELECT =
+  'user_id, org_id, email, full_name, first_name, last_name, designation, user_verified, created_at'
+
 async function findUsersByEmail(email) {
   // Prefer exact lowercase match; also catch legacy mixed-case rows via ilike.
   const { data, error } = await supabase
     .from('automatisor_user')
-    .select('user_id, org_id, email, full_name, first_name, last_name, designation, created_at')
+    .select(USER_SELECT)
     .ilike('email', email)
     .order('created_at', { ascending: true })
 
@@ -34,7 +37,7 @@ async function findUsersByEmail(email) {
  */
 async function provisionNewUser(email) {
   const existing = await findUsersByEmail(email)
-  if (existing.length) return existing[0]
+  if (existing.length) return existing.find((row) => row.user_verified) || existing[0]
 
   const domain = emailDomain(email)
   const companyName = domain || `${emailLocalPart(email) || 'New'}'s Company`
@@ -58,7 +61,7 @@ async function provisionNewUser(email) {
       full_name: displayName,
       first_name: displayName.split(' ')[0] || displayName,
     })
-    .select('user_id, org_id, email, full_name, first_name, last_name, designation, created_at')
+    .select(USER_SELECT)
     .single()
 
   // Unique race: another tab/request created the same email under this org (or we raced).
@@ -118,10 +121,10 @@ async function loadCurrentAbmUser() {
   if (matches.length) {
     if (matches.length > 1) {
       console.warn(
-        `[abmUser] ${matches.length} automatisor_user rows for ${email}; using oldest. Clean up duplicates in DB.`,
+        `[abmUser] ${matches.length} automatisor_user rows for ${email}; using oldest verified row. Clean up duplicates in DB.`,
       )
     }
-    return matches[0]
+    return matches.find((row) => row.user_verified) || matches[0]
   }
 
   // New login email → own empty org/team (not another user's workspace)
@@ -132,8 +135,8 @@ async function loadCurrentAbmUser() {
  * Current ABM person row (automatisor_user), resolved from the Supabase Auth session email.
  * Cached for the page session. Never falls back to another user's workspace.
  */
-export async function getCurrentAbmUser() {
-  if (cachedUser) return cachedUser
+export async function getCurrentAbmUser({ refresh = false } = {}) {
+  if (!refresh && cachedUser) return cachedUser
   if (inflight) return inflight
 
   inflight = loadCurrentAbmUser()
@@ -148,6 +151,13 @@ export async function getCurrentAbmUser() {
   return inflight
 }
 
+/** Always fetch the latest automatisor_user row (bypasses session cache). */
+export async function refreshCurrentAbmUser() {
+  cachedUser = null
+  inflight = null
+  return getCurrentAbmUser({ refresh: true })
+}
+
 export async function getOrgId() {
   const user = await getCurrentAbmUser()
   return user.org_id
@@ -156,4 +166,37 @@ export async function getOrgId() {
 export function clearAbmUserCache() {
   cachedUser = null
   inflight = null
+}
+
+/**
+ * Pre-auth policy gate lookup by email (before OTP).
+ * Returns true (verified), false (known unverified), or null (RPC unavailable — decide after OTP).
+ */
+export async function lookupUserVerified(email) {
+  const normalized = String(email || '').trim().toLowerCase()
+  if (!normalized) return null
+
+  const { data, error } = await supabase.rpc('check_user_verified', { p_email: normalized })
+  if (error) {
+    console.warn('[abmUser] check_user_verified RPC failed:', error.message)
+    return null
+  }
+  return Boolean(data)
+}
+
+/** Mark current user as having accepted Terms, Privacy, and Cookie policies. */
+export async function acceptUserPolicies() {
+  const user = await getCurrentAbmUser()
+  const now = new Date().toISOString()
+  const { data, error } = await supabase
+    .from('automatisor_user')
+    .update({ user_verified: true, updated_at: now })
+    .eq('user_id', user.user_id)
+    .select(USER_SELECT)
+    .single()
+
+  if (error) throw new Error(`Failed to save policy acceptance: ${error.message}`)
+
+  cachedUser = data
+  return data
 }

@@ -41,6 +41,6 @@ This session is about **ICP segment fit** (High / Medium / Low against the user'
 
 {{RESPONSE_SHAPE}}
 
-## FACILITY RESEARCH (account + site signals and context per matched facility)
+## FACILITY RESEARCH (account + site context per matched facility)
 
 {{FACILITY_EVIDENCE}}

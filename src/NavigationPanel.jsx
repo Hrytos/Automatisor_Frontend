@@ -5,13 +5,9 @@ import {
   ShopOutlined,
   FileSearchOutlined,
   MailOutlined,
-  BellOutlined,
-  AppstoreOutlined,
   SettingOutlined,
   UserOutlined,
   QuestionCircleOutlined,
-  FullscreenOutlined,
-  BorderOuterOutlined,
   TeamOutlined
 } from '@ant-design/icons'
 import iconLogo from './assets/automatisor-logo-short.png'
@@ -46,12 +42,7 @@ const bottomItems = [
   { id: 'profile', label: 'Profile', icon: <UserOutlined /> },
 ]
 
-// const recentChats = [
-//   { key: '1', title: 'What is the labor situation at the Oconomowac site?' },
-//   { key: '2', title: 'Current state of picking automation at the Indianapolis facility?' },
-//   { key: '3', title: 'Financial performance of G&B Fulfillment?' },
-//   { key: '4', title: 'Is G&B Fulfillment a good fit for our needs?' },
-// ]
+// Recent Conversations in nav — disabled for now; history lives in Ask drawer per context.
 
 function NavItem({ icon, label, collapsed, active, onClick }) {
   const content = (
@@ -158,34 +149,6 @@ function NavigationPanel({ activeNavId, onNavChange }) {
             ))}
           </Space>
         </div>
-
-        {/* Recent Conversations — hidden until wired to user-scoped chat sessions
-        {!collapsed && (
-          <div style={{ marginTop: 24 }}>
-            <Text type="secondary" style={{ fontSize: 12, paddingLeft: 12 }}>
-              Recent Conversations
-            </Text>
-            <Space orientation="vertical" size={12} style={{ width: '100%', marginTop: 8 }}>
-              {recentChats.map((chat) => (
-                <div key={chat.key} style={{ padding: '0 12px', cursor: 'pointer' }}>
-                  <Text
-                    style={{
-                      display: 'block',
-                      fontSize: 11,
-                      whiteSpace: 'nowrap',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      color: brandNavy,
-                    }}
-                  >
-                    {chat.title}
-                  </Text>
-                </div>
-              ))}
-            </Space>
-          </div>
-        )}
-        */}
       </div>
 
       <div style={{ padding: '12px 12px 24px' }}>

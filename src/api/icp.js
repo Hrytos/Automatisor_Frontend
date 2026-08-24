@@ -150,6 +150,21 @@ export async function createIcpSegment({
   return toDiscoverRow(data)
 }
 
+/** Replace matches (+ optional rollup fitment) on an existing segment. */
+export async function updateIcpSegmentMatches(icpId, { matches, fitment }) {
+  const patch = { matches: Array.isArray(matches) ? matches : [] }
+  if (fitment != null) patch.fitment = normalizeFitment(fitment)
+
+  const { data, error } = await supabase
+    .from(ICP_TABLE)
+    .update(patch)
+    .eq('icp_id', icpId)
+    .select('*')
+    .single()
+  if (error) throw error
+  return toDiscoverRow(data)
+}
+
 const FITMENT_SCORE = { High: 90, Medium: 55, Low: 25 }
 
 function bestFitment(fitments) {
@@ -213,6 +228,28 @@ export function computeAccountIcpFitPercent(accountId, segments, icpIds = []) {
   for (const seg of relevant) {
     const fitment = accountFitmentInSegment(seg, accountId) || normalizeFitment(seg.fitment)
     const score = FITMENT_SCORE[fitment]
+    if (typeof score === 'number') scores.push(score)
+  }
+  if (!scores.length) return null
+  return Math.round(scores.reduce((a, b) => a + b, 0) / scores.length)
+}
+
+/**
+ * Percent for Facilities ICP-Fit column — one site only.
+ * Averages segment scores where this facility_key appears in matches.
+ * Returns null when the site is not in any ICP segment.
+ */
+export function computeSiteIcpFitPercent(accountId, siteId, segments) {
+  const sid = normalizeSiteIdFilter(siteId)
+  if (!accountId || !sid) return null
+
+  const scores = []
+  for (const seg of segments || []) {
+    const match = (seg.matches || []).find(
+      (m) => matchAccountId(m, accountId) && matchSiteIdFromMatch(m) === sid,
+    )
+    if (!match) continue
+    const score = FITMENT_SCORE[normalizeFitment(match.fitment)]
     if (typeof score === 'number') scores.push(score)
   }
   if (!scores.length) return null

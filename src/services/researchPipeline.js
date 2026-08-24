@@ -17,14 +17,63 @@ import { getTeamId } from '../lib/teamId.js'
 import { supabase } from '../lib/supabaseClient.js'
 import { DEFAULT_SOLUTION_KEY, toSolutionKeyedList } from '../lib/solutionKeyedData.js'
 import { classifySiteFitment } from './fitment.js'
+import { matchSiteAgainstExistingIcpSegments } from './icpSegments.js'
 import { extractAccountSignals, extractSiteSignals } from './signalExtraction.js'
 import { mapWithConcurrency } from '../lib/mapWithConcurrency.js'
 
 const activeAccountPipelines = new Set()
 const activeSitePipelines = new Set()
+const ICP_SITE_MATCH_CONCURRENCY = 2
 
 function sitePipelineKey(accountId, siteId) {
   return `${accountId}:${siteId}`
+}
+
+/** Score site against saved ICP segments; stamp icpScoredAt when attempt completes. */
+async function runSiteIcpMatching(accountId, siteId, { address } = {}) {
+  await updateFacility(accountId, siteId, { icpProcessing: true })
+  try {
+    const icpResult = await matchSiteAgainstExistingIcpSegments(accountId, siteId, { address })
+    const deferRetry =
+      icpResult.skipped === 'not_icp_eligible' ||
+      icpResult.skipped === 'invalid' ||
+      icpResult.skipped === 'no_segments'
+    const patch = { icpProcessing: false }
+    if (!deferRetry) {
+      patch.icpScoredAt = new Date().toISOString()
+    }
+    await updateFacility(accountId, siteId, patch)
+    if (icpResult.updated?.length) {
+      console.info(
+        `[pipeline] ICP segments updated for site ${siteId}:`,
+        icpResult.updated.map((row) => row.segment).join(', '),
+      )
+    }
+    return icpResult
+  } catch (err) {
+    await updateFacility(accountId, siteId, { icpProcessing: false }).catch(() => {})
+    throw err
+  }
+}
+
+/**
+ * Backfill ICP matching for research-ready sites that never got an ICP pass
+ * (e.g. promoted to done before ICP hook existed, or segments added later).
+ */
+export async function processPendingIcpSiteMatches(rows) {
+  const pending = (rows || []).filter((row) => {
+    if (!row.researchReady || row.icpScoredAt || row.icpProcessing) return false
+    const status = row.storedPreAssessmentStatus || row.preAssessmentStatus || ''
+    if (status !== 'done') return false
+    return !!(row.siteId || row.facilityKey)
+  })
+  if (!pending.length) return
+
+  await mapWithConcurrency(pending, ICP_SITE_MATCH_CONCURRENCY, (row) =>
+    runSiteIcpMatching(row.accountId, row.siteId || row.facilityKey, {
+      address: row.address,
+    }).catch((err) => console.error('[pipeline] Pending ICP site match failed', err)),
+  )
 }
 
 /**
@@ -82,7 +131,7 @@ export async function processAccountPipeline(accountId, { force = false } = {}) 
  *   3. Classify fitment
  *   4. Mark facility done (View)
  */
-export async function processSitePipeline(accountId, siteId, { address, force = false } = {}) {
+export async function processSitePipeline(accountId, siteId, { address, force = false, skipIcp = false } = {}) {
   if (!accountId || !siteId) {
     return { status: 'invalid' }
   }
@@ -139,6 +188,14 @@ export async function processSitePipeline(accountId, siteId, { address, force = 
     const fitment = await classifySiteFitment(accountId, refreshedRow, { overwrite: true })
     await applyFacilityFitments(accountId, { [siteId]: { fitment } })
     await updateFacility(accountId, siteId, { preAssessmentStatus: 'done' })
+
+    if (!skipIcp) {
+      try {
+        await runSiteIcpMatching(accountId, siteId, { address })
+      } catch (err) {
+        console.error('[pipeline] ICP segment match for site failed', err)
+      }
+    }
 
     return { status: 'complete', fitment }
   } catch (err) {
@@ -300,7 +357,7 @@ export async function regenerateAllTeamSignals(teamId, { accountIds: onlyAccount
 
 /**
  * After solution change: re-extract account + site signals and re-classify fitment.
- * Uses processSitePipeline(force) so fitment is included.
+ * ICP segment scoring is skipped — ICP criteria are independent of the solution.
  */
 export async function regenerateTeamPortfolioAfterSolutionChange(teamId, { onProgress } = {}) {
   const tid = teamId || (await getTeamId())
@@ -355,7 +412,11 @@ export async function regenerateTeamPortfolioAfterSolutionChange(teamId, { onPro
       address,
     })
 
-    const result = await processSitePipeline(link.account_id, link.site_id, { address, force: true })
+    const result = await processSitePipeline(link.account_id, link.site_id, {
+      address,
+      force: true,
+      skipIcp: true,
+    })
     siteResults.push({ accountId: link.account_id, siteId: link.site_id, ...result })
   }
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Input, Button, Space, Typography, Divider, Spin, Alert, Tooltip } from 'antd'
 import Drawer from './AppDrawer.jsx'
 import {
@@ -8,17 +8,26 @@ import {
   HistoryOutlined,
   PlusCircleOutlined,
   SnippetsOutlined,
+  CloseOutlined,
 } from '@ant-design/icons'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import {
   createFacilityAskSession,
   isFacilityReportTopic,
-  listFacilityAskSessions,
+  isIcpTopic,
+  listAskSessions,
   loadAskSessionMessages,
   openAskSession,
+  resolveIcpSegmentAskSeed,
   sendAskMessage,
+  supportsSessionHistory,
 } from './services/askAutomatisorChat.js'
+import {
+  archiveHintStorageKey,
+  isArchiveHintSeen,
+  markArchiveHintSeen,
+} from './lib/chatArchiveHint.js'
 import { chatBubbleTint, borderGray, brandNavy } from './tagStyles.js'
 
 const { Text } = Typography
@@ -27,8 +36,8 @@ const { TextArea } = Input
 // Module-level guard so React StrictMode double-mount cannot seed the same session twice.
 const seededSessionKeys = new Set()
 
-function sessionSeedKey(accountId, contextScope, topic, topicRef, sessionId) {
-  return `${accountId}|${contextScope}|${topic}|${topicRef || ''}|${sessionId || ''}`
+function sessionSeedKey(accountId, contextScope, topic, topicRef, sessionId, suffix = '') {
+  return `${accountId}|${contextScope}|${topic}|${topicRef || ''}|${sessionId || ''}|${suffix || ''}`
 }
 
 function AssistantBubble({ content }) {
@@ -96,6 +105,7 @@ function AskAutomatisorPanel({
   contextScope,
   topic,
   topicRef = '',
+  siteRef = '',
   signalMeta,
   initialQuestion,
   header,
@@ -107,6 +117,7 @@ function AskAutomatisorPanel({
   const [sessionId, setSessionId] = useState(null)
   const [sessions, setSessions] = useState([])
   const [historyOpen, setHistoryOpen] = useState(false)
+  const [sessionArchived, setSessionArchived] = useState(false)
   const [question, setQuestion] = useState('')
   const [loading, setLoading] = useState(false)
   const [sending, setSending] = useState(false)
@@ -119,6 +130,35 @@ function AskAutomatisorPanel({
 
   const hasLiveChat = !!(accountId && contextScope && topic)
   const facilityChat = isFacilityReportTopic(topic)
+  const historyChat = supportsSessionHistory(topic)
+  const readOnly = sessionArchived
+  const archivedSessions = sessions.filter((row) => row.archived)
+  const activeSessions = sessions.filter((row) => !row.archived)
+
+  const archiveHintKey = useMemo(() => {
+    if (!hasLiveChat || !archivedSessions.length) return ''
+    return archiveHintStorageKey(accountId, contextScope, topic, topicRef, archivedSessions)
+  }, [hasLiveChat, accountId, contextScope, topic, topicRef, archivedSessions])
+
+  const [archiveHintDismissed, setArchiveHintDismissed] = useState(true)
+
+  useEffect(() => {
+    if (!open || !archiveHintKey || readOnly) {
+      setArchiveHintDismissed(true)
+      return
+    }
+    setArchiveHintDismissed(isArchiveHintSeen(archiveHintKey))
+  }, [open, archiveHintKey, readOnly])
+
+  const dismissArchiveHint = useCallback(() => {
+    if (archiveHintKey) markArchiveHintSeen(archiveHintKey)
+    setArchiveHintDismissed(true)
+  }, [archiveHintKey])
+
+  const handleDrawerClose = useCallback(() => {
+    if (archiveHintKey && !archiveHintDismissed) markArchiveHintSeen(archiveHintKey)
+    onClose()
+  }, [archiveHintKey, archiveHintDismissed, onClose])
 
   // Open session, load history, and seed the first question when history is empty.
   useEffect(() => {
@@ -129,23 +169,50 @@ function AskAutomatisorPanel({
     setError(null)
     setHistoryOpen(false)
 
-    openAskSession({ accountId, contextScope, topic, topicRef })
-      .then(async ({ sessionId: sid, messages: msgs, sessions: facilitySessions }) => {
+    openAskSession({ accountId, contextScope, topic, topicRef, siteRef })
+      .then(async ({ sessionId: sid, messages: msgs, sessions: contextSessions, archived }) => {
         setSessionId(sid)
         setMessages(msgs)
-        if (facilityChat) setSessions(facilitySessions || [])
+        setSessionArchived(!!archived)
+        if (historyChat) setSessions(contextSessions || [])
         setLoading(false)
         loadingRef.current = false
 
-        const seed = typeof initialQuestion === 'string' ? initialQuestion.trim() : ''
-        if (!seed || msgs.length > 0) return
+        if (archived) return
 
-        const seedKey = sessionSeedKey(accountId, contextScope, topic, topicRef, sid)
+        const icpSeed = isIcpTopic(topic)
+          ? resolveIcpSegmentAskSeed({
+              topic,
+              signalMeta: signalMetaRef.current,
+              messages: msgs,
+              initialQuestion,
+            })
+          : null
+
+        const genericSeed =
+          !icpSeed && typeof initialQuestion === 'string' ? initialQuestion.trim() : ''
+        if (!icpSeed && (!genericSeed || msgs.length > 0)) return
+
+        const seedPayload = icpSeed || {
+          userText: genericSeed,
+          icpPass: null,
+          icpSiteIds: null,
+          seedKeySuffix: 'generic',
+        }
+
+        const seedKey = sessionSeedKey(
+          accountId,
+          contextScope,
+          topic,
+          topicRef,
+          sid,
+          seedPayload.seedKeySuffix,
+        )
         if (seededSessionKeys.has(seedKey)) return
         seededSessionKeys.add(seedKey)
 
         setSending(true)
-        setMessages([{ role: 'user', content: seed }])
+        setMessages([...msgs, { role: 'user', content: seedPayload.userText }])
         try {
           const { messages: updated, title } = await sendAskMessage({
             sessionId: sid,
@@ -153,7 +220,9 @@ function AskAutomatisorPanel({
             contextScope,
             topic,
             signalMeta: signalMetaRef.current,
-            userText: seed,
+            userText: seedPayload.userText,
+            icpPass: seedPayload.icpPass,
+            icpSiteIds: seedPayload.icpSiteIds,
           })
           setMessages(updated)
           if (facilityChat && title) {
@@ -166,7 +235,7 @@ function AskAutomatisorPanel({
         } catch (err) {
           seededSessionKeys.delete(seedKey)
           setError(err.message)
-          setMessages([])
+          if (!msgs.length) setMessages([])
         } finally {
           setSending(false)
         }
@@ -180,7 +249,32 @@ function AskAutomatisorPanel({
     return () => {
       loadingRef.current = false
     }
-  }, [open, accountId, contextScope, topic, topicRef, hasLiveChat, initialQuestion, facilityChat])
+  }, [open, accountId, contextScope, topic, topicRef, siteRef, hasLiveChat, initialQuestion, historyChat])
+
+  const refreshSessions = async () => {
+    if (!historyChat || !accountId || !contextScope) return
+    const list = await listAskSessions({ accountId, contextScope, topic, topicRef, siteRef })
+    setSessions(list)
+  }
+
+  const handleReturnToCurrent = async () => {
+    if (!hasLiveChat) return
+    setHistoryOpen(false)
+    setLoading(true)
+    setError(null)
+    try {
+      const { sessionId: sid, messages: msgs, sessions: contextSessions, archived } =
+        await openAskSession({ accountId, contextScope, topic, topicRef, siteRef })
+      setSessionId(sid)
+      setMessages(msgs)
+      setSessionArchived(!!archived)
+      if (historyChat) setSessions(contextSessions || [])
+    } catch (err) {
+      setError(err.message || 'Could not load current conversation.')
+    } finally {
+      setLoading(false)
+    }
+  }
 
   useEffect(() => {
     if (bottomRef.current) {
@@ -199,12 +293,6 @@ function AskAutomatisorPanel({
     return () => document.removeEventListener('mousedown', onClickOutside)
   }, [historyOpen])
 
-  const refreshFacilitySessions = async () => {
-    if (!facilityChat || !accountId || !contextScope) return
-    const list = await listFacilityAskSessions({ accountId, contextScope })
-    setSessions(list)
-  }
-
   const handleNewChat = async () => {
     if (!facilityChat || !accountId || !contextScope || sending) return
     setError(null)
@@ -217,6 +305,7 @@ function AskAutomatisorPanel({
       })
       setSessionId(sid)
       setMessages(msgs)
+      setSessionArchived(false)
       setSessions((prev) => [session, ...prev.filter((s) => s.sessionId !== sid)])
     } catch (err) {
       setError(err.message || 'Could not start a new chat.')
@@ -234,9 +323,10 @@ function AskAutomatisorPanel({
     setLoading(true)
     setError(null)
     try {
-      const { messages: msgs } = await loadAskSessionMessages(session.sessionId)
+      const { messages: msgs, archived } = await loadAskSessionMessages(session.sessionId)
       setSessionId(session.sessionId)
       setMessages(msgs)
+      setSessionArchived(!!archived)
     } catch (err) {
       setError(err.message || 'Could not load conversation.')
     } finally {
@@ -245,12 +335,13 @@ function AskAutomatisorPanel({
   }
 
   const toggleHistory = async () => {
-    if (!facilityChat) return
+    if (!historyChat && !showChatControls) return
     const next = !historyOpen
+    if (next) dismissArchiveHint()
     setHistoryOpen(next)
     if (next) {
       try {
-        await refreshFacilitySessions()
+        await refreshSessions()
       } catch (err) {
         setError(err.message || 'Could not load chat history.')
       }
@@ -259,7 +350,7 @@ function AskAutomatisorPanel({
 
   const sendQuestion = async () => {
     const text = question.trim()
-    if (!text || sending) return
+    if (!text || sending || readOnly) return
     setQuestion('')
 
     if (!hasLiveChat || !sessionId) {
@@ -313,7 +404,7 @@ function AskAutomatisorPanel({
         </Text>
       }
       open={open}
-      onClose={onClose}
+      onClose={handleDrawerClose}
       size="70%"
       destroyOnClose={false}
     >
@@ -329,36 +420,81 @@ function AskAutomatisorPanel({
           ref={historyRef}
           style={{
             display: 'flex',
+            alignItems: 'center',
             gap: 16,
             fontSize: 16,
             color: 'rgba(0,0,0,0.55)',
             marginBottom: 12,
             position: 'relative',
+            width: '100%',
           }}
         >
           <Tooltip title="Save to Notes">
             <SnippetsOutlined style={{ cursor: 'pointer' }} />
           </Tooltip>
-          {(facilityChat || showChatControls) && (
+          {(historyChat || showChatControls) && (
             <>
-              <Tooltip title="History">
-                <HistoryOutlined
-                  style={{ cursor: 'pointer' }}
-                  onClick={facilityChat ? toggleHistory : undefined}
-                />
+              <Tooltip title={archivedSessions.length ? `History (${archivedSessions.length} archived)` : 'History'}>
+                <span style={{ position: 'relative', display: 'inline-flex' }}>
+                  <HistoryOutlined style={{ cursor: 'pointer' }} onClick={toggleHistory} />
+                  {archivedSessions.length > 0 && !archiveHintDismissed ? (
+                    <span
+                      style={{
+                        position: 'absolute',
+                        top: -4,
+                        right: -6,
+                        width: 8,
+                        height: 8,
+                        borderRadius: '50%',
+                        background: brandNavy,
+                      }}
+                    />
+                  ) : null}
+                </span>
               </Tooltip>
-              <Tooltip title="New Chat">
-                <PlusCircleOutlined
-                  style={{
-                    cursor: facilityChat && (sending || loading) ? 'not-allowed' : 'pointer',
-                  }}
-                  onClick={facilityChat ? handleNewChat : undefined}
-                />
-              </Tooltip>
+              {facilityChat && (
+                <Tooltip title="New Chat">
+                  <PlusCircleOutlined
+                    style={{
+                      cursor: facilityChat && (sending || loading) ? 'not-allowed' : 'pointer',
+                    }}
+                    onClick={handleNewChat}
+                  />
+                </Tooltip>
+              )}
             </>
           )}
 
-          {facilityChat && historyOpen && (
+          {archivedSessions.length > 0 && !readOnly && !archiveHintDismissed && (
+            <span
+              style={{
+                marginLeft: 'auto',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 8,
+                fontSize: 12,
+                color: 'rgba(0,0,0,0.45)',
+              }}
+            >
+              <Text type="secondary" style={{ fontSize: 12 }}>
+                Prior chat saved —{' '}
+                <Button
+                  type="link"
+                  size="small"
+                  style={{ padding: 0, height: 'auto', fontSize: 12 }}
+                  onClick={toggleHistory}
+                >
+                  History
+                </Button>
+              </Text>
+              <CloseOutlined
+                style={{ fontSize: 11, cursor: 'pointer', color: 'rgba(0,0,0,0.35)' }}
+                onClick={dismissArchiveHint}
+              />
+            </span>
+          )}
+
+          {(historyChat || showChatControls) && historyOpen && (
             <div
               style={{
                 position: 'absolute',
@@ -384,43 +520,112 @@ function AskAutomatisorPanel({
                 }}
               >
                 <Text strong>History</Text>
-                <Button type="link" size="small" onClick={handleNewChat} disabled={loading || sending}>
-                  + New chat
-                </Button>
+                {facilityChat ? (
+                  <Button type="link" size="small" onClick={handleNewChat} disabled={loading || sending}>
+                    + New chat
+                  </Button>
+                ) : readOnly ? (
+                  <Button type="link" size="small" onClick={handleReturnToCurrent} disabled={loading}>
+                    Current chat
+                  </Button>
+                ) : null}
               </div>
               {sessions.length === 0 ? (
                 <Text type="secondary" style={{ display: 'block', padding: '8px 12px' }}>
                   No previous chats.
                 </Text>
               ) : (
-                sessions.map((session) => (
-                  <button
-                    key={session.sessionId}
-                    type="button"
-                    onClick={() => handleHistorySelect(session)}
-                    style={{
-                      display: 'block',
-                      width: '100%',
-                      textAlign: 'left',
-                      border: 'none',
-                      background: session.sessionId === sessionId ? '#F5F6F9' : 'transparent',
-                      borderRadius: 6,
-                      padding: '10px 12px',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <Text style={{ display: 'block' }}>{session.displayLabel}</Text>
-                    {session.updatedAt ? (
-                      <Text type="secondary" style={{ fontSize: 11 }}>
-                        {new Date(session.updatedAt).toLocaleString()}
+                <>
+                  {archivedSessions.length > 0 ? (
+                    <>
+                      <Text
+                        type="secondary"
+                        style={{ display: 'block', padding: '4px 12px 8px', fontSize: 11 }}
+                      >
+                        Previous solution versions
                       </Text>
-                    ) : null}
-                  </button>
-                ))
+                      {archivedSessions.map((session) => (
+                        <button
+                          key={session.sessionId}
+                          type="button"
+                          onClick={() => handleHistorySelect(session)}
+                          style={{
+                            display: 'block',
+                            width: '100%',
+                            textAlign: 'left',
+                            border: 'none',
+                            background: session.sessionId === sessionId ? '#F5F6F9' : 'transparent',
+                            borderRadius: 6,
+                            padding: '10px 12px',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <Text style={{ display: 'block' }}>{session.displayLabel}</Text>
+                          <Text type="secondary" style={{ fontSize: 11 }}>
+                            Archived
+                            {session.archivedAt
+                              ? ` · ${new Date(session.archivedAt).toLocaleString()}`
+                              : ''}
+                          </Text>
+                        </button>
+                      ))}
+                    </>
+                  ) : null}
+                  {activeSessions.length > 0 ? (
+                    <>
+                      <Text
+                        type="secondary"
+                        style={{ display: 'block', padding: '8px 12px 8px', fontSize: 11 }}
+                      >
+                        Current conversation
+                      </Text>
+                      {activeSessions.map((session) => (
+                        <button
+                          key={session.sessionId}
+                          type="button"
+                          onClick={() => handleHistorySelect(session)}
+                          style={{
+                            display: 'block',
+                            width: '100%',
+                            textAlign: 'left',
+                            border: 'none',
+                            background: session.sessionId === sessionId ? '#F5F6F9' : 'transparent',
+                            borderRadius: 6,
+                            padding: '10px 12px',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <Text style={{ display: 'block' }}>{session.displayLabel}</Text>
+                          <Text type="secondary" style={{ fontSize: 11 }}>
+                            {session.sessionId === sessionId ? 'Current' : 'Active'}
+                            {session.updatedAt
+                              ? ` · ${new Date(session.updatedAt).toLocaleString()}`
+                              : ''}
+                          </Text>
+                        </button>
+                      ))}
+                    </>
+                  ) : null}
+                </>
               )}
             </div>
           )}
         </div>
+
+        {readOnly && (
+          <Alert
+            type="info"
+            showIcon
+            title="Previous solution version"
+            description="This conversation is archived and read-only. Return to the current chat to continue asking questions."
+            action={
+              <Button size="small" onClick={handleReturnToCurrent} disabled={loading}>
+                Current chat
+              </Button>
+            }
+            style={{ marginBottom: 12 }}
+          />
+        )}
 
         <div style={{ flex: 1, overflowY: 'auto', paddingRight: 4 }}>
           {loading && (
@@ -483,35 +688,37 @@ function AskAutomatisorPanel({
           )}
         </div>
 
-        <div
-          style={{
-            display: 'flex',
-            gap: 8,
-            paddingTop: 16,
-            marginTop: 16,
-            borderTop: `1px solid ${borderGray}`,
-          }}
-        >
-          <TextArea
-            placeholder={
-              facilityChat ? 'Ask about this facility report…' : 'Ask about this signal or context…'
-            }
-            value={question}
-            onChange={(e) => setQuestion(e.target.value)}
-            onKeyDown={handleKeyDown}
-            autoSize={{ minRows: 1, maxRows: 6 }}
-            disabled={sending}
-          />
-          <Button
-            type="primary"
-            icon={<SendOutlined />}
-            onClick={sendQuestion}
-            loading={sending}
-            disabled={!question.trim()}
+        {!readOnly && (
+          <div
+            style={{
+              display: 'flex',
+              gap: 8,
+              paddingTop: 16,
+              marginTop: 16,
+              borderTop: `1px solid ${borderGray}`,
+            }}
           >
-            Send
-          </Button>
-        </div>
+            <TextArea
+              placeholder={
+                facilityChat ? 'Ask about this facility report…' : 'Ask about this signal or context…'
+              }
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+              onKeyDown={handleKeyDown}
+              autoSize={{ minRows: 1, maxRows: 6 }}
+              disabled={sending}
+            />
+            <Button
+              type="primary"
+              icon={<SendOutlined />}
+              onClick={sendQuestion}
+              loading={sending}
+              disabled={!question.trim()}
+            >
+              Send
+            </Button>
+          </div>
+        )}
       </div>
     </Drawer>
   )

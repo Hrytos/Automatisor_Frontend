@@ -13,7 +13,12 @@ import AskTag from './AskTag.jsx'
 import AskAutomatisorPanel from './AskAutomatisorPanel.jsx'
 import { listFacilities, updateFacility } from './api/facilities.js'
 import { hasFitmentVerdict } from './services/fitment.js'
-import { promoteRunningFacilities, runFacilityResearch, processRunningFacilitiesForAccount } from './services/facilityResearch.js'
+import {
+  isAnySiteProcessing,
+  kickAccountBackgroundJobsIfNeeded,
+  runFacilityResearch,
+  startAccountBackgroundJobs,
+} from './services/facilityResearch.js'
 import { facilityAddressToScope } from './utils/contextSerialize.js'
 
 function displayFitment(fitment) {
@@ -113,48 +118,64 @@ function FacilitiesPanel({ accountId, onCohortChange }) {
     [accountId],
   )
 
-  const loadFacilities = useCallback(async () => {
-    const facilities = await listFacilities(accountId)
-    const normalized = facilities.map((row) => ({
-      ...row,
-      researchReady: !!row.researchReady,
-      fitment: displayFitment(row.fitment),
-      preAssessmentStatus: row.preAssessmentStatus === 'none' ? '' : row.preAssessmentStatus || '',
-    }))
-    const synced = await promoteRunningFacilities(accountId, normalized)
-    await processRunningFacilitiesForAccount(accountId, synced).catch((err) =>
-      console.error('[pipeline] Account running facilities failed', err),
-    )
-    const refreshed = await listFacilities(accountId)
-    const resynced = await promoteRunningFacilities(
-      accountId,
-      refreshed.map((row) => ({
+  const normalizeRows = useCallback(
+    (facilities) =>
+      facilities.map((row) => ({
         ...row,
         researchReady: !!row.researchReady,
         fitment: displayFitment(row.fitment),
         preAssessmentStatus: row.preAssessmentStatus === 'none' ? '' : row.preAssessmentStatus || '',
+        icpScoredAt: row.icpScoredAt ?? null,
+        icpProcessing: !!row.icpProcessing,
       })),
-    )
-    setRows(resynced)
-  }, [accountId])
+    [],
+  )
+
+  const refreshFacilities = useCallback(async () => {
+    const facilities = await listFacilities(accountId)
+    const normalized = normalizeRows(facilities)
+    setRows(normalized)
+    return normalized
+  }, [accountId, normalizeRows])
+
+  const kickBackgroundJobs = useCallback(
+    (currentRows) => {
+      const handleComplete = () => {
+        refreshFacilities()
+          .then((freshRows) => {
+            kickAccountBackgroundJobsIfNeeded(accountId, freshRows, { onComplete: handleComplete })
+          })
+          .catch((err) =>
+            console.error('Failed to refresh facilities after background jobs', err),
+          )
+      }
+      startAccountBackgroundJobs(accountId, currentRows ?? rowsRef.current, {
+        onComplete: handleComplete,
+      })
+    },
+    [accountId, refreshFacilities],
+  )
 
   useEffect(() => {
     setLoading(true)
     setError(null)
-    loadFacilities()
+    refreshFacilities()
+      .then((normalized) => kickBackgroundJobs(normalized))
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false))
-  }, [loadFacilities])
+  }, [refreshFacilities, kickBackgroundJobs])
 
-  // Poll while any facility is Running; promote to View when signals + context exist.
+  // Poll while any facility needs pipeline or ICP work.
   useEffect(() => {
     const id = setInterval(() => {
-      if (!rowsRef.current.some((r) => r.preAssessmentStatus === 'running')) return
-      loadFacilities().catch((err) => console.error('Failed to refresh research status', err))
+      if (!isAnySiteProcessing(rowsRef.current, { hasIcpSegments: true })) return
+      refreshFacilities()
+        .then((normalized) => kickBackgroundJobs(normalized))
+        .catch((err) => console.error('Failed to refresh research status', err))
     }, 4000)
 
     return () => clearInterval(id)
-  }, [loadFacilities])
+  }, [refreshFacilities, kickBackgroundJobs])
 
   const updateRow = async (key, patch) => {
     const previousSelected = rows.filter((row) => row.inCohort).length
@@ -180,15 +201,12 @@ function FacilitiesPanel({ accountId, onCohortChange }) {
     )
     try {
       await runFacilityResearch(accountId, row.key)
-      await loadFacilities()
+      kickBackgroundJobs(
+        rowsRef.current.map((f) => (f.key === row.key ? { ...f, preAssessmentStatus: 'running' } : f)),
+      )
     } catch (err) {
       console.error('[research] Research failed', err)
-      // Do not force Request — reload DB (Running persists if the write succeeded).
-      try {
-        await loadFacilities()
-      } catch {
-        /* ignore */
-      }
+      await refreshFacilities()
     }
   }
 
@@ -293,6 +311,9 @@ function FacilitiesPanel({ accountId, onCohortChange }) {
       key: 'fitment',
       width: 150,
       render: (fitment, row) => {
+        if (row.preAssessmentStatus === 'running') {
+          return <LoadingOutlined spin style={{ color: brandOrange }} />
+        }
         if (!row.researchReady || row.preAssessmentStatus !== 'done' || !hasFitmentVerdict(fitment)) {
           return <Text>-</Text>
         }
@@ -348,6 +369,8 @@ function FacilitiesPanel({ accountId, onCohortChange }) {
         accountId={accountId}
         contextScope={chatScope}
         topic="fitment"
+        topicRef={chatRow?.siteId || chatRow?.key || ''}
+        siteRef={chatRow?.siteId || chatRow?.key || ''}
         signalMeta={
           chatRow
             ? {

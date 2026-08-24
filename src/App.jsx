@@ -18,7 +18,7 @@ import { getSession, onAuthStateChange } from './api/auth.js'
 import { getProject } from './api/projects.js'
 import { getCampaignForProject } from './api/campaigns.js'
 import { POST_LOGIN_NAV_ID } from './authConfig.js'
-import { getCurrentAbmUser } from './lib/abmUser.js'
+import { refreshCurrentAbmUser } from './lib/abmUser.js'
 import { isSuperAdmin } from './lib/superAdmin.js'
 import { getSelectedWorkspace, clearSelectedWorkspace } from './lib/workspaceContext.js'
 import { clearTeamIdCache } from './lib/teamId.js'
@@ -35,7 +35,11 @@ function App() {
   const [peopleFilter, setPeopleFilter] = useState(null)
   const [accountsFilter, setAccountsFilter] = useState(null)
   const [session, setSession] = useState(undefined)
+  const [abmUser, setAbmUser] = useState(null)
+  const [abmUserLoading, setAbmUserLoading] = useState(false)
   const [tenancyState, setTenancyState] = useState('loading')
+  const [loginEmailHint, setLoginEmailHint] = useState('')
+  const [authInProgress, setAuthInProgress] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -84,15 +88,41 @@ function App() {
 
   useEffect(() => {
     if (!session) {
+      setAbmUser(null)
+      setAbmUserLoading(false)
       setTenancyState('loading')
+      return undefined
+    }
+
+    let cancelled = false
+    setAbmUserLoading(true)
+    refreshCurrentAbmUser()
+      .then((user) => {
+        if (!cancelled) setAbmUser(user)
+      })
+      .catch((err) => {
+        console.error('Failed to load user', err)
+        if (!cancelled) setAbmUser(null)
+      })
+      .finally(() => {
+        if (!cancelled) setAbmUserLoading(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [session])
+
+  useEffect(() => {
+    if (!session || !abmUser?.user_verified) {
+      if (!session) setTenancyState('loading')
       return undefined
     }
 
     let cancelled = false
     ;(async () => {
       try {
-        const user = await getCurrentAbmUser()
-        if (!isSuperAdmin(user.user_id)) {
+        if (!isSuperAdmin(abmUser.user_id)) {
           if (!cancelled) setTenancyState('ready')
           return
         }
@@ -110,9 +140,14 @@ function App() {
     return () => {
       cancelled = true
     }
-  }, [session])
+  }, [session, abmUser])
 
-  const handleAuthenticated = () => setActiveNavId(POST_LOGIN_NAV_ID)
+  const handleAuthenticated = (user) => {
+    if (user) setAbmUser(user)
+    setLoginEmailHint('')
+    setAuthInProgress(false)
+    setActiveNavId(POST_LOGIN_NAV_ID)
+  }
 
   const handleWorkspaceSelected = () => {
     setActiveNavId(POST_LOGIN_NAV_ID)
@@ -158,6 +193,8 @@ function App() {
 
   const showCohortList = activeNavId === 'prospect' && !selectedCohortId
 
+  const needsLoginFlow = authInProgress || !session || (abmUser && !abmUser.user_verified)
+
   if (session === undefined) {
     return (
       <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh' }}>
@@ -166,8 +203,22 @@ function App() {
     )
   }
 
-  if (!session) {
-    return <AuthPage onAuthenticated={handleAuthenticated} />
+  if (needsLoginFlow) {
+    return (
+      <AuthPage
+        initialEmail={loginEmailHint || abmUser?.email || ''}
+        onAuthInProgressChange={setAuthInProgress}
+        onAuthenticated={handleAuthenticated}
+      />
+    )
+  }
+
+  if (session && abmUserLoading && !abmUser) {
+    return (
+      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh' }}>
+        <Spin />
+      </div>
+    )
   }
 
   if (tenancyState === 'loading') {

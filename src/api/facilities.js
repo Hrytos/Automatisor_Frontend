@@ -71,6 +71,8 @@ export async function listFacilities(accountId) {
       storedPreAssessmentStatus: normalizeResearchStatus(r.storedPreAssessmentStatus),
       researchReady: !!r.researchReady,
       fitment: r.fitment,
+      icpScoredAt: r.icpScoredAt ?? null,
+      icpProcessing: !!r.icpProcessing,
       inCohort: false,
     }))
 }

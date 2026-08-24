@@ -1,8 +1,5 @@
-import {
-  formatIcpSignalTitles,
-  unpackIcpContextColumn,
-} from '../lib/icpEvidence.js'
-import { asList, listTeamResearchSiteMap } from './teamResearch.js'
+import { unpackIcpContextColumn } from '../lib/icpEvidence.js'
+import { listTeamResearchSiteMap } from './teamResearch.js'
 import { serializeContextTier } from '../utils/contextSerialize.js'
 
 function facilityLabel(address, siteId) {
@@ -41,20 +38,12 @@ function serializeFacilityBlock(match, researchRow) {
     ].join('\n')
   }
 
-  const accountSignals = formatIcpSignalTitles(asList(researchRow.account_level_signals, 'signals'))
-  const facilitySignals = formatIcpSignalTitles(asList(researchRow.facility_level_signals, 'signals'))
   const accountContext = unpackIcpContextColumn(researchRow.account_level_context)
   const siteContext = unpackIcpContextColumn(researchRow.site_level_context)
 
   return [
     `### ${accountName} — ${label}`,
     `**ICP fit: ${fitment}**`,
-    '',
-    '#### Account-level signals',
-    accountSignals,
-    '',
-    '#### Facility-level signals',
-    facilitySignals,
     '',
     '#### Account context (well-verified)',
     serializeContextTier(accountContext.high) || '(none)',
@@ -86,8 +75,8 @@ export function icpFacilityTopicRef(icpId, siteId) {
 }
 
 /**
- * Build pre-serialized evidence for ICP Ask — same stack as ICP scoring
- * (account + site signals and context per facility).
+ * Build pre-serialized evidence for ICP Ask — account + site research context
+ * per facility (no solution-derived signals).
  */
 export async function getIcpAskContext({
   criteria = '',
@@ -96,18 +85,26 @@ export async function getIcpAskContext({
   matches = [],
   accountIdFilter = '',
   siteIdFilter = '',
+  siteIdsInclude = null,
 } = {}) {
   const researchBySiteId = await listTeamResearchSiteMap()
 
   let scoped = Array.isArray(matches) ? [...matches] : []
   const accountFilter = String(accountIdFilter || '').trim()
   const siteFilter = String(siteIdFilter || '').trim()
+  const includeSet =
+    Array.isArray(siteIdsInclude) && siteIdsInclude.length
+      ? new Set(siteIdsInclude.map((id) => String(id || '').trim()).filter(Boolean))
+      : null
 
   if (accountFilter) {
     scoped = scoped.filter((m) => matchAccountId(m) === accountFilter)
   }
   if (siteFilter) {
     scoped = scoped.filter((m) => matchSiteId(m) === siteFilter)
+  }
+  if (includeSet) {
+    scoped = scoped.filter((m) => includeSet.has(matchSiteId(m)))
   }
 
   const blocks = scoped.map((match) => {

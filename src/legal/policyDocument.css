@@ -1,0 +1,77 @@
+.policy-document {
+  color: rgba(0, 0, 0, 0.88);
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.policy-document p,
+.policy-document h3,
+.policy-document h4,
+.policy-document ul {
+  margin: 0 0 12px;
+}
+
+.policy-document .policy-center {
+  text-align: center;
+}
+
+.policy-document .policy-doc-title {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  margin-bottom: 6px;
+}
+
+.policy-document .policy-brand {
+  font-size: 15px;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.policy-document .policy-subtitle {
+  font-size: 13px;
+  font-style: italic;
+  color: rgba(0, 0, 0, 0.65);
+  margin-bottom: 4px;
+}
+
+.policy-document .policy-effective {
+  font-size: 13px;
+  color: rgba(0, 0, 0, 0.65);
+  margin-bottom: 20px;
+}
+
+.policy-document .policy-h1 {
+  font-size: 14px;
+  font-weight: 700;
+  margin-top: 20px;
+  margin-bottom: 8px;
+}
+
+.policy-document .policy-h2 {
+  font-size: 13px;
+  font-weight: 700;
+  margin-top: 16px;
+  margin-bottom: 6px;
+}
+
+.policy-document .policy-body {
+  font-size: 13px;
+}
+
+.policy-document .policy-list {
+  margin: 0 0 12px 20px;
+  padding: 0;
+}
+
+.policy-document .policy-list li {
+  margin-bottom: 6px;
+}
+
+.policy-document strong {
+  font-weight: 600;
+}
+
+.policy-document em {
+  font-style: italic;
+}

@@ -3,16 +3,16 @@ import {
   listAccountsForIcpMatching,
   listIcpSegments,
   normalizeFitment,
+  updateIcpSegmentMatches,
   VALID_FITMENT,
 } from '../api/icp.js'
 import {
-  asList,
+  findResearchRow,
   isIcpEligible,
+  listTeamResearch,
   listTeamResearchSiteMap,
 } from '../api/teamResearch.js'
 import {
-  filterIcpSignals,
-  formatIcpSignalTitles,
   hasIcpScoringEvidence,
   unpackIcpContextColumn,
 } from '../lib/icpEvidence.js'
@@ -40,8 +40,6 @@ function buildIcpPrompt({
   criteria,
   accountName,
   facilityLabel: label,
-  accountSignals,
-  facilitySignals,
   accountContext,
   siteContext,
 }) {
@@ -53,11 +51,9 @@ function buildIcpPrompt({
   return icpPromptTemplate
     .replaceAll('{{CRITERIA}}', criteria || '(no criteria provided)')
     .replaceAll('{{ACCOUNT_NAME}}', accountName || '(unknown account)')
-    .replaceAll('{{ACCOUNT_SIGNALS}}', accountSignals)
     .replaceAll('{{ACCOUNT_CONTEXT_HIGH}}', accountHigh || '(none)')
     .replaceAll('{{ACCOUNT_CONTEXT_ALL}}', accountAll || '(none)')
     .replaceAll('{{FACILITY_LABEL}}', label || '(unknown facility)')
-    .replaceAll('{{FACILITY_SIGNALS}}', facilitySignals)
     .replaceAll('{{SITE_CONTEXT_HIGH}}', siteHigh || '(none)')
     .replaceAll('{{SITE_CONTEXT_ALL}}', siteAll || '(none)')
 }
@@ -87,6 +83,176 @@ function aggregateFitment(matches) {
   return 'Medium'
 }
 
+function buildIcpCandidate(researchRow, account, siteId) {
+  if (!researchRow || !account || !siteId) return null
+  if (!isIcpEligible(researchRow)) return null
+
+  const address = researchRow.site_address || ''
+  const accountContext = unpackIcpContextColumn(researchRow.account_level_context)
+  const siteContext = unpackIcpContextColumn(researchRow.site_level_context)
+
+  if (!hasIcpScoringEvidence({ accountContext, siteContext })) {
+    return null
+  }
+
+  return {
+    account,
+    siteId: String(siteId),
+    address,
+    accountContext,
+    siteContext,
+  }
+}
+
+function toStoredMatchRow({ account, siteId, address, label, fitment }) {
+  const peopleTotal = account.peopleTotal || 0
+  const peopleActive = account.peopleActive || peopleTotal
+
+  return {
+    abm_account_id: account.id,
+    account_name: account.name,
+    account_logo: account.logo || logoUrlForDomain(account.domain),
+    facility_key: siteId,
+    facility_address: address || label,
+    fitment: normalizeFitment(fitment),
+    people_active: peopleActive,
+    people_total: peopleTotal,
+    account_facilities_total: account.facilities?.length || 0,
+  }
+}
+
+function toUiMatchRow({ account, siteId, address, label, fitment }) {
+  const peopleTotal = account.peopleTotal || 0
+  const peopleActive = account.peopleActive || peopleTotal
+
+  return {
+    key: `${account.id}:${siteId}`,
+    abm_account_id: account.id,
+    account_name: account.name,
+    account_logo: account.logo || logoUrlForDomain(account.domain),
+    facility_key: siteId,
+    facility_address: address || label,
+    fitment: normalizeFitment(fitment),
+    people_active: peopleActive,
+    people_total: peopleTotal,
+    account_facilities_total: account.facilities?.length || 0,
+    facility: address || label,
+    account: {
+      name: account.name,
+      logo: account.logo || logoUrlForDomain(account.domain),
+    },
+    peopleActive,
+    peopleTotal,
+  }
+}
+
+async function scoreIcpCandidate(criteria, candidate) {
+  const trimmed = String(criteria || '').trim()
+  if (!trimmed || !candidate) return null
+
+  const label = facilityLabel(candidate.address, candidate.siteId)
+  try {
+    const fitment = await classifyIcpFitment({
+      criteria: trimmed,
+      accountName: candidate.account.name,
+      facilityLabel: label,
+      accountContext: candidate.accountContext,
+      siteContext: candidate.siteContext,
+    })
+    if (!fitment) return null
+
+    return toUiMatchRow({
+      account: candidate.account,
+      siteId: candidate.siteId,
+      address: candidate.address,
+      label,
+      fitment,
+    })
+  } catch (err) {
+    console.error(`[icp] Failed to score site ${candidate.siteId}:`, err)
+    return { error: err.message || 'AI scoring failed' }
+  }
+}
+
+function upsertSiteInMatches(existingMatches, siteId, storedRow) {
+  const sid = String(siteId)
+  const next = [...(existingMatches || [])]
+  const idx = next.findIndex((m) => String(m.facility_key || m.site_id) === sid)
+  if (storedRow) {
+    if (idx >= 0) next[idx] = storedRow
+    else next.push(storedRow)
+  } else if (idx >= 0) {
+    next.splice(idx, 1)
+  }
+  return next
+}
+
+/**
+ * Score one site against every saved ICP segment and upsert/remove matches.
+ * Called after site research pipeline completes (new or updated site).
+ */
+export async function matchSiteAgainstExistingIcpSegments(accountId, siteId, { address } = {}) {
+  const normalizedSiteId = String(siteId || '').trim()
+  if (!accountId || !normalizedSiteId) return { updated: [], skipped: 'invalid' }
+
+  const segments = await listIcpSegments()
+  if (!segments.length) return { updated: [], skipped: 'no_segments' }
+
+  const [accounts, researchRows] = await Promise.all([
+    listAccountsForIcpMatching(),
+    listTeamResearch(accountId),
+  ])
+  const account = accounts.find((row) => row.id === accountId)
+  if (!account) return { updated: [], skipped: 'account_not_found' }
+
+  const researchRow = findResearchRow(researchRows, { siteId: normalizedSiteId, address })
+  const candidate = buildIcpCandidate(researchRow, account, normalizedSiteId)
+  if (!candidate) return { updated: [], skipped: 'not_icp_eligible' }
+
+  const updated = []
+
+  for (const segment of segments) {
+    const criteria = String(segment.criteria || '').trim()
+    if (!criteria) continue
+
+    const scored = await scoreIcpCandidate(criteria, candidate)
+    if (scored?.error) {
+      console.warn(`[icp] Segment ${segment.icpId} scoring failed for site ${normalizedSiteId}`)
+      continue
+    }
+
+    const label = facilityLabel(candidate.address, normalizedSiteId)
+    const storedRow = scored
+      ? toStoredMatchRow({
+          account,
+          siteId: normalizedSiteId,
+          address: candidate.address,
+          label,
+          fitment: scored.fitment,
+        })
+      : null
+
+    const nextMatches = upsertSiteInMatches(segment.matches, normalizedSiteId, storedRow)
+    const changed =
+      JSON.stringify(nextMatches) !== JSON.stringify(segment.matches || [])
+    if (!changed) continue
+
+    await updateIcpSegmentMatches(segment.icpId, {
+      matches: nextMatches,
+      fitment: aggregateFitment(nextMatches),
+    })
+
+    updated.push({
+      icpId: segment.icpId,
+      segment: segment.segment,
+      fitment: storedRow?.fitment || null,
+      action: storedRow ? 'upserted' : 'removed',
+    })
+  }
+
+  return { updated }
+}
+
 /**
  * Score facilities with site + account research against ICP criteria.
  * Lookup by site_id; eligibility requires site and account research pipeline complete.
@@ -110,80 +276,17 @@ export async function findIcpMatches(criteria) {
       if (!siteId) continue
 
       const researchRow = researchBySiteId.get(siteId)
-      if (!isIcpEligible(researchRow)) continue
+      const candidate = buildIcpCandidate(researchRow, account, siteId)
+      if (!candidate) continue
 
-      const address =
-        researchRow.site_address ||
-        facility.address ||
-        ''
-      const accountSignals = filterIcpSignals(asList(researchRow.account_level_signals, 'signals'))
-      const facilitySignals = filterIcpSignals(asList(researchRow.facility_level_signals, 'signals'))
-      const accountContext = unpackIcpContextColumn(researchRow.account_level_context)
-      const siteContext = unpackIcpContextColumn(researchRow.site_level_context)
-
-      if (
-        !hasIcpScoringEvidence({
-          accountSignals,
-          facilitySignals,
-          accountContext,
-          siteContext,
-        })
-      ) {
-        continue
-      }
-
-      candidates.push({
-        account,
-        siteId,
-        address,
-        accountSignals,
-        facilitySignals,
-        accountContext,
-        siteContext,
-      })
+      candidates.push(candidate)
     }
   }
 
   const scored = await mapWithConcurrency(candidates, ICP_SCORE_CONCURRENCY, async (c) => {
-    const label = facilityLabel(c.address, c.siteId)
-    try {
-      const fitment = await classifyIcpFitment({
-        criteria: trimmed,
-        accountName: c.account.name,
-        facilityLabel: label,
-        accountSignals: formatIcpSignalTitles(c.accountSignals),
-        facilitySignals: formatIcpSignalTitles(c.facilitySignals),
-        accountContext: c.accountContext,
-        siteContext: c.siteContext,
-      })
-      if (!fitment) return null
-
-      const peopleTotal = c.account.peopleTotal || 0
-      const peopleActive = c.account.peopleActive || peopleTotal
-
-      return {
-        key: `${c.account.id}:${c.siteId}`,
-        abm_account_id: c.account.id,
-        account_name: c.account.name,
-        account_logo: c.account.logo || logoUrlForDomain(c.account.domain),
-        facility_key: c.siteId,
-        facility_address: c.address || label,
-        fitment: normalizeFitment(fitment),
-        people_active: peopleActive,
-        people_total: peopleTotal,
-        account_facilities_total: c.account.facilities.length,
-        facility: c.address || label,
-        account: {
-          name: c.account.name,
-          logo: c.account.logo || logoUrlForDomain(c.account.domain),
-        },
-        peopleActive,
-        peopleTotal,
-      }
-    } catch (err) {
-      console.error(`[icp] Failed to score site ${c.siteId}:`, err)
-      return { error: err.message || 'AI scoring failed', candidate: c }
-    }
+    const result = await scoreIcpCandidate(trimmed, c)
+    if (!result || result.error) return result?.error ? result : null
+    return result
   })
 
   const failures = scored.filter((row) => row?.error)

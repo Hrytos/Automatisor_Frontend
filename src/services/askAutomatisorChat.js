@@ -6,7 +6,9 @@ import {
   appendMessages,
   createFacilityReportSession,
   findOrCreateChatSession,
+  getSessionDetails,
   getSessionMessages,
+  listAskContextSessions,
   listFacilityReportSessions,
   openFacilityReportSession,
 } from '../api/abmChat.js'
@@ -16,6 +18,11 @@ import facilityPromptTemplate from '../prompts/ask-automatisor-facility.md?raw'
 import { serializeContextTier, SCOPE_LABEL } from '../utils/contextSerialize.js'
 import { createChatCompletion, getAssistantContent } from '../lib/openaiClient.js'
 import { DEFAULT_OPENAI_MODEL } from '../lib/openaiModel.js'
+import {
+  buildIcpSegmentAskPlan,
+  isSegmentWideIcpAsk,
+  matchSiteIdFromIcpMatch,
+} from '../lib/icpChatSession.js'
 
 const MODEL = DEFAULT_OPENAI_MODEL
 const MAX_HISTORY = 20
@@ -28,12 +35,21 @@ export const ICP_ASK_INITIAL_QUESTION =
 export const ICP_ASK_SITE_INITIAL_QUESTION =
   'Explain why this facility was recommended for the ICP criteria'
 
+export const ICP_ASK_INCREMENTAL_QUESTION =
+  'Explain why these newly matched facilities were recommended for the ICP criteria'
+
+export { buildIcpSegmentAskPlan, isSegmentWideIcpAsk }
+
 export function isIcpTopic(topic) {
   return topic === CHAT_TOPIC.ICP
 }
 
 export function isFacilityReportTopic(topic) {
   return topic === CHAT_TOPIC.FACILITY_REPORT
+}
+
+export function supportsSessionHistory(topic) {
+  return topic !== CHAT_TOPIC.ICP
 }
 
 function isSingleFacilityIcpAsk(signalMeta, icpContext) {
@@ -45,7 +61,7 @@ function isSingleFacilityIcpAsk(signalMeta, icpContext) {
  * The Ask drawer opens from three different places, and each needs a different
  * job. Without this, every session drifts into a fitment verdict.
  */
-function buildSessionTask(signalMeta, topic, icpContext) {
+function buildSessionTask(signalMeta, topic, icpContext, { icpPass = 'initial' } = {}) {
   const verdict = signalMeta?.fitmentVerdict
   if (verdict) {
     return [
@@ -92,9 +108,22 @@ function buildSessionTask(signalMeta, topic, icpContext) {
         '- Do **not** use a "## Facilities" section, facility subheadings, or plural phrasing ("these facilities", "facilities in this segment").',
         '- The verdict on screen is the decision of record — explain and support it; do not re-score.',
         '- Map evidence to the ICP criteria (shifts, ground-level pick, sq ft, case volume, MHE, workflow, headcount, etc.).',
-        '- Use account-level signals/context only when they support a claim about **this** site.',
+        '- Use account-level context only when it supports a claim about **this** site.',
         '- Where a criterion lacks evidence, say so briefly under a **Gaps** bullet in Details — do not invent support.',
         '- Do not answer solution fitment (Yes/No/Maybe) unless the user explicitly asks.',
+      ].join('\n')
+    }
+    if (icpPass === 'incremental') {
+      const count = signalMeta?.icpSiteIds?.length || icpContext?.facilityCount || 0
+      return [
+        `Explain why **${count} newly matched ${count === 1 ? 'facility' : 'facilities'}** in this ICP segment were recommended against the criteria.`,
+        '',
+        'This is an **incremental** update — facilities already explained earlier in this session are in the conversation history. Do **not** repeat them.',
+        '',
+        '- Add only the new facility block(s) under **## Facilities** (or a brief **## Overview** update first if the segment count changed).',
+        '- Each new facility gets its own `### Account — address` heading with **ICP fit: {High|Medium|Low}**.',
+        '- Map evidence to ICP criteria; use **Gaps** where evidence is missing.',
+        '- Do not re-score verdicts on screen; explain and support them.',
       ].join('\n')
     }
     return [
@@ -103,7 +132,7 @@ function buildSessionTask(signalMeta, topic, icpContext) {
       'Each facility block includes its own ICP fit (High / Medium / Low). Those per-facility verdicts are the decision of record — explain and support them, do not re-score.',
       '',
       '- Map evidence to the ICP criteria dimensions (shifts, ground-level pick, sq ft, case volume, MHE, workflow, headcount, etc.).',
-      '- Use account-level signals/context only when they support a facility-level claim; do not blur site and account facts.',
+      '- Use account-level context only when it supports a facility-level claim; do not blur site and account facts.',
       '- Where a criterion lacks evidence, say so briefly under a **Gaps** bullet — do not invent support.',
       '- Do not answer solution fitment (Yes/No/Maybe) unless the user explicitly asks.',
     ].join('\n')
@@ -171,6 +200,27 @@ const ICP_FIRST_REPLY_SHAPE = [
   '- Prefer well-verified findings; flag estimates naturally.',
   '',
   'Do not add sections after Facilities. Do not use tables unless the user asks.',
+].join('\n')
+
+const ICP_INCREMENTAL_REPLY_SHAPE = [
+  'This is an **incremental** update for newly matched facilities. The user already has an earlier Overview + Facilities in this session — do **not** repeat facilities already covered.',
+  '',
+  'Use these section labels:',
+  '',
+  '```markdown',
+  '## Overview',
+  '…optional 1–2 sentences if the facility count changed…',
+  '',
+  '## Facilities',
+  '',
+  '### Account Name — Facility address',
+  '**ICP fit: High**',
+  '…',
+  '```',
+  '',
+  'Include **Overview** only if useful (e.g. new facility count). Under **Facilities**, add `###` headings **only for the new facilities** in the research block — not ones already in prior replies.',
+  '',
+  'Do not use tables unless the user asks.',
 ].join('\n')
 
 const ICP_SINGLE_FACILITY_FIRST_REPLY_SHAPE = [
@@ -244,20 +294,28 @@ function buildFacilitySystemPrompt(contextData, signalMeta, solution) {
     .replaceAll('{{FACILITY_LABEL}}', facilityLabel)
 }
 
-function buildIcpSystemPrompt(icpContext, signalMeta, topic, isFirstReply) {
+function buildIcpSystemPrompt(icpContext, signalMeta, topic, { icpPass = 'follow_up', isFirstReply = false } = {}) {
   const singleFacility = isSingleFacilityIcpAsk(signalMeta, icpContext)
-  const responseShape = isFirstReply
-    ? singleFacility
-      ? ICP_SINGLE_FACILITY_FIRST_REPLY_SHAPE
-      : ICP_FIRST_REPLY_SHAPE
-    : FOLLOW_UP_SHAPE
+  let responseShape = FOLLOW_UP_SHAPE
+  if (icpPass === 'incremental') {
+    responseShape = ICP_INCREMENTAL_REPLY_SHAPE
+  } else if (icpPass === 'initial' || isFirstReply) {
+    responseShape = singleFacility ? ICP_SINGLE_FACILITY_FIRST_REPLY_SHAPE : ICP_FIRST_REPLY_SHAPE
+  }
+
+  const taskPass = icpPass === 'incremental' ? 'incremental' : 'initial'
 
   return icpPromptTemplate
     .replaceAll('{{SEGMENT_NAME}}', icpContext.segmentName)
     .replaceAll('{{SEGMENT_FITMENT}}', icpContext.segmentFitment)
     .replaceAll('{{ICP_CRITERIA}}', icpContext.criteria)
     .replaceAll('{{FACILITY_EVIDENCE}}', icpContext.facilityEvidence)
-    .replaceAll('{{SESSION_TASK}}', buildSessionTask(signalMeta, topic, icpContext))
+    .replaceAll(
+      '{{SESSION_TASK}}',
+      icpPass === 'follow_up'
+        ? 'Answer the user\'s follow-up question using the ICP criteria and facility evidence. Stay concise and commercially useful.'
+        : buildSessionTask(signalMeta, topic, icpContext, { icpPass: taskPass }),
+    )
     .replaceAll('{{RESPONSE_SHAPE}}', responseShape)
 }
 
@@ -284,20 +342,75 @@ function buildSignalSystemPrompt(contextData, signalMeta, scope, solution, topic
 }
 
 /**
+ * Resolve auto-seed for segment-wide ICP Ask (initial or incremental new sites).
+ */
+export function resolveIcpSegmentAskSeed({ topic, signalMeta, messages, initialQuestion }) {
+  const plan = buildIcpSegmentAskPlan({ topic, signalMeta, messages })
+  if (plan.kind === 'none') return null
+
+  const siteIds = plan.siteIds || []
+  if (!siteIds.length) return null
+
+  if (plan.kind === 'initial') {
+    const seed = String(initialQuestion || ICP_ASK_INITIAL_QUESTION).trim()
+    return {
+      userText: seed,
+      icpPass: 'initial',
+      icpSiteIds: siteIds,
+      seedKeySuffix: 'initial',
+    }
+  }
+
+  return {
+    userText: ICP_ASK_INCREMENTAL_QUESTION,
+    icpPass: 'incremental',
+    icpSiteIds: siteIds,
+    seedKeySuffix: `incremental:${siteIds.sort().join(',')}`,
+  }
+}
+
+/**
  * Open (find-or-create) a signal session and return sessionId + existing messages.
  */
-export async function openAskSession({ accountId, contextScope, topic, topicRef = '' }) {
+export async function openAskSession({ accountId, contextScope, topic, topicRef = '', siteRef = '' }) {
   if (isFacilityReportTopic(topic)) {
     const { session, sessions, messages } = await openFacilityReportSession({
       accountId,
       contextScope,
     })
-    return { sessionId: session.sessionId, messages, session, sessions }
+    return {
+      sessionId: session.sessionId,
+      messages,
+      session,
+      sessions,
+      archived: !!session.archived,
+    }
   }
 
-  const sessionId = await findOrCreateChatSession({ accountId, contextScope, topic, topicRef })
+  const sessionId = await findOrCreateChatSession({
+    accountId,
+    contextScope,
+    topic,
+    topicRef,
+    siteRef,
+  })
   const messages = await getSessionMessages(sessionId)
-  return { sessionId, messages, session: null, sessions: [] }
+  const sessions = supportsSessionHistory(topic)
+    ? await listAskContextSessions({ accountId, contextScope, topic, topicRef, siteRef })
+    : []
+  const session = sessions.find((row) => row.sessionId === sessionId) || {
+    sessionId,
+    archived: false,
+  }
+  return { sessionId, messages, session, sessions, archived: !!session.archived }
+}
+
+/** List sessions for History UI (active + archived). */
+export async function listAskSessions({ accountId, contextScope, topic, topicRef = '', siteRef = '' }) {
+  if (isFacilityReportTopic(topic)) {
+    return listFacilityReportSessions({ accountId, contextScope })
+  }
+  return listAskContextSessions({ accountId, contextScope, topic, topicRef, siteRef })
 }
 
 /** List facility report chats for History UI. */
@@ -313,16 +426,37 @@ export async function createFacilityAskSession({ accountId, contextScope }) {
 
 /** Load messages for a selected history session. */
 export async function loadAskSessionMessages(sessionId) {
-  const messages = await getSessionMessages(sessionId)
-  return { sessionId, messages }
+  const details = await getSessionDetails(sessionId)
+  return {
+    sessionId: details.sessionId,
+    messages: details.messages,
+    archived: details.archived,
+    session: details,
+  }
 }
 
 /**
  * Send a user message, get an LLM reply, persist both, and return updated messages.
  */
-export async function sendAskMessage({ sessionId, accountId, contextScope, topic, signalMeta, userText }) {
+export async function sendAskMessage({
+  sessionId,
+  accountId,
+  contextScope,
+  topic,
+  signalMeta,
+  userText,
+  icpPass = null,
+  icpSiteIds = null,
+}) {
   const history = await getSessionMessages(sessionId)
   const isFirstReply = !history.some((m) => m.role === 'assistant')
+  const effectiveIcpPass = icpPass || (isFirstReply ? 'initial' : 'follow_up')
+
+  const icpMeta = signalMeta ? { ...signalMeta } : {}
+  if (Array.isArray(icpSiteIds) && icpSiteIds.length) {
+    icpMeta.icpSiteIds = icpSiteIds
+    icpMeta.siteIdsInclude = icpSiteIds
+  }
 
   let systemPrompt
   if (isFacilityReportTopic(topic)) {
@@ -333,14 +467,22 @@ export async function sendAskMessage({ sessionId, accountId, contextScope, topic
     systemPrompt = buildFacilitySystemPrompt(contextData, signalMeta, solution)
   } else if (isIcpTopic(topic)) {
     const icpContext = await getIcpAskContext({
-      criteria: signalMeta?.icpCriteria,
-      segmentName: signalMeta?.segmentName,
-      segmentFitment: signalMeta?.segmentFitment,
-      matches: signalMeta?.matches,
-      accountIdFilter: signalMeta?.accountIdFilter,
-      siteIdFilter: signalMeta?.siteIdFilter,
+      criteria: icpMeta?.icpCriteria,
+      segmentName: icpMeta?.segmentName,
+      segmentFitment: icpMeta?.segmentFitment,
+      matches: icpMeta?.matches,
+      accountIdFilter: icpMeta?.accountIdFilter,
+      siteIdFilter: icpMeta?.siteIdFilter,
+      siteIdsInclude: icpMeta?.siteIdsInclude,
     })
-    systemPrompt = buildIcpSystemPrompt(icpContext, signalMeta, topic, isFirstReply)
+    let passForPrompt = 'follow_up'
+    if (effectiveIcpPass === 'incremental') passForPrompt = 'incremental'
+    else if (isFirstReply || effectiveIcpPass === 'initial') passForPrompt = 'initial'
+
+    systemPrompt = buildIcpSystemPrompt(icpContext, icpMeta, topic, {
+      icpPass: passForPrompt,
+      isFirstReply: passForPrompt === 'initial',
+    })
   } else {
     const [contextData, solution] = await Promise.all([
       getAskContext(accountId, contextScope),
@@ -373,9 +515,40 @@ export async function sendAskMessage({ sessionId, accountId, contextScope, topic
   if (!reply) throw new Error('OpenAI returned an empty response')
 
   const now = new Date().toISOString()
+
+  let stampedSiteIds = Array.isArray(icpSiteIds) ? icpSiteIds.filter(Boolean) : []
+  if (
+    isIcpTopic(topic) &&
+    isSegmentWideIcpAsk(topic, signalMeta) &&
+    !stampedSiteIds.length &&
+    (effectiveIcpPass === 'initial' || isFirstReply)
+  ) {
+    stampedSiteIds = (signalMeta?.matches || [])
+      .map((m) => matchSiteIdFromIcpMatch(m))
+      .filter(Boolean)
+  }
+
+  const icpMessageMeta =
+    isIcpTopic(topic) && isSegmentWideIcpAsk(topic, signalMeta) && stampedSiteIds.length
+      ? {
+          icp_site_ids: stampedSiteIds,
+          icp_pass: effectiveIcpPass === 'incremental' ? 'incremental' : 'initial',
+        }
+      : null
+
   const newMessages = [
-    { role: 'user', content: userText, created_at: now },
-    { role: 'assistant', content: reply, created_at: now },
+    {
+      role: 'user',
+      content: userText,
+      created_at: now,
+      ...(icpMessageMeta ? { metadata: icpMessageMeta } : {}),
+    },
+    {
+      role: 'assistant',
+      content: reply,
+      created_at: now,
+      ...(icpMessageMeta ? { metadata: icpMessageMeta } : {}),
+    },
   ]
   const { messages: updatedMessages, title } = await appendMessages(sessionId, newMessages)
 
