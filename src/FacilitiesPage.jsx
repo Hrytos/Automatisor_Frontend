@@ -150,7 +150,7 @@ function FitmentDecision({ fitment, onChange }) {
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 8 }}>
 
-        <Text>Is this facility a good fit for my solution?</Text>
+        <Text>Is this facility a good solution fit?</Text>
 
         <Button type="primary" icon={<CheckCircleFilled />} onClick={toggleFitment}>
 
@@ -870,7 +870,7 @@ function FacilitiesPage({ onOpenFacility, filter, onClearFilter }) {
 
       <Text type="secondary" style={{ display: 'block', marginBottom: 24, maxWidth: 720 }}>
 
-        Find all facilities you target at one place. You can research, evaluate fitment for the solutions you offer
+        Find all facilities you target at one place. You can research, evaluate solution fit for the solutions you offer
 
         and take actions.
 
@@ -968,7 +968,7 @@ function FacilitiesPage({ onOpenFacility, filter, onClearFilter }) {
 
             ? {
 
-                signal: 'Facility fitment assessment',
+                signal: 'Facility solution fit assessment',
 
                 description: chatRow.address,
 
@@ -980,7 +980,7 @@ function FacilitiesPage({ onOpenFacility, filter, onClearFilter }) {
 
         }
 
-        initialQuestion="Is this facility a good fit for my solution?"
+        initialQuestion="Is this facility a good solution fit?"
 
         header={
 

@@ -1,5 +1,27 @@
 import { supabase } from '../lib/supabaseClient.js'
 import { getTeamId } from '../lib/teamId.js'
+import { ensureCampaignForProject } from './campaigns.js'
+
+function displayUserName(user) {
+  return (
+    user?.full_name ||
+    [user?.first_name, user?.last_name].filter(Boolean).join(' ') ||
+    user?.email ||
+    ''
+  )
+}
+
+async function resolveOwnerName(explicit) {
+  const trimmed = String(explicit || '').trim()
+  if (trimmed && trimmed !== '—') return trimmed
+  try {
+    const { getCurrentAbmUser } = await import('../lib/abmUser.js')
+    const user = await getCurrentAbmUser()
+    return displayUserName(user) || '—'
+  } catch {
+    return '—'
+  }
+}
 
 /**
  * Prospect cohorts = projects for the active team, with membership counts.
@@ -88,5 +110,55 @@ export async function getProject(projectId) {
     status: data.status || 'Active',
     owner: data.owner_name || '—',
     description: data.description || '',
+  }
+}
+
+/**
+ * Create a prospect cohort (project) and link selected accounts.
+ * rows: [{ name, accounts: [{ id }] }] from NewCohortModal
+ */
+export async function createProject({ name, accountIds = [], ownerName } = {}) {
+  const trimmedName = String(name || '').trim()
+  if (!trimmedName) throw new Error('Cohort name is required.')
+
+  const tid = await getTeamId()
+  const owner = await resolveOwnerName(ownerName)
+  const { data: project, error } = await supabase
+    .from('automatisor_project')
+    .insert({
+      team_id: tid,
+      name: trimmedName,
+      status: 'Active',
+      owner_name: owner,
+      description: '',
+    })
+    .select('project_id')
+    .single()
+
+  if (error) throw new Error(`Failed to create cohort: ${error.message}`)
+
+  const projectId = project.project_id
+  const ids = [...new Set((accountIds || []).map((id) => String(id || '').trim()).filter(Boolean))]
+
+  if (ids.length) {
+    const { addAccountsToProject } = await import('./accounts.js')
+    await addAccountsToProject(projectId, ids)
+  }
+
+  await ensureCampaignForProject(projectId, { cohortName: trimmedName })
+
+  const rows = await listProjects(tid)
+  return rows.find((p) => p.id === projectId) || {
+    id: projectId,
+    projectId,
+    name: trimmedName,
+    status: 'Active',
+    accounts: ids.length,
+    facilitiesActive: 0,
+    facilitiesTotal: 0,
+    peopleActive: 0,
+    peopleTotal: 0,
+    owner,
+    description: '',
   }
 }

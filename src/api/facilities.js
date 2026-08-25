@@ -55,10 +55,47 @@ export async function listFacilitiesDirectory() {
   return listTeamFacilities()
 }
 
+async function loadCohortSiteIds(projectId, accountId) {
+  const { data, error } = await supabase
+    .from('automatisor_project_site')
+    .select('site_id')
+    .eq('project_id', projectId)
+    .eq('account_id', accountId)
+  if (error) throw error
+  return new Set((data || []).map((row) => row.site_id))
+}
+
+async function setFacilityCohortMembership({ projectId, accountId, siteId, inCohort }) {
+  if (inCohort) {
+    const teamId = await getTeamId()
+    const { error } = await supabase.from('automatisor_project_site').upsert(
+      {
+        project_id: projectId,
+        team_id: teamId,
+        account_id: accountId,
+        site_id: siteId,
+      },
+      { onConflict: 'project_id,site_id' },
+    )
+    if (error) throw error
+    return
+  }
+
+  const { error } = await supabase
+    .from('automatisor_project_site')
+    .delete()
+    .eq('project_id', projectId)
+    .eq('site_id', siteId)
+  if (error) throw error
+}
+
 /** Facilities for one platform account (from team portfolio). */
-export async function listFacilities(accountId) {
+export async function listFacilities(accountId, { projectId } = {}) {
   const { listTeamFacilities } = await import('./portfolio.js')
-  const rows = await listTeamFacilities()
+  const [rows, cohortSiteIds] = await Promise.all([
+    listTeamFacilities(),
+    projectId ? loadCohortSiteIds(projectId, accountId) : Promise.resolve(null),
+  ])
   return rows
     .filter((r) => r.accountId === accountId)
     .map((r) => ({
@@ -73,11 +110,22 @@ export async function listFacilities(accountId) {
       fitment: r.fitment,
       icpScoredAt: r.icpScoredAt ?? null,
       icpProcessing: !!r.icpProcessing,
-      inCohort: false,
+      inCohort: cohortSiteIds ? cohortSiteIds.has(r.siteId) : false,
     }))
 }
 
-export async function updateFacility(_accountId, facilityKey, patch) {
+export async function updateFacility(accountId, facilityKey, patch, { projectId } = {}) {
+  if ('inCohort' in patch) {
+    if (!projectId) return
+    const siteId = siteIdFromFacilityKey(facilityKey)
+    await setFacilityCohortMembership({
+      projectId,
+      accountId,
+      siteId,
+      inCohort: !!patch.inCohort,
+    })
+    return
+  }
   await patchAccountSiteMetadata(facilityKey, patch)
 }
 

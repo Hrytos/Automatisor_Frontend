@@ -5,6 +5,7 @@ import Drawer from './AppDrawer.jsx'
 import AskButton from './AskButton.jsx'
 import AskTag from './AskTag.jsx'
 import AskAutomatisorPanel from './AskAutomatisorPanel.jsx'
+import PeopleCountCell from './PeopleCountCell.jsx'
 import {
   patchIcpDraftSession,
   resetIcpDraftSession,
@@ -39,6 +40,7 @@ function AddIcpSegmentPanel({ open, onClose, onCreated }) {
   } = useIcpDraftSession()
   const [chatKey, setChatKey] = useState(null)
   const chatRow = matchingResults.find((row) => row.key === chatKey) || null
+  const criteriaLocked = showResults
 
   const removeResult = (key) =>
     patchIcpDraftSession({
@@ -70,6 +72,12 @@ function AddIcpSegmentPanel({ open, onClose, onCreated }) {
     } finally {
       patchIcpDraftSession({ matching: false })
     }
+  }
+
+  const handleDiscard = () => {
+    setChatKey(null)
+    resetIcpDraftSession()
+    onClose()
   }
 
   const handleCreate = async () => {
@@ -133,7 +141,11 @@ function AddIcpSegmentPanel({ open, onClose, onCreated }) {
     {
       title: 'People',
       key: 'people',
-      render: (_, row) => `${row.peopleActive} of ${row.peopleTotal}`,
+      render: (_, row) => (
+        <PeopleCountCell>
+          {row.peopleActive} of {row.peopleTotal}
+        </PeopleCountCell>
+      ),
     },
     {
       title: '',
@@ -174,13 +186,16 @@ function AddIcpSegmentPanel({ open, onClose, onCreated }) {
               value={criteria}
               onChange={(e) => patchIcpDraftSession({ criteria: e.target.value })}
               style={{ minHeight: 100 }}
-              disabled={matching}
+              disabled={matching || criteriaLocked}
+              readOnly={criteriaLocked}
             />
-            <div className="ask-automatisor-input-footer">
-              <div style={{ marginLeft: 'auto' }}>
-                <AskButton onClick={handleMatch} disabled={matching || !criteria.trim()} />
+            {!criteriaLocked && (
+              <div className="ask-automatisor-input-footer">
+                <div style={{ marginLeft: 'auto' }}>
+                  <AskButton onClick={handleMatch} disabled={matching || !criteria.trim()} />
+                </div>
               </div>
-            </div>
+            )}
           </div>
         </div>
 
@@ -192,7 +207,12 @@ function AddIcpSegmentPanel({ open, onClose, onCreated }) {
             {matching ? (
               <Spin tip="Scoring facilities with research data…" />
             ) : matchError ? (
-              <Alert type="error" showIcon title={matchError} />
+              <>
+                <Alert type="error" showIcon title={matchError} />
+                <Button style={{ marginTop: 16 }} onClick={handleDiscard} disabled={matching || saving}>
+                  Discard
+                </Button>
+              </>
             ) : (
               <>
                 <Table
@@ -204,15 +224,19 @@ function AddIcpSegmentPanel({ open, onClose, onCreated }) {
                   bordered
                   locale={{ emptyText: 'No matching sites with account and site research data.' }}
                 />
-                <Button
-                  type="primary"
-                  style={{ marginTop: 16 }}
-                  loading={saving}
-                  disabled={!matchingResults.length}
-                  onClick={handleCreate}
-                >
-                  Create Segment
-                </Button>
+                <Space style={{ marginTop: 16 }}>
+                  <Button
+                    type="primary"
+                    loading={saving}
+                    disabled={!matchingResults.length}
+                    onClick={handleCreate}
+                  >
+                    Create Segment
+                  </Button>
+                  <Button onClick={handleDiscard} disabled={matching || saving}>
+                    Discard
+                  </Button>
+                </Space>
               </>
             )}
           </div>

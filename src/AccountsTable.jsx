@@ -8,8 +8,8 @@ import {
   PlayCircleOutlined,
   InboxOutlined,
   LoadingOutlined,
-  UsergroupAddOutlined,
 } from '@ant-design/icons'
+import PeopleCountCell from './PeopleCountCell.jsx'
 import { primaryTagStyle, circleTagStyle, brandOrange } from './tagStyles.js'
 import { listAccounts, listAccountsForProject, setAccountPaused } from './api/accounts.js'
 import { runFitmentForAccount } from './services/fitment.js'
@@ -109,6 +109,20 @@ function SignalTags({ tags }) {
   )
 }
 
+function inferWorkflowStage(row) {
+  const hasPeople = (row.peopleCount ?? 0) > 0
+  const hasFacilitySignals = (row.facilityLevelBuyingSignals?.length ?? 0) > 0
+  const hasAccountSignals = (row.accountLevelBuyingSignals?.length ?? 0) > 0
+  const hasFacilities =
+    (row.cohortFacilitiesCount ?? row.facilitiesCount ?? 0) > 0 || !!row.facilities
+
+  if (hasPeople && hasFacilitySignals) return STAGE.PEOPLE_READY
+  if (hasFacilitySignals) return STAGE.FACILITY_SIGNALS_READY
+  if (hasAccountSignals) return STAGE.ACCOUNT_SIGNALS_READY
+  if (hasFacilities) return STAGE.FACILITIES_READY
+  return STAGE.NEW_ACCOUNT
+}
+
 function AccountsTable({ refreshToken, projectId }) {
   const [accounts, setAccounts] = useState([])
   const [loading, setLoading] = useState(true)
@@ -198,6 +212,23 @@ function AccountsTable({ refreshToken, projectId }) {
       cancelled = true
     }
   }, [loadAccountRows])
+
+  useEffect(() => {
+    if (!accounts.length) return
+    setStages((prev) => {
+      let changed = false
+      const next = { ...prev }
+      for (const row of accounts) {
+        if (next[row.id]) continue
+        const inferred = inferWorkflowStage(row)
+        if (inferred !== STAGE.NEW_ACCOUNT) {
+          next[row.id] = inferred
+          changed = true
+        }
+      }
+      return changed ? next : prev
+    })
+  }, [accounts])
 
   useEffect(() => {
     if (refreshToken === 0) return
@@ -432,14 +463,12 @@ function AccountsTable({ refreshToken, projectId }) {
           return <LoadingTag label="Loading" />
         }
         if (!canShowPeople(stage)) return <EmptyCell />
-        const peopleCount = record.peopleCount ?? record.people?.length ?? 0
-        if (!peopleCount) return <EmptyCell />
-        return (
-          <Space size={6}>
-            <UsergroupAddOutlined />
-            <Text>{peopleCount}</Text>
-          </Space>
-        )
+        const peopleTotal = record.peopleCount ?? record.people?.length ?? 0
+        if (!peopleTotal) return <EmptyCell />
+        const peopleLabel = projectId
+          ? `${record.cohortTargetCount ?? 0} of ${peopleTotal}`
+          : String(peopleTotal)
+        return <PeopleCountCell>{peopleLabel}</PeopleCountCell>
       },
     },
     {
@@ -597,11 +626,15 @@ function AccountsTable({ refreshToken, projectId }) {
         {panel && (
           <Space orientation="vertical" size={16} style={{ width: '100%' }}>
             {panel.title === 'Facilities' ? (
-              <FacilitiesPanel accountId={panel.record.id} onCohortChange={handleCohortChange} />
+              <FacilitiesPanel
+                accountId={panel.record.id}
+                projectId={projectId}
+                onCohortChange={handleCohortChange}
+              />
             ) : panel.title === 'Account level buying signals' ? (
               <AccountLevelSignalsPanel accountId={panel.record.id} />
             ) : panel.title === 'Facility level buying signals' ? (
-              <FacilityLevelSignalsPanel accountId={panel.record.id} />
+              <FacilityLevelSignalsPanel accountId={panel.record.id} projectId={projectId} />
             ) : panel.title === 'People' ? (
               <PeoplePanel accountId={panel.record.id} />
             ) : panel.title === 'Campaign' ? (

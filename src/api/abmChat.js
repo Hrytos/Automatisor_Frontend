@@ -391,6 +391,35 @@ export async function appendMessages(sessionId, newMessages) {
   return { messages: updated, title: patch.title ?? row?.title ?? null }
 }
 
-export async function clearAllAbmPocChats() {
-  return
+export async function setMessageFeedback(sessionId, messageIndex, feedback) {
+  const owner = await resolveChatOwner()
+  const normalizedFeedback = feedback === 'up' || feedback === 'down' ? feedback : null
+  const { data: row, error: loadError } = await selectOwnedSessions(owner, 'messages, archived_at')
+    .eq('session_id', sessionId)
+    .maybeSingle()
+  if (loadError) throw new Error(`Failed to load messages: ${loadError.message}`)
+  if (!row) throw new Error('Chat session not found or access denied')
+  if (row.archived_at) throw new Error('This conversation is archived and cannot be updated.')
+
+  const current = Array.isArray(row?.messages) ? row.messages : []
+  if (messageIndex < 0 || messageIndex >= current.length) {
+    throw new Error('Message not found')
+  }
+  const target = current[messageIndex]
+  if (target?.role !== 'assistant') {
+    throw new Error('Feedback applies to assistant messages only')
+  }
+
+  const nextFeedback =
+    normalizedFeedback && target.feedback === normalizedFeedback ? null : normalizedFeedback
+  const updated = current.map((msg, index) =>
+    index === messageIndex ? { ...msg, feedback: nextFeedback } : msg,
+  )
+
+  const { error } = await updateOwnedSessions(owner, {
+    messages: updated,
+    updated_at: new Date().toISOString(),
+  }).eq('session_id', sessionId)
+  if (error) throw new Error(`Failed to save feedback: ${error.message}`)
+  return updated
 }

@@ -54,15 +54,18 @@ export function facilityHasSiteSignals(address, signalRows) {
   return signalRows.some((row) => row.facility && addressesMatch(address, row.facility))
 }
 
-export async function listFacilityLevelSignals(accountId, { inCohortOnly = true, solutionKey } = {}) {
+export async function listFacilityLevelSignals(
+  accountId,
+  { inCohortOnly = true, solutionKey, projectId } = {},
+) {
   const [signals, facilities] = await Promise.all([
     listFacilityLevelSignalRows(accountId, { solutionKey }),
-    listFacilities(accountId),
+    listFacilities(accountId, { projectId }),
   ])
   const targets = inCohortOnly ? facilities.filter((f) => f.inCohort) : facilities
-  const scoped = targets.length ? targets : facilities
+  if (inCohortOnly && !targets.length) return []
 
-  return scoped
+  return targets
     .map((facility) => ({
       facility: facility.address,
       rows: signals
@@ -89,17 +92,19 @@ export async function listAccountLevelInsights(accountId, { solutionKey } = {}) 
   return withStableRowKeys(getAccountLevelInsightsFromRows([accountRow], opts))
 }
 
-export async function listFacilityLevelInsights(accountId, { inCohortOnly = true, solutionKey } = {}) {
+export async function listFacilityLevelInsights(
+  accountId,
+  { inCohortOnly = true, solutionKey, projectId } = {},
+) {
   const [rows, facilities, opts] = await Promise.all([
     listTeamResearch(accountId),
-    inCohortOnly ? listFacilities(accountId) : Promise.resolve(null),
+    inCohortOnly ? listFacilities(accountId, { projectId }) : Promise.resolve(null),
     solutionReadOptions(solutionKey),
   ])
   const insights = getFacilityLevelInsightsFromResearch(rows, { ...opts, solutionKey })
   if (!inCohortOnly) return insights
 
-  const scoped = (facilities || []).filter((f) => f.inCohort)
-  const targets = scoped.length ? scoped : facilities || []
+  const targets = (facilities || []).filter((f) => f.inCohort)
   if (!targets.length) return []
 
   return insights.filter((row) =>

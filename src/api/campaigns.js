@@ -1,11 +1,69 @@
 import { supabase } from '../lib/supabaseClient.js'
 
+const TEAM_AVATAR_COLORS = ['#fa8c16', '#4C6FFF', '#13c2c2', '#eb2f96', '#722ed1', '#52c41a']
+
+function formatCampaignTimestamp(date = new Date()) {
+  return date.toLocaleString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  })
+}
+
 function asTags(raw) {
   if (Array.isArray(raw)) return raw.map(String).filter(Boolean)
   return []
 }
 
-function mapCampaignRow(data, projectId) {
+function displayName(user) {
+  return (
+    user?.full_name ||
+    [user?.first_name, user?.last_name].filter(Boolean).join(' ') ||
+    user?.email ||
+    'Member'
+  )
+}
+
+async function loadTeamMembers(teamId) {
+  if (!teamId) return { teamName: '', team: [] }
+
+  const [{ data: teamRow }, { data: members, error: memErr }] = await Promise.all([
+    supabase.from('automatisor_team').select('name').eq('team_id', teamId).maybeSingle(),
+    supabase.from('automatisor_team_member').select('user_id').eq('team_id', teamId),
+  ])
+
+  if (memErr || !members?.length) {
+    const teamName = teamRow?.name || ''
+    return {
+      teamName,
+      team: teamName
+        ? [{ name: teamName, label: teamName.charAt(0).toUpperCase(), background: '#fa8c16', color: '#fff' }]
+        : [],
+    }
+  }
+
+  const userIds = members.map((m) => m.user_id).filter(Boolean)
+  const { data: users } = await supabase
+    .from('automatisor_user')
+    .select('user_id, full_name, first_name, last_name, email')
+    .in('user_id', userIds)
+
+  const team = (users || []).map((user, i) => {
+    const name = displayName(user)
+    return {
+      name,
+      label: name.charAt(0).toUpperCase(),
+      background: TEAM_AVATAR_COLORS[i % TEAM_AVATAR_COLORS.length],
+      color: '#fff',
+    }
+  })
+
+  return { teamName: teamRow?.name || '', team }
+}
+
+function mapCampaignRow(data, projectId, { teamName = '', team = [] } = {}) {
   if (!data) {
     return {
       campaignId: null,
@@ -13,7 +71,8 @@ function mapCampaignRow(data, projectId) {
       name: 'Campaign',
       status: 'Active',
       tags: [],
-      team: [],
+      teamName,
+      team,
       startedOn: null,
       latestUpdate: '',
       goal: '',
@@ -31,7 +90,8 @@ function mapCampaignRow(data, projectId) {
     name: data.name,
     status: data.status || 'Active',
     tags: asTags(data.tags),
-    team: [],
+    teamName,
+    team,
     startedOn: data.started_on,
     latestUpdate: data.latest_update || '',
     goal: data.goal || '',
@@ -60,10 +120,35 @@ export async function getCampaignForProject(projectId) {
     .maybeSingle()
 
   if (error) throw new Error(`Failed to load campaign: ${error.message}`)
-  return mapCampaignRow(data, projectId)
+
+  const teamId = data?.team_id
+  const { teamName, team } = await loadTeamMembers(teamId)
+
+  let startedOn = data?.started_on || null
+  let latestUpdate = data?.latest_update || ''
+  if (data && (!startedOn || !latestUpdate)) {
+    const { data: project } = await supabase
+      .from('automatisor_project')
+      .select('name, created_at')
+      .eq('project_id', projectId)
+      .maybeSingle()
+    if (!startedOn && project?.created_at) {
+      startedOn = String(project.created_at).slice(0, 10)
+    }
+    if (!latestUpdate) {
+      latestUpdate = project?.name ? `Cohort "${project.name}" created` : 'Cohort created'
+    }
+  }
+
+  const mapped = mapCampaignRow(
+    data ? { ...data, started_on: startedOn, latest_update: latestUpdate } : null,
+    projectId,
+    { teamName, team },
+  )
+  return mapped
 }
 
-export async function ensureCampaignForProject(projectId) {
+export async function ensureCampaignForProject(projectId, { cohortName } = {}) {
   if (!projectId) throw new Error('Open a cohort to use campaign fields')
 
   const existing = await getCampaignForProject(projectId)
@@ -71,6 +156,9 @@ export async function ensureCampaignForProject(projectId) {
 
   const { getTeamId } = await import('../lib/teamId.js')
   const teamId = await getTeamId()
+  const today = new Date().toISOString().slice(0, 10)
+  const latestUpdate = cohortName ? `Cohort "${cohortName}" created` : 'Cohort created'
+
   const { data, error } = await supabase
     .from('automatisor_campaign')
     .insert({
@@ -82,12 +170,16 @@ export async function ensureCampaignForProject(projectId) {
       messaging_content: {},
       campaign_sequence: [],
       sequence_selection: { min: 3, max: 5 },
+      started_on: today,
+      latest_update: latestUpdate,
     })
     .select(CAMPAIGN_SELECT)
     .single()
 
   if (error) throw new Error(`Failed to create campaign: ${error.message}`)
-  return mapCampaignRow(data, projectId)
+
+  const { teamName, team } = await loadTeamMembers(teamId)
+  return mapCampaignRow(data, projectId, { teamName, team })
 }
 
 export async function patchCampaignForProject(projectId, patch) {
@@ -98,7 +190,7 @@ export async function patchCampaignForProject(projectId, patch) {
   if (patch.campaign_sequence !== undefined) mapped.campaign_sequence = patch.campaign_sequence
   if (patch.sequence_selection !== undefined) mapped.sequence_selection = patch.sequence_selection
   if (patch.status !== undefined) mapped.status = patch.status
-  mapped.latest_update = new Date().toISOString()
+  mapped.latest_update = formatCampaignTimestamp()
 
   const { error } = await supabase
     .from('automatisor_campaign')

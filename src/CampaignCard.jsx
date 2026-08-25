@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Card, Tag, Avatar, Button, Space, Tooltip, Typography } from 'antd'
+import { Card, Tag, Button, Space, Tooltip, Typography } from 'antd'
 import {
   StarOutlined,
   StarFilled,
@@ -9,11 +9,39 @@ import {
   CaretRightFilled,
   PauseOutlined,
 } from '@ant-design/icons'
-import { primaryTagStyle, avatarMaxStyle, brandOrange } from './tagStyles.js'
+import { primaryTagStyle, brandOrange } from './tagStyles.js'
 import AddAccountModal from './AddAccountModal.jsx'
 import EditCohortPanel from './EditCohortPanel.jsx'
 
 const { Text } = Typography
+
+function formatCampaignDate(value) {
+  if (!value) return '—'
+  const parsed = new Date(value)
+  if (Number.isNaN(parsed.getTime())) return String(value)
+  return parsed.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  })
+}
+
+function formatLatestUpdate(value) {
+  const raw = String(value || '').trim()
+  if (!raw) return '—'
+  const parsed = new Date(raw)
+  const looksLikeTimestamp = !Number.isNaN(parsed.getTime()) && /^\d{4}-\d{2}-\d{2}(T|\s|$)/.test(raw)
+  if (looksLikeTimestamp) {
+    return parsed.toLocaleString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+    })
+  }
+  return raw
+}
 
 function Field({ label, children, style }) {
   return (
@@ -43,17 +71,8 @@ function CampaignCard({ campaign, onAccountAdded }) {
     latestUpdate: '',
   }
 
-  const startedOn = data.startedOn
-    ? new Date(data.startedOn).toLocaleDateString('en-US', {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-      })
-    : '-'
-
-  const team = data.team?.length
-    ? data.team
-    : [{ name: 'Team', label: 'T', background: '#fa8c16', color: '#fff' }]
+  const startedOn = formatCampaignDate(data.startedOn)
+  const latestUpdate = formatLatestUpdate(data.latestUpdate)
 
   return (
     <Card
@@ -118,20 +137,7 @@ function CampaignCard({ campaign, onAccountAdded }) {
       >
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px 28px', alignItems: 'flex-end', minWidth: 0, flex: 1 }}>
           <Field label="Team">
-            <Avatar.Group max={{ count: 3, style: avatarMaxStyle }}>
-              {team.map((person, i) =>
-                person.src ? (
-                  <Avatar key={i} src={person.src} />
-                ) : (
-                  <Avatar
-                    key={i}
-                    style={{ backgroundColor: person.background || '#fa8c16', color: person.color || '#fff' }}
-                  >
-                    {person.label || (person.name || '?').charAt(0)}
-                  </Avatar>
-                ),
-              )}
-            </Avatar.Group>
+            <Text>{data.teamName || '—'}</Text>
           </Field>
           <Field label="Status">
             <Text>{data.status}</Text>
@@ -140,8 +146,8 @@ function CampaignCard({ campaign, onAccountAdded }) {
             <Text>{startedOn}</Text>
           </Field>
           <Field label="Latest update" style={{ flex: '1 1 220px', maxWidth: 420 }}>
-            <Text ellipsis={{ tooltip: data.latestUpdate }} style={{ maxWidth: '100%', display: 'block' }}>
-              {data.latestUpdate || '—'}
+            <Text ellipsis={{ tooltip: latestUpdate }} style={{ maxWidth: '100%', display: 'block' }}>
+              {latestUpdate}
             </Text>
           </Field>
         </div>
@@ -159,7 +165,12 @@ function CampaignCard({ campaign, onAccountAdded }) {
         </div>
       </div>
 
-      <AddAccountModal open={addAccountOpen} onClose={() => setAddAccountOpen(false)} onAdded={onAccountAdded} />
+      <AddAccountModal
+        open={addAccountOpen}
+        onClose={() => setAddAccountOpen(false)}
+        onAdded={onAccountAdded}
+        projectId={data.projectId}
+      />
       <EditCohortPanel open={editCohortOpen} onClose={() => setEditCohortOpen(false)} campaign={data} />
     </Card>
   )

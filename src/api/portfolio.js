@@ -161,22 +161,42 @@ export async function listProjectAccounts(projectId) {
   const wanted = new Set(accountIds)
   const rows = teamRows.filter((row) => wanted.has(row.id))
 
-  const { data: peopleLinks, error: peopleErr } = await supabase
-    .from('automatisor_project_contact')
-    .select('account_id')
-    .eq('project_id', projectId)
+  const teamId = await getTeamId()
+  const [{ data: peopleLinks, error: peopleErr }, { data: projectSites, error: siteErr }, researchByAccount] =
+    await Promise.all([
+      supabase.from('automatisor_project_contact').select('account_id').eq('project_id', projectId),
+      supabase.from('automatisor_project_site').select('account_id, site_id').eq('project_id', projectId),
+      loadResearchByPlatformAccountIds(accountIds, teamId),
+    ])
   if (peopleErr) throw new Error(`Failed to load project contacts: ${peopleErr.message}`)
+  if (siteErr) throw new Error(`Failed to load project sites: ${siteErr.message}`)
 
   const peopleByAccount = new Map()
   for (const row of peopleLinks || []) {
     peopleByAccount.set(row.account_id, (peopleByAccount.get(row.account_id) || 0) + 1)
   }
 
+  const cohortSiteIdsByAccount = new Map()
+  for (const row of projectSites || []) {
+    if (!row.account_id || !row.site_id) continue
+    if (!cohortSiteIdsByAccount.has(row.account_id)) {
+      cohortSiteIdsByAccount.set(row.account_id, new Set())
+    }
+    cohortSiteIdsByAccount.get(row.account_id).add(row.site_id)
+  }
+
   const withCohortPeople = rows.map((row) => {
-    const peopleCount = peopleByAccount.get(row.id) || 0
+    const cohortTargetCount = peopleByAccount.get(row.id) || 0
+    const peopleCount = row.peopleCount || cohortTargetCount
+    const cohortSiteIds = cohortSiteIdsByAccount.get(row.id) || new Set()
+    const research = researchByAccount.get(row.id) || { account: null, sites: [] }
+    const cohortSiteRows = (research.sites || []).filter((site) => cohortSiteIds.has(site.site_id))
     return {
       ...row,
       peopleCount,
+      cohortTargetCount,
+      cohortFacilitiesCount: cohortSiteIds.size,
+      facilityLevelBuyingSignals: signalTitles(cohortSiteRows, 'facility_level_signals'),
       people: Array.from({ length: Math.min(peopleCount, 5) }, (_, i) => ({
         label: '?',
         background: AVATAR_COLORS[i % AVATAR_COLORS.length],

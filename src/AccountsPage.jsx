@@ -17,6 +17,8 @@ import FacilitiesPanel from './FacilitiesPanel.jsx'
 import AccountLevelSignalsPanel from './AccountLevelSignalsPanel.jsx'
 import NotesPanel from './NotesPanel.jsx'
 import AccountIcpFitPanel from './AccountIcpFitPanel.jsx'
+import PeopleCountCell from './PeopleCountCell.jsx'
+import { FREE_TRIAL_FEATURE_MESSAGE } from './lib/freeTrial.js'
 
 const { Title, Text } = Typography
 
@@ -139,7 +141,7 @@ function AccountsPage({ onOpenFacilities, onOpenPeople, filter, onClearFilter })
   }, [loadAccounts])
 
   const handlePullFromCrm = () => {
-    message.info('Feature coming soon')
+    message.info(FREE_TRIAL_FEATURE_MESSAGE)
   }
 
   const openPanel = (type, row) => setPanel({ type, row })
@@ -231,9 +233,9 @@ function AccountsPage({ onOpenFacilities, onOpenPeople, filter, onClearFilter })
         const count = row.peopleCount ?? row.people?.length ?? 0
         if (count <= 0) return <EmptyCell />
         return (
-          <span style={{ cursor: 'pointer' }} onClick={() => onOpenPeople?.(row.name, matchingSegmentIds(row))}>
+          <PeopleCountCell onClick={() => onOpenPeople?.(row.name, matchingSegmentIds(row))}>
             {count}
-          </span>
+          </PeopleCountCell>
         )
       },
     },
@@ -267,7 +269,7 @@ function AccountsPage({ onOpenFacilities, onOpenPeople, filter, onClearFilter })
         Accounts
       </Title>
       <Text type="secondary" style={{ display: 'block', marginBottom: 24, maxWidth: 720 }}>
-        Manage and track target accounts. Evaluate fitment to your solutions and plan actions on them.
+        Manage and track target accounts. Evaluate solution fit and plan actions on them.
       </Text>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12, marginBottom: 12 }}>
         <Button type="primary" icon={<SyncOutlined />} onClick={handlePullFromCrm} style={{ width: 150 }}>

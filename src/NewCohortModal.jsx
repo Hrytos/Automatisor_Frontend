@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Modal, Steps, Input, Button, Typography, Table, Space, Avatar, Tag, Progress, Alert, ConfigProvider, Spin } from 'antd'
 import { CloseOutlined } from '@ant-design/icons'
+import PeopleCountCell from './PeopleCountCell.jsx'
 import { primaryTagStyle, circleTagStyle, brandOrange, borderGray } from './tagStyles.js'
 import { listAccounts } from './api/accounts.js'
 import { computeAccountIcpFitPercent, listIcpSegments } from './api/icp.js'
@@ -106,10 +107,16 @@ const accountColumns = [
         </Space>
       ),
   },
-  { title: 'People', dataIndex: 'people', key: 'people', width: 90 },
+  {
+    title: 'People',
+    dataIndex: 'people',
+    key: 'people',
+    width: 90,
+    render: (count) => <PeopleCountCell>{count ?? 0}</PeopleCountCell>,
+  },
 ]
 
-function NewCohortModal({ open, onClose, onCreate }) {
+function NewCohortModal({ open, onClose, onCreate, creating = false }) {
   const [step, setStep] = useState(0)
   const [name, setName] = useState('')
   const [selectedKeys, setSelectedKeys] = useState([])
@@ -154,9 +161,13 @@ function NewCohortModal({ open, onClose, onCreate }) {
 
   const removeAccount = (key) => setSelectedKeys((prev) => prev.filter((k) => k !== key))
 
-  const handleCreate = () => {
-    onCreate({ name, accounts: selectedAccounts })
-    handleClose()
+  const handleCreate = async () => {
+    try {
+      await onCreate({ name, accounts: selectedAccounts })
+      handleClose()
+    } catch {
+      // Parent shows error; keep modal open for retry.
+    }
   }
 
   return (
@@ -269,7 +280,7 @@ function NewCohortModal({ open, onClose, onCreate }) {
             ))}
           </Space>
           <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-            <Button type="primary" onClick={handleCreate}>
+            <Button type="primary" loading={creating} onClick={handleCreate}>
               Create Cohort
             </Button>
           </div>

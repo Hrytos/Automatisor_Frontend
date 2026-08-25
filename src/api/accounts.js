@@ -80,6 +80,22 @@ export async function addAccounts(rows, { projectId } = {}) {
   return created
 }
 
+/** Link existing team portfolio accounts into a project cohort. */
+export async function addAccountsToProject(projectId, accountIds) {
+  if (!projectId || !accountIds?.length) return
+  const { getTeamId } = await import('../lib/teamId.js')
+  const teamId = await getTeamId()
+  for (const accountId of accountIds) {
+    const id = String(accountId || '').trim()
+    if (!id) continue
+    await supabase.from('automatisor_project_account').upsert(
+      { project_id: projectId, team_id: teamId, account_id: id },
+      { onConflict: 'project_id,account_id' },
+    )
+    await linkTargetedPeopleToProject(teamId, projectId, id)
+  }
+}
+
 async function linkTargetedPeopleToProject(teamId, projectId, accountId) {
   const { data: teamPeople, error } = await supabase
     .from('automatisor_team_contact')

@@ -5,6 +5,7 @@ import { brandOrange } from './tagStyles.js'
 import AddIcpSegmentPanel from './AddIcpSegmentPanel.jsx'
 import AskTag from './AskTag.jsx'
 import AskAutomatisorPanel from './AskAutomatisorPanel.jsx'
+import PeopleCountCell from './PeopleCountCell.jsx'
 import { icpSegmentContextScope } from './api/icpAskContext.js'
 import { useIcpDraftSession } from './lib/icpDraftSession.js'
 import { CHAT_TOPIC, ICP_ASK_INITIAL_QUESTION } from './services/askAutomatisorChat.js'
@@ -136,9 +137,9 @@ function DiscoverPage({ onOpenAccountsForSegment, onOpenFacilitiesForSegment, on
       key: 'people',
       width: 110,
       render: (_, row) => (
-        <span style={{ cursor: 'pointer' }} onClick={() => onOpenPeopleForSegment?.(row.segment)}>
+        <PeopleCountCell onClick={() => onOpenPeopleForSegment?.(row.segment)}>
           {row.peopleActive} of {row.peopleTotal}
-        </span>
+        </PeopleCountCell>
       ),
     },
     {

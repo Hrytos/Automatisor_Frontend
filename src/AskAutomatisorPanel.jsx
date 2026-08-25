@@ -28,6 +28,7 @@ import {
   isArchiveHintSeen,
   markArchiveHintSeen,
 } from './lib/chatArchiveHint.js'
+import { setMessageFeedback } from './api/abmChat.js'
 import { chatBubbleTint, borderGray, brandNavy } from './tagStyles.js'
 
 const { Text } = Typography
@@ -40,7 +41,10 @@ function sessionSeedKey(accountId, contextScope, topic, topicRef, sessionId, suf
   return `${accountId}|${contextScope}|${topic}|${topicRef || ''}|${sessionId || ''}|${suffix || ''}`
 }
 
-function AssistantBubble({ content }) {
+function AssistantBubble({ content, feedback, readOnly, onFeedback }) {
+  const iconColor = 'rgba(0,0,0,0.35)'
+  const activeColor = brandNavy
+
   return (
     <div>
       <Text
@@ -61,9 +65,21 @@ function AssistantBubble({ content }) {
           <ReactMarkdown remarkPlugins={[remarkGfm]}>{content}</ReactMarkdown>
         </div>
       </div>
-      <Space size={12} style={{ marginTop: 8, fontSize: 15, color: 'rgba(0,0,0,0.35)' }}>
-        <LikeOutlined style={{ cursor: 'pointer' }} />
-        <DislikeOutlined style={{ cursor: 'pointer' }} />
+      <Space size={12} style={{ marginTop: 8, fontSize: 15 }}>
+        <LikeOutlined
+          style={{
+            cursor: readOnly ? 'default' : 'pointer',
+            color: feedback === 'up' ? activeColor : iconColor,
+          }}
+          onClick={() => !readOnly && onFeedback?.('up')}
+        />
+        <DislikeOutlined
+          style={{
+            cursor: readOnly ? 'default' : 'pointer',
+            color: feedback === 'down' ? activeColor : iconColor,
+          }}
+          onClick={() => !readOnly && onFeedback?.('down')}
+        />
       </Space>
     </div>
   )
@@ -333,6 +349,19 @@ function AskAutomatisorPanel({
       setLoading(false)
     }
   }
+
+  const handleMessageFeedback = useCallback(
+    async (messageIndex, feedback) => {
+      if (!sessionId || readOnly) return
+      try {
+        const updated = await setMessageFeedback(sessionId, messageIndex, feedback)
+        setMessages(updated)
+      } catch (err) {
+        console.error('Failed to save message feedback', err)
+      }
+    },
+    [sessionId, readOnly],
+  )
 
   const toggleHistory = async () => {
     if (!historyChat && !showChatControls) return
@@ -646,7 +675,13 @@ function AskAutomatisorPanel({
             <Space orientation="vertical" size={20} style={{ width: '100%' }}>
               {messages.map((msg, i) =>
                 msg.role === 'assistant' ? (
-                  <AssistantBubble key={i} content={msg.content} />
+                  <AssistantBubble
+                    key={i}
+                    content={msg.content}
+                    feedback={msg.feedback}
+                    readOnly={readOnly}
+                    onFeedback={(kind) => handleMessageFeedback(i, kind)}
+                  />
                 ) : msg.role === 'user' ? (
                   <UserBubble key={i} content={msg.content} />
                 ) : null,

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Typography, Card, Table, Tag, Tooltip, Space, Avatar, Button, Spin, Alert } from 'antd'
+import { Typography, Card, Table, Tag, Tooltip, Space, Avatar, Button, Spin, Alert, message } from 'antd'
 import {
   SelectOutlined,
   PauseOutlined,
@@ -9,16 +9,19 @@ import {
   InboxOutlined,
 } from '@ant-design/icons'
 import { brandOrange } from './tagStyles.js'
-import { listProjects } from './api/projects.js'
+import { listProjects, createProject } from './api/projects.js'
 import NewCohortModal from './NewCohortModal.jsx'
+import PeopleCountCell from './PeopleCountCell.jsx'
 
 function OwnerCell({ name }) {
+  const label = name && name !== '—' ? name : '—'
+  if (label === '—') return <span>—</span>
   return (
     <Space size={8} align="center">
       <Avatar size={24} style={{ backgroundColor: '#fa8c16', color: '#fff', fontSize: 12 }}>
-        {(name || '?').charAt(0)}
+        {label.charAt(0)}
       </Avatar>
-      <span>{name || '—'}</span>
+      <span>{label}</span>
     </Space>
   )
 }
@@ -57,6 +60,7 @@ function ProspectPage({ onOpenCohort }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [newCohortOpen, setNewCohortOpen] = useState(false)
+  const [creatingCohort, setCreatingCohort] = useState(false)
 
   const loadProjects = () => {
     let cancelled = false
@@ -82,21 +86,22 @@ function ProspectPage({ onOpenCohort }) {
     return loadProjects()
   }, [])
 
-  const handleCreateCohort = ({ name, accounts }) => {
-    const totalPeople = accounts.reduce((sum, account) => sum + (account.people || 0), 0)
-    const totalFacilities = accounts.reduce((sum, account) => sum + (account.facilitiesCount ?? 0), 0)
-    const newCohort = {
-      id: `${name.toLowerCase().replace(/\s+/g, '-')}-${Date.now()}`,
-      name,
-      status: 'Active',
-      accounts: accounts.length,
-      facilitiesActive: 0,
-      facilitiesTotal: totalFacilities,
-      peopleActive: 0,
-      peopleTotal: totalPeople,
-      owner: '—',
+  const handleCreateCohort = async ({ name, accounts }) => {
+    setCreatingCohort(true)
+    try {
+      const row = await createProject({
+        name,
+        accountIds: accounts.map((account) => account.id),
+      })
+      setProjects((prev) => [row, ...prev])
+      message.success(`Created cohort "${name}"`)
+    } catch (err) {
+      console.error('Failed to create cohort', err)
+      message.error(err.message || 'Failed to create cohort')
+      throw err
+    } finally {
+      setCreatingCohort(false)
     }
-    setProjects((prev) => [newCohort, ...prev])
   }
 
   const columns = [
@@ -132,7 +137,11 @@ function ProspectPage({ onOpenCohort }) {
     {
       title: 'People',
       key: 'people',
-      render: (_, row) => `${row.peopleActive} of ${row.peopleTotal}`,
+      render: (_, row) => (
+        <PeopleCountCell>
+          {row.peopleActive} of {row.peopleTotal}
+        </PeopleCountCell>
+      ),
     },
     {
       title: 'Owner',
@@ -190,6 +199,7 @@ function ProspectPage({ onOpenCohort }) {
         open={newCohortOpen}
         onClose={() => setNewCohortOpen(false)}
         onCreate={handleCreateCohort}
+        creating={creatingCohort}
       />
     </div>
   )

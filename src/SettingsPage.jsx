@@ -14,6 +14,8 @@ import { solutionsMaterialSignature } from './lib/solutionChange.js'
 
 import { regenerateTeamPortfolioAfterSolutionChange } from './services/researchPipeline.js'
 
+import { FREE_TRIAL_FEATURE_MESSAGE, FREE_TRIAL_MAX_SOLUTIONS } from './lib/freeTrial.js'
+
 
 
 const { Title, Text } = Typography
@@ -99,15 +101,14 @@ function SettingsPage() {
 
 
   const addSolution = () => {
-
+    if (solutions.length >= FREE_TRIAL_MAX_SOLUTIONS) {
+      message.info(FREE_TRIAL_FEATURE_MESSAGE)
+      return
+    }
     setSolutions((prev) => {
-
       const nextKey = (prev[prev.length - 1]?.key || 0) + 1
-
       return [...prev, { ...EMPTY_SOLUTION, key: nextKey }]
-
     })
-
   }
 
 
@@ -178,7 +179,7 @@ function SettingsPage() {
 
             const label = address || `site ${current}/${phaseCount}`
 
-            setProgressLabel(`Regenerating site signals & fitment (${label})…`)
+            setProgressLabel(`Regenerating site signals & solution fit (${label})…`)
 
           }
 
@@ -296,10 +297,12 @@ function SettingsPage() {
 
         </Title>
 
-        <Button type="default" onClick={addSolution} disabled={formDisabled}>
-
+        <Button
+          type="default"
+          onClick={addSolution}
+          disabled={formDisabled}
+        >
           + Add Solution
-
         </Button>
 
       </div>
@@ -476,7 +479,7 @@ function SettingsPage() {
 
         open={regenConfirmOpen || progressOpen}
 
-        title={progressOpen ? 'Updating portfolio' : 'Recalculate portfolio?'}
+        title={progressOpen ? 'Updating portfolio' : 'Update target accounts?'}
 
         closable={!regenRunning}
 
@@ -496,13 +499,13 @@ function SettingsPage() {
 
                 <Button key="later" onClick={closeSaveModal}>
 
-                  Not now
+                  Do not Update
 
                 </Button>,
 
                 <Button key="regen" type="primary" onClick={handleConfirmRegen}>
 
-                  Recalculate now
+                  Yes, Update.
 
                 </Button>,
 
@@ -524,15 +527,22 @@ function SettingsPage() {
 
         ) : (
 
-          <Text>
-
-            Your solution is saved. Recalculate signals and facility fitment across your portfolio now?
-
-            This will archive your open Ask Automatisor conversations about fitment, signals, messaging,
-
-            and facility reports. ICP conversations are not affected.
-
-          </Text>
+          <Space orientation="vertical" size={12}>
+            <Text>
+              Your changes to Solutions are saved.
+            </Text>
+            <Text>
+              Updating your solution impacts which buying signals are relevant and how fitment is
+              assessed. Do you also want to update your buying signals and solution fitment across all
+              of your target accounts now? You can choose not to do so too, if you think it does not
+              meaningfully impact it.
+            </Text>
+            <Text>
+              This action will archive all of your open conversations with &apos;Ask Automatisor&apos;
+              about fitment, signals, messaging, and facility reports. New conversation sessions will
+              be created. ICP conversations, however, are not affected.
+            </Text>
+          </Space>
 
         )}
 

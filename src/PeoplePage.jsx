@@ -7,6 +7,7 @@ import { accountIdsForSegmentNames, listIcpSegments } from './api/icp.js'
 import AddPeopleModal from './AddPeopleModal.jsx'
 import Drawer from './AppDrawer.jsx'
 import NotesPanel from './NotesPanel.jsx'
+import { FREE_TRIAL_FEATURE_MESSAGE } from './lib/freeTrial.js'
 
 const { Title, Text } = Typography
 
@@ -88,7 +89,7 @@ function PeoplePage({ filter, onClearFilter }) {
   }
 
   const handlePullFromCrm = () => {
-    message.info('Feature coming soon')
+    message.info(FREE_TRIAL_FEATURE_MESSAGE)
   }
 
   let filteredPeople = people

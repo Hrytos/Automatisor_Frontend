@@ -127,7 +127,7 @@ function SignalDecision({ row }) {
 
 
 
-function FacilityLevelSignalsPanel({ accountId }) {
+function FacilityLevelSignalsPanel({ accountId, projectId }) {
   const [insightRows, setInsightRows] = useState([])
   const [signalGroups, setSignalGroups] = useState([])
   const [loading, setLoading] = useState(true)
@@ -137,14 +137,17 @@ function FacilityLevelSignalsPanel({ accountId }) {
 
   useEffect(() => {
     setLoading(true)
-    Promise.all([listFacilityLevelSignals(accountId), listFacilityLevelInsights(accountId)])
+    Promise.all([
+      listFacilityLevelSignals(accountId, { projectId }),
+      listFacilityLevelInsights(accountId, { projectId }),
+    ])
       .then(([signalGroupsData, insights]) => {
         setSignalGroups(signalGroupsData)
         setInsightRows(insights)
       })
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false))
-  }, [accountId])
+  }, [accountId, projectId])
 
   const facilityOptions = useMemo(() => {
     const fromInsights = []

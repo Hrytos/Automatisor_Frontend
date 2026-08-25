@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Typography, Input, Button, Alert, Space, Checkbox, Modal, ConfigProvider } from 'antd'
+import { Typography, Input, Button, Alert, Checkbox, Modal, ConfigProvider } from 'antd'
 import { MailOutlined, ArrowLeftOutlined } from '@ant-design/icons'
 import iconLogo from './assets/automatisor-logo-short.png'
 import wordmarkLogo from './assets/automatisor-wordmark.png'
@@ -18,9 +18,14 @@ const authCardStyle = {
   background: '#fff',
   border: `1px solid ${borderGray}`,
   borderRadius: 16,
-  padding: '40px 36px',
+  padding: '44px 40px',
   boxShadow: '0 4px 24px rgba(0, 0, 0, 0.06)',
 }
+
+const authTitleStyle = { marginBottom: 8 }
+const authSubtitleStyle = { display: 'block', marginBottom: 28 }
+const authFormStyle = { display: 'flex', flexDirection: 'column', gap: 24, width: '100%' }
+const authActionsStyle = { display: 'flex', flexDirection: 'column', gap: 12, width: '100%' }
 
 function PolicyModal({ policy, open, onClose }) {
   if (!policy) return null
@@ -72,42 +77,29 @@ function PolicyLink({ children, onClick }) {
   )
 }
 
-function PolicyCheckbox({ policy, checked, onChange, onOpenPolicy }) {
+function PolicyAcceptanceCheckbox({ checked, onChange, onOpenPolicy }) {
   return (
     <Checkbox
       checked={checked}
       onChange={(e) => onChange(e.target.checked)}
-      style={{ alignItems: 'flex-start', marginInlineStart: 0 }}
+      style={{ alignItems: 'flex-start', marginInlineStart: 0, width: '100%', padding: '4px 0' }}
     >
-      <span style={{ fontSize: 13, lineHeight: 1.55, color: 'rgba(0,0,0,0.72)' }}>
-        I agree to the <PolicyLink onClick={() => onOpenPolicy(policy.id)}>{policy.title}</PolicyLink>
+      <span
+        style={{
+          fontSize: 14,
+          lineHeight: 1.65,
+          color: 'rgba(0,0,0,0.72)',
+          display: 'inline-block',
+          paddingTop: 2,
+          paddingLeft: 4,
+        }}
+      >
+        By signing up, you agree to the{' '}
+        <PolicyLink onClick={() => onOpenPolicy('terms')}>{LEGAL_POLICIES.terms.title}</PolicyLink>,{' '}
+        <PolicyLink onClick={() => onOpenPolicy('privacy')}>{LEGAL_POLICIES.privacy.title}</PolicyLink>, and{' '}
+        <PolicyLink onClick={() => onOpenPolicy('cookies')}>{LEGAL_POLICIES.cookies.title}</PolicyLink>.
       </span>
     </Checkbox>
-  )
-}
-
-function PolicyCheckboxes({ termsAccepted, privacyAccepted, cookiesAccepted, onTermsChange, onPrivacyChange, onCookiesChange, onOpenPolicy }) {
-  return (
-    <Space orientation="vertical" size={12} style={{ width: '100%' }}>
-      <PolicyCheckbox
-        policy={LEGAL_POLICIES.terms}
-        checked={termsAccepted}
-        onChange={onTermsChange}
-        onOpenPolicy={onOpenPolicy}
-      />
-      <PolicyCheckbox
-        policy={LEGAL_POLICIES.privacy}
-        checked={privacyAccepted}
-        onChange={onPrivacyChange}
-        onOpenPolicy={onOpenPolicy}
-      />
-      <PolicyCheckbox
-        policy={LEGAL_POLICIES.cookies}
-        checked={cookiesAccepted}
-        onChange={onCookiesChange}
-        onOpenPolicy={onOpenPolicy}
-      />
-    </Space>
   )
 }
 
@@ -118,25 +110,13 @@ function AuthPage({ onAuthenticated, initialEmail = '', onAuthInProgressChange }
   const [sending, setSending] = useState(false)
   const [verifying, setVerifying] = useState(false)
   const [error, setError] = useState(null)
-  const [termsAccepted, setTermsAccepted] = useState(false)
-  const [privacyAccepted, setPrivacyAccepted] = useState(false)
-  const [cookiesAccepted, setCookiesAccepted] = useState(false)
+  const [policiesAccepted, setPoliciesAccepted] = useState(false)
   const [openPolicyId, setOpenPolicyId] = useState(null)
   const [policiesRequired, setPoliciesRequired] = useState(false)
 
-  const allPoliciesAccepted = termsAccepted && privacyAccepted && cookiesAccepted
   const openPolicy = openPolicyId ? LEGAL_POLICIES[openPolicyId] : null
   const otpReady = otp.length === 6
-  const canContinue = otpReady && (!policiesRequired || allPoliciesAccepted)
-  const policyCheckboxProps = {
-    termsAccepted,
-    privacyAccepted,
-    cookiesAccepted,
-    onTermsChange: setTermsAccepted,
-    onPrivacyChange: setPrivacyAccepted,
-    onCookiesChange: setCookiesAccepted,
-    onOpenPolicy: setOpenPolicyId,
-  }
+  const canContinue = otpReady && (!policiesRequired || policiesAccepted)
 
   useEffect(() => {
     if (initialEmail) setEmail(initialEmail)
@@ -156,9 +136,7 @@ function AuthPage({ onAuthenticated, initialEmail = '', onAuthInProgressChange }
     try {
       const verified = await lookupUserVerified(email.trim())
       setPoliciesRequired(verified === false)
-      setTermsAccepted(false)
-      setPrivacyAccepted(false)
-      setCookiesAccepted(false)
+      setPoliciesAccepted(false)
       await sendOtp(email.trim())
       setStep('otp')
     } catch (err) {
@@ -189,9 +167,9 @@ function AuthPage({ onAuthenticated, initialEmail = '', onAuthInProgressChange }
         return
       }
 
-      if (!allPoliciesAccepted) {
+      if (!policiesAccepted) {
         setPoliciesRequired(true)
-        setError('Please accept all policies to continue.')
+        setError('Please accept the policies to continue.')
         onAuthInProgressChange?.(false)
         return
       }
@@ -209,9 +187,7 @@ function AuthPage({ onAuthenticated, initialEmail = '', onAuthInProgressChange }
     setStep('email')
     setOtp('')
     setPoliciesRequired(false)
-    setTermsAccepted(false)
-    setPrivacyAccepted(false)
-    setCookiesAccepted(false)
+    setPoliciesAccepted(false)
     setError(null)
   }
 
@@ -243,13 +219,13 @@ function AuthPage({ onAuthenticated, initialEmail = '', onAuthInProgressChange }
 
           {step === 'email' && (
             <>
-              <Title level={4} style={{ marginBottom: 4 }}>
+              <Title level={4} style={authTitleStyle}>
                 Log in
               </Title>
-              <Text type="secondary" style={{ display: 'block', marginBottom: 24 }}>
+              <Text type="secondary" style={authSubtitleStyle}>
                 Enter your work email to receive a one-time login code.
               </Text>
-              <Space orientation="vertical" size={16} style={{ width: '100%' }}>
+              <div style={authFormStyle}>
                 <Input
                   size="large"
                   prefix={<MailOutlined style={{ color: 'rgba(0,0,0,0.35)' }} />}
@@ -263,47 +239,55 @@ function AuthPage({ onAuthenticated, initialEmail = '', onAuthInProgressChange }
                 <Button type="primary" size="large" block loading={sending} onClick={handleSendOtp}>
                   Send code
                 </Button>
-              </Space>
+              </div>
             </>
           )}
 
           {step === 'otp' && (
             <>
-              <Title level={4} style={{ marginBottom: 4 }}>
+              <Title level={4} style={authTitleStyle}>
                 Enter your code
               </Title>
-              <Text type="secondary" style={{ display: 'block', marginBottom: 24 }}>
+              <Text type="secondary" style={authSubtitleStyle}>
                 We sent a 6-digit code to <Text strong>{email}</Text>.
               </Text>
-              <Space orientation="vertical" size={16} style={{ width: '100%' }}>
+              <div style={authFormStyle}>
                 <Input.OTP
                   length={6}
                   value={otp}
                   onChange={setOtp}
                   onInput={() => setError(null)}
-                  style={{ width: '100%' }}
+                  style={{ width: '100%', justifyContent: 'space-between' }}
                 />
-                {policiesRequired && <PolicyCheckboxes {...policyCheckboxProps} />}
-                {error && <Alert type="error" showIcon title={error} />}
-                <Button
-                  type="primary"
-                  size="large"
-                  block
-                  loading={verifying}
-                  disabled={!canContinue}
-                  onClick={handleContinue}
-                >
-                  Continue
-                </Button>
-                <Button
-                  type="link"
-                  icon={<ArrowLeftOutlined />}
-                  style={{ color: brandNavy, paddingLeft: 0 }}
-                  onClick={handleChangeEmail}
-                >
-                  Use a different email
-                </Button>
-              </Space>
+                {policiesRequired && (
+                  <PolicyAcceptanceCheckbox
+                    checked={policiesAccepted}
+                    onChange={setPoliciesAccepted}
+                    onOpenPolicy={setOpenPolicyId}
+                  />
+                )}
+                <div style={authActionsStyle}>
+                  {error && <Alert type="error" showIcon title={error} />}
+                  <Button
+                    type="primary"
+                    size="large"
+                    block
+                    loading={verifying}
+                    disabled={!canContinue}
+                    onClick={handleContinue}
+                  >
+                    Continue
+                  </Button>
+                  <Button
+                    type="link"
+                    icon={<ArrowLeftOutlined />}
+                    style={{ color: brandNavy, paddingLeft: 0, marginTop: 4 }}
+                    onClick={handleChangeEmail}
+                  >
+                    Use a different email
+                  </Button>
+                </div>
+              </div>
             </>
           )}
 

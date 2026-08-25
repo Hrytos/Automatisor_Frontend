@@ -1,7 +1,7 @@
 /**
  * Sync people join tables for one or all teams:
  *
- *   1) Backfill automatisor_team_contact.department / .seniority from metadata
+ *   1) Backfill automatisor_team_contact.department / .seniority from contacts columns
  *   2) Strip department/seniority from team_contact.metadata (keep isTarget, cohorts)
  *   3) Link platform contacts → automatisor_team_contact for every team account
  *   4) Sync automatisor_project_contact membership from Target (team_contact_id)
@@ -53,10 +53,32 @@ function readDeptSen(row) {
   }
 }
 
+function readDeptSenFromContact(contact) {
+  return {
+    department:
+      String(contact?.department || DEFAULT_DEPARTMENT).trim() || DEFAULT_DEPARTMENT,
+    seniority:
+      String(contact?.seniority || DEFAULT_SENIORITY).trim() || DEFAULT_SENIORITY,
+  }
+}
+
+/** Prefer master contacts columns, then existing team_contact fields/metadata. */
+function resolveDeptSen(contact, teamRow) {
+  const fromTeam = readDeptSen(teamRow || {})
+  if (contact?.department || contact?.seniority) {
+    return readDeptSenFromContact({
+      department: contact.department || fromTeam.department,
+      seniority: contact.seniority || fromTeam.seniority,
+    })
+  }
+  return fromTeam
+}
+
 export async function syncTeamPeopleContacts(sb, teamId) {
   const stats = {
     teamId,
     teamFieldsBackfilled: 0,
+    teamFieldsFromContacts: 0,
     teamMetaCleaned: 0,
     teamLinksAdded: 0,
     teamLinksSkipped: 0,
@@ -69,7 +91,7 @@ export async function syncTeamPeopleContacts(sb, teamId) {
 
   const { data: teamRows, error: teamErr } = await sb
     .from('automatisor_team_contact')
-    .select('id, department, seniority, metadata')
+    .select('id, contact_id, department, seniority, metadata')
     .eq('team_id', teamId)
 
   if (teamErr) {
@@ -78,8 +100,20 @@ export async function syncTeamPeopleContacts(sb, teamId) {
     throw err
   }
 
+  const contactIds = [...new Set((teamRows || []).map((r) => r.contact_id).filter(Boolean))]
+  const contactById = new Map()
+  if (contactIds.length) {
+    const { data: contactRows, error: contactErr } = await sb
+      .from('contacts')
+      .select('id, department, seniority')
+      .in('id', contactIds)
+    if (contactErr) throw new Error(`Failed to load contacts for dept/seniority: ${contactErr.message}`)
+    for (const row of contactRows || []) contactById.set(row.id, row)
+  }
+
   for (const row of teamRows || []) {
-    const { department, seniority } = readDeptSen(row)
+    const contact = contactById.get(row.contact_id)
+    const { department, seniority } = resolveDeptSen(contact, row)
     const meta = asMeta(row.metadata)
     const targeting = readTargeting(meta)
     const nextMeta = {
@@ -107,6 +141,9 @@ export async function syncTeamPeopleContacts(sb, teamId) {
       patch.department = department
       patch.seniority = seniority
       stats.teamFieldsBackfilled += 1
+      if (contact && (contact.department || contact.seniority)) {
+        stats.teamFieldsFromContacts += 1
+      }
     }
     if (needsMeta) {
       patch.metadata = nextMeta
@@ -127,7 +164,7 @@ export async function syncTeamPeopleContacts(sb, teamId) {
   if (accountIds.length) {
     const { data: contacts, error: cErr } = await sb
       .from('contacts')
-      .select('id, account_id, full_name')
+      .select('id, account_id, full_name, department, seniority')
       .in('account_id', accountIds)
     if (cErr) throw new Error(`Failed to load contacts: ${cErr.message}`)
 
@@ -143,12 +180,14 @@ export async function syncTeamPeopleContacts(sb, teamId) {
         continue
       }
 
+      const { department, seniority } = readDeptSenFromContact(contact)
+
       const { error: insErr } = await sb.from('automatisor_team_contact').insert({
         team_id: teamId,
         account_id: contact.account_id,
         contact_id: contact.id,
-        department: DEFAULT_DEPARTMENT,
-        seniority: DEFAULT_SENIORITY,
+        department,
+        seniority,
         metadata: DEFAULT_META,
       })
       if (insErr) {

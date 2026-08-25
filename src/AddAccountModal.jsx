@@ -1,9 +1,43 @@
-import { useState } from 'react'
-import { Modal, Tabs, Input, Button, Upload, Space, message } from 'antd'
+import { useEffect, useState } from 'react'
+import { Modal, Tabs, Input, Button, Upload, Space, message, Table, Avatar, Alert, Spin } from 'antd'
 import { PlusOutlined, InboxOutlined } from '@ant-design/icons'
-import { addAccounts } from './api/accounts.js'
+import PeopleCountCell from './PeopleCountCell.jsx'
+import { addAccounts, addAccountsToProject, listAccounts, listAccountsForProject } from './api/accounts.js'
 
 const emptyRow = () => ({ companyName: '', companyDomain: '' })
+
+const cohortAccountColumns = [
+  {
+    title: 'Account',
+    dataIndex: 'name',
+    key: 'account',
+    render: (name, row) => (
+      <Space size={8} align="center">
+        {row.logo ? (
+          <Avatar src={row.logo} shape="square" size={24} />
+        ) : (
+          <Avatar shape="square" size={24}>
+            {name.charAt(0)}
+          </Avatar>
+        )}
+        <span>{name}</span>
+      </Space>
+    ),
+  },
+  {
+    title: 'Facilities',
+    key: 'facilities',
+    width: 110,
+    render: (_, row) => ((row.facilitiesCount ?? 0) > 0 ? `${row.facilitiesCount} found` : '—'),
+  },
+  {
+    title: 'People',
+    dataIndex: 'peopleCount',
+    key: 'people',
+    width: 90,
+    render: (count) => <PeopleCountCell>{count ?? 0}</PeopleCountCell>,
+  },
+]
 
 function parseCSV(text) {
   const lines = text.trim().split('\n')
@@ -16,11 +50,39 @@ function parseCSV(text) {
   return rows
 }
 
-function AddAccountModal({ open, onClose, onAdded }) {
+function AddAccountModal({ open, onClose, onAdded, projectId }) {
+  const isCohortMode = !!projectId
   const [activeTab, setActiveTab] = useState('manual')
   const [rows, setRows] = useState([emptyRow()])
   const [file, setFile] = useState(null)
   const [submitting, setSubmitting] = useState(false)
+  const [availableAccounts, setAvailableAccounts] = useState([])
+  const [selectedKeys, setSelectedKeys] = useState([])
+  const [loadingAccounts, setLoadingAccounts] = useState(false)
+  const [accountsError, setAccountsError] = useState(null)
+
+  useEffect(() => {
+    if (!open || !isCohortMode) return undefined
+    let cancelled = false
+    setLoadingAccounts(true)
+    setAccountsError(null)
+    setSelectedKeys([])
+    Promise.all([listAccounts(), listAccountsForProject(projectId)])
+      .then(([teamAccounts, cohortAccounts]) => {
+        if (cancelled) return
+        const inCohort = new Set((cohortAccounts || []).map((row) => row.id))
+        setAvailableAccounts((teamAccounts || []).filter((row) => !inCohort.has(row.id)))
+      })
+      .catch((err) => {
+        if (!cancelled) setAccountsError(err.message || 'Failed to load accounts')
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingAccounts(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [open, isCohortMode, projectId])
 
   const updateRow = (index, field, value) => {
     setRows((prev) => prev.map((row, i) => (i === index ? { ...row, [field]: value } : row)))
@@ -32,6 +94,9 @@ function AddAccountModal({ open, onClose, onAdded }) {
     setRows([emptyRow()])
     setFile(null)
     setActiveTab('manual')
+    setSelectedKeys([])
+    setAvailableAccounts([])
+    setAccountsError(null)
   }
 
   const handleCancel = () => {
@@ -40,6 +105,26 @@ function AddAccountModal({ open, onClose, onAdded }) {
   }
 
   const handleSubmit = async () => {
+    if (isCohortMode) {
+      if (!selectedKeys.length) {
+        message.warning('Select at least one account')
+        return
+      }
+      setSubmitting(true)
+      try {
+        await addAccountsToProject(projectId, selectedKeys)
+        message.success(`Added ${selectedKeys.length} account${selectedKeys.length > 1 ? 's' : ''} to cohort`)
+        onClose()
+        reset()
+        onAdded?.()
+      } catch (err) {
+        message.error(`Failed to add accounts: ${err.message}`)
+      } finally {
+        setSubmitting(false)
+      }
+      return
+    }
+
     let toInsert = []
 
     if (activeTab === 'manual') {
@@ -73,7 +158,7 @@ function AddAccountModal({ open, onClose, onAdded }) {
     }
   }
 
-  const items = [
+  const portfolioItems = [
     {
       key: 'manual',
       label: 'Manually',
@@ -124,16 +209,54 @@ function AddAccountModal({ open, onClose, onAdded }) {
 
   return (
     <Modal
-      title="Add Account"
+      title={isCohortMode ? 'Add Account to Cohort' : 'Add Account'}
       open={open}
       onCancel={handleCancel}
+      width={isCohortMode ? 720 : undefined}
       footer={[
-        <Button key="submit" type="primary" loading={submitting} onClick={handleSubmit}>
-          Add Accounts
+        <Button
+          key="submit"
+          type="primary"
+          loading={submitting}
+          disabled={isCohortMode && !selectedKeys.length}
+          onClick={handleSubmit}
+        >
+          {isCohortMode ? 'Add to Cohort' : 'Add Accounts'}
         </Button>,
       ]}
     >
-      <Tabs activeKey={activeTab} onChange={setActiveTab} items={items} />
+      {isCohortMode ? (
+        <>
+          <Alert
+            type="info"
+            showIcon
+            title="Select accounts from your team portfolio to add to this cohort."
+            style={{ marginBottom: 16 }}
+          />
+          {loadingAccounts ? (
+            <div style={{ display: 'flex', justifyContent: 'center', padding: 32 }}>
+              <Spin />
+            </div>
+          ) : accountsError ? (
+            <Alert type="error" showIcon title={accountsError} />
+          ) : (
+            <Table
+              className="app-table-bordered"
+              size="middle"
+              columns={cohortAccountColumns}
+              dataSource={availableAccounts}
+              rowKey="id"
+              rowSelection={{ selectedRowKeys: selectedKeys, onChange: setSelectedKeys }}
+              pagination={false}
+              bordered
+              scroll={{ y: 360 }}
+              locale={{ emptyText: 'All team accounts are already in this cohort.' }}
+            />
+          )}
+        </>
+      ) : (
+        <Tabs activeKey={activeTab} onChange={setActiveTab} items={portfolioItems} />
+      )}
     </Modal>
   )
 }

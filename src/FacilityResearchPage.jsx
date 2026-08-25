@@ -166,16 +166,7 @@ function FacilityResearchPage({ accountId, accountName, address, onBackToFacilit
               'Automatisor executes a deep research about the account and facility to identify insights related to various aspects - operations, labor, business, finance, customer, infra etc.'}
           </Text>
         </div>
-        <div
-          style={{
-            position: 'fixed',
-            top: 96,
-            right: 36,
-            zIndex: 1000,
-            transform: 'scale(1)',
-            transformOrigin: 'right center',
-          }}
-        >
+        <div style={{ flexShrink: 0 }}>
           <AskButton onClick={() => setAskOpen(true)} />
         </div>
       </div>

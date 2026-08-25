@@ -78,7 +78,7 @@ function FitmentDecision({ fitment, onChange }) {
         Decision
       </Text>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 8 }}>
-        <Text>Is this facility a good fit for my solution?</Text>
+        <Text>Is this facility a good solution fit?</Text>
         <Button type="primary" icon={<CheckCircleFilled />} onClick={toggleFitment}>
           {current}
         </Button>
@@ -96,7 +96,7 @@ function FitmentDecision({ fitment, onChange }) {
  * (signals on team_site_data; context on site_research).
  * Running persists across refresh until that data appears (account_sites.metadata.preAssessmentStatus).
  */
-function FacilitiesPanel({ accountId, onCohortChange }) {
+function FacilitiesPanel({ accountId, projectId, onCohortChange }) {
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -113,9 +113,9 @@ function FacilitiesPanel({ accountId, onCohortChange }) {
 
   const persistFacility = useCallback(
     async (key, patch) => {
-      await updateFacility(accountId, key, patch)
+      await updateFacility(accountId, key, patch, { projectId })
     },
-    [accountId],
+    [accountId, projectId],
   )
 
   const normalizeRows = useCallback(
@@ -132,11 +132,11 @@ function FacilitiesPanel({ accountId, onCohortChange }) {
   )
 
   const refreshFacilities = useCallback(async () => {
-    const facilities = await listFacilities(accountId)
+    const facilities = await listFacilities(accountId, { projectId })
     const normalized = normalizeRows(facilities)
     setRows(normalized)
     return normalized
-  }, [accountId, normalizeRows])
+  }, [accountId, projectId, normalizeRows])
 
   const kickBackgroundJobs = useCallback(
     (currentRows) => {
@@ -300,7 +300,7 @@ function FacilitiesPanel({ accountId, onCohortChange }) {
     {
       title: (
         <span>
-          Fitment
+          Solution Fit
           <SortToggleIcon
             direction={fitmentSortDir}
             onClick={() => toggleSort(setFitmentSortDir, setResearchSortDir)}
@@ -332,28 +332,32 @@ function FacilitiesPanel({ accountId, onCohortChange }) {
         )
       },
     },
-    {
-      title: 'Add to Cohort ?',
-      dataIndex: 'inCohort',
-      key: 'cohort',
-      align: 'center',
-      render: (inCohort, row) => {
-        const canAdd = row.preAssessmentStatus === 'done'
-        if (!canAdd && !inCohort) {
-          return (
-            <Tooltip title="Complete pre-assessment before adding to cohort">
-              <Switch checked={false} disabled />
-            </Tooltip>
-          )
-        }
-        return (
-          <Switch
-            checked={!!inCohort}
-            onChange={(checked) => updateRow(row.key, { inCohort: checked })}
-          />
-        )
-      },
-    },
+    ...(projectId
+      ? [
+          {
+            title: 'Add to Cohort ?',
+            dataIndex: 'inCohort',
+            key: 'cohort',
+            align: 'center',
+            render: (inCohort, row) => {
+              const canAdd = row.preAssessmentStatus === 'done'
+              if (!canAdd && !inCohort) {
+                return (
+                  <Tooltip title="Complete pre-assessment before adding to cohort">
+                    <Switch checked={false} disabled />
+                  </Tooltip>
+                )
+              }
+              return (
+                <Switch
+                  checked={!!inCohort}
+                  onChange={(checked) => updateRow(row.key, { inCohort: checked })}
+                />
+              )
+            },
+          },
+        ]
+      : []),
   ]
 
   if (loading) return <Spin />
@@ -374,13 +378,13 @@ function FacilitiesPanel({ accountId, onCohortChange }) {
         signalMeta={
           chatRow
             ? {
-                signal: 'Facility fitment assessment',
+                signal: 'Facility solution fit assessment',
                 description: chatRow.address,
                 fitmentVerdict: chatRow.fitment || 'Maybe',
               }
             : undefined
         }
-        initialQuestion="Is this facility a good fit for my solution?"
+        initialQuestion="Is this facility a good solution fit?"
         header={
           chatRow && (
             <a

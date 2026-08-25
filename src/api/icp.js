@@ -39,14 +39,18 @@ export function toDiscoverRow(row) {
   }
   const uniqueFacilitiesTotal = [...facilitiesTotalByAccount.values()].reduce((a, b) => a + b, 0)
 
-  const peopleActive = matches.reduce((sum, m) => sum + (Number(m.people_active) || 0), 0)
+  const peopleActiveByAccount = new Map()
   const peopleTotalByAccount = new Map()
   for (const m of matches) {
     if (!m.abm_account_id) continue
+    if (!peopleActiveByAccount.has(m.abm_account_id)) {
+      peopleActiveByAccount.set(m.abm_account_id, Number(m.people_active) || 0)
+    }
     if (!peopleTotalByAccount.has(m.abm_account_id)) {
       peopleTotalByAccount.set(m.abm_account_id, Number(m.people_total) || 0)
     }
   }
+  const peopleActive = [...peopleActiveByAccount.values()].reduce((a, b) => a + b, 0)
   const peopleTotal = [...peopleTotalByAccount.values()].reduce((a, b) => a + b, 0)
 
   return {
