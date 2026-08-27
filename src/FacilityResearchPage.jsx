@@ -49,7 +49,7 @@ function buildTableRows(filteredFields) {
   return tableRows
 }
 
-function FacilityResearchPage({ accountId, accountName, address, onBackToFacilities }) {
+function FacilityResearchPage({ accountId, accountName, address, siteId, onBackToFacilities }) {
   const [confidenceHighOnly, setConfidenceHighOnly] = useState(false)
   const [scopeIsSite, setScopeIsSite] = useState(true)
   const [reportMetadata, setReportMetadata] = useState(null)
@@ -222,6 +222,7 @@ function FacilityResearchPage({ accountId, accountName, address, onBackToFacilit
         accountId={accountId}
         contextScope={facilityAddressToScope(address) || address}
         topic={CHAT_TOPIC.FACILITY_REPORT}
+        siteRef={siteId || ''}
         signalMeta={{
           signal: 'Facility research report',
           description: address,

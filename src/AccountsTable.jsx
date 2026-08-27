@@ -123,7 +123,7 @@ function inferWorkflowStage(row) {
   return STAGE.NEW_ACCOUNT
 }
 
-function AccountsTable({ refreshToken, projectId }) {
+function AccountsTable({ refreshToken, projectId, onOpenFacilityResearch }) {
   const [accounts, setAccounts] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -630,6 +630,15 @@ function AccountsTable({ refreshToken, projectId }) {
                 accountId={panel.record.id}
                 projectId={projectId}
                 onCohortChange={handleCohortChange}
+                onOpenResearch={(row) => {
+                  onOpenFacilityResearch?.({
+                    accountId: panel.record.id,
+                    account: { name: panel.record.name },
+                    address: row.address,
+                    siteId: row.siteId || row.facilityKey || row.key,
+                  })
+                  closePanel()
+                }}
               />
             ) : panel.title === 'Account level buying signals' ? (
               <AccountLevelSignalsPanel accountId={panel.record.id} />

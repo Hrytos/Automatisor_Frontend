@@ -11,6 +11,7 @@ import {
 import AskAutomatisorPanel from './AskAutomatisorPanel.jsx'
 import AskTag from './AskTag.jsx'
 import { listAccountLevelSignals, listAccountLevelInsights } from './api/signals.js'
+import { CHAT_TOPIC } from './services/askAutomatisorChat.js'
 
 const { Text } = Typography
 
@@ -192,8 +193,8 @@ function AccountLevelSignalsPanel({ accountId }) {
         onClose={() => setChatKey(null)}
         accountId={accountId}
         contextScope="account"
-        topic="signal"
-        topicRef={chatKey}
+        topic={CHAT_TOPIC.ACCOUNT_SIGNALS}
+        signal={chatRow?.signal || ''}
         signalMeta={chatRow ? { signal: chatRow.signal, description: chatRow.description } : undefined}
         initialQuestion="explain this signal with evidence"
         decision={chatRow && <SignalDecision row={chatRow} />}

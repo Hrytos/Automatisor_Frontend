@@ -7,6 +7,7 @@ import { borderGray } from './tagStyles.js'
 import { listOrgsForSuperAdmin, resolveDefaultTeamForOrg } from './api/workspace.js'
 import { setSelectedWorkspace } from './lib/workspaceContext.js'
 import { clearTeamIdCache } from './lib/teamId.js'
+import { capture } from './lib/analytics.js'
 
 const { Title, Text } = Typography
 
@@ -56,6 +57,7 @@ function OrgSelectPage({ onSelected }) {
         teamName: team.name,
       })
       clearTeamIdCache()
+      capture('workspace selected', { org_id: org.org_id, team_id: team.team_id })
       onSelected?.()
     } catch (err) {
       setError(err.message || 'Failed to select organization')

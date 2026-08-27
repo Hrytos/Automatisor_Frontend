@@ -240,6 +240,7 @@ export async function matchSiteAgainstExistingIcpSegments(accountId, siteId, { a
     await updateIcpSegmentMatches(segment.icpId, {
       matches: nextMatches,
       fitment: aggregateFitment(nextMatches),
+      metadata: segment.metadata,
     })
 
     updated.push({

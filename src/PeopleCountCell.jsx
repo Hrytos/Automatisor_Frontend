@@ -13,9 +13,19 @@ export default function PeopleCountCell({ children, onClick }) {
 
   if (onClick) {
     return (
-      <span style={{ cursor: 'pointer' }} onClick={onClick}>
+      <button
+        type="button"
+        onClick={onClick}
+        style={{
+          cursor: 'pointer',
+          border: 'none',
+          background: 'none',
+          padding: 0,
+          font: 'inherit',
+        }}
+      >
         {content}
-      </span>
+      </button>
     )
   }
 

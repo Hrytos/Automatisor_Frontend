@@ -20,6 +20,7 @@ import {
   startAccountBackgroundJobs,
 } from './services/facilityResearch.js'
 import { facilityAddressToScope } from './utils/contextSerialize.js'
+import { CHAT_TOPIC } from './services/askAutomatisorChat.js'
 
 function displayFitment(fitment) {
   return hasFitmentVerdict(fitment) ? fitment : null
@@ -96,7 +97,7 @@ function FitmentDecision({ fitment, onChange }) {
  * (signals on team_site_data; context on site_research).
  * Running persists across refresh until that data appears (account_sites.metadata.preAssessmentStatus).
  */
-function FacilitiesPanel({ accountId, projectId, onCohortChange }) {
+function FacilitiesPanel({ accountId, projectId, onCohortChange, onOpenResearch }) {
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -273,8 +274,11 @@ function FacilitiesPanel({ accountId, projectId, onCohortChange }) {
       render: (status, row) => {
         if (status === 'done') {
           return (
-            <Tooltip>
-              <Tag style={preAssessmentTagStyle}>
+            <Tooltip title="View site report">
+              <Tag
+                style={{ ...preAssessmentTagStyle, cursor: 'pointer' }}
+                onClick={() => onOpenResearch?.(row)}
+              >
                 <EyeOutlined />
                 View
               </Tag>
@@ -372,7 +376,7 @@ function FacilitiesPanel({ accountId, projectId, onCohortChange }) {
         onClose={() => setChatKey(null)}
         accountId={accountId}
         contextScope={chatScope}
-        topic="fitment"
+        topic={CHAT_TOPIC.FITMENT}
         topicRef={chatRow?.siteId || chatRow?.key || ''}
         siteRef={chatRow?.siteId || chatRow?.key || ''}
         signalMeta={

@@ -68,12 +68,14 @@ export async function listFacilityLevelSignals(
   return targets
     .map((facility) => ({
       facility: facility.address,
+      siteId: facility.siteId || facility.facilityKey || null,
       rows: signals
         .filter((row) => row.facility && addressesMatch(facility.address, row.facility))
         .map((row) => ({
           ...row,
           key: String(row.key ?? `${facility.address}-${row.signal}-${row.solutionKey || ''}`),
           facility: facility.address,
+          siteId: facility.siteId || facility.facilityKey || null,
         })),
     }))
     .filter((group) => group.rows.length > 0)

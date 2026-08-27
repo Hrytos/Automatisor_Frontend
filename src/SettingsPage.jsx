@@ -15,6 +15,7 @@ import { solutionsMaterialSignature } from './lib/solutionChange.js'
 import { regenerateTeamPortfolioAfterSolutionChange } from './services/researchPipeline.js'
 
 import { FREE_TRIAL_FEATURE_MESSAGE, FREE_TRIAL_MAX_SOLUTIONS } from './lib/freeTrial.js'
+import { capture } from './lib/analytics.js'
 
 
 
@@ -102,6 +103,7 @@ function SettingsPage() {
 
   const addSolution = () => {
     if (solutions.length >= FREE_TRIAL_MAX_SOLUTIONS) {
+      capture('free trial feature blocked', { feature: 'add_solution' })
       message.info(FREE_TRIAL_FEATURE_MESSAGE)
       return
     }
@@ -193,6 +195,8 @@ function SettingsPage() {
 
       setProgressLabel('Done')
 
+      capture('portfolio recalculated')
+
       message.success('Portfolio recalculated.')
 
       setTimeout(() => setSaveModalPhase(null), 600)
@@ -226,6 +230,8 @@ function SettingsPage() {
       await saveTeamSolutions(solutions)
 
       setSavedSignature(solutionsMaterialSignature(solutions))
+
+      capture('solution saved')
 
       message.success('Solution saved.')
 

@@ -3,6 +3,7 @@ import { Modal, Tabs, Input, Select, Button, Upload, Space, Tooltip, message } f
 import { PlusOutlined, InboxOutlined, DeleteOutlined } from '@ant-design/icons'
 import { addPeople } from './api/people.js'
 import { listAccounts } from './api/accounts.js'
+import { capture, useCaptureOpen } from './lib/analytics.js'
 
 const DEPARTMENT_OPTIONS = [
   'Fulfillment',
@@ -54,6 +55,7 @@ function parsePeopleCSV(text) {
 }
 
 function AddPeopleModal({ open, onClose, accountId, onAdded }) {
+  useCaptureOpen(open, { name: 'Add People' })
   const [activeTab, setActiveTab] = useState('manual')
   const [rows, setRows] = useState([emptyRow()])
   const [file, setFile] = useState(null)
@@ -124,6 +126,10 @@ function AddPeopleModal({ open, onClose, accountId, onAdded }) {
     setSubmitting(true)
     try {
       const added = await addPeople(targetAccountId, toInsert)
+      capture('person added', {
+        count: added.length,
+        source: activeTab === 'csv' ? 'csv' : 'manual',
+      })
       message.success(`Added ${added.length} ${added.length === 1 ? 'person' : 'people'}`)
       onClose()
       reset()

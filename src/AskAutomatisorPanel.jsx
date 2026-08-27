@@ -22,14 +22,16 @@ import {
   resolveIcpSegmentAskSeed,
   sendAskMessage,
   supportsSessionHistory,
+  CHAT_TOPIC,
 } from './services/askAutomatisorChat.js'
 import {
   archiveHintStorageKey,
   isArchiveHintSeen,
   markArchiveHintSeen,
 } from './lib/chatArchiveHint.js'
-import { setMessageFeedback } from './api/abmChat.js'
+import { chatIdentityReady, chatIdentity, setMessageFeedback } from './api/abmChat.js'
 import { chatBubbleTint, borderGray, brandNavy } from './tagStyles.js'
+import { capture } from './lib/analytics.js'
 
 const { Text } = Typography
 const { TextArea } = Input
@@ -37,8 +39,26 @@ const { TextArea } = Input
 // Module-level guard so React StrictMode double-mount cannot seed the same session twice.
 const seededSessionKeys = new Set()
 
-function sessionSeedKey(accountId, contextScope, topic, topicRef, sessionId, suffix = '') {
-  return `${accountId}|${contextScope}|${topic}|${topicRef || ''}|${sessionId || ''}|${suffix || ''}`
+function sessionSeedKey(identity, suffix = '') {
+  return [
+    identity?.topic || '',
+    identity?.account_id || '',
+    identity?.site_id || '',
+    identity?.icp_id || '',
+    identity?.signal || '',
+    suffix || '',
+  ].join('|')
+}
+
+const iconBtnStyle = {
+  border: 'none',
+  background: 'none',
+  padding: 0,
+  cursor: 'pointer',
+  display: 'inline-flex',
+  alignItems: 'center',
+  color: 'inherit',
+  font: 'inherit',
 }
 
 function AssistantBubble({ content, feedback, readOnly, onFeedback }) {
@@ -66,20 +86,34 @@ function AssistantBubble({ content, feedback, readOnly, onFeedback }) {
         </div>
       </div>
       <Space size={12} style={{ marginTop: 8, fontSize: 15 }}>
-        <LikeOutlined
-          style={{
-            cursor: readOnly ? 'default' : 'pointer',
-            color: feedback === 'up' ? activeColor : iconColor,
-          }}
+        <button
+          type="button"
+          style={iconBtnStyle}
+          aria-label="Thumbs up"
+          disabled={readOnly}
           onClick={() => !readOnly && onFeedback?.('up')}
-        />
-        <DislikeOutlined
-          style={{
-            cursor: readOnly ? 'default' : 'pointer',
-            color: feedback === 'down' ? activeColor : iconColor,
-          }}
+        >
+          <LikeOutlined
+            style={{
+              cursor: readOnly ? 'default' : 'pointer',
+              color: feedback === 'up' ? activeColor : iconColor,
+            }}
+          />
+        </button>
+        <button
+          type="button"
+          style={iconBtnStyle}
+          aria-label="Thumbs down"
+          disabled={readOnly}
           onClick={() => !readOnly && onFeedback?.('down')}
-        />
+        >
+          <DislikeOutlined
+            style={{
+              cursor: readOnly ? 'default' : 'pointer',
+              color: feedback === 'down' ? activeColor : iconColor,
+            }}
+          />
+        </button>
       </Space>
     </div>
   )
@@ -108,8 +142,9 @@ function UserBubble({ content }) {
  * Required props for live chat (all four must be provided together):
  *   accountId       — platform account UUID
  *   contextScope    — 'account' | 'messaging' | site address
- *   topic           — CHAT_TOPIC.signal | fitment | icp | messaging | facility_report
- *   topicRef        — signal key, icp id, or messaging subkey (not used for facility_report)
+ *   topic           — CHAT_TOPIC.* identity string
+ *   icpId / signal / siteRef — lookup keys for that topic
+ *   persist         — false keeps the thread in memory (draft Create Segment)
  *   signalMeta      — { signal, description } for system prompt focus
  *
  * Facility report sessions support History + New Chat.
@@ -122,6 +157,9 @@ function AskAutomatisorPanel({
   topic,
   topicRef = '',
   siteRef = '',
+  icpId = '',
+  signal = '',
+  persist = true,
   signalMeta,
   initialQuestion,
   header,
@@ -144,7 +182,34 @@ function AskAutomatisorPanel({
   const signalMetaRef = useRef(signalMeta)
   signalMetaRef.current = signalMeta
 
-  const hasLiveChat = !!(accountId && contextScope && topic)
+  const identity = useMemo(
+    () => {
+      const signalTopic =
+        topic === CHAT_TOPIC.ACCOUNT_SIGNALS || topic === CHAT_TOPIC.FACILITY_SIGNALS
+      return chatIdentity({
+        topic,
+        accountId,
+        siteRef,
+        icpId: icpId || (topic === CHAT_TOPIC.ICP ? topicRef : ''),
+        signal: signalTopic ? signal || signalMeta?.signal || '' : signal || '',
+      })
+    },
+    [topic, accountId, siteRef, icpId, topicRef, signal, signalMeta?.signal],
+  )
+  const hasLiveChat = persist ? chatIdentityReady(identity) : !!topic
+  const sessionArgs = useMemo(
+    () => ({
+      accountId,
+      contextScope,
+      topic,
+      topicRef,
+      siteRef,
+      icpId: identity.icp_id || '',
+      signal: identity.signal || '',
+      persist,
+    }),
+    [accountId, contextScope, topic, topicRef, siteRef, identity.icp_id, identity.signal, persist],
+  )
   const facilityChat = isFacilityReportTopic(topic)
   const historyChat = supportsSessionHistory(topic)
   const readOnly = sessionArchived
@@ -185,7 +250,7 @@ function AskAutomatisorPanel({
     setError(null)
     setHistoryOpen(false)
 
-    openAskSession({ accountId, contextScope, topic, topicRef, siteRef })
+    openAskSession(sessionArgs)
       .then(async ({ sessionId: sid, messages: msgs, sessions: contextSessions, archived }) => {
         setSessionId(sid)
         setMessages(msgs)
@@ -216,14 +281,7 @@ function AskAutomatisorPanel({
           seedKeySuffix: 'generic',
         }
 
-        const seedKey = sessionSeedKey(
-          accountId,
-          contextScope,
-          topic,
-          topicRef,
-          sid,
-          seedPayload.seedKeySuffix,
-        )
+        const seedKey = sessionSeedKey(identity, seedPayload.seedKeySuffix)
         if (seededSessionKeys.has(seedKey)) return
         seededSessionKeys.add(seedKey)
 
@@ -239,6 +297,7 @@ function AskAutomatisorPanel({
             userText: seedPayload.userText,
             icpPass: seedPayload.icpPass,
             icpSiteIds: seedPayload.icpSiteIds,
+            history: msgs,
           })
           setMessages(updated)
           if (facilityChat && title) {
@@ -265,11 +324,11 @@ function AskAutomatisorPanel({
     return () => {
       loadingRef.current = false
     }
-  }, [open, accountId, contextScope, topic, topicRef, siteRef, hasLiveChat, initialQuestion, historyChat])
+  }, [open, sessionArgs, hasLiveChat, initialQuestion, historyChat, identity, accountId, contextScope, topic, topicRef])
 
   const refreshSessions = async () => {
     if (!historyChat || !accountId || !contextScope) return
-    const list = await listAskSessions({ accountId, contextScope, topic, topicRef, siteRef })
+    const list = await listAskSessions(sessionArgs)
     setSessions(list)
   }
 
@@ -280,7 +339,7 @@ function AskAutomatisorPanel({
     setError(null)
     try {
       const { sessionId: sid, messages: msgs, sessions: contextSessions, archived } =
-        await openAskSession({ accountId, contextScope, topic, topicRef, siteRef })
+        await openAskSession(sessionArgs)
       setSessionId(sid)
       setMessages(msgs)
       setSessionArchived(!!archived)
@@ -310,19 +369,20 @@ function AskAutomatisorPanel({
   }, [historyOpen])
 
   const handleNewChat = async () => {
-    if (!facilityChat || !accountId || !contextScope || sending) return
+    if (!facilityChat || !accountId || sending) return
     setError(null)
     setHistoryOpen(false)
     setLoading(true)
     try {
       const { sessionId: sid, messages: msgs, session } = await createFacilityAskSession({
         accountId,
-        contextScope,
+        siteRef,
       })
       setSessionId(sid)
       setMessages(msgs)
       setSessionArchived(false)
       setSessions((prev) => [session, ...prev.filter((s) => s.sessionId !== sid)])
+      capture('chat session created', { topic })
     } catch (err) {
       setError(err.message || 'Could not start a new chat.')
     } finally {
@@ -356,11 +416,12 @@ function AskAutomatisorPanel({
       try {
         const updated = await setMessageFeedback(sessionId, messageIndex, feedback)
         setMessages(updated)
+        capture('chat message feedback', { topic, feedback })
       } catch (err) {
         console.error('Failed to save message feedback', err)
       }
     },
-    [sessionId, readOnly],
+    [sessionId, readOnly, topic],
   )
 
   const toggleHistory = async () => {
@@ -382,24 +443,30 @@ function AskAutomatisorPanel({
     if (!text || sending || readOnly) return
     setQuestion('')
 
-    if (!hasLiveChat || !sessionId) {
-      setError(sessionId === null ? 'Session failed to load. Close and reopen to retry.' : null)
+    if (!hasLiveChat) {
+      setQuestion(text)
+      return
+    }
+    if (persist && !sessionId) {
+      setError('Session failed to load. Close and reopen to retry.')
       setQuestion(text)
       return
     }
 
     setSending(true)
     setError(null)
+    const prior = messages
     setMessages((prev) => [...prev, { role: 'user', content: text }])
 
     try {
       const { messages: updated, title } = await sendAskMessage({
-        sessionId,
+        sessionId: persist ? sessionId : null,
         accountId,
         contextScope,
         topic,
         signalMeta,
         userText: text,
+        history: prior,
       })
       setMessages(updated)
       if (facilityChat && title) {
@@ -409,6 +476,7 @@ function AskAutomatisorPanel({
           ),
         )
       }
+      capture('chat message sent', { topic })
     } catch (err) {
       setError(err.message)
       setMessages((prev) => prev.slice(0, -1))
@@ -427,6 +495,8 @@ function AskAutomatisorPanel({
 
   return (
     <Drawer
+      analyticsName="Ask Automatisor"
+      analyticsProps={{ topic, context_scope: contextScope }}
       title={
         <Text style={{ fontWeight: 600, color: brandNavy }}>
           {titleSuffix ? `Ask Automatisor: ${titleSuffix}` : 'Ask Automatisor'}
@@ -459,13 +529,17 @@ function AskAutomatisorPanel({
           }}
         >
           <Tooltip title="Save to Notes">
-            <SnippetsOutlined style={{ cursor: 'pointer' }} />
+            <button type="button" style={iconBtnStyle} aria-label="Save to Notes">
+              <SnippetsOutlined />
+            </button>
           </Tooltip>
           {(historyChat || showChatControls) && (
             <>
               <Tooltip title={archivedSessions.length ? `History (${archivedSessions.length} archived)` : 'History'}>
                 <span style={{ position: 'relative', display: 'inline-flex' }}>
-                  <HistoryOutlined style={{ cursor: 'pointer' }} onClick={toggleHistory} />
+                  <button type="button" style={iconBtnStyle} aria-label="History" onClick={toggleHistory}>
+                    <HistoryOutlined />
+                  </button>
                   {archivedSessions.length > 0 && !archiveHintDismissed ? (
                     <span
                       style={{
@@ -483,12 +557,17 @@ function AskAutomatisorPanel({
               </Tooltip>
               {facilityChat && (
                 <Tooltip title="New Chat">
-                  <PlusCircleOutlined
+                  <button
+                    type="button"
                     style={{
+                      ...iconBtnStyle,
                       cursor: facilityChat && (sending || loading) ? 'not-allowed' : 'pointer',
                     }}
+                    aria-label="New Chat"
                     onClick={handleNewChat}
-                  />
+                  >
+                    <PlusCircleOutlined />
+                  </button>
                 </Tooltip>
               )}
             </>

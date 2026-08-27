@@ -3,6 +3,7 @@ import { Input, Button, Typography, Space, Alert } from 'antd'
 import Drawer from './AppDrawer.jsx'
 import GoogleAddressPicker from './GoogleAddressPicker.jsx'
 import { addFacilityForCustomer } from './api/facilities.js'
+import { capture } from './lib/analytics.js'
 
 const { Text } = Typography
 
@@ -45,6 +46,7 @@ function AddFacilityPanel({ open, onClose, onAdded }) {
         googleMapUrl: resolved?.google_map_url || null,
       })
       await onAdded?.(result)
+      capture('facility added')
       handleClose()
     } catch (err) {
       console.error('Failed to add facility', err)

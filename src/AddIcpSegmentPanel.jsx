@@ -13,6 +13,7 @@ import {
 } from './lib/icpDraftSession.js'
 import { CHAT_TOPIC, ICP_ASK_INITIAL_QUESTION } from './services/askAutomatisorChat.js'
 import { findIcpMatches, saveIcpSegment } from './services/icpSegments.js'
+import { capture } from './lib/analytics.js'
 
 const { Text } = Typography
 
@@ -97,6 +98,7 @@ function AddIcpSegmentPanel({ open, onClose, onCreated }) {
         criteria,
         matches: matchingResults,
       })
+      capture('icp segment saved', { match_count: matchingResults.length })
       resetIcpDraftSession()
       onClose()
       await onCreated?.()
@@ -192,7 +194,11 @@ function AddIcpSegmentPanel({ open, onClose, onCreated }) {
             {!criteriaLocked && (
               <div className="ask-automatisor-input-footer">
                 <div style={{ marginLeft: 'auto' }}>
-                  <AskButton onClick={handleMatch} disabled={matching || !criteria.trim()} />
+                  <AskButton
+                    trackEvent="icp match started"
+                    onClick={handleMatch}
+                    disabled={matching || !criteria.trim()}
+                  />
                 </div>
               </div>
             )}
@@ -248,8 +254,9 @@ function AddIcpSegmentPanel({ open, onClose, onCreated }) {
         onClose={() => setChatKey(null)}
         accountId={chatRow?.abm_account_id}
         contextScope={chatRow?.facility_key || ''}
-        topic={CHAT_TOPIC.ICP}
-        topicRef={chatRow ? `draft:${chatRow.facility_key}` : ''}
+        topic={CHAT_TOPIC.FACILITY_ICP}
+        siteRef={chatRow?.facility_key || ''}
+        persist={false}
         signalMeta={
           chatRow
             ? {

@@ -7,7 +7,7 @@ import {
   MailOutlined,
   SettingOutlined,
   UserOutlined,
-  QuestionCircleOutlined,
+  // QuestionCircleOutlined,
   TeamOutlined
 } from '@ant-design/icons'
 import iconLogo from './assets/automatisor-logo-short.png'
@@ -20,7 +20,7 @@ const WORDMARK_HEIGHT = 16
 const { Text } = Typography
 
 const mainNavItems = [
-  { id: 'ask', label: 'Ask Automatisor', icon: <QuestionCircleOutlined /> },
+  // { id: 'ask', label: 'Ask Automatisor', icon: <QuestionCircleOutlined /> },
   { id: 'accounts', label: 'Accounts', icon: <BankOutlined /> },
   { id: 'facilities', label: 'Facilities', icon: <ShopOutlined /> },
   { id: 'people', label: 'People', icon: <TeamOutlined /> },
@@ -46,7 +46,8 @@ const bottomItems = [
 
 function NavItem({ icon, label, collapsed, active, onClick }) {
   const content = (
-    <div
+    <button
+      type="button"
       onClick={onClick}
       style={{
         display: 'flex',
@@ -55,15 +56,19 @@ function NavItem({ icon, label, collapsed, active, onClick }) {
         height: 36,
         padding: '0 12px',
         borderRadius: 8,
-        cursor: 'pointer',
+        cursor: onClick ? 'pointer' : 'default',
         color: brandNavy,
         background: active ? accentTint : 'transparent',
         justifyContent: 'flex-start',
+        border: 'none',
+        width: '100%',
+        font: 'inherit',
+        textAlign: 'left',
       }}
     >
       <span style={{ fontSize: 16, display: 'flex', flexShrink: 0, lineHeight: 0 }}>{icon}</span>
       {!collapsed && <Text style={{ color: 'inherit' }}>{label}</Text>}
-    </div>
+    </button>
   )
 
   return collapsed ? (

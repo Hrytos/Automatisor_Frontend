@@ -10,6 +10,28 @@ function asIdList(raw) {
   return raw.map((id) => String(id)).filter(Boolean)
 }
 
+function siteIdsFromMatches(matches) {
+  const ids = []
+  const seen = new Set()
+  for (const m of matches || []) {
+    const id = String(m?.facility_key || m?.site_id || '').trim()
+    if (!id || seen.has(id)) continue
+    seen.add(id)
+    ids.push(id)
+  }
+  return ids
+}
+
+function siteIdsFromMetadata(metadata) {
+  return asIdList(metadata?.site_ids)
+}
+
+/** Keep other metadata keys; always refresh site_ids from the match list. */
+export function icpMetadataWithSiteIds(matches, existing = {}) {
+  const base = existing && typeof existing === 'object' && !Array.isArray(existing) ? existing : {}
+  return { ...base, site_ids: siteIdsFromMatches(matches) }
+}
+
 function normalizeFitment(value) {
   return VALID_FITMENT.has(value) ? value : 'Medium'
 }
@@ -52,6 +74,8 @@ export function toDiscoverRow(row) {
   }
   const peopleActive = [...peopleActiveByAccount.values()].reduce((a, b) => a + b, 0)
   const peopleTotal = [...peopleTotalByAccount.values()].reduce((a, b) => a + b, 0)
+  const metadata = row.metadata && typeof row.metadata === 'object' ? row.metadata : {}
+  const siteIds = siteIdsFromMetadata(metadata)
 
   return {
     key: row.icp_id,
@@ -65,6 +89,8 @@ export function toDiscoverRow(row) {
     peopleActive,
     peopleTotal: peopleTotal || peopleActive,
     matches,
+    metadata,
+    siteIds: siteIds.length ? siteIds : siteIdsFromMatches(matches),
     createdAt: row.created_at,
   }
 }
@@ -73,7 +99,7 @@ export async function listIcpSegments(teamId) {
   const tid = teamId || (await getTeamId())
   const { data, error } = await supabase
     .from(ICP_TABLE)
-    .select('icp_id, created_at, team_id, segment_name, criteria, fitment, matches')
+    .select('icp_id, created_at, team_id, segment_name, criteria, fitment, matches, metadata')
     .eq('team_id', tid)
     .order('created_at', { ascending: false })
   if (error) throw error
@@ -83,7 +109,7 @@ export async function listIcpSegments(teamId) {
 export async function getIcpSegment(icpId) {
   const { data, error } = await supabase
     .from(ICP_TABLE)
-    .select('icp_id, created_at, team_id, segment_name, criteria, fitment, matches')
+    .select('icp_id, created_at, team_id, segment_name, criteria, fitment, matches, metadata')
     .eq('icp_id', icpId)
     .single()
   if (error) throw error
@@ -147,6 +173,7 @@ export async function createIcpSegment({
     criteria: String(criteria || '').trim(),
     fitment: normalizeFitment(fitment),
     matches: Array.isArray(matches) ? matches : [],
+    metadata: icpMetadataWithSiteIds(matches),
   }
 
   const { data, error } = await supabase.from(ICP_TABLE).insert(payload).select('*').single()
@@ -155,8 +182,12 @@ export async function createIcpSegment({
 }
 
 /** Replace matches (+ optional rollup fitment) on an existing segment. */
-export async function updateIcpSegmentMatches(icpId, { matches, fitment }) {
-  const patch = { matches: Array.isArray(matches) ? matches : [] }
+export async function updateIcpSegmentMatches(icpId, { matches, fitment, metadata } = {}) {
+  const nextMatches = Array.isArray(matches) ? matches : []
+  const patch = {
+    matches: nextMatches,
+    metadata: icpMetadataWithSiteIds(nextMatches, metadata),
+  }
   if (fitment != null) patch.fitment = normalizeFitment(fitment)
 
   const { data, error } = await supabase
@@ -190,15 +221,14 @@ export function accountFitmentInSegment(segment, accountId) {
   return bestFitment(accountMatches.map((m) => m.fitment)) || null
 }
 
-/** site_id set from a segment's saved facility matches. */
+/** site_id set from metadata.site_ids, with matches as fallback. */
 export function segmentMatchedSiteIds(segment) {
   if (!segment) return new Set()
-  return new Set(
-    (segment.matches || [])
-      .map((m) => m.facility_key || m.site_id)
-      .filter(Boolean)
-      .map(String),
-  )
+  const fromMeta = asIdList(segment.siteIds).length
+    ? asIdList(segment.siteIds)
+    : siteIdsFromMetadata(segment.metadata)
+  if (fromMeta.length) return new Set(fromMeta)
+  return new Set(siteIdsFromMatches(segment.matches))
 }
 
 /** Account ids referenced in one or more named segments. */

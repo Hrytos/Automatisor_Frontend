@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Typography, Table, Tag, Spin, Alert, Space, Tooltip } from 'antd'
 import AskTag from './AskTag.jsx'
 import AskAutomatisorPanel from './AskAutomatisorPanel.jsx'
-import { icpFacilityContextScope, icpFacilityTopicRef } from './api/icpAskContext.js'
+import { icpFacilityContextScope } from './api/icpAskContext.js'
 import { listIcpSiteRowsForAccount, normalizeSiteIdFilter } from './api/icp.js'
 import { CHAT_TOPIC, ICP_ASK_SITE_INITIAL_QUESTION } from './services/askAutomatisorChat.js'
 
@@ -129,8 +129,9 @@ function AccountIcpFitPanel({
         onClose={() => setChatKey(null)}
         accountId={accountId}
         contextScope={chatRow ? icpFacilityContextScope(chatRow.icpId, chatRow.siteId) : ''}
-        topic={CHAT_TOPIC.ICP}
-        topicRef={chatRow ? icpFacilityTopicRef(chatRow.icpId, chatRow.siteId) : ''}
+        topic={CHAT_TOPIC.FACILITY_ICP}
+        icpId={chatRow?.icpId || ''}
+        siteRef={chatRow?.siteId || ''}
         signalMeta={
           chatRow
             ? {

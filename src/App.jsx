@@ -6,7 +6,7 @@ import NavigationPanel from './NavigationPanel.jsx'
 import ProspectPage from './ProspectPage.jsx'
 import FacilitiesPage from './FacilitiesPage.jsx'
 import FacilityResearchPage from './FacilityResearchPage.jsx'
-import AskAutomatisorPage from './AskAutomatisorPage.jsx'
+// import AskAutomatisorPage from './AskAutomatisorPage.jsx'
 import DiscoverPage from './DiscoverPage.jsx'
 import AccountsPage from './AccountsPage.jsx'
 import PeoplePage from './PeoplePage.jsx'
@@ -21,7 +21,26 @@ import { POST_LOGIN_NAV_ID } from './authConfig.js'
 import { refreshCurrentAbmUser } from './lib/abmUser.js'
 import { isSuperAdmin } from './lib/superAdmin.js'
 import { getSelectedWorkspace, clearSelectedWorkspace } from './lib/workspaceContext.js'
-import { clearTeamIdCache } from './lib/teamId.js'
+import { clearTeamIdCache, getTeamId } from './lib/teamId.js'
+import { capture, captureScreenView, identifyUser } from './lib/analytics.js'
+
+function resolveAnalyticsScreen({
+  session,
+  abmUser,
+  authInProgress,
+  tenancyState,
+  activeNavId,
+  selectedCohortId,
+  selectedFacility,
+}) {
+  const needsLogin = authInProgress || !session || (abmUser && !abmUser.user_verified)
+  if (needsLogin) return 'auth'
+  if (tenancyState === 'loading') return null
+  if (tenancyState === 'org-select') return 'org_select'
+  if (activeNavId === 'facilities') return selectedFacility ? 'facility_research' : 'facilities'
+  if (activeNavId === 'prospect') return selectedCohortId ? 'prospect_cohort' : 'prospect'
+  return activeNavId || null
+}
 
 function App() {
   const [accountsRefreshToken, setAccountsRefreshToken] = useState(0)
@@ -142,11 +161,49 @@ function App() {
     }
   }, [session, abmUser])
 
+  useEffect(() => {
+    if (!abmUser?.user_id || !abmUser.user_verified) return undefined
+    let cancelled = false
+    ;(async () => {
+      let teamId
+      try {
+        teamId = await getTeamId()
+      } catch {
+        teamId = undefined
+      }
+      if (cancelled) return
+      const workspace = getSelectedWorkspace()
+      identifyUser(abmUser, {
+        team_id: teamId,
+        is_super_admin: isSuperAdmin(abmUser.user_id),
+        workspace_org_id: workspace?.orgId || abmUser.org_id,
+        impersonating: Boolean(workspace?.orgId && workspace.orgId !== abmUser.org_id),
+      })
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [abmUser, tenancyState])
+
+  useEffect(() => {
+    const screen = resolveAnalyticsScreen({
+      session,
+      abmUser,
+      authInProgress,
+      tenancyState,
+      activeNavId,
+      selectedCohortId,
+      selectedFacility,
+    })
+    if (screen) captureScreenView(screen)
+  }, [session, abmUser, authInProgress, tenancyState, activeNavId, selectedCohortId, selectedFacility])
+
   const handleAuthenticated = (user) => {
     if (user) setAbmUser(user)
     setLoginEmailHint('')
     setAuthInProgress(false)
     setActiveNavId(POST_LOGIN_NAV_ID)
+    capture('user logged in')
   }
 
   const handleWorkspaceSelected = () => {
@@ -155,6 +212,7 @@ function App() {
   }
 
   const handleSwitchOrg = () => {
+    capture('workspace switched')
     clearSelectedWorkspace()
     clearTeamIdCache()
     setTenancyState('org-select')
@@ -189,7 +247,18 @@ function App() {
 
   const handleOpenFacilitiesForSegmentOnly = (segment) => handleOpenFacilitiesForSegment(undefined, segment)
 
+  const handleOpenFacilityResearch = (facility) => {
+    setSelectedFacility(facility)
+    setFacilitiesFilter(null)
+    setActiveNavId('facilities')
+  }
+
   const handleOpenPeopleForSegmentOnly = (segment) => handleOpenPeopleForAccount(undefined, [segment])
+
+  const handleOpenCohort = (projectId) => {
+    setSelectedCohortId(projectId)
+    capture('cohort opened', { project_id: projectId })
+  }
 
   const showCohortList = activeNavId === 'prospect' && !selectedCohortId
 
@@ -237,9 +306,9 @@ function App() {
     <div className="app-layout">
       <NavigationPanel activeNavId={activeNavId} onNavChange={handleNavChange} />
       <div className="app-shell">
-        {activeNavId === 'ask' ? (
-          <AskAutomatisorPage />
-        ) : activeNavId === 'discover' ? (
+        {/* Ask Automatisor page disabled until feature-ready:
+            activeNavId === 'ask' ? <AskAutomatisorPage /> : ... */}
+        {activeNavId === 'discover' ? (
           <DiscoverPage
             onOpenAccountsForSegment={handleOpenAccountsForSegment}
             onOpenFacilitiesForSegment={handleOpenFacilitiesForSegmentOnly}
@@ -249,6 +318,7 @@ function App() {
           <AccountsPage
             onOpenFacilities={handleOpenFacilitiesForSegment}
             onOpenPeople={handleOpenPeopleForAccount}
+            onOpenFacilityResearch={handleOpenFacilityResearch}
             filter={accountsFilter}
             onClearFilter={() => setAccountsFilter(null)}
           />
@@ -259,13 +329,14 @@ function App() {
         ) : activeNavId === 'settings' ? (
           <SettingsPage />
         ) : showCohortList ? (
-          <ProspectPage onOpenCohort={setSelectedCohortId} />
+          <ProspectPage onOpenCohort={handleOpenCohort} />
         ) : activeNavId === 'facilities' ? (
           selectedFacility ? (
             <FacilityResearchPage
               accountId={selectedFacility.accountId}
               accountName={selectedFacility.account.name}
               address={selectedFacility.address}
+              siteId={selectedFacility.siteId || selectedFacility.facilityKey || ''}
               onBackToFacilities={(accountName) => {
                 setSelectedFacility(null)
                 if (accountName) setFacilitiesFilter({ accountName })
@@ -296,7 +367,11 @@ function App() {
               campaign={selectedCampaign}
               onAccountAdded={() => setAccountsRefreshToken((t) => t + 1)}
             />
-            <AccountsTable refreshToken={accountsRefreshToken} projectId={selectedCohortId} />
+            <AccountsTable
+              refreshToken={accountsRefreshToken}
+              projectId={selectedCohortId}
+              onOpenFacilityResearch={handleOpenFacilityResearch}
+            />
           </>
         )}
       </div>

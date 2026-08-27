@@ -65,6 +65,7 @@ import {
 } from './services/facilityResearch.js'
 
 import { facilityAddressToScope } from './utils/contextSerialize.js'
+import { CHAT_TOPIC } from './services/askAutomatisorChat.js'
 
 
 
@@ -956,7 +957,7 @@ function FacilitiesPage({ onOpenFacility, filter, onClearFilter }) {
 
         contextScope={chatScope}
 
-        topic="fitment"
+        topic={CHAT_TOPIC.FITMENT}
 
         topicRef={chatRow?.siteId || chatRow?.facilityKey || chatRow?.key || ''}
 

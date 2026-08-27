@@ -248,7 +248,7 @@ function DiscoverPage({ onOpenAccountsForSegment, onOpenFacilitiesForSegment, on
         accountId={icpAnchorAccountId}
         contextScope={chatRow ? icpSegmentContextScope(chatRow.icpId) : ''}
         topic={CHAT_TOPIC.ICP}
-        topicRef={chatRow?.icpId || ''}
+        icpId={chatRow?.icpId || ''}
         signalMeta={
           chatRow
             ? {

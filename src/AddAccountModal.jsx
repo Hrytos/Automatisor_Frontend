@@ -3,6 +3,7 @@ import { Modal, Tabs, Input, Button, Upload, Space, message, Table, Avatar, Aler
 import { PlusOutlined, InboxOutlined } from '@ant-design/icons'
 import PeopleCountCell from './PeopleCountCell.jsx'
 import { addAccounts, addAccountsToProject, listAccounts, listAccountsForProject } from './api/accounts.js'
+import { capture, useCaptureOpen } from './lib/analytics.js'
 
 const emptyRow = () => ({ companyName: '', companyDomain: '' })
 
@@ -52,6 +53,7 @@ function parseCSV(text) {
 
 function AddAccountModal({ open, onClose, onAdded, projectId }) {
   const isCohortMode = !!projectId
+  useCaptureOpen(open, { name: isCohortMode ? 'Add Account to Cohort' : 'Add Account' })
   const [activeTab, setActiveTab] = useState('manual')
   const [rows, setRows] = useState([emptyRow()])
   const [file, setFile] = useState(null)
@@ -113,6 +115,7 @@ function AddAccountModal({ open, onClose, onAdded, projectId }) {
       setSubmitting(true)
       try {
         await addAccountsToProject(projectId, selectedKeys)
+        capture('account added', { source: 'cohort', count: selectedKeys.length, project_id: projectId })
         message.success(`Added ${selectedKeys.length} account${selectedKeys.length > 1 ? 's' : ''} to cohort`)
         onClose()
         reset()
@@ -147,6 +150,7 @@ function AddAccountModal({ open, onClose, onAdded, projectId }) {
     setSubmitting(true)
     try {
       await addAccounts(toInsert.map((r) => ({ name: r.companyName, domain: r.companyDomain || undefined })))
+      capture('account added', { source: activeTab === 'csv' ? 'csv' : 'manual', count: toInsert.length })
       message.success(`Added ${toInsert.length} account${toInsert.length > 1 ? 's' : ''}`)
       onClose()
       reset()

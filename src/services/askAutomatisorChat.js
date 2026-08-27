@@ -41,15 +41,19 @@ export const ICP_ASK_INCREMENTAL_QUESTION =
 export { buildIcpSegmentAskPlan, isSegmentWideIcpAsk }
 
 export function isIcpTopic(topic) {
-  return topic === CHAT_TOPIC.ICP
+  return topic === CHAT_TOPIC.ICP || topic === CHAT_TOPIC.FACILITY_ICP
 }
 
 export function isFacilityReportTopic(topic) {
   return topic === CHAT_TOPIC.FACILITY_REPORT
 }
 
+export function isMessagingTopic(topic) {
+  return topic === CHAT_TOPIC.MESSAGING_SIGNALS || topic === CHAT_TOPIC.MESSAGING_STRATEGY
+}
+
 export function supportsSessionHistory(topic) {
-  return topic !== CHAT_TOPIC.ICP
+  return isFacilityReportTopic(topic)
 }
 
 function isSingleFacilityIcpAsk(signalMeta, icpContext) {
@@ -88,7 +92,7 @@ function buildSessionTask(signalMeta, topic, icpContext, { icpPass = 'initial' }
     ].join('\n')
   }
 
-  if (topic === CHAT_TOPIC.MESSAGING) {
+  if (isMessagingTopic(topic)) {
     return [
       'Explain the reasoning behind the messaging shown on screen — why these signals were selected for this department, or why this strategy follows from them.',
       '',
@@ -372,12 +376,51 @@ export function resolveIcpSegmentAskSeed({ topic, signalMeta, messages, initialQ
 /**
  * Open (find-or-create) a signal session and return sessionId + existing messages.
  */
-export async function openAskSession({ accountId, contextScope, topic, topicRef = '', siteRef = '' }) {
-  if (isFacilityReportTopic(topic)) {
-    const { session, sessions, messages } = await openFacilityReportSession({
-      accountId,
-      contextScope,
-    })
+const inflightAskOpens = new Map()
+
+export async function openAskSession({
+  accountId,
+  contextScope,
+  topic,
+  topicRef = '',
+  siteRef = '',
+  siteId = '',
+  icpId = '',
+  signal = '',
+  persist = true,
+}) {
+  const identity = {
+    topic,
+    accountId,
+    siteRef: siteId || siteRef,
+    icpId: icpId || (topic === CHAT_TOPIC.ICP ? topicRef : ''),
+    signal,
+  }
+
+  if (!persist) {
+    return { sessionId: null, messages: [], session: { sessionId: null, archived: false }, sessions: [], archived: false }
+  }
+
+  const key = [
+    topic,
+    accountId || '',
+    identity.siteRef || '',
+    identity.icpId || '',
+    signal || '',
+  ].join('|')
+  const existing = inflightAskOpens.get(key)
+  if (existing) return existing
+
+  const pending = openAskSessionNow(identity).finally(() => {
+    if (inflightAskOpens.get(key) === pending) inflightAskOpens.delete(key)
+  })
+  inflightAskOpens.set(key, pending)
+  return pending
+}
+
+async function openAskSessionNow(identity) {
+  if (isFacilityReportTopic(identity.topic)) {
+    const { session, sessions, messages } = await openFacilityReportSession(identity)
     return {
       sessionId: session.sessionId,
       messages,
@@ -387,17 +430,9 @@ export async function openAskSession({ accountId, contextScope, topic, topicRef 
     }
   }
 
-  const sessionId = await findOrCreateChatSession({
-    accountId,
-    contextScope,
-    topic,
-    topicRef,
-    siteRef,
-  })
+  const sessionId = await findOrCreateChatSession(identity)
   const messages = await getSessionMessages(sessionId)
-  const sessions = supportsSessionHistory(topic)
-    ? await listAskContextSessions({ accountId, contextScope, topic, topicRef, siteRef })
-    : []
+  const sessions = supportsSessionHistory(identity.topic) ? await listAskContextSessions(identity) : []
   const session = sessions.find((row) => row.sessionId === sessionId) || {
     sessionId,
     archived: false,
@@ -406,21 +441,41 @@ export async function openAskSession({ accountId, contextScope, topic, topicRef 
 }
 
 /** List sessions for History UI (active + archived). */
-export async function listAskSessions({ accountId, contextScope, topic, topicRef = '', siteRef = '' }) {
-  if (isFacilityReportTopic(topic)) {
-    return listFacilityReportSessions({ accountId, contextScope })
+export async function listAskSessions({
+  accountId,
+  contextScope,
+  topic,
+  topicRef = '',
+  siteRef = '',
+  siteId = '',
+  icpId = '',
+  signal = '',
+}) {
+  const identity = {
+    topic,
+    accountId,
+    siteRef: siteId || siteRef,
+    icpId: icpId || (topic === CHAT_TOPIC.ICP ? topicRef : ''),
+    signal,
   }
-  return listAskContextSessions({ accountId, contextScope, topic, topicRef, siteRef })
+  if (isFacilityReportTopic(topic)) {
+    return listFacilityReportSessions(identity)
+  }
+  return listAskContextSessions(identity)
 }
 
 /** List facility report chats for History UI. */
-export async function listFacilityAskSessions({ accountId, contextScope }) {
-  return listFacilityReportSessions({ accountId, contextScope })
+export async function listFacilityAskSessions({ accountId, contextScope, siteRef, siteId }) {
+  return listFacilityReportSessions({ accountId, siteRef: siteId || siteRef })
 }
 
 /** Start a brand-new facility report chat (New Chat). */
-export async function createFacilityAskSession({ accountId, contextScope }) {
-  const session = await createFacilityReportSession({ accountId, contextScope })
+export async function createFacilityAskSession({ accountId, contextScope, siteRef, siteId, title }) {
+  const session = await createFacilityReportSession({
+    accountId,
+    siteRef: siteId || siteRef,
+    title,
+  })
   return { sessionId: session.sessionId, messages: [], session }
 }
 
@@ -447,8 +502,13 @@ export async function sendAskMessage({
   userText,
   icpPass = null,
   icpSiteIds = null,
+  history: priorHistory = null,
 }) {
-  const history = await getSessionMessages(sessionId)
+  const history = sessionId
+    ? await getSessionMessages(sessionId)
+    : Array.isArray(priorHistory)
+      ? priorHistory.filter((m) => m.role === 'user' || m.role === 'assistant')
+      : []
   const isFirstReply = !history.some((m) => m.role === 'assistant')
   const effectiveIcpPass = icpPass || (isFirstReply ? 'initial' : 'follow_up')
 
@@ -502,7 +562,9 @@ export async function sendAskMessage({
 
   const apiMessages = [
     { role: 'system', content: systemPrompt },
-    ...recentHistory.map((m) => ({ role: m.role, content: m.content })),
+    ...recentHistory
+      .filter((m) => (m.role === 'user' || m.role === 'assistant') && m.content)
+      .map((m) => ({ role: m.role, content: m.content })),
     { role: 'user', content: userText },
   ]
 
@@ -550,6 +612,9 @@ export async function sendAskMessage({
       ...(icpMessageMeta ? { metadata: icpMessageMeta } : {}),
     },
   ]
+  if (!sessionId) {
+    return { reply, messages: [...history, ...newMessages], title: null }
+  }
   const { messages: updatedMessages, title } = await appendMessages(sessionId, newMessages)
 
   return { reply, messages: updatedMessages, title }

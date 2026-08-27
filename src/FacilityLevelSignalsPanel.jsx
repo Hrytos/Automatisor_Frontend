@@ -13,6 +13,7 @@ import AskTag from './AskTag.jsx'
 import { accentTintBorder, borderGray } from './tagStyles.js'
 import { listFacilityLevelSignals, listFacilityLevelInsights } from './api/signals.js'
 import { facilityAddressToScope } from './utils/contextSerialize.js'
+import { CHAT_TOPIC } from './services/askAutomatisorChat.js'
 
 const { Text } = Typography
 
@@ -292,8 +293,9 @@ function FacilityLevelSignalsPanel({ accountId, projectId }) {
         onClose={() => setChatKey(null)}
         accountId={accountId}
         contextScope={chatRow ? facilityAddressToScope(chatRow.facility) : undefined}
-        topic="signal"
-        topicRef={chatKey}
+        topic={CHAT_TOPIC.FACILITY_SIGNALS}
+        siteRef={chatRow?.siteId || ''}
+        signal={chatRow?.signal || ''}
         signalMeta={chatRow ? { signal: chatRow.signal, description: chatRow.description } : undefined}
         initialQuestion="explain this signal with evidence"
         decision={chatRow && <SignalDecision row={chatRow} />}

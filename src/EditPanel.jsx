@@ -29,6 +29,8 @@ import { patchCampaignForProject } from './api/campaigns.js'
 import { formulateMessaging, createAllCampaigns } from './services/openaiGenerate.js'
 import { DEPARTMENTS, SENIORITIES } from './constants/campaign.js'
 import { EDIT_STEP, STAGE, resolveCampaignPanelState } from './workflow.js'
+import { capture } from './lib/analytics.js'
+import { CHAT_TOPIC } from './services/askAutomatisorChat.js'
 
 const { TextArea } = Input
 const { Text } = Typography
@@ -387,6 +389,7 @@ function EditPanel({ record, projectId, onWorkflowChange, tableStage, panelState
       setGoalAtFormulate(trimmed)
       setFunnel(EDIT_STEP.MESSAGING, 'messaging', { goalAtFormulate: trimmed, status: 'ready_messaging' })
       setTableStage(STAGE.PEOPLE_READY)
+      capture('campaign messaging formulated', { project_id: projectId, account_id: accountId })
       message.success('Messaging formulated for all departments')
     } catch (err) {
       setActionError(err.message)
@@ -426,6 +429,7 @@ function EditPanel({ record, projectId, onWorkflowChange, tableStage, panelState
         status: 'ready_campaign',
       })
       setTableStage(STAGE.LAUNCH_CAMPAIGN)
+      capture('campaign sequences created', { project_id: projectId, account_id: accountId })
       message.success('Campaigns created for all departments and seniorities')
     } catch (err) {
       setActionError(err.message)
@@ -448,6 +452,7 @@ function EditPanel({ record, projectId, onWorkflowChange, tableStage, panelState
     try {
       setFunnel(EDIT_STEP.LAUNCHED, 'campaign', { goalAtFormulate, status: 'launched' })
       setTableStage(STAGE.CAMPAIGN_IN_PROGRESS)
+      capture('campaign launched', { project_id: projectId, account_id: accountId })
       message.success('Campaign launched')
     } catch (err) {
       setActionError(err.message)
@@ -768,8 +773,11 @@ function EditPanel({ record, projectId, onWorkflowChange, tableStage, panelState
         onClose={() => setMessagingAsk(null)}
         accountId={accountId}
         contextScope="messaging"
-        topic="messaging"
-        topicRef={messagingAskKey}
+        topic={
+          messagingAsk?.kind === 'strategy'
+            ? CHAT_TOPIC.MESSAGING_STRATEGY
+            : CHAT_TOPIC.MESSAGING_SIGNALS
+        }
         signalMeta={messagingAskMeta}
         initialQuestion={messagingAskQuestion}
         header={

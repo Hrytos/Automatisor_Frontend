@@ -19,6 +19,7 @@ import NotesPanel from './NotesPanel.jsx'
 import AccountIcpFitPanel from './AccountIcpFitPanel.jsx'
 import PeopleCountCell from './PeopleCountCell.jsx'
 import { FREE_TRIAL_FEATURE_MESSAGE } from './lib/freeTrial.js'
+import { capture } from './lib/analytics.js'
 
 const { Title, Text } = Typography
 
@@ -94,7 +95,7 @@ function AccountActions({ onNotes }) {
   )
 }
 
-function AccountsPage({ onOpenFacilities, onOpenPeople, filter, onClearFilter }) {
+function AccountsPage({ onOpenFacilities, onOpenPeople, onOpenFacilityResearch, filter, onClearFilter }) {
   const [accounts, setAccounts] = useState([])
   const [segments, setSegments] = useState([])
   const [loading, setLoading] = useState(true)
@@ -141,6 +142,7 @@ function AccountsPage({ onOpenFacilities, onOpenPeople, filter, onClearFilter })
   }, [loadAccounts])
 
   const handlePullFromCrm = () => {
+    capture('crm pull clicked', { surface: 'accounts' })
     message.info(FREE_TRIAL_FEATURE_MESSAGE)
   }
 
@@ -306,8 +308,36 @@ function AccountsPage({ onOpenFacilities, onOpenPeople, filter, onClearFilter })
           loadAccounts().catch((err) => console.error('Failed to refresh accounts', err))
         }}
       />
-      <Drawer open={!!panel} onClose={closePanel} title={panelTitle}>
-        {panel?.type === 'facilities' && <FacilitiesPanel accountId={panel.row.id} />}
+      <Drawer
+        open={!!panel}
+        onClose={closePanel}
+        title={panelTitle}
+        analyticsName={
+          panel?.type === 'facilities'
+            ? 'Facilities'
+            : panel?.type === 'signals'
+              ? 'Account level buying signals'
+              : panel?.type === 'notes'
+                ? 'Notes'
+                : panel?.type === 'icpFit'
+                  ? 'ICP fit'
+                  : 'Account panel'
+        }
+      >
+        {panel?.type === 'facilities' && (
+          <FacilitiesPanel
+            accountId={panel.row.id}
+            onOpenResearch={(row) => {
+              onOpenFacilityResearch?.({
+                accountId: panel.row.id,
+                account: { name: panel.row.name },
+                address: row.address,
+                siteId: row.siteId || row.facilityKey || row.key,
+              })
+              closePanel()
+            }}
+          />
+        )}
         {panel?.type === 'signals' && <AccountLevelSignalsPanel accountId={panel.row.id} />}
         {panel?.type === 'notes' && <NotesPanel accountId={panel.row.id} />}
         {panel?.type === 'icpFit' && (

@@ -8,6 +8,7 @@ import AddPeopleModal from './AddPeopleModal.jsx'
 import Drawer from './AppDrawer.jsx'
 import NotesPanel from './NotesPanel.jsx'
 import { FREE_TRIAL_FEATURE_MESSAGE } from './lib/freeTrial.js'
+import { capture } from './lib/analytics.js'
 
 const { Title, Text } = Typography
 
@@ -89,6 +90,7 @@ function PeoplePage({ filter, onClearFilter }) {
   }
 
   const handlePullFromCrm = () => {
+    capture('crm pull clicked', { surface: 'people' })
     message.info(FREE_TRIAL_FEATURE_MESSAGE)
   }
 

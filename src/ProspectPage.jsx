@@ -12,6 +12,7 @@ import { brandOrange } from './tagStyles.js'
 import { listProjects, createProject } from './api/projects.js'
 import NewCohortModal from './NewCohortModal.jsx'
 import PeopleCountCell from './PeopleCountCell.jsx'
+import { capture } from './lib/analytics.js'
 
 function OwnerCell({ name }) {
   const label = name && name !== '—' ? name : '—'
@@ -94,6 +95,7 @@ function ProspectPage({ onOpenCohort }) {
         accountIds: accounts.map((account) => account.id),
       })
       setProjects((prev) => [row, ...prev])
+      capture('cohort created', { account_count: accounts.length })
       message.success(`Created cohort "${name}"`)
     } catch (err) {
       console.error('Failed to create cohort', err)

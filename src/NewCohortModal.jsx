@@ -5,6 +5,7 @@ import PeopleCountCell from './PeopleCountCell.jsx'
 import { primaryTagStyle, circleTagStyle, brandOrange, borderGray } from './tagStyles.js'
 import { listAccounts } from './api/accounts.js'
 import { computeAccountIcpFitPercent, listIcpSegments } from './api/icp.js'
+import { useCaptureOpen } from './lib/analytics.js'
 
 const MODAL_WIDTH = 900
 const MODAL_BODY_MAX_HEIGHT = 560
@@ -117,6 +118,7 @@ const accountColumns = [
 ]
 
 function NewCohortModal({ open, onClose, onCreate, creating = false }) {
+  useCaptureOpen(open, { name: 'New Cohort' })
   const [step, setStep] = useState(0)
   const [name, setName] = useState('')
   const [selectedKeys, setSelectedKeys] = useState([])

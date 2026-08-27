@@ -3,11 +3,14 @@ import { getCurrentAbmUser } from '../lib/abmUser.js'
 import { getTeamId } from '../lib/teamId.js'
 
 export const CHAT_TOPIC = {
-  SIGNAL: 'signal',
-  FITMENT: 'fitment',
+  ACCOUNT_SIGNALS: 'Account signals',
+  FACILITY_SIGNALS: 'Facility Signals',
+  FITMENT: 'Fitment',
   ICP: 'icp',
-  MESSAGING: 'messaging',
-  FACILITY_REPORT: 'facility_report',
+  FACILITY_ICP: 'facility ICP',
+  MESSAGING_SIGNALS: 'messaging signals',
+  MESSAGING_STRATEGY: 'messaging strategy',
+  FACILITY_REPORT: 'facility report',
 }
 
 export const ARCHIVE_REASON = {
@@ -16,17 +19,39 @@ export const ARCHIVE_REASON = {
 
 /** Topics invalidated when the team solution changes (ICP excluded). */
 export const SOLUTION_STALE_TOPICS = [
-  CHAT_TOPIC.SIGNAL,
+  CHAT_TOPIC.ACCOUNT_SIGNALS,
+  CHAT_TOPIC.FACILITY_SIGNALS,
   CHAT_TOPIC.FITMENT,
-  CHAT_TOPIC.MESSAGING,
+  CHAT_TOPIC.MESSAGING_SIGNALS,
+  CHAT_TOPIC.MESSAGING_STRATEGY,
   CHAT_TOPIC.FACILITY_REPORT,
 ]
 
 const SESSION_SELECT =
-  'session_id, title, created_at, updated_at, topic, topic_ref, abm_context_scope, archived_at, archive_reason'
+  'session_id, title, created_at, updated_at, topic, site_id, account_id, icp_id, signal, messages'
+const SESSION_META_ROLE = 'session_meta'
 
-function asTopicRef(topicRef) {
-  return String(topicRef || '')
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+
+const LEGACY_TOPICS = {
+  [CHAT_TOPIC.FITMENT]: ['fitment'],
+  [CHAT_TOPIC.FACILITY_REPORT]: ['facility_report'],
+  [CHAT_TOPIC.ICP]: ['icp'],
+  [CHAT_TOPIC.FACILITY_ICP]: ['icp'],
+}
+
+function asText(value) {
+  return String(value || '').trim()
+}
+
+function asUuid(value) {
+  const trimmed = asText(value)
+  return UUID_RE.test(trimmed) ? trimmed : null
+}
+
+function publicMessages(messages) {
+  return (Array.isArray(messages) ? messages : []).filter((msg) => msg?.role !== SESSION_META_ROLE)
 }
 
 function formatSessionTitle(row) {
@@ -52,14 +77,97 @@ function mapSession(row) {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     topic: row.topic,
-    topicRef: row.topic_ref || '',
-    archivedAt: row.archived_at ?? null,
-    archiveReason: row.archive_reason ?? null,
-    archived: !!row.archived_at,
+    topicRef: '',
+    archivedAt: null,
+    archiveReason: null,
+    archived: false,
   }
 }
 
-/** Signed-in user + active team workspace for chat ownership. */
+export function isFacilityReportTopic(topic) {
+  return topic === CHAT_TOPIC.FACILITY_REPORT
+}
+
+export function chatIdentity({
+  topic,
+  accountId = '',
+  siteId = '',
+  siteRef = '',
+  icpId = '',
+  signal = '',
+} = {}) {
+  return {
+    topic: asText(topic),
+    account_id: asUuid(accountId),
+    site_id: asUuid(siteId || siteRef),
+    icp_id: asUuid(icpId),
+    signal: asText(signal) || null,
+  }
+}
+
+export function chatIdentityReady(ident) {
+  const { topic, account_id, site_id, icp_id, signal } = ident || {}
+  if (!topic) return false
+  if (topic === CHAT_TOPIC.ACCOUNT_SIGNALS) return !!(account_id && signal)
+  if (topic === CHAT_TOPIC.FACILITY_SIGNALS) return !!(site_id && signal)
+  if (topic === CHAT_TOPIC.FITMENT) return !!site_id
+  if (topic === CHAT_TOPIC.ICP) return !!icp_id
+  if (topic === CHAT_TOPIC.FACILITY_ICP) return !!(icp_id && site_id)
+  if (topic === CHAT_TOPIC.MESSAGING_SIGNALS || topic === CHAT_TOPIC.MESSAGING_STRATEGY) {
+    return !!account_id
+  }
+  if (topic === CHAT_TOPIC.FACILITY_REPORT) return !!account_id
+  return false
+}
+
+function topicsToSearch(topic) {
+  return [topic, ...(LEGACY_TOPICS[topic] || [])]
+}
+
+function applyIdentityLookup(query, ident) {
+  const topics = topicsToSearch(ident.topic)
+  query = topics.length === 1 ? query.eq('topic', topics[0]) : query.in('topic', topics)
+
+  if (ident.topic === CHAT_TOPIC.ACCOUNT_SIGNALS) {
+    return query.eq('account_id', ident.account_id).eq('signal', ident.signal)
+  }
+  if (ident.topic === CHAT_TOPIC.FACILITY_SIGNALS) {
+    return query.eq('site_id', ident.site_id).eq('signal', ident.signal)
+  }
+  if (ident.topic === CHAT_TOPIC.FITMENT) {
+    return query.eq('site_id', ident.site_id)
+  }
+  if (ident.topic === CHAT_TOPIC.ICP) {
+    return query.eq('icp_id', ident.icp_id).is('site_id', null)
+  }
+  if (ident.topic === CHAT_TOPIC.FACILITY_ICP) {
+    return query.eq('icp_id', ident.icp_id).eq('site_id', ident.site_id)
+  }
+  if (ident.topic === CHAT_TOPIC.MESSAGING_SIGNALS || ident.topic === CHAT_TOPIC.MESSAGING_STRATEGY) {
+    return query.eq('account_id', ident.account_id)
+  }
+  if (ident.topic === CHAT_TOPIC.FACILITY_REPORT) {
+    query = query.eq('account_id', ident.account_id)
+    if (ident.site_id) query = query.eq('site_id', ident.site_id)
+    return query
+  }
+  return query
+}
+
+function insertPayload(owner, ident, { title = null, messages = [] } = {}) {
+  return {
+    user_id: owner.userId,
+    team_id: owner.teamId,
+    topic: ident.topic,
+    account_id: ident.account_id,
+    site_id: ident.site_id,
+    icp_id: ident.icp_id,
+    signal: ident.signal,
+    title,
+    messages,
+  }
+}
+
 async function resolveChatOwner() {
   const [user, teamId] = await Promise.all([getCurrentAbmUser(), getTeamId()])
   return { userId: user.user_id, teamId }
@@ -81,177 +189,124 @@ function updateOwnedSessions(owner, patch) {
     .eq('team_id', owner.teamId)
 }
 
-function activeOnly(query) {
-  return query.is('archived_at', null)
+function pickSession(rows, ident) {
+  if (!rows?.length) return null
+  if (ident.topic === CHAT_TOPIC.FACILITY_REPORT) return rows[0]
+  const ranked = [...rows].sort((a, b) => {
+    const delta = publicMessages(b.messages).length - publicMessages(a.messages).length
+    return delta
+  })
+  return ranked[0]
 }
 
-/**
- * Archive solution-dependent chats for the whole team workspace.
- * Called on material solution save so stale fitment/signal threads become read-only history.
- * ICP sessions are left active.
- */
-export async function archiveSolutionStaleChatSessions(teamId) {
-  const owner = await resolveChatOwner()
-  const tid = teamId || owner.teamId
-  const now = new Date().toISOString()
-
-  const { data, error } = await supabase
-    .from('automatisor_chatbot')
-    .update({
-      archived_at: now,
-      archive_reason: ARCHIVE_REASON.SOLUTION_CHANGE,
-      updated_at: now,
-    })
-    .eq('team_id', tid)
-    .eq('user_id', owner.userId)
-    .in('topic', SOLUTION_STALE_TOPICS)
-    .is('archived_at', null)
-    .select('session_id')
-
-  if (error) throw new Error(`Failed to archive chat sessions: ${error.message}`)
-  return { archivedCount: data?.length ?? 0 }
-}
-
-async function findActiveFitmentSession(owner, { accountId, contextScope, siteRef }) {
-  const ref = asTopicRef(siteRef)
-  if (ref) {
-    const { data, error } = await activeOnly(selectOwnedSessions(owner, 'session_id'))
-      .eq('abm_account_id', accountId)
-      .eq('topic', CHAT_TOPIC.FITMENT)
-      .eq('topic_ref', ref)
-      .maybeSingle()
-    if (error) throw error
-    if (data) return data
-  }
-
-  const { data, error } = await activeOnly(selectOwnedSessions(owner, 'session_id'))
-    .eq('abm_account_id', accountId)
-    .eq('abm_context_scope', contextScope)
-    .eq('topic', CHAT_TOPIC.FITMENT)
-    .eq('topic_ref', '')
-    .maybeSingle()
+async function listSessionsByIdentity(owner, ident) {
+  const query = applyIdentityLookup(selectOwnedSessions(owner, SESSION_SELECT), ident).order(
+    'updated_at',
+    { ascending: false },
+  )
+  const { data, error } = await query
   if (error) throw error
-  return data
+  return data || []
 }
 
-async function listFitmentContextSessions(owner, { accountId, contextScope, siteRef }) {
-  const ref = asTopicRef(siteRef)
-  const queries = [
-    selectOwnedSessions(owner, SESSION_SELECT)
-      .eq('abm_account_id', accountId)
-      .eq('topic', CHAT_TOPIC.FITMENT)
-      .eq('abm_context_scope', contextScope)
-      .eq('topic_ref', ''),
-  ]
-  if (ref) {
-    queries.push(
-      selectOwnedSessions(owner, SESSION_SELECT)
-        .eq('abm_account_id', accountId)
-        .eq('topic', CHAT_TOPIC.FITMENT)
-        .eq('topic_ref', ref),
-    )
+async function adoptLegacyRow(owner, row, ident) {
+  if (!row?.session_id) return row
+  if (
+    row.topic === ident.topic &&
+    (row.account_id || null) === ident.account_id &&
+    (row.site_id || null) === ident.site_id &&
+    (row.icp_id || null) === ident.icp_id &&
+    (row.signal || null) === ident.signal
+  ) {
+    return row
   }
+  const { error } = await updateOwnedSessions(owner, {
+    topic: ident.topic,
+    account_id: ident.account_id,
+    site_id: ident.site_id,
+    icp_id: ident.icp_id,
+    signal: ident.signal,
+    updated_at: new Date().toISOString(),
+  }).eq('session_id', row.session_id)
+  if (error) return row
+  return { ...row, ...ident, topic: ident.topic }
+}
 
-  const results = await Promise.all(queries.map((q) => q.order('updated_at', { ascending: false })))
-  const merged = new Map()
-  for (const { data, error } of results) {
-    if (error) throw new Error(`Failed to list chat sessions: ${error.message}`)
-    for (const row of data || []) merged.set(row.session_id, row)
-  }
-  return [...merged.values()]
-    .sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at))
-    .map(mapSession)
+function isUniqueViolation(error) {
+  return error?.code === '23505' || /duplicate key|unique constraint/i.test(String(error?.message || ''))
 }
 
 /**
- * One reusable ACTIVE session per user + team + account + scope + topic + topic_ref.
- * Archived rows are ignored so a fresh session can be created after solution change.
+ * Archive is not stored on the simplified chatbot table. Keep the Settings hook
+ * from throwing; solution change still regenerates research.
  */
-export async function findOrCreateChatSession({
-  accountId,
-  contextScope,
-  topic,
-  topicRef = '',
-  siteRef = '',
-}) {
-  if (!accountId || !contextScope || !topic) {
-    throw new Error('accountId, contextScope, and topic are required')
+export async function archiveSolutionStaleChatSessions() {
+  return { archivedCount: 0 }
+}
+
+const inflightByIdentity = new Map()
+
+function identityCacheKey(ident) {
+  return [
+    ident.topic,
+    ident.account_id || '',
+    ident.site_id || '',
+    ident.icp_id || '',
+    ident.signal || '',
+  ].join('|')
+}
+
+/**
+ * One row per Ask identity. Concurrent opens (React StrictMode) share the same
+ * in-flight lookup/insert so we do not create two sessions for one click.
+ */
+export async function findOrCreateChatSession(input) {
+  const ident = chatIdentity(input)
+  if (!chatIdentityReady(ident)) {
+    throw new Error('Chat identity is incomplete for this topic')
   }
+
+  const key = identityCacheKey(ident)
+  const existing = inflightByIdentity.get(key)
+  if (existing) return existing
+
+  const pending = findOrCreateChatSessionNow(ident).finally(() => {
+    if (inflightByIdentity.get(key) === pending) inflightByIdentity.delete(key)
+  })
+  inflightByIdentity.set(key, pending)
+  return pending
+}
+
+async function findOrCreateChatSessionNow(ident) {
   const owner = await resolveChatOwner()
-  const ref = asTopicRef(topicRef)
-  const fitmentSiteRef = topic === CHAT_TOPIC.FITMENT ? asTopicRef(siteRef || topicRef) : ''
 
-  let existing = null
-  let findError = null
-
-  if (topic === CHAT_TOPIC.FITMENT) {
-    try {
-      existing = await findActiveFitmentSession(owner, {
-        accountId,
-        contextScope,
-        siteRef: fitmentSiteRef,
-      })
-    } catch (err) {
-      findError = err
-    }
-  } else {
-    ;({ data: existing, error: findError } = await activeOnly(selectOwnedSessions(owner, 'session_id'))
-      .eq('abm_account_id', accountId)
-      .eq('abm_context_scope', contextScope)
-      .eq('topic', topic)
-      .eq('topic_ref', ref)
-      .maybeSingle())
+  let rows
+  try {
+    rows = await listSessionsByIdentity(owner, ident)
+  } catch (err) {
+    throw new Error(`Session lookup failed: ${err.message}`)
   }
 
-  if (findError) throw new Error(`Session lookup failed: ${findError.message}`)
-  if (existing) return existing.session_id
+  const match = pickSession(rows, ident)
+  if (match?.session_id) {
+    const adopted = await adoptLegacyRow(owner, match, ident)
+    return adopted.session_id
+  }
 
-  const insertRef = topic === CHAT_TOPIC.FITMENT ? fitmentSiteRef : ref
   const { data: created, error: createError } = await supabase
     .from('automatisor_chatbot')
-    .insert({
-      user_id: owner.userId,
-      team_id: owner.teamId,
-      site_id: null,
-      messages: [],
-      abm_account_id: accountId,
-      abm_context_scope: contextScope,
-      topic,
-      topic_ref: insertRef,
-    })
+    .insert(insertPayload(owner, ident))
     .select('session_id')
     .single()
 
   if (createError) {
-    const isConflict =
-      createError.code === '23505' ||
-      String(createError.message).toLowerCase().includes('duplicate') ||
-      String(createError.details || '').toLowerCase().includes('already exists')
-
-    if (isConflict) {
-      if (topic === CHAT_TOPIC.FITMENT) {
-        try {
-          const raced = await findActiveFitmentSession(owner, {
-            accountId,
-            contextScope,
-            siteRef: fitmentSiteRef,
-          })
-          if (raced) return raced.session_id
-        } catch (raceError) {
-          throw new Error(`Session conflict recovery failed: ${raceError.message}`)
-        }
-      } else {
-        const { data: raced, error: raceError } = await activeOnly(
-          selectOwnedSessions(owner, 'session_id'),
-        )
-          .eq('abm_account_id', accountId)
-          .eq('abm_context_scope', contextScope)
-          .eq('topic', topic)
-          .eq('topic_ref', ref)
-          .maybeSingle()
-        if (raceError) throw new Error(`Session conflict recovery failed: ${raceError.message}`)
-        if (raced) return raced.session_id
-      }
+    try {
+      const raced = await listSessionsByIdentity(owner, ident)
+      const racedMatch = pickSession(raced, ident)
+      if (racedMatch?.session_id) return racedMatch.session_id
+      if (isUniqueViolation(createError) && racedMatch?.session_id) return racedMatch.session_id
+    } catch {
+      /* fall through */
     }
     throw new Error(`Session create failed: ${createError.message}`)
   }
@@ -259,72 +314,32 @@ export async function findOrCreateChatSession({
   return created.session_id
 }
 
-/** All sessions (active + archived) for one Ask context — used by History UI. */
-export async function listAskContextSessions({
-  accountId,
-  contextScope,
-  topic,
-  topicRef = '',
-  siteRef = '',
-}) {
+export async function listAskContextSessions(input) {
+  const ident = chatIdentity(input)
   const owner = await resolveChatOwner()
-  const ref = asTopicRef(topicRef)
-
-  if (topic === CHAT_TOPIC.FITMENT) {
-    return listFitmentContextSessions(owner, {
-      accountId,
-      contextScope,
-      siteRef: asTopicRef(siteRef || topicRef),
-    })
-  }
-
-  const { data, error } = await selectOwnedSessions(owner, SESSION_SELECT)
-    .eq('abm_account_id', accountId)
-    .eq('abm_context_scope', contextScope)
-    .eq('topic', topic)
-    .eq('topic_ref', ref)
-    .order('updated_at', { ascending: false })
-
-  if (error) throw new Error(`Failed to list chat sessions: ${error.message}`)
-  return (data || []).map(mapSession)
+  const rows = await listSessionsByIdentity(owner, ident)
+  return rows.map(mapSession)
 }
 
-export async function listFacilityReportSessions({ accountId, contextScope }) {
+export async function listFacilityReportSessions(input) {
   return listAskContextSessions({
-    accountId,
-    contextScope,
+    ...input,
     topic: CHAT_TOPIC.FACILITY_REPORT,
-    topicRef: '',
   })
 }
 
-/** Recent archived conversations for nav / global history. */
-export async function listRecentArchivedSessions({ limit = 20 } = {}) {
-  const owner = await resolveChatOwner()
-  const { data, error } = await selectOwnedSessions(owner, SESSION_SELECT)
-    .not('archived_at', 'is', null)
-    .order('archived_at', { ascending: false })
-    .limit(limit)
-
-  if (error) throw new Error(`Failed to list recent conversations: ${error.message}`)
-  return (data || []).map(mapSession)
+export async function listRecentArchivedSessions() {
+  return []
 }
 
-export async function createFacilityReportSession({ accountId, contextScope, title = null }) {
+export async function createFacilityReportSession(input) {
+  const ident = chatIdentity({ ...input, topic: CHAT_TOPIC.FACILITY_REPORT })
+  if (!ident.account_id) throw new Error('accountId is required')
   const owner = await resolveChatOwner()
+
   const { data, error } = await supabase
     .from('automatisor_chatbot')
-    .insert({
-      user_id: owner.userId,
-      team_id: owner.teamId,
-      site_id: null,
-      title: title || null,
-      messages: [],
-      abm_account_id: accountId,
-      abm_context_scope: contextScope,
-      topic: CHAT_TOPIC.FACILITY_REPORT,
-      topic_ref: '',
-    })
+    .insert(insertPayload(owner, ident, { title: input.title || null, messages: [] }))
     .select(SESSION_SELECT)
     .single()
 
@@ -332,21 +347,20 @@ export async function createFacilityReportSession({ accountId, contextScope, tit
   return mapSession(data)
 }
 
-export async function openFacilityReportSession({ accountId, contextScope }) {
-  const sessions = await listFacilityReportSessions({ accountId, contextScope })
-  const activeSessions = sessions.filter((row) => !row.archived)
-  if (activeSessions.length) {
-    const latest = activeSessions[0]
+export async function openFacilityReportSession(input) {
+  const sessions = await listFacilityReportSessions(input)
+  if (sessions.length) {
+    const latest = sessions[0]
     const messages = await getSessionMessages(latest.sessionId)
     return { session: latest, sessions, messages }
   }
-  const created = await createFacilityReportSession({ accountId, contextScope })
-  return { session: created, sessions: [created, ...sessions], messages: [] }
+  const created = await createFacilityReportSession(input)
+  return { session: created, sessions: [created], messages: [] }
 }
 
 export async function getSessionDetails(sessionId) {
   const owner = await resolveChatOwner()
-  const { data, error } = await selectOwnedSessions(owner, `${SESSION_SELECT}, messages`)
+  const { data, error } = await selectOwnedSessions(owner, SESSION_SELECT)
     .eq('session_id', sessionId)
     .maybeSingle()
 
@@ -355,7 +369,7 @@ export async function getSessionDetails(sessionId) {
 
   return {
     ...mapSession(data),
-    messages: Array.isArray(data.messages) ? data.messages : [],
+    messages: publicMessages(data.messages),
   }
 }
 
@@ -366,18 +380,18 @@ export async function getSessionMessages(sessionId) {
 
 export async function appendMessages(sessionId, newMessages) {
   const owner = await resolveChatOwner()
-  const { data: row, error: loadError } = await selectOwnedSessions(owner, 'messages, title, archived_at')
+  const { data: row, error: loadError } = await selectOwnedSessions(owner, 'messages, title')
     .eq('session_id', sessionId)
     .maybeSingle()
   if (loadError) throw new Error(`Failed to load messages: ${loadError.message}`)
   if (!row) throw new Error('Chat session not found or access denied')
-  if (row.archived_at) {
-    throw new Error('This conversation is archived and cannot be continued.')
-  }
 
-  const current = Array.isArray(row?.messages) ? row.messages : []
-  const updated = [...current, ...newMessages]
-  const patch = { messages: updated, updated_at: new Date().toISOString() }
+  const current = publicMessages(row.messages)
+  const updatedPublic = [...current, ...newMessages]
+  const patch = {
+    messages: updatedPublic,
+    updated_at: new Date().toISOString(),
+  }
 
   const wasEmpty = current.length === 0
   const firstUser = (newMessages || []).find((m) => m.role === 'user' && m.content)
@@ -388,20 +402,19 @@ export async function appendMessages(sessionId, newMessages) {
 
   const { error } = await updateOwnedSessions(owner, patch).eq('session_id', sessionId)
   if (error) throw new Error(`Failed to save messages: ${error.message}`)
-  return { messages: updated, title: patch.title ?? row?.title ?? null }
+  return { messages: updatedPublic, title: patch.title ?? row?.title ?? null }
 }
 
 export async function setMessageFeedback(sessionId, messageIndex, feedback) {
   const owner = await resolveChatOwner()
   const normalizedFeedback = feedback === 'up' || feedback === 'down' ? feedback : null
-  const { data: row, error: loadError } = await selectOwnedSessions(owner, 'messages, archived_at')
+  const { data: row, error: loadError } = await selectOwnedSessions(owner, 'messages')
     .eq('session_id', sessionId)
     .maybeSingle()
   if (loadError) throw new Error(`Failed to load messages: ${loadError.message}`)
   if (!row) throw new Error('Chat session not found or access denied')
-  if (row.archived_at) throw new Error('This conversation is archived and cannot be updated.')
 
-  const current = Array.isArray(row?.messages) ? row.messages : []
+  const current = publicMessages(row.messages)
   if (messageIndex < 0 || messageIndex >= current.length) {
     throw new Error('Message not found')
   }
@@ -412,14 +425,14 @@ export async function setMessageFeedback(sessionId, messageIndex, feedback) {
 
   const nextFeedback =
     normalizedFeedback && target.feedback === normalizedFeedback ? null : normalizedFeedback
-  const updated = current.map((msg, index) =>
+  const updatedPublic = current.map((msg, index) =>
     index === messageIndex ? { ...msg, feedback: nextFeedback } : msg,
   )
 
   const { error } = await updateOwnedSessions(owner, {
-    messages: updated,
+    messages: updatedPublic,
     updated_at: new Date().toISOString(),
   }).eq('session_id', sessionId)
   if (error) throw new Error(`Failed to save feedback: ${error.message}`)
-  return updated
+  return updatedPublic
 }

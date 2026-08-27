@@ -3,6 +3,7 @@ import { clearAbmUserCache } from '../lib/abmUser.js'
 import { clearTeamIdCache } from '../lib/teamId.js'
 import { clearSelectedWorkspace } from '../lib/workspaceContext.js'
 import { SPECIAL_OTP_USER_ID, isSpecialOtpCode } from '../lib/specialOtp.js'
+import { capture, resetAnalyticsIfIdentified } from '../lib/analytics.js'
 
 function clearTenancyCaches() {
   clearAbmUserCache()
@@ -73,13 +74,18 @@ export function onAuthStateChange(callback) {
   const {
     data: { subscription },
   } = supabase.auth.onAuthStateChange((_event, session) => {
-    if (!session) clearTenancyCaches()
+    if (!session) {
+      resetAnalyticsIfIdentified()
+      clearTenancyCaches()
+    }
     callback(session)
   })
   return subscription
 }
 
 export async function signOut() {
+  capture('user logged out')
+  resetAnalyticsIfIdentified()
   clearTenancyCaches()
   const { error } = await supabase.auth.signOut()
   if (error) throw error
