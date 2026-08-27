@@ -1,0 +1,544 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ICP ranking — test</title>
+<style>
+  :root {
+    --paper: #f2f3f5; --card: #fff; --ink: #14181f; --muted: #5b6472;
+    --line: #d3d9e0; --line-soft: #e6eaef;
+    --accent: #15607a; --accent-soft: #dceaf0;
+    --high: #1c6b3f; --high-soft: #dcefe3;
+    --medium: #8a6210; --medium-soft: #f6ecd6;
+    --low: #6b7280; --low-soft: #eceef1;
+    --signal: #a8401a; --signal-soft: #f7e5dd;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #101318; --card: #171b22; --ink: #e5e8ed; --muted: #98a2b1;
+      --line: #333b47; --line-soft: #242b34;
+      --accent: #6ab4cd; --accent-soft: #16303a;
+      --high: #6ecf9b; --high-soft: #15301f;
+      --medium: #e0b45f; --medium-soft: #33280f;
+      --low: #98a2b1; --low-soft: #1d222b;
+      --signal: #e08055; --signal-soft: #35201a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 0 20px 80px; background: var(--paper); color: var(--ink);
+    font: 15px/1.55 ui-sans-serif, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  .wrap { max-width: 1000px; margin: 0 auto; }
+  header { padding: 34px 0 20px; border-bottom: 2px solid var(--ink); margin-bottom: 26px; }
+  h1 { margin: 0 0 6px; font-size: 1.6rem; letter-spacing: -0.02em; }
+  .sub { margin: 0; color: var(--muted); font-size: 0.92rem; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+  section { background: var(--card); border: 1px solid var(--line); padding: 20px 22px; margin-bottom: 18px; }
+  section[hidden] { display: none; }
+  h2 { margin: 0 0 14px; font-size: 1.05rem; letter-spacing: -0.01em; }
+
+  textarea {
+    width: 100%; min-height: 84px; padding: 11px 13px; resize: vertical;
+    background: var(--paper); color: var(--ink); border: 1px solid var(--line);
+    font: inherit; border-radius: 3px;
+  }
+  input[type="text"] {
+    width: 100%; padding: 8px 11px; margin-top: 7px;
+    background: var(--paper); color: var(--ink); border: 1px solid var(--line);
+    font: inherit; border-radius: 3px;
+  }
+  button {
+    margin-top: 14px; padding: 9px 18px; border: 1px solid var(--accent);
+    background: var(--accent); color: var(--card); font: inherit; font-weight: 600;
+    border-radius: 3px; cursor: pointer;
+  }
+  button.ghost { background: transparent; color: var(--accent); }
+  button:disabled { opacity: 0.5; cursor: default; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .q { padding: 16px 0; border-top: 1px solid var(--line-soft); }
+  .q:first-of-type { border-top: 0; padding-top: 0; }
+  .q .text { font-weight: 600; margin-bottom: 4px; }
+  .q .why { color: var(--muted); font-size: 0.86rem; margin-bottom: 10px; }
+  label.opt { display: flex; gap: 9px; align-items: flex-start; padding: 5px 0; cursor: pointer; }
+  label.opt input { margin-top: 4px; flex: none; }
+
+  .note { padding: 11px 14px; margin-bottom: 14px; border-left: 3px solid var(--accent); background: var(--accent-soft); font-size: 0.92rem; }
+  .note.warn { border-left-color: var(--signal); background: var(--signal-soft); }
+  .resolved { padding: 13px 15px; background: var(--accent-soft); border-left: 3px solid var(--accent); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+  th { text-align: left; font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); padding: 0 10px 8px 0; border-bottom: 1px solid var(--line); }
+  td { padding: 11px 10px 11px 0; border-bottom: 1px solid var(--line-soft); vertical-align: top; }
+  .band { display: inline-block; padding: 2px 9px; border-radius: 10px; font-size: 0.76rem; font-weight: 700; white-space: nowrap; }
+  .band.High { background: var(--high-soft); color: var(--high); }
+  .band.Medium { background: var(--medium-soft); color: var(--medium); }
+  .band.Low { background: var(--low-soft); color: var(--low); }
+  .band.Unranked { background: var(--signal-soft); color: var(--signal); }
+  .scroll { overflow-x: auto; }
+  .stats { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line-soft); color: var(--muted); font-size: 0.82rem; }
+  .log { margin: 0; padding: 0; list-style: none; color: var(--muted); font-size: 0.88rem; }
+  .log li { padding: 2px 0; }
+  .th-sort { margin: 0; padding: 0; border: 0; background: none; color: var(--muted);
+    font: inherit; font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase;
+    cursor: pointer; }
+  .th-sort:hover { color: var(--accent); }
+  .score { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .verdict { padding: 18px 20px; margin-bottom: 16px; text-align: center; border: 1px solid var(--line); background: var(--paper); }
+  .verdict strong { display: block; font-size: 1.15rem; margin-bottom: 4px; }
+  .verdict span { color: var(--muted); font-size: 0.9rem; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>ICP ranking — test</h1>
+    <p class="sub">Type a criteria. If it is unclear you get questions first, then every site is
+      ranked with the reason it landed where it did. Nothing here is saved to the product.</p>
+  </header>
+
+  <section id="s-criteria">
+    <h2>1. Your ICP criteria</h2>
+    <textarea id="criteria" placeholder="e.g. Sites using single pallet jacks"></textarea>
+    <div id="corpus" class="sub mono" style="margin-top:8px"></div>
+    <button id="start">Find matches</button>
+  </section>
+
+  <section id="s-questions" hidden>
+    <h2>2. A few things to pin down</h2>
+    <div id="q-intro" class="sub" style="margin-bottom:14px"></div>
+    <div id="questions"></div>
+    <button id="answer">Continue</button>
+    <button id="skip" class="ghost">Skip — use the first option for each</button>
+  </section>
+
+  <section id="s-conflict" hidden>
+    <h2>These answers pull against each other</h2>
+    <div id="conflict-why" class="note warn"></div>
+    <div id="conflict-q"></div>
+    <button id="settle">Use this rule</button>
+  </section>
+
+  <section id="s-running" hidden>
+    <h2>Working</h2>
+    <ul id="log" class="log"></ul>
+  </section>
+
+  <section id="s-results" hidden>
+    <h2>Results</h2>
+    <div id="resolved-wrap" style="margin-bottom:16px"></div>
+    <div id="result-notes"></div>
+    <div id="verdict"></div>
+    <div class="scroll"><table>
+      <thead><tr><th><button id="sort-score" class="th-sort" type="button">Score ↓</button></th><th>Fit</th><th>Account</th><th>Site</th><th>Why</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+    <button id="show-low" class="ghost" hidden></button>
+    <div id="stats" class="stats"></div>
+    <button id="back">Back to questions</button>
+    <button id="again" class="ghost">Start over</button>
+  </section>
+
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id)
+const show = (id, on = true) => { $(id).hidden = !on }
+const state = { criteria: '', answers: [], questions: [], conflict: null, shown: [], lowRows: [], descending: true }
+
+async function postJson(url, body) {
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  const data = await res.json()
+  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`)
+  return data
+}
+
+/**
+ * One question block. The last option is always the free-text one.
+ *
+ * `group` keeps the radio names apart. The clash question is rendered at index 0, so without a
+ * separate prefix its options join question 1's group — ticking a settlement silently unticks the
+ * user's first answer, which "Back to questions" would then show as blank.
+ */
+function renderQuestion(question, index, into, group = 'q') {
+  const box = document.createElement('div')
+  box.className = 'q'
+
+  const text = document.createElement('div')
+  text.className = 'text'
+  text.textContent = `${index + 1}. ${question.question}`
+  box.appendChild(text)
+
+  if (question.grounding) {
+    const why = document.createElement('div')
+    why.className = 'why'
+    why.textContent = question.grounding
+    box.appendChild(why)
+  }
+
+  question.options.forEach((option, i) => {
+    const label = document.createElement('label')
+    label.className = 'opt'
+    const radio = document.createElement('input')
+    radio.type = 'radio'
+    radio.name = `${group}${index}`
+    radio.value = String(i)
+    if (i === 0) radio.checked = true
+    label.appendChild(radio)
+    const span = document.createElement('span')
+    span.textContent = option.label
+    label.appendChild(span)
+    box.appendChild(label)
+
+    if (option.freeText) {
+      const free = document.createElement('input')
+      free.type = 'text'
+      free.placeholder = 'Type your own answer'
+      free.dataset.free = `${group}${index}`
+      free.addEventListener('input', () => { radio.checked = true })
+      box.appendChild(free)
+    }
+  })
+
+  into.appendChild(box)
+}
+
+/** Read one question block back out as { id, question, answer }. */
+function readAnswer(question, index, group = 'q') {
+  const picked = Number(document.querySelector(`input[name="${group}${index}"]:checked`)?.value ?? 0)
+  const option = question.options[picked] || question.options[0]
+  let answer = option.label
+  if (option.freeText) {
+    const typed = document.querySelector(`input[data-free="${group}${index}"]`)?.value.trim()
+    answer = typed || question.options[0].label
+  }
+  return { id: question.id, question: question.question, answer }
+}
+
+function fail(message) {
+  show('s-running', true)
+  $('log').innerHTML = ''
+  const li = document.createElement('li')
+  li.textContent = `Failed: ${message}`
+  li.style.color = 'var(--signal)'
+  $('log').appendChild(li)
+}
+
+$('start').addEventListener('click', async () => {
+  state.criteria = $('criteria').value.trim()
+  if (!state.criteria) return
+  $('start').disabled = true
+  $('corpus').textContent = 'reading the latest research from Supabase, then checking whether this criteria is clear…'
+  try {
+    const out = await postJson('/api/ambiguity', { criteria: state.criteria })
+    $('corpus').textContent =
+      `${out.sites} sites across ${out.accounts} accounts · ${out.corpusTokens.toLocaleString()} tokens of research`
+    if (out.ambiguous && out.questions.length) {
+      state.questions = out.questions
+      $('q-intro').textContent = out.reading || ''
+      $('questions').innerHTML = ''
+      out.questions.forEach((q, i) => renderQuestion(q, i, $('questions')))
+      show('s-questions', true)
+    } else {
+      $('q-intro').textContent = ''
+      state.answers = []
+      const li = document.createElement('li')
+      li.textContent = out.reading
+        ? `No questions needed — ${out.reading}`
+        : 'No questions needed.'
+      $('log').innerHTML = ''
+      $('log').appendChild(li)
+      $('back').hidden = true
+      runRanking()
+    }
+  } catch (err) {
+    fail(err.message)
+  } finally {
+    $('start').disabled = false
+  }
+})
+
+async function submitAnswers(answers) {
+  show('s-questions', false)
+  show('s-conflict', false)
+  show('s-running', true)
+  $('log').innerHTML = ''
+  addLog('Checking your answers against each other')
+  try {
+    const out = await postJson('/api/conflicts', { criteria: state.criteria, answers })
+    state.answers = out.answers
+    if (out.conflict && out.question) {
+      state.conflict = out
+      $('conflict-why').textContent = out.why || 'Two of your answers cannot both apply to the same site.'
+      $('conflict-q').innerHTML = ''
+      renderQuestion(out.question, 0, $('conflict-q'), 'c')
+      show('s-running', false)
+      show('s-conflict', true)
+      return
+    }
+    addLog('Answers agree with each other')
+    runRanking()
+  } catch (err) {
+    fail(err.message)
+  }
+}
+
+$('answer').addEventListener('click', () => {
+  submitAnswers(state.questions.map((q, i) => readAnswer(q, i)))
+})
+
+$('skip').addEventListener('click', () => {
+  submitAnswers(
+    state.questions.map((q) => ({ id: q.id, question: q.question, answer: q.options[0].label })),
+  )
+})
+
+$('settle').addEventListener('click', async () => {
+  const settlement = readAnswer(state.conflict.question, 0, 'c')
+  show('s-conflict', false)
+  show('s-running', true)
+  addLog('Applying your pick and checking again')
+  try {
+    const out = await postJson('/api/conflicts', {
+      criteria: state.criteria,
+      answers: state.answers,
+      settlement: { answer: settlement, collidingIndexes: state.conflict.collidingIndexes },
+    })
+    state.answers = out.answers
+    if (out.conflict && out.question) {
+      state.conflict = out
+      $('conflict-why').textContent = out.why || ''
+      $('conflict-q').innerHTML = ''
+      renderQuestion(out.question, 0, $('conflict-q'), 'c')
+      show('s-running', false)
+      show('s-conflict', true)
+      return
+    }
+    addLog('Answers agree with each other')
+    runRanking()
+  } catch (err) {
+    fail(err.message)
+  }
+})
+
+function addLog(text) {
+  const li = document.createElement('li')
+  li.textContent = text
+  $('log').appendChild(li)
+}
+
+/** Ranking streams back, so the page shows each account as it lands. */
+async function runRanking() {
+  show('s-criteria', false)
+  show('s-running', true)
+
+  const res = await fetch('/api/rank', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ criteria: state.criteria, answers: state.answers }),
+  })
+
+  const reader = res.body.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+
+  for (;;) {
+    const { value, done } = await reader.read()
+    if (done) break
+    buffer += decoder.decode(value, { stream: true })
+    const chunks = buffer.split('\n\n')
+    buffer = chunks.pop()
+    for (const chunk of chunks) {
+      const event = chunk.match(/^event: (.+)$/m)?.[1]
+      const data = chunk.match(/^data: (.+)$/m)?.[1]
+      if (!event || !data) continue
+      handleEvent(event, JSON.parse(data))
+    }
+  }
+}
+
+function handleEvent(event, data) {
+  if (event === 'step') addLog(data.label)
+  if (event === 'resolved') {
+    const box = document.createElement('div')
+    box.className = 'resolved'
+    box.innerHTML = '<strong>What was actually ranked</strong><br>'
+    box.appendChild(document.createTextNode(data.resolved))
+    $('resolved-wrap').innerHTML = ''
+    $('resolved-wrap').appendChild(box)
+    for (const item of data.assumptions || []) addLog(`Assumed: ${item}`)
+  }
+  if (event === 'progress') addLog(`${data.done}/${data.total}  ${data.account} (${data.sites} sites)`)
+  if (event === 'failed') fail(data.error)
+  if (event === 'done') renderResults(data)
+}
+
+function addRow(rows, row) {
+  const tr = document.createElement('tr')
+
+  const score = document.createElement('td')
+  score.className = 'score'
+  score.textContent = row.score == null ? '—' : row.score.toFixed(2)
+  tr.appendChild(score)
+
+  const band = document.createElement('td')
+  const tag = document.createElement('span')
+  tag.className = `band ${row.confidence}`
+  tag.textContent = row.confidence
+  band.appendChild(tag)
+  tr.appendChild(band)
+
+  for (const value of [row.accountName || '—', row.address || row.siteId, row.evidence || '—']) {
+    const td = document.createElement('td')
+    td.textContent = value
+    tr.appendChild(td)
+  }
+  rows.appendChild(tr)
+}
+
+/**
+ * Sort by score, with anything unscored pinned to the bottom either way — it has no place on the
+ * scale rather than a low place on it.
+ */
+function byScore(descending) {
+  return (a, b) => {
+    if (a.score == null && b.score == null) return 0
+    if (a.score == null) return 1
+    if (b.score == null) return -1
+    return descending ? b.score - a.score : a.score - b.score
+  }
+}
+
+/**
+ * Lead with the answer.
+ *
+ * A criteria nothing matches produced 61 rows of "this site is in Carlisle, not Salt Lake City",
+ * which buries the finding under its own justification. Matches and unranked sites are shown;
+ * the Low pile is one click away for anyone who wants to audit it.
+ */
+function renderResults(data) {
+  const rows = $('rows')
+  rows.innerHTML = ''
+  const sorted = [...data.results].sort(byScore(true))
+  const matched = sorted.filter((r) => r.confidence === 'High' || r.confidence === 'Medium')
+  const low = sorted.filter((r) => r.confidence === 'Low')
+  const unranked = sorted.filter((r) => r.confidence === 'Unranked')
+
+  for (const row of [...matched, ...unranked]) addRow(rows, row)
+
+  const verdict = $('verdict')
+  verdict.innerHTML = ''
+  if (!matched.length) {
+    const box = document.createElement('div')
+    box.className = 'verdict'
+    const head = document.createElement('strong')
+    head.textContent = 'No site matched this criteria'
+    const sub = document.createElement('span')
+    sub.textContent = `All ${low.length} assessed sites came back Low. That is a real answer, not a failure — the research does not support this criteria anywhere.`
+    box.appendChild(head)
+    box.appendChild(sub)
+    verdict.appendChild(box)
+  }
+
+  state.shown = [...matched, ...unranked]
+  state.lowRows = low
+  state.descending = true
+
+  const toggle = $('show-low')
+  toggle.hidden = low.length === 0
+  if (low.length) {
+    toggle.textContent = `Show the ${low.length} Low sites`
+    toggle.onclick = () => {
+      state.shown = [...state.shown, ...state.lowRows]
+      state.lowRows = []
+      redraw()
+      toggle.hidden = true
+    }
+  }
+
+  const notes = $('result-notes')
+  notes.innerHTML = ''
+  const counts = sorted.reduce((m, r) => ({ ...m, [r.confidence]: (m[r.confidence] || 0) + 1 }), {})
+  const summary = document.createElement('div')
+  summary.className = 'note'
+  summary.textContent =
+    `${counts.High || 0} High · ${counts.Medium || 0} Medium · ${counts.Low || 0} Low` +
+    (data.missing ? ` · ${data.missing} returned no verdict (not counted as Low)` : '')
+  notes.appendChild(summary)
+
+  if (data.truncated) {
+    const warn = document.createElement('div')
+    warn.className = 'note warn'
+    warn.textContent = `${data.truncated} reply hit a length limit, so some sites may be missing.`
+    notes.appendChild(warn)
+  }
+
+  $('stats').innerHTML = ''
+  for (const [label, value] of Object.entries(data.stats || {})) {
+    const span = document.createElement('span')
+    span.textContent = `${label}: ${value}`
+    $('stats').appendChild(span)
+  }
+  if (data.report) {
+    const span = document.createElement('span')
+    span.className = 'mono'
+    span.textContent = `saved: ${data.report}`
+    $('stats').appendChild(span)
+  }
+
+  show('s-running', false)
+  show('s-results', true)
+}
+
+/**
+ * Change an answer without paying for the questions again.
+ *
+ * The questions section is hidden, never destroyed, so every radio and every typed answer is still
+ * exactly as the user left it. Going back is mostly un-hiding — and it skips the ambiguity call,
+ * which carries the whole corpus and is by far the most expensive part of a run.
+ */
+$('back').addEventListener('click', () => {
+  show('s-results', false)
+  $('rows').innerHTML = ''
+  $('verdict').innerHTML = ''
+  $('result-notes').innerHTML = ''
+  $('stats').innerHTML = ''
+  $('resolved-wrap').innerHTML = ''
+  $('log').innerHTML = ''
+  $('show-low').hidden = true
+
+  // A settlement replaces two answers with one. Re-submitting that list instead of what is
+  // actually ticked would rank against rules the user did not choose this time round.
+  state.answers = []
+  state.conflict = null
+  $('conflict-q').innerHTML = ''
+  $('conflict-why').textContent = ''
+
+  show('s-questions', true)
+  $('s-questions').scrollIntoView({ behavior: 'smooth', block: 'start' })
+})
+
+function redraw() {
+  const rows = $('rows')
+  rows.innerHTML = ''
+  for (const row of [...state.shown].sort(byScore(state.descending))) addRow(rows, row)
+}
+
+$('sort-score').addEventListener('click', () => {
+  state.descending = !state.descending
+  $('sort-score').textContent = state.descending ? 'Score ↓' : 'Score ↑'
+  redraw()
+})
+
+$('again').addEventListener('click', () => location.reload())
+</script>
+</body>
+</html>
