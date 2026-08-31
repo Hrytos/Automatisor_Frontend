@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Typography, Card, Table, Tag, Tooltip, Space, Button, Spin, Alert, message, Modal, Input } from 'antd'
-import { FolderAddFilled, StarOutlined, StarFilled, EditOutlined } from '@ant-design/icons'
+import { Typography, Table, Tag, Tooltip, Space, Button, Spin, Alert, Modal, Input, message } from 'antd'
+import {
+  FolderAddFilled,
+  StarOutlined,
+  StarFilled,
+  EditOutlined,
+  LeftSquareOutlined,
+  PlusOutlined,
+} from '@ant-design/icons'
 import { brandOrange } from './tagStyles.js'
 import AddIcpSegmentPanel from './AddIcpSegmentPanel.jsx'
 import AskTag from './AskTag.jsx'
@@ -41,14 +48,15 @@ function DiscoverPage({ onOpenAccountsForSegment, onOpenFacilitiesForSegment, on
   const [segments, setSegments] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
-  const [addSegmentOpen, setAddSegmentOpen] = useState(false)
+  const [activeTab, setActiveTab] = useState('create')
+  const [createPhase, setCreatePhase] = useState('input')
   const [chatKey, setChatKey] = useState(null)
   const [editKey, setEditKey] = useState(null)
   const [editName, setEditName] = useState('')
   const icpDraft = useIcpDraftSession()
+  const isExpandedPhase = ['clarifying', 'conflict', 'progress', 'results'].includes(createPhase)
   const chatRow = segments.find((row) => row.key === chatKey) || null
   const icpAnchorAccountId = chatRow?.matches?.[0]?.abm_account_id || null
-  const hasDraftResults = icpDraft.showResults && !icpDraft.matching
 
   const openEdit = (row) => {
     setEditKey(row.key)
@@ -77,6 +85,10 @@ function DiscoverPage({ onOpenAccountsForSegment, onOpenFacilitiesForSegment, on
       })
       .finally(() => setLoading(false))
   }, [loadSegments])
+
+  useEffect(() => {
+    if (icpDraft.phase && icpDraft.phase !== 'input') setCreatePhase(icpDraft.phase)
+  }, [icpDraft.phase])
 
   const columns = [
     {
@@ -151,96 +163,110 @@ function DiscoverPage({ onOpenAccountsForSegment, onOpenFacilitiesForSegment, on
   ]
 
   return (
-    <div>
-      <Title level={3} style={{ marginBottom: 4 }}>
-        Discover ICP-fit segments
-      </Title>
-      <Text type="secondary" style={{ display: 'block', marginBottom: 24, maxWidth: 720 }}>
-        Find Accounts and Facilities that fit ICP specifications. Create, track & work on ICP segments to prospect
-        them.
-      </Text>
-      {icpDraft.matching && (
-        <Alert
-          type="info"
-          showIcon
-          title="ICP matching in progress"
-          description="Scoring facilities with account and site research. You can close the panel — matching continues in the background."
-          action={
-            <Button size="small" type="primary" onClick={() => setAddSegmentOpen(true)}>
-              View progress
-            </Button>
-          }
-          style={{ marginBottom: 16 }}
-        />
-      )}
-      {!icpDraft.matching && hasDraftResults && !addSegmentOpen && (
-        <Alert
-          type={icpDraft.matchError ? 'error' : 'success'}
-          showIcon
-          title={
-            icpDraft.matchError
-              ? 'ICP matching failed'
-              : icpDraft.matchingResults.length
-                ? `ICP matching complete — ${icpDraft.matchingResults.length} facilities found`
-                : 'ICP matching complete — no matching facilities'
-          }
-          description={
-            icpDraft.matchError
-              ? icpDraft.matchError
-              : icpDraft.segmentName.trim()
-                ? `Draft segment: ${icpDraft.segmentName.trim()}`
-                : 'Review results and save your segment when ready.'
-          }
-          action={
-            <Button size="small" type="primary" onClick={() => setAddSegmentOpen(true)}>
-              Review results
-            </Button>
-          }
-          style={{ marginBottom: 16 }}
-        />
-      )}
-      <Card
-        title={
-          <Title level={4} style={{ margin: 0 }}>
-            ICP Segments
+    <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, position: 'relative' }}>
+      {activeTab === 'create' ? (
+        createPhase === 'input' && (
+          <div style={{ position: 'absolute', top: 24, right: 0, zIndex: 1 }}>
+            <a
+              onClick={() => setActiveTab('segments')}
+              style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}
+            >
+              <LeftSquareOutlined style={{ fontSize: 20 }} />
+              <span>My ICP Segments</span>
+            </a>
+          </div>
+        )
+      ) : (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            marginTop: 24,
+            marginBottom: 4,
+          }}
+        >
+          <Title level={3} style={{ margin: 0 }}>
+            My ICP Segments
           </Title>
-        }
-        extra={
-          <Button type="primary" loading={icpDraft.matching} onClick={() => setAddSegmentOpen(true)}>
-            {icpDraft.matching ? 'Matching…' : '+ New Segment'}
+          <Button type="primary" icon={<PlusOutlined />} onClick={() => setActiveTab('create')}>
+            {icpDraft.matching ? 'Matching in progress…' : 'Create new ICP Segment'}
           </Button>
-        }
-      >
-        {loading ? (
-          <Spin />
-        ) : error ? (
-          <Alert type="error" showIcon title={error} />
-        ) : (
-          <Table
-            className="app-table-bordered"
-            size="middle"
-            tableLayout="fixed"
-            columns={columns}
-            dataSource={segments}
-            rowKey="key"
-            pagination={false}
-            bordered
-            locale={{ emptyText: 'No ICP segments yet. Create one to get started.' }}
-          />
-        )}
-      </Card>
-      <AddIcpSegmentPanel
-        open={addSegmentOpen}
-        onClose={() => setAddSegmentOpen(false)}
-        onCreated={async () => {
-          try {
-            await loadSegments()
-            message.success('ICP segment created')
-          } catch (err) {
-            console.error('Failed to refresh ICP segments', err)
-          }
-        }}
-      />
+        </div>
+      )}
+      {activeTab === 'create' ? (
+        <div
+          className={isExpandedPhase ? undefined : 'ask-automatisor-page'}
+          style={isExpandedPhase ? undefined : { alignItems: 'flex-start', paddingTop: 180 }}
+        >
+          <div className={isExpandedPhase ? undefined : 'ask-automatisor-content'}>
+            <Title level={1} style={{ marginBottom: 16 }}>
+              Discover ICP Segments
+            </Title>
+            <Text
+              type="secondary"
+              style={{
+                display: 'block',
+                marginBottom: 32,
+                maxWidth: isExpandedPhase ? 720 : undefined,
+              }}
+            >
+              Find Accounts and Facilities that fit ICP specifications. Create, track & work on ICP segments to
+              prospect them.
+            </Text>
+            <AddIcpSegmentPanel
+              onPhaseChange={setCreatePhase}
+              onCreated={async () => {
+                try {
+                  await loadSegments()
+                  message.success('ICP segment created')
+                  setActiveTab('segments')
+                } catch (err) {
+                  console.error('Failed to refresh ICP segments', err)
+                }
+              }}
+            />
+          </div>
+        </div>
+      ) : (
+        <>
+          <Text type="secondary" style={{ display: 'block', marginBottom: 24, maxWidth: 720 }}>
+            Find Accounts and Facilities that fit ICP specifications. Create, track & work on ICP segments to
+            prospect them.
+          </Text>
+          {icpDraft.matching ? (
+            <Alert
+              type="info"
+              showIcon
+              title="ICP matching in progress"
+              description="Scoring continues in the background. Open Create to watch progress."
+              action={
+                <Button size="small" type="primary" onClick={() => setActiveTab('create')}>
+                  View progress
+                </Button>
+              }
+              style={{ marginBottom: 16 }}
+            />
+          ) : null}
+          {loading ? (
+            <Spin />
+          ) : error ? (
+            <Alert type="error" showIcon title={error} />
+          ) : (
+            <Table
+              className="app-table-bordered"
+              size="middle"
+              tableLayout="fixed"
+              columns={columns}
+              dataSource={segments}
+              rowKey="key"
+              pagination={false}
+              bordered
+              locale={{ emptyText: 'No ICP segments yet. Create one to get started.' }}
+            />
+          )}
+        </>
+      )}
       <AskAutomatisorPanel
         key={chatKey}
         open={!!chatRow}

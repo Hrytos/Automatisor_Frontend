@@ -28,6 +28,8 @@ dist-ssr
 
 testing/
 grafana/
+experiment/.cache/
+experiment/output/
 supabase/*
 !supabase/config.toml
 !supabase/functions/

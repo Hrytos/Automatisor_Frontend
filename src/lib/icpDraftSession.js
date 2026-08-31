@@ -1,13 +1,24 @@
 import { useSyncExternalStore } from 'react'
 
 export const initialIcpDraftSession = {
+  phase: 'input',
   segmentName: '',
   criteria: '',
-  showResults: false,
+  answers: {},
+  questions: [],
+  reading: '',
+  collectedAnswers: [],
+  conflict: null,
+  conflictAnswer: {},
+  progressLog: [],
+  resolvedCriteria: '',
   matchingResults: [],
   matching: false,
   matchError: null,
   saving: false,
+  corpusSites: 0,
+  corpusAccounts: 0,
+  activeFits: { High: true, Medium: true, Low: false, Unranked: false },
 }
 
 let draft = { ...initialIcpDraftSession }
