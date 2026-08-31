@@ -18,10 +18,10 @@ export const initialIcpDraftSession = {
   saving: false,
   corpusSites: 0,
   corpusAccounts: 0,
-  activeFits: { High: true, Medium: true, Low: false, Unranked: false },
+  activeFits: { High: true, Medium: true, Low: true },
 }
 
-let draft = { ...initialIcpDraftSession }
+let draft = { ...initialIcpDraftSession, activeFits: { High: true, Medium: true, Low: true } }
 const listeners = new Set()
 
 export function getIcpDraftSession() {

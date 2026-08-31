@@ -13,7 +13,7 @@ import {
   openFacilityReportSession,
 } from '../api/abmChat.js'
 import systemPromptTemplate from '../prompts/ask-automatisor.md?raw'
-import icpPromptTemplate from '../prompts/ask-automatisor-icp.md?raw'
+import icpPromptTemplate from '../prompts/icp/ask.md?raw'
 import facilityPromptTemplate from '../prompts/ask-automatisor-facility.md?raw'
 import { serializeContextTier, SCOPE_LABEL } from '../utils/contextSerialize.js'
 import { createChatCompletion, getAssistantContent } from '../lib/openaiClient.js'

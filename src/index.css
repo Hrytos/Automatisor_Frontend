@@ -220,6 +220,37 @@ strong {
   border-color: #D0D0D0 !important;
 }
 
+.app-table-bordered .ant-table-thead > tr > th {
+  color: rgba(0, 0, 0, 0.75) !important;
+  font-weight: 600;
+}
+
+.table-col-resize {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 8px;
+  height: 100%;
+  cursor: col-resize;
+  user-select: none;
+  touch-action: none;
+}
+
+.table-col-resize:hover,
+.table-col-resize:active {
+  background: rgba(3, 1, 73, 0.18);
+}
+
+.icp-clarify .ant-radio-wrapper {
+  color: rgba(0, 0, 0, 0.88);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.icp-clarify .ant-radio-wrapper span.ant-radio + * {
+  color: rgba(0, 0, 0, 0.88);
+}
+
 /* Single-line truncation for long freeform table text; pair with a Tooltip
    showing the full value. Requires a bounded column width (tableLayout="fixed"). */
 .ellipsis-cell {

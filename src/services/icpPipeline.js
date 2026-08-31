@@ -1,14 +1,14 @@
 import { listAccountsForIcpMatching } from '../api/icp.js'
 import { listTeamResearchSiteMap } from '../api/teamResearch.js'
-import { flattenContextColumn } from '../../experiment/code/flatten.js'
+import { flattenContextColumn } from '../lib/icpFlatten.js'
 import { createChatCompletion, getAssistantContent } from '../lib/openaiClient.js'
 import { DEFAULT_OPENAI_MODEL } from '../lib/openaiModel.js'
 import { mapWithConcurrency } from '../lib/mapWithConcurrency.js'
 import { logoUrlForDomain } from '../utils/logo.js'
-import ambiguityPrompt from '../../experiment/prompts/ambiguity.md?raw'
-import conflictsPrompt from '../../experiment/prompts/conflicts.md?raw'
-import synthesizePrompt from '../../experiment/prompts/synthesize.md?raw'
-import rankPrompt from '../../experiment/prompts/rank.md?raw'
+import ambiguityPrompt from '../prompts/icp/ambiguity.md?raw'
+import conflictsPrompt from '../prompts/icp/conflicts.md?raw'
+import synthesizePrompt from '../prompts/icp/synthesize.md?raw'
+import rankPrompt from '../prompts/icp/rank.md?raw'
 
 export const FREE_TEXT_OPTION = { label: 'Something else — type your own answer', freeText: true }
 export const HIGH_AT = 0.8
@@ -72,8 +72,7 @@ function renderCorpus({ accounts }) {
 }
 
 /**
- * Team-scoped research corpus — same shape as experiment/code/corpus.js,
- * but only portfolio accounts/sites for the signed-in team.
+ * Team-scoped research corpus — only portfolio accounts/sites for the signed-in team.
  */
 export async function loadTeamCorpus() {
   const [portfolio, researchBySiteId] = await Promise.all([

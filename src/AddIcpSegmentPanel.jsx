@@ -32,9 +32,9 @@ import {
 import { CHAT_TOPIC, ICP_ASK_INITIAL_QUESTION } from './services/askAutomatisorChat.js'
 import { capture } from './lib/analytics.js'
 import { saveIcpSegment } from './services/icpSegments.js'
+import { resizableTableComponents, useResizableColumns } from './lib/resizableColumns.jsx'
 import {
   collectAnswers,
-  defaultAnswers,
   findAmbiguity,
   findAnswerConflicts,
   loadTeamCorpus,
@@ -68,15 +68,15 @@ function ClarifyingQuestion({ index, question, answer, onChange }) {
   const freeText = question.options.find((option) => option.freeText)
 
   return (
-    <div style={{ marginBottom: 28 }}>
-      <Text strong style={{ display: 'block', marginBottom: 2, fontSize: 12, color: 'rgba(0,0,0,0.45)' }}>
+    <div className="icp-clarify" style={{ marginBottom: 28 }}>
+      <Text strong style={{ display: 'block', marginBottom: 2, fontSize: 13, color: 'rgba(0,0,0,0.55)' }}>
         Question {index + 1}
       </Text>
-      <Text strong style={{ display: 'block', fontSize: 16, marginBottom: 4 }}>
+      <Text strong style={{ display: 'block', fontSize: 16, marginBottom: 6, color: 'rgba(0,0,0,0.88)' }}>
         {question.question}
       </Text>
       {question.grounding ? (
-        <Text type="secondary" style={{ display: 'block', marginBottom: 12 }}>
+        <Text style={{ display: 'block', marginBottom: 12, color: 'rgba(0,0,0,0.65)' }}>
           {question.grounding}
         </Text>
       ) : null}
@@ -85,7 +85,7 @@ function ClarifyingQuestion({ index, question, answer, onChange }) {
         onChange={(e) => onChange({ selected: e.target.value, customText })}
         style={{ width: '100%' }}
       >
-        <Space orientation="vertical" size={8} style={{ width: '100%' }}>
+        <Space orientation="vertical" size={10} style={{ width: '100%' }}>
           {question.options.map((option) => (
             <Radio key={option.label} value={option.label}>
               {option.label}
@@ -112,6 +112,7 @@ function buildResultColumns(onRemove, onAsk) {
       title: 'Account',
       dataIndex: 'account',
       key: 'account',
+      width: 220,
       render: (account) => (
         <Space size={8} align="center">
           {account?.logo ? (
@@ -125,12 +126,12 @@ function buildResultColumns(onRemove, onAsk) {
         </Space>
       ),
     },
-    { title: 'Facility', dataIndex: 'facility', key: 'facility' },
+    { title: 'Facility', dataIndex: 'facility', key: 'facility', width: 360 },
     {
       title: 'ICP Fit',
       dataIndex: 'fitment',
       key: 'fitment',
-      width: 140,
+      width: 160,
       sorter: (a, b) => (FIT_RANK[a.fitment] ?? 9) - (FIT_RANK[b.fitment] ?? 9),
       defaultSortOrder: 'ascend',
       render: (fit, row) => (
@@ -143,7 +144,7 @@ function buildResultColumns(onRemove, onAsk) {
     {
       title: '',
       key: 'remove',
-      width: 48,
+      width: 56,
       render: (_, row) => <CloseOutlined style={{ cursor: 'pointer' }} onClick={() => onRemove(row.key)} />,
     },
   ]
@@ -180,8 +181,18 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated }) {
     onPhaseChange?.(phase)
   }, [phase, onPhaseChange])
 
+  useEffect(() => {
+    if (activeFits.High && activeFits.Medium && activeFits.Low === false) {
+      patchIcpDraftSession({ activeFits: { High: true, Medium: true, Low: true } })
+    }
+    // One-time migration: older drafts hid Low by default.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   const removeFacilityRow = (key) =>
     patchIcpDraftSession({ matchingResults: matchingResults.filter((row) => row.key !== key) })
+
+  const resultColumns = useResizableColumns(buildResultColumns(removeFacilityRow, setChatKey))
 
   const toggleFit = (fit) =>
     patchIcpDraftSession({ activeFits: { ...activeFits, [fit]: !activeFits[fit] } })
@@ -328,13 +339,11 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated }) {
   const handleProceedChoices = () => {
     const collected = collectAnswers(questions, answers)
     if (collected.length < questions.length) {
-      message.warning('Answer every question, or proceed with default assumptions')
+      message.warning('Answer every question before continuing')
       return
     }
     proceedWithAnswers(collected)
   }
-
-  const handleDefaultAssumptions = () => proceedWithAnswers(defaultAnswers(questions))
 
   const handleSettleConflict = () => {
     const question = conflict?.questions?.[0]
@@ -380,7 +389,7 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated }) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, padding: '32px 0' }}>
         <LoadingOutlined spin style={{ fontSize: 28 }} />
-        <Text type="secondary">
+        <Text style={{ color: 'rgba(0,0,0,0.7)' }}>
           {corpusSites
             ? `Reading research — ${corpusSites} facilities across ${corpusAccounts} accounts`
             : 'Loading the latest facility research…'}
@@ -395,7 +404,7 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated }) {
         <Title level={4} style={{ marginBottom: 4 }}>
           Need a few clarifications
         </Title>
-        <Text type="secondary" style={{ display: 'block', marginBottom: 24 }}>
+        <Text style={{ display: 'block', marginBottom: 24, color: 'rgba(0,0,0,0.72)' }}>
           {reading || 'A few answers will change which facilities land in High / Medium / Low.'}
         </Text>
         {questions.map((q, index) => (
@@ -410,9 +419,6 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated }) {
         <Space size={12} style={{ marginTop: 8 }} wrap>
           <Button type="primary" loading={matching} onClick={handleProceedChoices}>
             Proceed with my choices
-          </Button>
-          <Button loading={matching} onClick={handleDefaultAssumptions}>
-            Make default assumptions & Proceed
           </Button>
           <Button onClick={resetAll} disabled={matching}>
             Discard
@@ -466,25 +472,24 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated }) {
           {progressLog.map((item, i) => (
             <div key={`${item}-${i}`} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <CheckCircleFilled style={{ color: '#52c41a' }} />
-              <Text>{item}</Text>
+              <Text style={{ color: 'rgba(0,0,0,0.85)' }}>{item}</Text>
             </div>
           ))}
           {matching ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <LoadingOutlined spin />
-              <Text type="secondary">Working…</Text>
+              <Text style={{ color: 'rgba(0,0,0,0.65)' }}>Working…</Text>
             </div>
           ) : null}
         </Space>
-        <Button style={{ marginTop: 20 }} onClick={resetAll}>
-          Cancel
-        </Button>
       </div>
     )
   }
 
   if (phase === 'results') {
-    const visible = matchingResults.filter((row) => activeFits[row.fitment])
+    const visible = matchingResults.filter(
+      (row) => row.fitment !== 'Unranked' && activeFits[row.fitment],
+    )
     return (
       <>
         <div>
@@ -496,16 +501,17 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated }) {
             title="Finalised ICP Criteria"
             style={{ borderColor: borderGray, marginBottom: 20, maxWidth: 720 }}
           >
-            <Text>{resolvedCriteria || criteria}</Text>
+            <Text style={{ color: 'rgba(0,0,0,0.85)' }}>{resolvedCriteria || criteria}</Text>
           </Card>
           <Space size={16} style={{ marginBottom: 12 }} wrap>
-            {['High', 'Medium', 'Low', 'Unranked'].map((fit) => (
+            {['High', 'Medium', 'Low'].map((fit) => (
               <Text
                 key={fit}
                 onClick={() => toggleFit(fit)}
                 style={{
                   color: FITMENT_TEXT[fit],
                   cursor: 'pointer',
+                  fontWeight: 600,
                   textDecoration: activeFits[fit] ? 'underline' : 'none',
                 }}
               >
@@ -519,11 +525,17 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated }) {
           <Table
             className="app-table-bordered"
             size="middle"
-            columns={buildResultColumns(removeFacilityRow, setChatKey)}
+            tableLayout="fixed"
+            components={resizableTableComponents}
+            columns={resultColumns}
             dataSource={visible}
             rowKey="key"
             bordered
-            pagination={{ pageSize: 10, showSizeChanger: true, pageSizeOptions: ['10', '20', '50'] }}
+            pagination={
+              visible.length > 10
+                ? { pageSize: 10, showSizeChanger: true, pageSizeOptions: ['10', '20', '50'] }
+                : false
+            }
             expandable={{
               expandIcon: ({ expanded, onExpand, record }) =>
                 expanded ? (

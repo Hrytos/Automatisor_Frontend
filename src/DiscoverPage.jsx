@@ -17,6 +17,7 @@ import { icpSegmentContextScope } from './api/icpAskContext.js'
 import { useIcpDraftSession } from './lib/icpDraftSession.js'
 import { CHAT_TOPIC, ICP_ASK_INITIAL_QUESTION } from './services/askAutomatisorChat.js'
 import { listIcpSegments } from './services/icpSegments.js'
+import { resizableTableComponents, useResizableColumns } from './lib/resizableColumns.jsx'
 
 const { Title, Text } = Typography
 
@@ -162,6 +163,8 @@ function DiscoverPage({ onOpenAccountsForSegment, onOpenFacilitiesForSegment, on
     },
   ]
 
+  const resizableColumns = useResizableColumns(columns)
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, position: 'relative' }}>
       {activeTab === 'create' ? (
@@ -204,11 +207,11 @@ function DiscoverPage({ onOpenAccountsForSegment, onOpenFacilitiesForSegment, on
               Discover ICP Segments
             </Title>
             <Text
-              type="secondary"
               style={{
                 display: 'block',
                 marginBottom: 32,
                 maxWidth: isExpandedPhase ? 720 : undefined,
+                color: 'rgba(0,0,0,0.65)',
               }}
             >
               Find Accounts and Facilities that fit ICP specifications. Create, track & work on ICP segments to
@@ -230,7 +233,7 @@ function DiscoverPage({ onOpenAccountsForSegment, onOpenFacilitiesForSegment, on
         </div>
       ) : (
         <>
-          <Text type="secondary" style={{ display: 'block', marginBottom: 24, maxWidth: 720 }}>
+          <Text style={{ display: 'block', marginBottom: 24, maxWidth: 720, color: 'rgba(0,0,0,0.65)' }}>
             Find Accounts and Facilities that fit ICP specifications. Create, track & work on ICP segments to
             prospect them.
           </Text>
@@ -257,7 +260,8 @@ function DiscoverPage({ onOpenAccountsForSegment, onOpenFacilitiesForSegment, on
               className="app-table-bordered"
               size="middle"
               tableLayout="fixed"
-              columns={columns}
+              components={resizableTableComponents}
+              columns={resizableColumns}
               dataSource={segments}
               rowKey="key"
               pagination={false}

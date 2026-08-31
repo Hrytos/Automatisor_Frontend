@@ -1,5 +1,5 @@
 /**
- * Port of src/utils/contextSerialize.js, with one addition: every fact keeps a
+ * Flatten account/site research context for ICP ranking. Every fact keeps a
  * stable `path` of `<section_id>.<item_id>.<field>` so a compiled predicate can
  * point at real report fields instead of at prose.
  *

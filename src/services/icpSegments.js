@@ -21,7 +21,7 @@ import { createChatCompletion, getAssistantContent } from '../lib/openaiClient.j
 import { DEFAULT_OPENAI_MODEL } from '../lib/openaiModel.js'
 import { mapWithConcurrency } from '../lib/mapWithConcurrency.js'
 import { logoUrlForDomain } from '../utils/logo.js'
-import icpPromptTemplate from '../prompts/icp-segment.md?raw'
+import icpPromptTemplate from '../prompts/icp/segment.md?raw'
 
 const MODEL = DEFAULT_OPENAI_MODEL
 /** Cap parallel LLM calls — uncapped Promise.all was overloading the Lambda proxy (503). */
@@ -326,6 +326,8 @@ export async function saveIcpSegment({ segmentName, criteria, matches }) {
     facility_key: m.facility_key,
     facility_address: m.facility_address || m.facility,
     fitment: normalizeFitment(m.fitment),
+    reason: String(m.reason || '').trim(),
+    score: typeof m.score === 'number' ? m.score : null,
     people_active: Number(m.people_active ?? m.peopleActive) || 0,
     people_total: Number(m.people_total ?? m.peopleTotal) || 0,
     account_facilities_total: Number(m.account_facilities_total) || 0,
