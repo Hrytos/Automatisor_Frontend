@@ -1,7 +1,9 @@
+import { icpMatchSiteId } from '../api/icp.js'
+
 /** ICP segment Ask — track which facility site_ids were explained in session messages. */
 
 export function matchSiteIdFromIcpMatch(match) {
-  return String(match?.facility_key || match?.site_id || '').trim()
+  return icpMatchSiteId(match)
 }
 
 export function currentIcpMatchSiteIds(matches) {

@@ -10,11 +10,56 @@ function asIdList(raw) {
   return raw.map((id) => String(id)).filter(Boolean)
 }
 
+/** Platform account_id on an ICP match (legacy key: abm_account_id). */
+export function icpMatchAccountId(match) {
+  return String(match?.account_id || match?.abm_account_id || '').trim()
+}
+
+/** Platform site_id on an ICP match (legacy key: facility_key). */
+export function icpMatchSiteId(match) {
+  return String(match?.site_id || match?.facility_key || '').trim()
+}
+
+export function normalizeIcpMatch(match) {
+  if (!match || typeof match !== 'object' || Array.isArray(match)) return match
+  const next = {
+    ...match,
+    account_id: icpMatchAccountId(match),
+    site_id: icpMatchSiteId(match),
+  }
+  delete next.abm_account_id
+  delete next.facility_key
+  return next
+}
+
+export function normalizeIcpMatches(matches) {
+  return (Array.isArray(matches) ? matches : []).map(normalizeIcpMatch)
+}
+
+export function toStoredIcpMatch(match) {
+  const n = normalizeIcpMatch(match)
+  const row = {
+    account_id: n.account_id,
+    account_name: n.account_name || n.account?.name || '',
+    account_logo: n.account_logo || n.account?.logo || null,
+    site_id: n.site_id,
+    facility_address: n.facility_address || n.facility || '',
+    fitment: normalizeFitment(n.fitment),
+    people_active: Number(n.people_active ?? n.peopleActive) || 0,
+    people_total: Number(n.people_total ?? n.peopleTotal) || 0,
+    account_facilities_total: Number(n.account_facilities_total) || 0,
+  }
+  const reason = String(n.reason || '').trim()
+  if (reason) row.reason = reason
+  if (typeof n.score === 'number') row.score = n.score
+  return row
+}
+
 function siteIdsFromMatches(matches) {
   const ids = []
   const seen = new Set()
   for (const m of matches || []) {
-    const id = String(m?.facility_key || m?.site_id || '').trim()
+    const id = icpMatchSiteId(m)
     if (!id || seen.has(id)) continue
     seen.add(id)
     ids.push(id)
@@ -40,8 +85,8 @@ function normalizeFitment(value) {
  * Map a stored ICP row into the Discover table shape.
  */
 export function toDiscoverRow(row) {
-  const matches = Array.isArray(row.matches) ? row.matches : []
-  const accountIds = new Set(matches.map((m) => m.abm_account_id).filter(Boolean))
+  const matches = normalizeIcpMatches(row.matches)
+  const accountIds = new Set(matches.map((m) => m.account_id).filter(Boolean))
   const facilitiesActive = matches.length
   const facilitiesTotal = matches.reduce(
     (sum, m) => sum + (Number(m.account_facilities_total) || 0),
@@ -51,10 +96,10 @@ export function toDiscoverRow(row) {
   // compute unique-account facility totals instead when present.
   const facilitiesTotalByAccount = new Map()
   for (const m of matches) {
-    if (!m.abm_account_id) continue
-    if (!facilitiesTotalByAccount.has(m.abm_account_id)) {
+    if (!m.account_id) continue
+    if (!facilitiesTotalByAccount.has(m.account_id)) {
       facilitiesTotalByAccount.set(
-        m.abm_account_id,
+        m.account_id,
         Number(m.account_facilities_total) || 0,
       )
     }
@@ -64,12 +109,12 @@ export function toDiscoverRow(row) {
   const peopleActiveByAccount = new Map()
   const peopleTotalByAccount = new Map()
   for (const m of matches) {
-    if (!m.abm_account_id) continue
-    if (!peopleActiveByAccount.has(m.abm_account_id)) {
-      peopleActiveByAccount.set(m.abm_account_id, Number(m.people_active) || 0)
+    if (!m.account_id) continue
+    if (!peopleActiveByAccount.has(m.account_id)) {
+      peopleActiveByAccount.set(m.account_id, Number(m.people_active) || 0)
     }
-    if (!peopleTotalByAccount.has(m.abm_account_id)) {
-      peopleTotalByAccount.set(m.abm_account_id, Number(m.people_total) || 0)
+    if (!peopleTotalByAccount.has(m.account_id)) {
+      peopleTotalByAccount.set(m.account_id, Number(m.people_total) || 0)
     }
   }
   const peopleActive = [...peopleActiveByAccount.values()].reduce((a, b) => a + b, 0)
@@ -172,7 +217,7 @@ export async function createIcpSegment({
     segment_name: name,
     criteria: String(criteria || '').trim(),
     fitment: normalizeFitment(fitment),
-    matches: Array.isArray(matches) ? matches : [],
+    matches: normalizeIcpMatches(matches).map(toStoredIcpMatch),
     metadata: icpMetadataWithSiteIds(matches),
   }
 
@@ -183,7 +228,7 @@ export async function createIcpSegment({
 
 /** Replace matches (+ optional rollup fitment) on an existing segment. */
 export async function updateIcpSegmentMatches(icpId, { matches, fitment, metadata } = {}) {
-  const nextMatches = Array.isArray(matches) ? matches : []
+  const nextMatches = normalizeIcpMatches(matches).map(toStoredIcpMatch)
   const patch = {
     matches: nextMatches,
     metadata: icpMetadataWithSiteIds(nextMatches, metadata),
@@ -213,7 +258,7 @@ function bestFitment(fitments) {
  * Best facility-level ICP fitment for one account inside a segment.
  */
 function matchAccountId(m, accountId) {
-  return m.abm_account_id === accountId || m.account_id === accountId
+  return icpMatchAccountId(m) === String(accountId || '')
 }
 
 export function accountFitmentInSegment(segment, accountId) {
@@ -238,7 +283,7 @@ export function accountIdsForSegmentNames(segments, segmentNames) {
   for (const seg of segments || []) {
     if (!names.has(seg.segment)) continue
     for (const m of seg.matches || []) {
-      const id = m.abm_account_id || m.account_id
+      const id = icpMatchAccountId(m)
       if (id) ids.add(id)
     }
   }
@@ -270,7 +315,7 @@ export function computeAccountIcpFitPercent(accountId, segments, icpIds = []) {
 
 /**
  * Percent for Facilities ICP-Fit column — one site only.
- * Averages segment scores where this facility_key appears in matches.
+ * Averages segment scores where this site_id appears in matches.
  * Returns null when the site is not in any ICP segment.
  */
 export function computeSiteIcpFitPercent(accountId, siteId, segments) {
@@ -280,7 +325,7 @@ export function computeSiteIcpFitPercent(accountId, siteId, segments) {
   const scores = []
   for (const seg of segments || []) {
     const match = (seg.matches || []).find(
-      (m) => matchAccountId(m, accountId) && matchSiteIdFromMatch(m) === sid,
+      (m) => matchAccountId(m, accountId) && icpMatchSiteId(m) === sid,
     )
     if (!match) continue
     const score = FITMENT_SCORE[normalizeFitment(match.fitment)]
@@ -288,10 +333,6 @@ export function computeSiteIcpFitPercent(accountId, siteId, segments) {
   }
   if (!scores.length) return null
   return Math.round(scores.reduce((a, b) => a + b, 0) / scores.length)
-}
-
-function matchSiteIdFromMatch(m) {
-  return String(m?.facility_key || m?.site_id || '').trim()
 }
 
 /** Facilities table row.key is `${accountId}:${siteId}` — normalize to site UUID. */
@@ -313,7 +354,7 @@ export async function listIcpSiteRowsForAccount(accountId, siteId = '', teamId) 
 
   for (const seg of segments) {
     for (const match of seg.matches || []) {
-      const sid = matchSiteIdFromMatch(match)
+      const sid = icpMatchSiteId(match)
       if (!sid) continue
       if (siteFilter && sid !== siteFilter) continue
 
@@ -358,6 +399,25 @@ export async function listIcpSegmentsForAccount(accountId, teamId) {
         matches: accountMatches,
       }
     })
+}
+
+export function icpFitmentCounts(matches) {
+  const counts = { High: 0, Medium: 0, Low: 0 }
+  for (const match of normalizeIcpMatches(matches)) {
+    const fitment = normalizeFitment(match.fitment)
+    if (counts[fitment] != null) counts[fitment] += 1
+  }
+  return counts
+}
+
+export function filterIcpMatchesByFitment(matches, fitments) {
+  const allowed = new Set((fitments || []).filter((value) => VALID_FITMENT.has(value)))
+  if (!allowed.size) return []
+  return normalizeIcpMatches(matches).filter((match) => allowed.has(normalizeFitment(match.fitment)))
+}
+
+export function accountIdsFromIcpMatches(matches) {
+  return [...new Set(normalizeIcpMatches(matches).map((match) => match.account_id).filter(Boolean))]
 }
 
 export { asIdList, normalizeFitment, VALID_FITMENT, FITMENT_SCORE }

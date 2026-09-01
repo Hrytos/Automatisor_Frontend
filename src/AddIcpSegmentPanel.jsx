@@ -56,8 +56,8 @@ let cachedCorpus = null
 
 function draftMatchRow(row) {
   return {
-    abm_account_id: row.abm_account_id,
-    facility_key: row.facility_key,
+    account_id: row.account_id,
+    site_id: row.site_id,
     facility_address: row.facility_address || row.facility,
     fitment: row.fitment,
     account_name: row.account_name || row.account?.name,
@@ -108,6 +108,14 @@ function ClarifyingQuestion({ index, question, answer, onChange }) {
   )
 }
 
+function IcpCriteriaCard({ title, text }) {
+  return (
+    <Card size="small" title={title} style={{ borderColor: borderGray, marginBottom: 20, maxWidth: 720 }}>
+      <Text style={{ color: 'rgba(0,0,0,0.85)', whiteSpace: 'pre-wrap' }}>{text}</Text>
+    </Card>
+  )
+}
+
 function buildResultColumns(onRemove, onAsk) {
   return [
     {
@@ -124,11 +132,17 @@ function buildResultColumns(onRemove, onAsk) {
               {(account?.name || '?').charAt(0)}
             </Avatar>
           )}
-          <span>{account?.name}</span>
+          <span className="wrap-cell">{account?.name}</span>
         </Space>
       ),
     },
-    { title: 'Facility', dataIndex: 'facility', key: 'facility', width: 360 },
+    {
+      title: 'Facility',
+      dataIndex: 'facility',
+      key: 'facility',
+      width: 360,
+      render: (facility) => <span className="wrap-cell">{facility}</span>,
+    },
     {
       title: 'ICP Fit',
       dataIndex: 'fitment',
@@ -227,6 +241,7 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated }) {
 
     const synthesis = await synthesizeCriteria(criteria, answerList)
     if (runId.current !== id) return
+    patchIcpDraftSession({ resolvedCriteria: synthesis.resolved })
     log(`Resolved criteria ready${synthesis.failed ? ' (used original wording)' : ''}`)
     log(`Ranking ${corpus.accounts.length} accounts`)
 
@@ -269,6 +284,7 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated }) {
       conflict: null,
       progressLog: [],
       matchingResults: [],
+      resolvedCriteria: '',
     })
 
     try {
@@ -419,13 +435,16 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated }) {
 
   if (phase === 'researching') {
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, padding: '32px 0' }}>
-        <LoadingOutlined spin style={{ fontSize: 28 }} />
-        <Text style={{ color: 'rgba(0,0,0,0.7)' }}>
-          {corpusSites
-            ? `Reading research — ${corpusSites} facilities across ${corpusAccounts} accounts`
-            : 'Loading the latest facility research…'}
-        </Text>
+      <div>
+        <IcpCriteriaCard title="ICP Criteria" text={criteria} />
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <LoadingOutlined spin />
+          <Text style={{ color: 'rgba(0,0,0,0.7)' }}>
+            {corpusSites
+              ? `Reading research — ${corpusSites} facilities across ${corpusAccounts} accounts`
+              : 'Loading the latest facility research…'}
+          </Text>
+        </div>
       </div>
     )
   }
@@ -433,6 +452,7 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated }) {
   if (phase === 'clarifying') {
     return (
       <div>
+        <IcpCriteriaCard title="ICP Criteria" text={criteria} />
         <Title level={4} style={{ marginBottom: 4 }}>
           Need a few clarifications
         </Title>
@@ -464,6 +484,7 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated }) {
     const question = conflict?.questions?.[0]
     return (
       <div>
+        <IcpCriteriaCard title="ICP Criteria" text={criteria} />
         <Title level={4} style={{ marginBottom: 8 }}>
           These answers pull against each other
         </Title>
@@ -497,9 +518,13 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated }) {
   if (phase === 'progress') {
     return (
       <div>
-        <Title level={4} style={{ marginBottom: 20 }}>
+        <Title level={4} style={{ marginBottom: 16 }}>
           Discovering ICP Fit Facilities
         </Title>
+        <IcpCriteriaCard
+          title={resolvedCriteria ? 'Finalised ICP Criteria' : 'ICP Criteria'}
+          text={resolvedCriteria || criteria}
+        />
         <Space orientation="vertical" size={10} style={{ width: '100%' }}>
           {progressLog.map((item, i) => (
             <div key={`${item}-${i}`} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -528,13 +553,7 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated }) {
           <Title level={4} style={{ marginBottom: 16 }}>
             Facilities which fit the ICP criteria
           </Title>
-          <Card
-            size="small"
-            title="Finalised ICP Criteria"
-            style={{ borderColor: borderGray, marginBottom: 20, maxWidth: 720 }}
-          >
-            <Text style={{ color: 'rgba(0,0,0,0.85)' }}>{resolvedCriteria || criteria}</Text>
-          </Card>
+          <IcpCriteriaCard title="Finalised ICP Criteria" text={resolvedCriteria || criteria} />
           <Space size={16} style={{ marginBottom: 12 }} wrap>
             {['High', 'Medium', 'Low'].map((fit) => (
               <Text
@@ -618,10 +637,10 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated }) {
           key={chatKey}
           open={!!chatRow}
           onClose={() => setChatKey(null)}
-          accountId={chatRow?.abm_account_id}
-          contextScope={chatRow?.facility_key || ''}
+          accountId={chatRow?.account_id}
+          contextScope={chatRow?.site_id || ''}
           topic={CHAT_TOPIC.FACILITY_ICP}
-          siteRef={chatRow?.facility_key || ''}
+          siteRef={chatRow?.site_id || ''}
           persist={false}
           signalMeta={
             chatRow
@@ -630,7 +649,7 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated }) {
                   segmentName: segmentNameDraft.trim() || 'Draft segment',
                   segmentFitment: chatRow.fitment,
                   matches: [draftMatchRow(chatRow)],
-                  siteIdFilter: chatRow.facility_key,
+                  siteIdFilter: chatRow.site_id,
                 }
               : undefined
           }

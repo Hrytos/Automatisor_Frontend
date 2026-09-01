@@ -1,6 +1,7 @@
 import { unpackIcpContextColumn } from '../lib/icpEvidence.js'
 import { listTeamResearchSiteMap } from './teamResearch.js'
 import { serializeContextTier } from '../utils/contextSerialize.js'
+import { icpMatchAccountId, icpMatchSiteId } from './icp.js'
 
 function facilityLabel(address, siteId) {
   const addr = String(address || '').trim()
@@ -10,11 +11,11 @@ function facilityLabel(address, siteId) {
 }
 
 function matchSiteId(match) {
-  return String(match?.facility_key || match?.site_id || '').trim()
+  return icpMatchSiteId(match)
 }
 
 function matchAccountId(match) {
-  return match?.abm_account_id || match?.account_id || ''
+  return icpMatchAccountId(match)
 }
 
 function serializeFacilityBlock(match, researchRow) {

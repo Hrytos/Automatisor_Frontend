@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Typography, Table, Tag, Tooltip, Space, Button, Spin, Alert, Modal, Input, message } from 'antd'
 import {
   FolderAddFilled,
+  FolderOpenOutlined,
   StarOutlined,
   StarFilled,
   EditOutlined,
@@ -17,20 +18,30 @@ import { icpSegmentContextScope } from './api/icpAskContext.js'
 import { useIcpDraftSession } from './lib/icpDraftSession.js'
 import { CHAT_TOPIC, ICP_ASK_INITIAL_QUESTION } from './services/askAutomatisorChat.js'
 import { listIcpSegments } from './services/icpSegments.js'
+import { accountIdsFromIcpMatches, filterIcpMatchesByFitment } from './api/icp.js'
+import { createProject, listIcpLinkedProjectIds } from './api/projects.js'
+import SyncedCohortModal from './SyncedCohortModal.jsx'
 import { resizableTableComponents, useResizableColumns } from './lib/resizableColumns.jsx'
+import { capture } from './lib/analytics.js'
 
 const { Title, Text } = Typography
 
 const fitmentColor = { High: 'green', Medium: 'gold', Low: 'red' }
 
-function SegmentActions({ onEdit }) {
+function SegmentActions({ onEdit, projectId, onCreateCohort, onOpenCohort }) {
   const [starred, setStarred] = useState(false)
 
   return (
     <Space size={14} style={{ fontSize: 16 }}>
-      <Tooltip title="Create Synced Cohort">
-        <FolderAddFilled style={{ cursor: 'pointer' }} />
-      </Tooltip>
+      {projectId ? (
+        <Tooltip title="Open Cohort">
+          <FolderOpenOutlined style={{ cursor: 'pointer' }} onClick={() => onOpenCohort?.(projectId)} />
+        </Tooltip>
+      ) : (
+        <Tooltip title="Create Synced Cohort">
+          <FolderAddFilled style={{ cursor: 'pointer' }} onClick={onCreateCohort} />
+        </Tooltip>
+      )}
       <Tooltip title="Star">
         {starred ? (
           <StarFilled style={{ cursor: 'pointer', color: brandOrange }} onClick={() => setStarred(false)} />
@@ -45,7 +56,12 @@ function SegmentActions({ onEdit }) {
   )
 }
 
-function DiscoverPage({ onOpenAccountsForSegment, onOpenFacilitiesForSegment, onOpenPeopleForSegment }) {
+function DiscoverPage({
+  onOpenAccountsForSegment,
+  onOpenFacilitiesForSegment,
+  onOpenPeopleForSegment,
+  onOpenCohort,
+}) {
   const [segments, setSegments] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -54,10 +70,13 @@ function DiscoverPage({ onOpenAccountsForSegment, onOpenFacilitiesForSegment, on
   const [chatKey, setChatKey] = useState(null)
   const [editKey, setEditKey] = useState(null)
   const [editName, setEditName] = useState('')
+  const [icpProjects, setIcpProjects] = useState({})
+  const [syncSegment, setSyncSegment] = useState(null)
+  const [creatingCohort, setCreatingCohort] = useState(false)
   const icpDraft = useIcpDraftSession()
-  const isExpandedPhase = ['clarifying', 'conflict', 'progress', 'results'].includes(createPhase)
+  const isExpandedPhase = ['researching', 'clarifying', 'conflict', 'progress', 'results'].includes(createPhase)
   const chatRow = segments.find((row) => row.key === chatKey) || null
-  const icpAnchorAccountId = chatRow?.matches?.[0]?.abm_account_id || null
+  const icpAnchorAccountId = chatRow?.matches?.[0]?.account_id || null
 
   const openEdit = (row) => {
     setEditKey(row.key)
@@ -74,7 +93,51 @@ function DiscoverPage({ onOpenAccountsForSegment, onOpenFacilitiesForSegment, on
   const loadSegments = useCallback(async () => {
     const rows = await listIcpSegments()
     setSegments(rows)
+    try {
+      setIcpProjects(await listIcpLinkedProjectIds())
+    } catch (err) {
+      console.warn('[discover] ICP cohort lookup failed:', err.message)
+      setIcpProjects({})
+    }
   }, [])
+
+  const handleCreateSyncedCohort = async (fitments) => {
+    if (!syncSegment) return
+    const scoped = filterIcpMatchesByFitment(syncSegment.matches, fitments)
+    const accountIds = accountIdsFromIcpMatches(scoped)
+    if (!accountIds.length) {
+      message.error('No accounts in the selected fitment levels.')
+      return
+    }
+    setCreatingCohort(true)
+    try {
+      const row = await createProject({
+        name: syncSegment.segment,
+        accountIds,
+        icpId: syncSegment.icpId,
+        icpFitments: fitments,
+        sites: scoped.map((match) => ({
+          accountId: match.account_id,
+          siteId: match.site_id,
+        })),
+      })
+      setIcpProjects((prev) => ({ ...prev, [syncSegment.icpId]: row.id }))
+      setSyncSegment(null)
+      capture('cohort created', {
+        source: 'icp',
+        icp_id: syncSegment.icpId,
+        account_count: accountIds.length,
+        fitments,
+      })
+      message.success(`Created cohort "${row.name}"`)
+      onOpenCohort?.(row.id)
+    } catch (err) {
+      console.error('Failed to create synced cohort', err)
+      message.error(err.message || 'Failed to create cohort')
+    } finally {
+      setCreatingCohort(false)
+    }
+  }
 
   useEffect(() => {
     setLoading(true)
@@ -97,11 +160,7 @@ function DiscoverPage({ onOpenAccountsForSegment, onOpenFacilitiesForSegment, on
       dataIndex: 'segment',
       key: 'segment',
       width: 320,
-      render: (segment) => (
-        <Tooltip title={segment}>
-          <span className="ellipsis-cell">{segment}</span>
-        </Tooltip>
-      ),
+      render: (segment) => <span className="wrap-cell">{segment}</span>,
     },
     {
       title: 'ICP Fitment',
@@ -159,7 +218,14 @@ function DiscoverPage({ onOpenAccountsForSegment, onOpenFacilitiesForSegment, on
       title: 'Actions',
       key: 'actions',
       width: 110,
-      render: (_, row) => <SegmentActions onEdit={() => openEdit(row)} />,
+      render: (_, row) => (
+        <SegmentActions
+          onEdit={() => openEdit(row)}
+          projectId={icpProjects[row.icpId]}
+          onCreateCohort={() => setSyncSegment(row)}
+          onOpenCohort={onOpenCohort}
+        />
+      ),
     },
   ]
 
@@ -333,6 +399,13 @@ function DiscoverPage({ onOpenAccountsForSegment, onOpenFacilitiesForSegment, on
       >
         <Input value={editName} onChange={(e) => setEditName(e.target.value)} />
       </Modal>
+      <SyncedCohortModal
+        open={!!syncSegment}
+        segment={syncSegment}
+        creating={creatingCohort}
+        onCancel={() => setSyncSegment(null)}
+        onCreate={handleCreateSyncedCohort}
+      />
     </div>
   )
 }

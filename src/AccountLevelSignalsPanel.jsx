@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Table, Tag, Tabs, Tooltip, Space, Typography, Button, Spin, Alert } from 'antd'
+import { Table, Tag, Tabs, Tooltip, Space, Typography, Button, Alert } from 'antd'
 import {
   ReloadOutlined,
   EditOutlined,
@@ -12,6 +12,7 @@ import AskAutomatisorPanel from './AskAutomatisorPanel.jsx'
 import AskTag from './AskTag.jsx'
 import { listAccountLevelSignals, listAccountLevelInsights } from './api/signals.js'
 import { CHAT_TOPIC } from './services/askAutomatisorChat.js'
+import AppSpin from './AppSpin.jsx'
 
 const { Text } = Typography
 
@@ -164,7 +165,7 @@ function AccountLevelSignalsPanel({ accountId }) {
     },
   ]
 
-  if (loading) return <Spin />
+  if (loading) return <AppSpin />
   if (error) return <Alert type="error" title={error} />
 
   const items = [

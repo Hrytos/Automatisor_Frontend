@@ -1,8 +1,10 @@
 import {
   createIcpSegment,
+  icpMatchSiteId,
   listAccountsForIcpMatching,
   listIcpSegments,
   normalizeFitment,
+  toStoredIcpMatch,
   updateIcpSegmentMatches,
   VALID_FITMENT,
 } from '../api/icp.js'
@@ -109,10 +111,10 @@ function toStoredMatchRow({ account, siteId, address, label, fitment }) {
   const peopleActive = account.peopleActive || peopleTotal
 
   return {
-    abm_account_id: account.id,
+    account_id: account.id,
     account_name: account.name,
     account_logo: account.logo || logoUrlForDomain(account.domain),
-    facility_key: siteId,
+    site_id: siteId,
     facility_address: address || label,
     fitment: normalizeFitment(fitment),
     people_active: peopleActive,
@@ -127,10 +129,10 @@ function toUiMatchRow({ account, siteId, address, label, fitment }) {
 
   return {
     key: `${account.id}:${siteId}`,
-    abm_account_id: account.id,
+    account_id: account.id,
     account_name: account.name,
     account_logo: account.logo || logoUrlForDomain(account.domain),
-    facility_key: siteId,
+    site_id: siteId,
     facility_address: address || label,
     fitment: normalizeFitment(fitment),
     people_active: peopleActive,
@@ -177,7 +179,7 @@ async function scoreIcpCandidate(criteria, candidate) {
 function upsertSiteInMatches(existingMatches, siteId, storedRow) {
   const sid = String(siteId)
   const next = [...(existingMatches || [])]
-  const idx = next.findIndex((m) => String(m.facility_key || m.site_id) === sid)
+  const idx = next.findIndex((m) => icpMatchSiteId(m) === sid)
   if (storedRow) {
     if (idx >= 0) next[idx] = storedRow
     else next.push(storedRow)
@@ -316,22 +318,10 @@ export async function findIcpMatches(criteria) {
 }
 
 /**
- * Persist ICP segment (facility matches keyed by site_id in facility_key).
+ * Persist ICP segment (facility matches keyed by site_id).
  */
 export async function saveIcpSegment({ segmentName, criteria, matches }) {
-  const matchRows = (matches || []).map((m) => ({
-    abm_account_id: m.abm_account_id,
-    account_name: m.account_name || m.account?.name,
-    account_logo: m.account_logo || m.account?.logo || null,
-    facility_key: m.facility_key,
-    facility_address: m.facility_address || m.facility,
-    fitment: normalizeFitment(m.fitment),
-    reason: String(m.reason || '').trim(),
-    score: typeof m.score === 'number' ? m.score : null,
-    people_active: Number(m.people_active ?? m.peopleActive) || 0,
-    people_total: Number(m.people_total ?? m.peopleTotal) || 0,
-    account_facilities_total: Number(m.account_facilities_total) || 0,
-  }))
+  const matchRows = (matches || []).map((m) => toStoredIcpMatch(m))
 
   const fitment = aggregateFitment(matchRows)
   const segment = await createIcpSegment({

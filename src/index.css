@@ -261,6 +261,14 @@ strong {
   white-space: nowrap;
 }
 
+.wrap-cell {
+  display: block;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
 /* Google Places (New) widget ΓÇö force light theme to match Ant Design inputs */
 .place-autocomplete-mount {
   width: 100%;

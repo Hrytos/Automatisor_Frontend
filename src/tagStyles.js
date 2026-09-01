@@ -23,6 +23,17 @@ export const primaryTagStyle = {
   padding: '2px 12px',
 }
 
+export const syncedIcpTagStyle = {
+  background: brandOrange,
+  color: '#fff',
+  border: 'none',
+  borderRadius: 999,
+  padding: '0 10px',
+  marginInlineEnd: 0,
+  lineHeight: '20px',
+  fontSize: 12,
+}
+
 export const avatarMaxStyle = {
   backgroundColor: '#fff',
   color: '#000',

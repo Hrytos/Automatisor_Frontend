@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Table, Tag, Typography, Select, Space, Tabs, Tooltip, Button, Spin, Alert } from 'antd'
+import { Table, Tag, Typography, Select, Space, Tabs, Tooltip, Button, Alert } from 'antd'
 import {
   ReloadOutlined,
   EditOutlined,
@@ -14,6 +14,7 @@ import { accentTintBorder, borderGray } from './tagStyles.js'
 import { listFacilityLevelSignals, listFacilityLevelInsights } from './api/signals.js'
 import { facilityAddressToScope } from './utils/contextSerialize.js'
 import { CHAT_TOPIC } from './services/askAutomatisorChat.js'
+import AppSpin from './AppSpin.jsx'
 
 const { Text } = Typography
 
@@ -210,7 +211,7 @@ function FacilityLevelSignalsPanel({ accountId, projectId }) {
     },
   ]
 
-  if (loading) return <Spin />
+  if (loading) return <AppSpin />
   if (error) return <Alert type="error" title={error} />
 
   if (!facilityOptions.length && !signalGroups.length) {

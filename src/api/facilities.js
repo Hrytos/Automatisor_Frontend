@@ -65,6 +65,33 @@ async function loadCohortSiteIds(projectId, accountId) {
   return new Set((data || []).map((row) => row.site_id))
 }
 
+/** Link sites into a project cohort (Add to Cohort / ICP create). */
+export async function addSitesToProject(projectId, sites) {
+  if (!projectId || !sites?.length) return
+  const teamId = await getTeamId()
+  const rows = []
+  const seen = new Set()
+  for (const site of sites) {
+    const accountId = String(site.accountId || site.account_id || '').trim()
+    const siteId = String(site.siteId || site.site_id || '').trim()
+    if (!accountId || !siteId) continue
+    const key = `${accountId}:${siteId}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    rows.push({
+      project_id: projectId,
+      team_id: teamId,
+      account_id: accountId,
+      site_id: siteId,
+    })
+  }
+  if (!rows.length) return
+  const { error } = await supabase.from('automatisor_project_site').upsert(rows, {
+    onConflict: 'project_id,site_id',
+  })
+  if (error) throw new Error(`Failed to add sites to cohort: ${error.message}`)
+}
+
 async function setFacilityCohortMembership({ projectId, accountId, siteId, inCohort }) {
   if (inCohort) {
     const teamId = await getTeamId()
@@ -89,15 +116,46 @@ async function setFacilityCohortMembership({ projectId, accountId, siteId, inCoh
   if (error) throw error
 }
 
+async function loadIcpScopedSiteIds(projectId, accountId) {
+  const { data: project, error } = await supabase
+    .from('automatisor_project')
+    .select('icp_id, icp_fitments')
+    .eq('project_id', projectId)
+    .maybeSingle()
+  if (error) {
+    if (/icp_id|icp_fitments/i.test(error.message || '')) return null
+    throw error
+  }
+  if (!project?.icp_id) return null
+
+  const { filterIcpMatchesByFitment, getIcpSegment, icpMatchAccountId, icpMatchSiteId, VALID_FITMENT } =
+    await import('./icp.js')
+  const segment = await getIcpSegment(project.icp_id)
+  const selected = (project.icp_fitments || []).filter((value) => VALID_FITMENT.has(value))
+  const matches = filterIcpMatchesByFitment(
+    segment.matches,
+    selected.length ? selected : [...VALID_FITMENT],
+  )
+  const ids = new Set()
+  for (const match of matches) {
+    if (icpMatchAccountId(match) !== String(accountId)) continue
+    const siteId = icpMatchSiteId(match)
+    if (siteId) ids.add(siteId)
+  }
+  return ids
+}
+
 /** Facilities for one platform account (from team portfolio). */
 export async function listFacilities(accountId, { projectId } = {}) {
   const { listTeamFacilities } = await import('./portfolio.js')
-  const [rows, cohortSiteIds] = await Promise.all([
-    listTeamFacilities(),
+  const [rows, cohortSiteIds, icpSiteIds] = await Promise.all([
+    listTeamFacilities(undefined, { accountId }),
     projectId ? loadCohortSiteIds(projectId, accountId) : Promise.resolve(null),
+    projectId ? loadIcpScopedSiteIds(projectId, accountId) : Promise.resolve(null),
   ])
   return rows
     .filter((r) => r.accountId === accountId)
+    .filter((r) => !icpSiteIds || icpSiteIds.has(r.siteId))
     .map((r) => ({
       key: r.siteId || r.facilityKey,
       siteId: r.siteId,

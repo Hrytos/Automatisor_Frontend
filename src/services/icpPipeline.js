@@ -518,10 +518,10 @@ export function toUiMatchRow(row) {
   const fitment = row.confidence === 'Unranked' ? 'Unranked' : row.confidence
   return {
     key: `${account.id || row.accountId || 'acct'}:${row.siteId}`,
-    abm_account_id: account.id,
+    account_id: account.id,
     account_name: account.name || row.accountName,
     account_logo: account.logo || logoUrlForDomain(account.domain),
-    facility_key: row.siteId,
+    site_id: row.siteId,
     facility_address: row.address,
     fitment,
     reason: row.evidence || '',

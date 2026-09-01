@@ -6,10 +6,8 @@ import {
   UserAddOutlined,
   EditOutlined,
   InboxOutlined,
-  CaretRightFilled,
-  PauseOutlined,
 } from '@ant-design/icons'
-import { primaryTagStyle, brandOrange } from './tagStyles.js'
+import { primaryTagStyle, brandOrange, syncedIcpTagStyle } from './tagStyles.js'
 import AddAccountModal from './AddAccountModal.jsx'
 import EditCohortPanel from './EditCohortPanel.jsx'
 
@@ -54,16 +52,15 @@ function Field({ label, children, style }) {
   )
 }
 
-function CampaignCard({ campaign, onAccountAdded }) {
+function CampaignCard({ campaign, syncedToIcp = false, onAccountAdded }) {
   const [addAccountOpen, setAddAccountOpen] = useState(false)
   const [editCohortOpen, setEditCohortOpen] = useState(false)
-  const [cohortPaused, setCohortPaused] = useState(false)
   const [starred, setStarred] = useState(false)
   const [following, setFollowing] = useState(false)
   const [archived, setArchived] = useState(false)
 
   const data = campaign || {
-    name: 'Campaign',
+    name: 'Cohort',
     tags: [],
     team: [],
     status: 'Active',
@@ -73,6 +70,7 @@ function CampaignCard({ campaign, onAccountAdded }) {
 
   const startedOn = formatCampaignDate(data.startedOn)
   const latestUpdate = formatLatestUpdate(data.latestUpdate)
+  const isIcpSynced = Boolean(syncedToIcp || data.icpId)
 
   return (
     <Card
@@ -93,6 +91,7 @@ function CampaignCard({ campaign, onAccountAdded }) {
             {data.name}
           </Text>
           <Space size={[6, 4]} wrap>
+            {syncedToIcp || data.icpId ? <Tag style={syncedIcpTagStyle}>Synced to ICP</Tag> : null}
             {(data.tags || []).map((tag) => (
               <Tag key={tag} style={primaryTagStyle}>
                 {tag}
@@ -151,26 +150,23 @@ function CampaignCard({ campaign, onAccountAdded }) {
             </Text>
           </Field>
         </div>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexShrink: 0 }}>
-          <Button
-            type="primary"
-            icon={cohortPaused ? <CaretRightFilled /> : <PauseOutlined />}
-            onClick={() => setCohortPaused((prev) => !prev)}
-          >
-            {cohortPaused ? 'Resume Cohort' : 'Pause Cohort'}
-          </Button>
-          <Button type="primary" onClick={() => setAddAccountOpen(true)}>
-            + Add Account
-          </Button>
-        </div>
+        {isIcpSynced ? null : (
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexShrink: 0 }}>
+            <Button type="primary" onClick={() => setAddAccountOpen(true)}>
+              + Add Account
+            </Button>
+          </div>
+        )}
       </div>
 
-      <AddAccountModal
-        open={addAccountOpen}
-        onClose={() => setAddAccountOpen(false)}
-        onAdded={onAccountAdded}
-        projectId={data.projectId}
-      />
+      {isIcpSynced ? null : (
+        <AddAccountModal
+          open={addAccountOpen}
+          onClose={() => setAddAccountOpen(false)}
+          onAdded={onAccountAdded}
+          projectId={data.projectId}
+        />
+      )}
       <EditCohortPanel open={editCohortOpen} onClose={() => setEditCohortOpen(false)} campaign={data} />
     </Card>
   )

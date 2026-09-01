@@ -63,12 +63,19 @@ async function loadTeamMembers(teamId) {
   return { teamName: teamRow?.name || '', team }
 }
 
-function mapCampaignRow(data, projectId, { teamName = '', team = [] } = {}) {
+function campaignDisplayName(campaignName, projectName) {
+  const campaign = String(campaignName || '').trim()
+  const project = String(projectName || '').trim()
+  if (project && (!campaign || /^campaign$/i.test(campaign))) return project
+  return campaign || project || 'Cohort'
+}
+
+function mapCampaignRow(data, projectId, { teamName = '', team = [], projectName = '' } = {}) {
   if (!data) {
     return {
       campaignId: null,
       projectId,
-      name: 'Campaign',
+      name: campaignDisplayName('', projectName),
       status: 'Active',
       tags: [],
       teamName,
@@ -87,7 +94,7 @@ function mapCampaignRow(data, projectId, { teamName = '', team = [] } = {}) {
     campaignId: data.campaign_id,
     projectId: data.project_id,
     teamId: data.team_id,
-    name: data.name,
+    name: campaignDisplayName(data.name, projectName),
     status: data.status || 'Active',
     tags: asTags(data.tags),
     teamName,
@@ -121,30 +128,33 @@ export async function getCampaignForProject(projectId) {
 
   if (error) throw new Error(`Failed to load campaign: ${error.message}`)
 
-  const teamId = data?.team_id
+  const { data: project } = await supabase
+    .from('automatisor_project')
+    .select('name, created_at, team_id')
+    .eq('project_id', projectId)
+    .maybeSingle()
+  const projectName = project?.name || ''
+  const teamId = data?.team_id || project?.team_id
   const { teamName, team } = await loadTeamMembers(teamId)
 
   let startedOn = data?.started_on || null
+  if (!startedOn && project?.created_at) {
+    startedOn = String(project.created_at).slice(0, 10)
+  }
   let latestUpdate = data?.latest_update || ''
-  if (data && (!startedOn || !latestUpdate)) {
-    const { data: project } = await supabase
-      .from('automatisor_project')
-      .select('name, created_at')
-      .eq('project_id', projectId)
-      .maybeSingle()
-    if (!startedOn && project?.created_at) {
-      startedOn = String(project.created_at).slice(0, 10)
-    }
-    if (!latestUpdate) {
-      latestUpdate = project?.name ? `Cohort "${project.name}" created` : 'Cohort created'
-    }
+  if (!latestUpdate) {
+    latestUpdate = projectName ? `Cohort "${projectName}" created` : 'Cohort created'
   }
 
   const mapped = mapCampaignRow(
     data ? { ...data, started_on: startedOn, latest_update: latestUpdate } : null,
     projectId,
-    { teamName, team },
+    { teamName, team, projectName },
   )
+  if (!data) {
+    mapped.startedOn = startedOn
+    mapped.latestUpdate = latestUpdate
+  }
   return mapped
 }
 
@@ -157,14 +167,24 @@ export async function ensureCampaignForProject(projectId, { cohortName } = {}) {
   const { getTeamId } = await import('../lib/teamId.js')
   const teamId = await getTeamId()
   const today = new Date().toISOString().slice(0, 10)
-  const latestUpdate = cohortName ? `Cohort "${cohortName}" created` : 'Cohort created'
+
+  let name = String(cohortName || '').trim()
+  if (!name) {
+    const { data: project } = await supabase
+      .from('automatisor_project')
+      .select('name')
+      .eq('project_id', projectId)
+      .maybeSingle()
+    name = String(project?.name || '').trim()
+  }
+  const latestUpdate = name ? `Cohort "${name}" created` : 'Cohort created'
 
   const { data, error } = await supabase
     .from('automatisor_campaign')
     .insert({
       project_id: projectId,
       team_id: teamId,
-      name: 'Campaign',
+      name: name || 'Cohort',
       status: 'Active',
       goal: '',
       messaging_content: {},
@@ -179,7 +199,7 @@ export async function ensureCampaignForProject(projectId, { cohortName } = {}) {
   if (error) throw new Error(`Failed to create campaign: ${error.message}`)
 
   const { teamName, team } = await loadTeamMembers(teamId)
-  return mapCampaignRow(data, projectId, { teamName, team })
+  return mapCampaignRow(data, projectId, { teamName, team, projectName: name })
 }
 
 export async function patchCampaignForProject(projectId, patch) {

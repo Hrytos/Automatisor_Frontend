@@ -4,9 +4,11 @@
  *
  * Usage:
  *   node scripts/add-team-portfolio.mjs --team-id <uuid> --account-id <uuid> [--account-id <uuid> ...]
+ *   node scripts/add-team-portfolio.mjs --team-id <uuid> --account-id <uuid> --site-id <uuid> [--site-id <uuid> ...]
  *   node scripts/add-team-portfolio.mjs --team-id <uuid> --account-id <uuid> --kick
  *
- * --kick  After linking, run signal + fitment extraction for sites with platform context.
+ * --site-id  Only link these sites (must belong to a provided account). Omit to link every site on the account.
+ * --kick     After linking, run signal + fitment extraction for sites with platform context.
  */
 import { spawnSync } from 'node:child_process'
 import { createSupabaseClient, loadEnvLocal } from './lib/scriptEnv.mjs'
@@ -15,6 +17,7 @@ function parseArgs() {
   const args = process.argv.slice(2)
   let teamId = ''
   const accountIds = []
+  const siteIds = []
   let kick = false
   for (let i = 0; i < args.length; i += 1) {
     if (args[i] === '--team-id' && args[i + 1]) {
@@ -23,11 +26,14 @@ function parseArgs() {
     } else if (args[i] === '--account-id' && args[i + 1]) {
       accountIds.push(args[i + 1].trim())
       i += 1
+    } else if (args[i] === '--site-id' && args[i + 1]) {
+      siteIds.push(args[i + 1].trim())
+      i += 1
     } else if (args[i] === '--kick') {
       kick = true
     }
   }
-  return { teamId, accountIds, kick }
+  return { teamId, accountIds, siteIds, kick }
 }
 
 async function ensureTeamAccount(sb, teamId, accountId) {
@@ -147,7 +153,7 @@ async function ensureResearchRows(sb, teamId, accountId, siteId) {
 
 loadEnvLocal()
 const sb = createSupabaseClient()
-const { teamId, accountIds, kick } = parseArgs()
+const { teamId, accountIds, siteIds, kick } = parseArgs()
 
 if (!teamId || !accountIds.length) {
   console.error(
@@ -176,11 +182,21 @@ for (const accountId of accountIds) {
   const acctResult = await ensureTeamAccount(sb, teamId, accountId)
   report.accounts.push({ ...account, ...acctResult })
 
-  const { data: sites, error: siteErr } = await sb
+  let siteQuery = sb
     .from('account_sites')
     .select('site_id, account_id, full_address')
     .eq('account_id', accountId)
+  if (siteIds.length) siteQuery = siteQuery.in('site_id', siteIds)
+  const { data: sites, error: siteErr } = await siteQuery
   if (siteErr) throw siteErr
+
+  if (siteIds.length) {
+    const found = new Set((sites || []).map((s) => s.site_id))
+    const missing = siteIds.filter((id) => !found.has(id))
+    if (missing.length) {
+      throw new Error(`Sites not on account ${accountId}: ${missing.join(', ')}`)
+    }
+  }
 
   for (const site of sites || []) {
     const siteResult = await ensureTeamSite(sb, teamId, accountId, site.site_id)

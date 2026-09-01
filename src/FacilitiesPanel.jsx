@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Table, Tag, Button, Switch, Input, Tooltip, Typography, Spin, Alert } from 'antd'
+import { Table, Tag, Button, Switch, Input, Tooltip, Typography, Alert } from 'antd'
 import {
   LoadingOutlined,
   CaretRightFilled,
@@ -12,6 +12,7 @@ import { pillTagStyle, brandOrange } from './tagStyles.js'
 import AskTag from './AskTag.jsx'
 import AskAutomatisorPanel from './AskAutomatisorPanel.jsx'
 import { listFacilities, updateFacility } from './api/facilities.js'
+import AppSpin from './AppSpin.jsx'
 import { hasFitmentVerdict } from './services/fitment.js'
 import {
   isAnySiteProcessing,
@@ -364,7 +365,7 @@ function FacilitiesPanel({ accountId, projectId, onCohortChange, onOpenResearch 
       : []),
   ]
 
-  if (loading) return <Spin />
+  if (loading) return <AppSpin />
   if (error) return <Alert type="error" title={error} />
 
   return (

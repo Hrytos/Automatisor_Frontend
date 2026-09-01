@@ -16,7 +16,7 @@ import AuthPage from './AuthPage.jsx'
 import OrgSelectPage from './OrgSelectPage.jsx'
 import { getSession, onAuthStateChange } from './api/auth.js'
 import { getProject } from './api/projects.js'
-import { getCampaignForProject } from './api/campaigns.js'
+import { ensureCampaignForProject } from './api/campaigns.js'
 import { POST_LOGIN_NAV_ID } from './authConfig.js'
 import { refreshCurrentAbmUser } from './lib/abmUser.js'
 import { isSuperAdmin } from './lib/superAdmin.js'
@@ -84,7 +84,7 @@ function App() {
     }
     let cancelled = false
     setCohortLoading(true)
-    Promise.all([getProject(selectedCohortId), getCampaignForProject(selectedCohortId)])
+    Promise.all([getProject(selectedCohortId), ensureCampaignForProject(selectedCohortId)])
       .then(([project, campaign]) => {
         if (cancelled) return
         setSelectedCohort(project)
@@ -256,6 +256,7 @@ function App() {
   const handleOpenPeopleForSegmentOnly = (segment) => handleOpenPeopleForAccount(undefined, [segment])
 
   const handleOpenCohort = (projectId) => {
+    setActiveNavId('prospect')
     setSelectedCohortId(projectId)
     capture('cohort opened', { project_id: projectId })
   }
@@ -313,6 +314,7 @@ function App() {
             onOpenAccountsForSegment={handleOpenAccountsForSegment}
             onOpenFacilitiesForSegment={handleOpenFacilitiesForSegmentOnly}
             onOpenPeopleForSegment={handleOpenPeopleForSegmentOnly}
+            onOpenCohort={handleOpenCohort}
           />
         ) : activeNavId === 'accounts' ? (
           <AccountsPage
@@ -365,6 +367,7 @@ function App() {
             )}
             <CampaignCard
               campaign={selectedCampaign}
+              syncedToIcp={Boolean(selectedCohort?.icpId)}
               onAccountAdded={() => setAccountsRefreshToken((t) => t + 1)}
             />
             <AccountsTable

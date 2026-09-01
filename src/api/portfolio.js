@@ -220,14 +220,17 @@ export async function listProjectAccounts(projectId) {
 /**
  * Facilities page — team sites → account_sites + accounts.
  */
-export async function listTeamFacilities(teamId) {
+export async function listTeamFacilities(teamId, { accountId } = {}) {
   const tid = teamId || (await getTeamId())
 
-  const { data: links, error } = await supabase
+  let siteQuery = supabase
     .from('automatisor_team_site')
     .select('site_id, account_id, created_at')
     .eq('team_id', tid)
     .order('created_at', { ascending: true })
+  if (accountId) siteQuery = siteQuery.eq('account_id', accountId)
+
+  const { data: links, error } = await siteQuery
   if (error) throw new Error(`Failed to load team sites: ${error.message}`)
   if (!links?.length) return []
 

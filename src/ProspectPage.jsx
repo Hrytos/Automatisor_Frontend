@@ -2,13 +2,11 @@ import { useEffect, useState } from 'react'
 import { Typography, Card, Table, Tag, Tooltip, Space, Avatar, Button, Spin, Alert, message } from 'antd'
 import {
   SelectOutlined,
-  PauseOutlined,
-  CaretRightFilled,
   StarOutlined,
   StarFilled,
   InboxOutlined,
 } from '@ant-design/icons'
-import { brandOrange } from './tagStyles.js'
+import { brandOrange, syncedIcpTagStyle } from './tagStyles.js'
 import { listProjects, createProject } from './api/projects.js'
 import NewCohortModal from './NewCohortModal.jsx'
 import PeopleCountCell from './PeopleCountCell.jsx'
@@ -30,18 +28,10 @@ function OwnerCell({ name }) {
 const { Title, Text } = Typography
 
 function CohortActions() {
-  const [paused, setPaused] = useState(false)
   const [starred, setStarred] = useState(false)
 
   return (
     <Space size={14} style={{ fontSize: 16 }}>
-      <Tooltip title={paused ? 'Resume' : 'Pause'}>
-        {paused ? (
-          <CaretRightFilled style={{ cursor: 'pointer' }} onClick={() => setPaused(false)} />
-        ) : (
-          <PauseOutlined style={{ cursor: 'pointer' }} onClick={() => setPaused(true)} />
-        )}
-      </Tooltip>
       <Tooltip title="Star">
         {starred ? (
           <StarFilled style={{ cursor: 'pointer', color: brandOrange }} onClick={() => setStarred(false)} />
@@ -112,10 +102,13 @@ function ProspectPage({ onOpenCohort }) {
       dataIndex: 'name',
       key: 'name',
       render: (name, row) => (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-          <Text>{name}</Text>
+        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, minWidth: 0, flex: 1 }}>
+            <Text className="wrap-cell">{name}</Text>
+            {row.icpId ? <Tag style={syncedIcpTagStyle}>Synced to ICP</Tag> : null}
+          </div>
           <Tooltip title="Open cohort">
-            <SelectOutlined style={{ cursor: 'pointer' }} onClick={() => onOpenCohort(row.id)} />
+            <SelectOutlined style={{ cursor: 'pointer', flexShrink: 0 }} onClick={() => onOpenCohort(row.id)} />
           </Tooltip>
         </div>
       ),

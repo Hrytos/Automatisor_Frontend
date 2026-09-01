@@ -153,7 +153,7 @@ function AccountsPage({ onOpenFacilities, onOpenPeople, onOpenFacilityResearch, 
 
   const matchingSegmentIds = (row) => {
     const names = segments
-      .filter((seg) => (seg.matches || []).some((m) => m.abm_account_id === row.id || m.account_id === row.id))
+      .filter((seg) => (seg.matches || []).some((m) => m.account_id === row.id))
       .filter((seg) => String(seg.fitment || '').toLowerCase() !== 'low')
       .map((seg) => seg.segment)
     return names
@@ -162,7 +162,7 @@ function AccountsPage({ onOpenFacilities, onOpenPeople, onOpenFacilityResearch, 
   let sortedAccounts = accounts
   if (filter?.segment) {
     const seg = segments.find((s) => s.segment === filter.segment)
-    const ids = new Set((seg?.matches || []).map((m) => m.abm_account_id || m.account_id).filter(Boolean))
+    const ids = new Set((seg?.matches || []).map((m) => m.account_id).filter(Boolean))
     if (ids.size) sortedAccounts = sortedAccounts.filter((row) => ids.has(row.id))
   }
   if (icpFitSortDir) {

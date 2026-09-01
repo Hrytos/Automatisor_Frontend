@@ -4,14 +4,12 @@ import Drawer from './AppDrawer.jsx'
 import {
   FileTextOutlined,
   EditOutlined,
-  PauseCircleOutlined,
-  PlayCircleOutlined,
   InboxOutlined,
   LoadingOutlined,
 } from '@ant-design/icons'
 import PeopleCountCell from './PeopleCountCell.jsx'
 import { primaryTagStyle, circleTagStyle, brandOrange } from './tagStyles.js'
-import { listAccounts, listAccountsForProject, setAccountPaused } from './api/accounts.js'
+import { listAccounts, listAccountsForProject } from './api/accounts.js'
 import { runFitmentForAccount } from './services/fitment.js'
 import FacilitiesPanel from './FacilitiesPanel.jsx'
 import AccountLevelSignalsPanel from './AccountLevelSignalsPanel.jsx'
@@ -312,13 +310,16 @@ function AccountsTable({ refreshToken, projectId, onOpenFacilityResearch }) {
 
   const handleCohortChange = useCallback(
     async ({ accountId, previouslySelected, nowSelected }) => {
+      let updated = []
       try {
-        const updated = await loadAccountRows()
+        updated = await loadAccountRows()
         setAccounts(updated)
       } catch (err) {
         console.error('Failed to refresh accounts after cohort change', err)
       }
       if (previouslySelected === 0 && nowSelected > 0) {
+        const row = updated.find((r) => r.id === accountId)
+        if (row?.facilityLevelBuyingSignals?.length) return
         startPostSelectionDiscovery(accountId)
       }
     },
@@ -436,7 +437,10 @@ function AccountsTable({ refreshToken, projectId, onOpenFacilityResearch }) {
       ),
       render: (_, record) => {
         const stage = getStage(record.id)
-        if (isDiscoveringFacilitySignals(stage)) {
+        const hasSites =
+          (record.cohortFacilitiesCount ?? record.facilitiesCount ?? 0) > 0 || !!record.facilities
+        const hasSignals = (record.facilityLevelBuyingSignals?.length ?? 0) > 0
+        if (isDiscoveringFacilitySignals(stage) || (hasSites && !hasSignals)) {
           return <LoadingTag label="Loading" />
         }
         if (!canShowFacilitySignals(stage)) return <EmptyCell />
@@ -538,29 +542,6 @@ function AccountsTable({ refreshToken, projectId, onOpenFacilityResearch }) {
         const canEdit = canOpenCampaignBuilder(stage)
         return (
           <Space orientation="vertical" size={6}>
-            {record.paused ? (
-              <div
-                style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}
-                onClick={async () => {
-                  await setAccountPaused(record.id, false)
-                  setAccounts((prev) => prev.map((a) => (a.id === record.id ? { ...a, paused: false } : a)))
-                }}
-              >
-                <PlayCircleOutlined />
-                <Text>Resume</Text>
-              </div>
-            ) : (
-              <div
-                style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}
-                onClick={async () => {
-                  await setAccountPaused(record.id, true)
-                  setAccounts((prev) => prev.map((a) => (a.id === record.id ? { ...a, paused: true } : a)))
-                }}
-              >
-                <PauseCircleOutlined />
-                <Text>Pause</Text>
-              </div>
-            )}
             <div
               style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}
               onClick={() => openPanel('Notes', record)}
