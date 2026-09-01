@@ -31,6 +31,46 @@ async function findUsersByEmail(email) {
   return data || []
 }
 
+/** Reuse an org for this email domain instead of inserting another "domain-as-name" stub. */
+async function findOrCreateOrgForDomain(domain, companyName) {
+  if (domain) {
+    const { data: orgs, error } = await supabase
+      .from('automatisor_org')
+      .select('org_id, company_name, company_domain')
+      .eq('company_domain', domain)
+    if (error) throw new Error(`Failed to look up org: ${error.message}`)
+    if (orgs?.length) {
+      const named = orgs.find((row) => {
+        const name = String(row.company_name || '').trim().toLowerCase()
+        return name && name !== domain
+      })
+      return named || orgs[0]
+    }
+  }
+
+  const { data: org, error: orgErr } = await supabase
+    .from('automatisor_org')
+    .insert({
+      company_name: companyName,
+      company_domain: domain,
+    })
+    .select('org_id')
+    .single()
+  if (orgErr) throw new Error(`Failed to create org: ${orgErr.message}`)
+  return org
+}
+
+async function findExistingTeam(orgId) {
+  const { data, error } = await supabase
+    .from('automatisor_team')
+    .select('team_id')
+    .eq('org_id', orgId)
+    .order('created_at', { ascending: true })
+    .limit(1)
+  if (error) throw new Error(`Failed to look up team: ${error.message}`)
+  return data?.[0] || null
+}
+
 /**
  * First-time login: create empty org + user + default team (no portfolio data).
  * Re-checks email before insert so parallel calls don't multiply rows.
@@ -43,15 +83,7 @@ async function provisionNewUser(email) {
   const companyName = domain || `${emailLocalPart(email) || 'New'}'s Company`
   const displayName = emailLocalPart(email) || email
 
-  const { data: org, error: orgErr } = await supabase
-    .from('automatisor_org')
-    .insert({
-      company_name: companyName,
-      company_domain: domain,
-    })
-    .select('org_id')
-    .single()
-  if (orgErr) throw new Error(`Failed to create org: ${orgErr.message}`)
+  const org = await findOrCreateOrgForDomain(domain, companyName)
 
   const { data: user, error: userErr } = await supabase
     .from('automatisor_user')
@@ -71,18 +103,22 @@ async function provisionNewUser(email) {
     throw new Error(`Failed to create user: ${userErr.message}`)
   }
 
-  const { data: team, error: teamErr } = await supabase
-    .from('automatisor_team')
-    .insert({
-      org_id: org.org_id,
-      name: `${companyName} Team`,
-      solution: { solutions: [{ key: 1, description: '', goodFit: '', badFit: '' }] },
-      note: [],
-      note_comments: [],
-    })
-    .select('team_id')
-    .single()
-  if (teamErr) throw new Error(`Failed to create team: ${teamErr.message}`)
+  let team = await findExistingTeam(org.org_id)
+  if (!team) {
+    const { data: createdTeam, error: teamErr } = await supabase
+      .from('automatisor_team')
+      .insert({
+        org_id: org.org_id,
+        name: `${companyName} Team`,
+        solution: { solutions: [{ key: 1, description: '', goodFit: '', badFit: '' }] },
+        note: [],
+        note_comments: [],
+      })
+      .select('team_id')
+      .single()
+    if (teamErr) throw new Error(`Failed to create team: ${teamErr.message}`)
+    team = createdTeam
+  }
 
   const memberPayload = {
     team_id: team.team_id,
