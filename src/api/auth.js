@@ -2,7 +2,7 @@ import { supabase } from '../lib/supabaseClient.js'
 import { clearAbmUserCache } from '../lib/abmUser.js'
 import { clearTeamIdCache } from '../lib/teamId.js'
 import { clearSelectedWorkspace } from '../lib/workspaceContext.js'
-import { SPECIAL_OTP_USER_ID, isSpecialOtpCode } from '../lib/specialOtp.js'
+import { isSpecialOtpCode, isSpecialOtpUser } from '../lib/specialOtp.js'
 import { capture, resetAnalyticsIfIdentified } from '../lib/analytics.js'
 
 function clearTenancyCaches() {
@@ -31,7 +31,7 @@ async function verifySpecialOtp(email, token) {
   if (!isSpecialOtpCode(token)) return null
 
   const userId = await lookupAbmUserIdByEmail(email)
-  if (userId !== SPECIAL_OTP_USER_ID) return null
+  if (!isSpecialOtpUser(userId)) return null
 
   const password = String(import.meta.env.VITE_SPECIAL_OTP_AUTH_PASSWORD || '').trim()
   if (!password) {

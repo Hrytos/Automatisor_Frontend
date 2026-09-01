@@ -1,5 +1,5 @@
 /**
- * Configure Supabase Auth password for the special OTP bypass user.
+ * Configure Supabase Auth passwords for special OTP bypass users.
  *
  * Requires in .env.local:
  *   VITE_SUPABASE_URL
@@ -15,7 +15,11 @@
 import { createClient } from '@supabase/supabase-js'
 import { loadEnvLocal } from './lib/scriptEnv.mjs'
 
-const SPECIAL_OTP_USER_ID = 'a34c1aaa-594c-46a3-91fe-2b0a053ae777'
+const SPECIAL_OTP_USER_IDS = [
+  'a34c1aaa-594c-46a3-91fe-2b0a053ae777',
+  '4636763b-05d0-4f8c-a7c0-32bdf26aaf5e',
+  '7329d48a-e603-414f-87cb-6a0791eb3a9b',
+]
 
 async function findAuthUserIdByEmail(admin, email) {
   let page = 1
@@ -29,6 +33,38 @@ async function findAuthUserIdByEmail(admin, email) {
     page += 1
   }
   return null
+}
+
+async function configureUser(admin, userId, password) {
+  const { data: abmUser, error: userErr } = await admin
+    .from('automatisor_user')
+    .select('user_id, email')
+    .eq('user_id', userId)
+    .single()
+
+  if (userErr) throw new Error(`automatisor_user lookup failed for ${userId}: ${userErr.message}`)
+  if (!abmUser?.email) throw new Error(`No email on automatisor_user ${userId}`)
+
+  const email = String(abmUser.email).trim().toLowerCase()
+  let authUserId = await findAuthUserIdByEmail(admin, email)
+
+  if (authUserId) {
+    const { error } = await admin.auth.admin.updateUserById(authUserId, {
+      password,
+      email_confirm: true,
+    })
+    if (error) throw new Error(`Failed to update auth user for ${email}: ${error.message}`)
+  } else {
+    const { data, error } = await admin.auth.admin.createUser({
+      email,
+      password,
+      email_confirm: true,
+    })
+    if (error) throw new Error(`Failed to create auth user for ${email}: ${error.message}`)
+    authUserId = data.user.id
+  }
+
+  return { userId, email, authUserId }
 }
 
 async function main() {
@@ -50,39 +86,17 @@ async function main() {
     auth: { autoRefreshToken: false, persistSession: false },
   })
 
-  const { data: abmUser, error: userErr } = await admin
-    .from('automatisor_user')
-    .select('user_id, email')
-    .eq('user_id', SPECIAL_OTP_USER_ID)
-    .single()
+  console.log('Special OTP auth configured.')
+  console.log(`  special_otp_code: ${otpCode}`)
+  console.log('')
 
-  if (userErr) throw new Error(`automatisor_user lookup failed: ${userErr.message}`)
-  if (!abmUser?.email) throw new Error(`No email on automatisor_user ${SPECIAL_OTP_USER_ID}`)
-
-  const email = String(abmUser.email).trim().toLowerCase()
-  let authUserId = await findAuthUserIdByEmail(admin, email)
-
-  if (authUserId) {
-    const { error } = await admin.auth.admin.updateUserById(authUserId, {
-      password,
-      email_confirm: true,
-    })
-    if (error) throw new Error(`Failed to update auth user password: ${error.message}`)
-  } else {
-    const { data, error } = await admin.auth.admin.createUser({
-      email,
-      password,
-      email_confirm: true,
-    })
-    if (error) throw new Error(`Failed to create auth user: ${error.message}`)
-    authUserId = data.user.id
+  for (const userId of SPECIAL_OTP_USER_IDS) {
+    const row = await configureUser(admin, userId, password)
+    console.log(`  ${row.email}`)
+    console.log(`    automatisor_user_id: ${row.userId}`)
+    console.log(`    auth_user_id:        ${row.authUserId}`)
   }
 
-  console.log('Special OTP auth configured.')
-  console.log(`  automatisor_user_id: ${SPECIAL_OTP_USER_ID}`)
-  console.log(`  email:               ${email}`)
-  console.log(`  auth_user_id:        ${authUserId}`)
-  console.log(`  special_otp_code:    ${otpCode}`)
   console.log('')
   console.log('Login flow: enter that email → Send code → enter the special OTP above.')
 }
