@@ -180,6 +180,48 @@ export function collectAnswers(questions, answerState) {
     .filter(Boolean)
 }
 
+/** One clarifying question plus what the user chose for it. */
+function answerRecord(question, answerState) {
+  const entry = answerState?.[question.id]
+  const selected = String(entry?.selected || '')
+  const chosen = question.options.find((option) => option.label === selected)
+  const freeText = chosen?.freeText ? String(entry?.customText || '').trim() : ''
+  return {
+    id: question.id,
+    question: question.question,
+    grounding: question.grounding || '',
+    options: question.options.map((option) => option.label),
+    selected,
+    free_text: freeText || null,
+  }
+}
+
+/**
+ * Payload for the ICP_discovery_logging table — every clarifying question asked,
+ * the options offered, what the user picked, and how any conflict was settled.
+ * Review-only; nothing here feeds scoring.
+ *
+ * `conflict.colliding` must be snapshotted at settle time (see
+ * handleSettleConflict) because collidingIndexes stop pointing at the right
+ * answers once settleConflict rebuilds the list.
+ */
+export function buildQuestionLog({ reading, questions, answers, conflict, conflictAnswer } = {}) {
+  const conflictQuestion = conflict?.questions?.[0]
+
+  return {
+    reading: String(reading || '').trim(),
+    clarifications: (questions || []).map((question) => answerRecord(question, answers)),
+    conflict:
+      conflict?.conflict && conflictQuestion
+        ? {
+            why: conflict.why || '',
+            colliding: Array.isArray(conflict.colliding) ? conflict.colliding : [],
+            ...answerRecord(conflictQuestion, conflictAnswer),
+          }
+        : null,
+  }
+}
+
 export function defaultAnswers(questions) {
   return (questions || [])
     .map((question) => {

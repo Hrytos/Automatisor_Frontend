@@ -32,8 +32,10 @@ import {
 import { CHAT_TOPIC, ICP_ASK_INITIAL_QUESTION } from './services/askAutomatisorChat.js'
 import { capture } from './lib/analytics.js'
 import { saveIcpSegment } from './services/icpSegments.js'
+import { logIcpDiscovery } from './api/icpDiscoveryLog.js'
 import { resizableTableComponents, useResizableColumns } from './lib/resizableColumns.jsx'
 import {
+  buildQuestionLog,
   collectAnswers,
   findAmbiguity,
   findAnswerConflicts,
@@ -281,12 +283,14 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated }) {
       })
       const ambiguity = await findAmbiguity(trimmed, cachedCorpus)
       if (runId.current !== id) return
+      // Keep the reading even when nothing is ambiguous — "no questions needed,
+      // and here is what I took it to mean" is the useful half of the log.
+      patchIcpDraftSession({ reading: ambiguity.reading })
 
       if (ambiguity.ambiguous) {
         patchIcpDraftSession({
           phase: 'clarifying',
           matching: false,
-          reading: ambiguity.reading,
           questions: ambiguity.questions,
           answers: {},
         })
@@ -353,6 +357,14 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated }) {
       message.warning('Choose how to settle the conflict')
       return
     }
+    // collidingIndexes point into collectedAnswers as it stands right now;
+    // settleConflict rebuilds that list, so resolve them to text first.
+    const colliding = (conflict.collidingIndexes || [])
+      .map((index) => collectedAnswers[index])
+      .filter(Boolean)
+      .map((answer) => ({ question: answer.question, answer: answer.answer }))
+    patchIcpDraftSession({ conflict: { ...conflict, colliding } })
+
     const next = settleConflict(collectedAnswers, collected, conflict.collidingIndexes)
     proceedWithAnswers(next)
   }
@@ -370,12 +382,32 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated }) {
 
     patchIcpDraftSession({ saving: true })
     try {
-      await saveIcpSegment({
+      const segment = await saveIcpSegment({
         segmentName: segmentNameDraft.trim(),
         criteria: resolvedCriteria || criteria,
         matches: savable,
       })
       capture('icp segment saved', { match_count: savable.length })
+
+      // Review log only — a failure here must not lose the saved segment.
+      try {
+        await logIcpDiscovery({
+          icpId: segment.icpId,
+          userCriteria: criteria,
+          resolvedCriteria: resolvedCriteria || criteria,
+          questionLogging: buildQuestionLog({
+            reading,
+            questions,
+            answers,
+            conflict,
+            conflictAnswer,
+          }),
+          corpusSiteIds: (cachedCorpus?.sites || []).map((site) => site.siteId),
+          corpusAccountIds: (cachedCorpus?.accounts || []).map((account) => account.accountId),
+        })
+      } catch (logErr) {
+        console.error('Failed to log ICP discovery run', logErr)
+      }
       onCreated?.()
       resetAll()
     } catch (err) {
