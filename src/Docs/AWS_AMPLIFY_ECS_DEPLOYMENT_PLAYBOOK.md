@@ -514,7 +514,7 @@ Keep infra templates under `infra/staging/` and `infra/production/` so merges ca
 4. Create Amplify app **with GitHub** (app root `frontend`); wait for successful build.  
 5. Add Amplify rewrites: `/api` → ECS, then SPA.  
 6. Set ECS `APP_BASE_URL` + `CORS_ALLOW_ORIGINS` to Amplify URL.  
-7. E2E: OTP/auth cookies, core workflows, payments in test mode.  
+7. E2E: password auth cookies, core workflows, payments in test mode.  
 8. Stripe webhook → ECS; store webhook secret.  
 9. Billing Lambda + schedule (disabled until cutover).  
 10. GitHub OIDC role + repo variable + backend workflow; run once manually.  

@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Typography, Table, Tag, Tooltip, Space, Button, Spin, Alert, Modal, Input, message } from 'antd'
+import { Typography, Table, Tag, Tooltip, Space, Button, Spin, Alert, message } from 'antd'
 import {
   FolderAddFilled,
   FolderOpenOutlined,
   StarOutlined,
   StarFilled,
-  EditOutlined,
   LeftSquareOutlined,
   PlusOutlined,
 } from '@ant-design/icons'
@@ -28,7 +27,7 @@ const { Title, Text } = Typography
 
 const fitmentColor = { High: 'green', Medium: 'gold', Low: 'red' }
 
-function SegmentActions({ onEdit, projectId, onCreateCohort, onOpenCohort }) {
+function SegmentActions({ projectId, onCreateCohort, onOpenCohort }) {
   const [starred, setStarred] = useState(false)
 
   return (
@@ -49,9 +48,6 @@ function SegmentActions({ onEdit, projectId, onCreateCohort, onOpenCohort }) {
           <StarOutlined style={{ cursor: 'pointer' }} onClick={() => setStarred(true)} />
         )}
       </Tooltip>
-      <Tooltip title="Edit">
-        <EditOutlined style={{ cursor: 'pointer' }} onClick={onEdit} />
-      </Tooltip>
     </Space>
   )
 }
@@ -68,8 +64,6 @@ function DiscoverPage({
   const [activeTab, setActiveTab] = useState('create')
   const [createPhase, setCreatePhase] = useState('input')
   const [chatKey, setChatKey] = useState(null)
-  const [editKey, setEditKey] = useState(null)
-  const [editName, setEditName] = useState('')
   const [icpProjects, setIcpProjects] = useState({})
   const [syncSegment, setSyncSegment] = useState(null)
   const [creatingCohort, setCreatingCohort] = useState(false)
@@ -77,18 +71,6 @@ function DiscoverPage({
   const isExpandedPhase = ['researching', 'clarifying', 'conflict', 'progress', 'results'].includes(createPhase)
   const chatRow = segments.find((row) => row.key === chatKey) || null
   const icpAnchorAccountId = chatRow?.matches?.[0]?.account_id || null
-
-  const openEdit = (row) => {
-    setEditKey(row.key)
-    setEditName(row.segment)
-  }
-
-  const closeEdit = () => setEditKey(null)
-
-  const handleSaveEdit = () => {
-    setSegments((prev) => prev.map((row) => (row.key === editKey ? { ...row, segment: editName } : row)))
-    closeEdit()
-  }
 
   const loadSegments = useCallback(async () => {
     const rows = await listIcpSegments()
@@ -220,7 +202,6 @@ function DiscoverPage({
       width: 110,
       render: (_, row) => (
         <SegmentActions
-          onEdit={() => openEdit(row)}
           projectId={icpProjects[row.icpId]}
           onCreateCohort={() => setSyncSegment(row)}
           onOpenCohort={onOpenCohort}
@@ -384,21 +365,6 @@ function DiscoverPage({
           )
         }
       />
-      <Modal
-        title="Edit Segment name"
-        open={!!editKey}
-        onCancel={closeEdit}
-        footer={[
-          <Button key="discard" onClick={closeEdit}>
-            Discard
-          </Button>,
-          <Button key="save" type="primary" onClick={handleSaveEdit}>
-            Save
-          </Button>,
-        ]}
-      >
-        <Input value={editName} onChange={(e) => setEditName(e.target.value)} />
-      </Modal>
       <SyncedCohortModal
         open={!!syncSegment}
         segment={syncSegment}

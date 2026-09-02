@@ -13,7 +13,7 @@ function clearTenancyCaches() {
 function authErrorMessage(error) {
   const message = String(error?.message || '').trim()
   if (/already registered|already been registered|user already registered/i.test(message)) {
-    return 'This email already has a login. Sign in with your password. If you have not set one yet, wait until Auth users are reset, then sign up.'
+    return 'This email already has a login. Sign in with your password.'
   }
   if (/invalid login credentials|invalid credentials/i.test(message)) {
     return 'Incorrect email or password.'

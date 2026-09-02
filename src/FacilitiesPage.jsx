@@ -637,7 +637,21 @@ function FacilitiesPage({ onOpenFacility, filter, onClearFilter }) {
 
     {
 
-      title: 'Facility',
+      title: (
+
+        <span>
+
+          Facility{' '}
+
+          <Text type="secondary" style={{ fontWeight: 400 }}>
+
+            ({displayedFacilities.length})
+
+          </Text>
+
+        </span>
+
+      ),
 
       dataIndex: 'address',
 
@@ -889,11 +903,29 @@ function FacilitiesPage({ onOpenFacility, filter, onClearFilter }) {
 
       {filter && (
 
-        <Tag color="blue" closable onClose={onClearFilter} style={{ marginBottom: 12 }}>
+        <Space size={8} wrap style={{ marginBottom: 12 }}>
 
-          {filter.accountName ? `Account: ${filter.accountName}` : `ICP Segment: ${filter.segment}`}
+          {filter?.accountName && (
 
-        </Tag>
+            <Tag color="blue" closable onClose={onClearFilter}>
+
+              Account: {filter.accountName}
+
+            </Tag>
+
+          )}
+
+          {filter?.segment && (
+
+            <Tag color="blue" closable onClose={onClearFilter}>
+
+              ICP Segment: {filter.segment}
+
+            </Tag>
+
+          )}
+
+        </Space>
 
       )}
 

@@ -172,7 +172,14 @@ function AccountsPage({ onOpenFacilities, onOpenPeople, onOpenFacilityResearch, 
 
   const columns = [
     {
-      title: 'Account',
+      title: (
+        <span>
+          Account{' '}
+          <Text type="secondary" style={{ fontWeight: 400 }}>
+            ({sortedAccounts.length})
+          </Text>
+        </span>
+      ),
       dataIndex: 'name',
       key: 'account',
       render: (name, row) => (
@@ -281,7 +288,7 @@ function AccountsPage({ onOpenFacilities, onOpenPeople, onOpenFacilityResearch, 
           + Add Account
         </Button>
       </div>
-      {filter && (
+      {filter?.segment && (
         <Tag color="blue" closable onClose={onClearFilter} style={{ marginBottom: 12 }}>
           ICP Segment: {filter.segment}
         </Tag>

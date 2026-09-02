@@ -107,7 +107,14 @@ function PeoplePage({ filter, onClearFilter }) {
 
   const columns = [
     {
-      title: 'Name',
+      title: (
+        <span>
+          Name{' '}
+          <Text type="secondary" style={{ fontWeight: 400 }}>
+            ({filteredPeople.length})
+          </Text>
+        </span>
+      ),
       dataIndex: 'name',
       key: 'name',
       width: '13%',
@@ -221,12 +228,12 @@ function PeoplePage({ filter, onClearFilter }) {
       </div>
       {filter && (
         <Space size={8} wrap style={{ marginBottom: 12 }}>
-          {filter.accountName && (
+          {filter?.accountName && (
             <Tag color="blue" closable onClose={onClearFilter}>
               Account: {filter.accountName}
             </Tag>
           )}
-          {filter.segments?.map((segment) => (
+          {filter?.segments?.map((segment) => (
             <Tag key={segment} color="blue" closable onClose={onClearFilter}>
               ICP Segment: {segment}
             </Tag>

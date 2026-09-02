@@ -177,9 +177,27 @@ export async function createProject({ name, accountIds = [], ownerName, icpId, i
   const tid = await getTeamId()
   const linkedIcpId = String(icpId || '').trim() || null
   const fitments = [...new Set((icpFitments || []).map((value) => String(value || '').trim()).filter(Boolean))]
+  const ids = [...new Set((accountIds || []).map((id) => String(id || '').trim()).filter(Boolean))]
+
+  // Linking is idempotent, so an ICP cohort left incomplete by an earlier failure is filled in here.
+  const linkCohortContents = async (projectId) => {
+    if (ids.length) {
+      const { addAccountsToProject } = await import('./accounts.js')
+      await addAccountsToProject(projectId, ids)
+    }
+    if (sites.length) {
+      const { addSitesToProject } = await import('./facilities.js')
+      await addSitesToProject(projectId, sites)
+    }
+    await ensureCampaignForProject(projectId, { cohortName: trimmedName })
+  }
+
   if (linkedIcpId) {
     const existing = await getProjectByIcpId(linkedIcpId, tid)
-    if (existing) return existing
+    if (existing) {
+      await linkCohortContents(existing.id)
+      return existing
+    }
   }
 
   const owner = await resolveOwnerName(ownerName)
@@ -200,25 +218,17 @@ export async function createProject({ name, accountIds = [], ownerName, icpId, i
   if (error) {
     if (linkedIcpId && /duplicate|unique|23505/i.test(error.message)) {
       const existing = await getProjectByIcpId(linkedIcpId, tid)
-      if (existing) return existing
+      if (existing) {
+        await linkCohortContents(existing.id)
+        return existing
+      }
     }
     throw new Error(`Failed to create cohort: ${error.message}`)
   }
 
   const projectId = project.project_id
-  const ids = [...new Set((accountIds || []).map((id) => String(id || '').trim()).filter(Boolean))]
 
-  if (ids.length) {
-    const { addAccountsToProject } = await import('./accounts.js')
-    await addAccountsToProject(projectId, ids)
-  }
-
-  if (sites.length) {
-    const { addSitesToProject } = await import('./facilities.js')
-    await addSitesToProject(projectId, sites)
-  }
-
-  await ensureCampaignForProject(projectId, { cohortName: trimmedName })
+  await linkCohortContents(projectId)
 
   const rows = await listProjects(tid)
   return rows.find((p) => p.id === projectId) || {

@@ -205,8 +205,8 @@ export function clearAbmUserCache() {
 }
 
 /**
- * Pre-auth policy gate lookup by email (before OTP).
- * Returns true (verified), false (known unverified), or null (RPC unavailable — decide after OTP).
+ * Pre-auth policy gate lookup by email (before password sign up / sign in).
+ * Returns true (verified), false (known unverified), or null (RPC unavailable).
  */
 export async function lookupUserVerified(email) {
   const normalized = String(email || '').trim().toLowerCase()

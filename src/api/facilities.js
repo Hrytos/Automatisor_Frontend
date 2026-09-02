@@ -21,6 +21,9 @@ function asMeta(raw) {
   return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}
 }
 
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+
 function siteIdFromFacilityKey(facilityKey) {
   const key = String(facilityKey || '')
   if (key.includes(':')) return key.slice(key.lastIndexOf(':') + 1)
@@ -71,10 +74,16 @@ export async function addSitesToProject(projectId, sites) {
   const teamId = await getTeamId()
   const rows = []
   const seen = new Set()
+  const skipped = []
   for (const site of sites) {
     const accountId = String(site.accountId || site.account_id || '').trim()
     const siteId = String(site.siteId || site.site_id || '').trim()
     if (!accountId || !siteId) continue
+    // Legacy ICP matches can carry a pre-migration facility key, which the uuid column rejects.
+    if (!UUID_RE.test(accountId) || !UUID_RE.test(siteId)) {
+      skipped.push(`${accountId}:${siteId}`)
+      continue
+    }
     const key = `${accountId}:${siteId}`
     if (seen.has(key)) continue
     seen.add(key)
@@ -84,6 +93,12 @@ export async function addSitesToProject(projectId, sites) {
       account_id: accountId,
       site_id: siteId,
     })
+  }
+  if (skipped.length) {
+    console.warn(
+      `[facilities] Skipped ${skipped.length} cohort site(s) with a legacy id:`,
+      skipped.join(', '),
+    )
   }
   if (!rows.length) return
   const { error } = await supabase.from('automatisor_project_site').upsert(rows, {
