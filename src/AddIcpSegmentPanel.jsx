@@ -21,15 +21,12 @@ import {
   CloseOutlined,
 } from '@ant-design/icons'
 import AskButton from './AskButton.jsx'
-import AskTag from './AskTag.jsx'
-import AskAutomatisorPanel from './AskAutomatisorPanel.jsx'
 import { borderGray } from './tagStyles.js'
 import {
   patchIcpDraftSession,
   resetIcpDraftSession,
   useIcpDraftSession,
 } from './lib/icpDraftSession.js'
-import { CHAT_TOPIC, ICP_ASK_INITIAL_QUESTION } from './services/askAutomatisorChat.js'
 import { capture } from './lib/analytics.js'
 import { saveIcpSegment } from './services/icpSegments.js'
 import { logIcpDiscovery } from './api/icpDiscoveryLog.js'
@@ -53,16 +50,6 @@ const FITMENT_TEXT = { High: '#389e0d', Medium: '#d48806', Low: '#cf1322', Unran
 const FIT_RANK = { High: 0, Medium: 1, Low: 2, Unranked: 3 }
 
 let cachedCorpus = null
-
-function draftMatchRow(row) {
-  return {
-    account_id: row.account_id,
-    site_id: row.site_id,
-    facility_address: row.facility_address || row.facility,
-    fitment: row.fitment,
-    account_name: row.account_name || row.account?.name,
-  }
-}
 
 function ClarifyingQuestion({ index, question, answer, onChange }) {
   const selected = answer?.selected
@@ -116,7 +103,7 @@ function IcpCriteriaCard({ title, text }) {
   )
 }
 
-function buildResultColumns(onRemove, onAsk) {
+function buildResultColumns(onRemove) {
   return [
     {
       title: 'Account',
@@ -150,12 +137,7 @@ function buildResultColumns(onRemove, onAsk) {
       width: 160,
       sorter: (a, b) => (FIT_RANK[a.fitment] ?? 9) - (FIT_RANK[b.fitment] ?? 9),
       defaultSortOrder: 'ascend',
-      render: (fit, row) => (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-          <Tag color={FITMENT_COLOR[fit]}>{fit}</Tag>
-          {fit !== 'Unranked' ? <AskTag onClick={() => onAsk(row.key)} /> : null}
-        </div>
-      ),
+      render: (fit) => <Tag color={FITMENT_COLOR[fit]}>{fit}</Tag>,
     },
     {
       title: '',
@@ -189,9 +171,7 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated }) {
   } = draft
   const [nameModalOpen, setNameModalOpen] = useState(false)
   const [segmentNameDraft, setSegmentNameDraft] = useState('')
-  const [chatKey, setChatKey] = useState(null)
   const runId = useRef(0)
-  const chatRow = matchingResults.find((row) => row.key === chatKey) || null
 
   useEffect(() => {
     onPhaseChange?.(phase)
@@ -208,7 +188,7 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated }) {
   const removeFacilityRow = (key) =>
     patchIcpDraftSession({ matchingResults: matchingResults.filter((row) => row.key !== key) })
 
-  const resultColumns = useResizableColumns(buildResultColumns(removeFacilityRow, setChatKey))
+  const resultColumns = useResizableColumns(buildResultColumns(removeFacilityRow))
 
   const toggleFit = (fit) =>
     patchIcpDraftSession({ activeFits: { ...activeFits, [fit]: !activeFits[fit] } })
@@ -216,7 +196,6 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated }) {
   const resetAll = () => {
     runId.current += 1
     cachedCorpus = null
-    setChatKey(null)
     setNameModalOpen(false)
     setSegmentNameDraft('')
     resetIcpDraftSession()
@@ -548,139 +527,90 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated }) {
       (row) => row.fitment !== 'Unranked' && activeFits[row.fitment],
     )
     return (
-      <>
-        <div>
-          <Title level={4} style={{ marginBottom: 16 }}>
-            Facilities which fit the ICP criteria
-          </Title>
-          <IcpCriteriaCard title="Finalised ICP Criteria" text={resolvedCriteria || criteria} />
-          <Space size={16} style={{ marginBottom: 12 }} wrap>
-            {['High', 'Medium', 'Low'].map((fit) => (
-              <Text
-                key={fit}
-                onClick={() => toggleFit(fit)}
-                style={{
-                  color: FITMENT_TEXT[fit],
-                  cursor: 'pointer',
-                  fontWeight: 600,
-                  textDecoration: activeFits[fit] ? 'underline' : 'none',
-                }}
-              >
-                <Text strong style={{ color: FITMENT_TEXT[fit] }}>
-                  {matchingResults.filter((row) => row.fitment === fit).length}
-                </Text>{' '}
-                {fit}
-              </Text>
-            ))}
-          </Space>
-          <Table
-            className="app-table-bordered"
-            size="middle"
-            tableLayout="fixed"
-            components={resizableTableComponents}
-            columns={resultColumns}
-            dataSource={visible}
-            rowKey="key"
-            bordered
-            pagination={
-              visible.length > 10
-                ? { pageSize: 10, showSizeChanger: true, pageSizeOptions: ['10', '20', '50'] }
-                : false
-            }
-            expandable={{
-              expandIcon: ({ expanded, onExpand, record }) =>
-                expanded ? (
-                  <MinusCircleOutlined style={{ cursor: 'pointer' }} onClick={(e) => onExpand(record, e)} />
-                ) : (
-                  <QuestionCircleOutlined style={{ cursor: 'pointer' }} onClick={(e) => onExpand(record, e)} />
-                ),
-              expandedRowRender: (record) => (
-                <div style={{ paddingLeft: 48 }}>
-                  <Text strong style={{ display: 'block' }}>
-                    Why?
-                  </Text>
-                  <Text>{record.reason || 'No evidence returned for this site.'}</Text>
-                </div>
+      <div>
+        <Title level={4} style={{ marginBottom: 16 }}>
+          Facilities which fit the ICP criteria
+        </Title>
+        <IcpCriteriaCard title="Finalised ICP Criteria" text={resolvedCriteria || criteria} />
+        <Space size={16} style={{ marginBottom: 12 }} wrap>
+          {['High', 'Medium', 'Low'].map((fit) => (
+            <Text
+              key={fit}
+              onClick={() => toggleFit(fit)}
+              style={{
+                color: FITMENT_TEXT[fit],
+                cursor: 'pointer',
+                fontWeight: 600,
+                textDecoration: activeFits[fit] ? 'underline' : 'none',
+              }}
+            >
+              <Text strong style={{ color: FITMENT_TEXT[fit] }}>
+                {matchingResults.filter((row) => row.fitment === fit).length}
+              </Text>{' '}
+              {fit}
+            </Text>
+          ))}
+        </Space>
+        <Table
+          className="app-table-bordered"
+          size="middle"
+          tableLayout="fixed"
+          components={resizableTableComponents}
+          columns={resultColumns}
+          dataSource={visible}
+          rowKey="key"
+          bordered
+          pagination={
+            visible.length > 10
+              ? { pageSize: 10, showSizeChanger: true, pageSizeOptions: ['10', '20', '50'] }
+              : false
+          }
+          expandable={{
+            expandIcon: ({ expanded, onExpand, record }) =>
+              expanded ? (
+                <MinusCircleOutlined style={{ cursor: 'pointer' }} onClick={(e) => onExpand(record, e)} />
+              ) : (
+                <QuestionCircleOutlined style={{ cursor: 'pointer' }} onClick={(e) => onExpand(record, e)} />
               ),
-            }}
-          />
-          <Space size={12} style={{ marginTop: 16 }} wrap>
-            <Button type="primary" loading={saving} onClick={() => setNameModalOpen(true)}>
-              Create Segment
-            </Button>
-            <Button onClick={() => patchIcpDraftSession({ phase: questions.length ? 'clarifying' : 'input' })}>
-              Back
-            </Button>
-            <Button onClick={resetAll}>Discard</Button>
-          </Space>
-          <Modal
-            title="Name the ICP Segment"
-            open={nameModalOpen}
-            onCancel={() => setNameModalOpen(false)}
-            footer={null}
-          >
-            <Input
-              value={segmentNameDraft}
-              onChange={(e) => setSegmentNameDraft(e.target.value)}
-              placeholder="e.g. Fortune 500 retail — peak picking pressure"
-              style={{ marginBottom: 16 }}
-            />
-            <Space size={12}>
-              <Button type="primary" loading={saving} onClick={handleCreateSegment}>
-                Create ICP Segment
-              </Button>
-              <Button onClick={() => setNameModalOpen(false)}>Go Back</Button>
-            </Space>
-          </Modal>
-        </div>
-        <AskAutomatisorPanel
-          key={chatKey}
-          open={!!chatRow}
-          onClose={() => setChatKey(null)}
-          accountId={chatRow?.account_id}
-          contextScope={chatRow?.site_id || ''}
-          topic={CHAT_TOPIC.FACILITY_ICP}
-          siteRef={chatRow?.site_id || ''}
-          persist={false}
-          signalMeta={
-            chatRow
-              ? {
-                  icpCriteria: resolvedCriteria || criteria,
-                  segmentName: segmentNameDraft.trim() || 'Draft segment',
-                  segmentFitment: chatRow.fitment,
-                  matches: [draftMatchRow(chatRow)],
-                  siteIdFilter: chatRow.site_id,
-                }
-              : undefined
-          }
-          initialQuestion={ICP_ASK_INITIAL_QUESTION}
-          titleSuffix="ICP match"
-          decision={
-            chatRow && (
-              <Space orientation="vertical" size={12} style={{ width: '100%' }}>
-                <div>
-                  <Text strong style={{ display: 'block', marginBottom: 4 }}>
-                    Facility
-                  </Text>
-                  <Text>{chatRow.facility}</Text>
-                </div>
-                <div>
-                  <Text strong style={{ display: 'block', marginBottom: 4 }}>
-                    ICP Criteria
-                  </Text>
-                  <Text>{resolvedCriteria || criteria}</Text>
-                </div>
-                <div>
-                  <Text strong style={{ display: 'block', marginBottom: 4 }}>
-                    Why this fit
-                  </Text>
-                  <Text>{chatRow.reason || chatRow.fitment}</Text>
-                </div>
-              </Space>
-            )
-          }
+            expandedRowRender: (record) => (
+              <div style={{ paddingLeft: 48 }}>
+                <Text strong style={{ display: 'block' }}>
+                  Why?
+                </Text>
+                <Text>{record.reason || 'No evidence returned for this site.'}</Text>
+              </div>
+            ),
+          }}
         />
-      </>
+        <Space size={12} style={{ marginTop: 16 }} wrap>
+          <Button type="primary" loading={saving} onClick={() => setNameModalOpen(true)}>
+            Create Segment
+          </Button>
+          <Button onClick={() => patchIcpDraftSession({ phase: questions.length ? 'clarifying' : 'input' })}>
+            Back
+          </Button>
+          <Button onClick={resetAll}>Discard</Button>
+        </Space>
+        <Modal
+          title="Name the ICP Segment"
+          open={nameModalOpen}
+          onCancel={() => setNameModalOpen(false)}
+          footer={null}
+        >
+          <Input
+            value={segmentNameDraft}
+            onChange={(e) => setSegmentNameDraft(e.target.value)}
+            placeholder="e.g. Fortune 500 retail — peak picking pressure"
+            style={{ marginBottom: 16 }}
+          />
+          <Space size={12}>
+            <Button type="primary" loading={saving} onClick={handleCreateSegment}>
+              Create ICP Segment
+            </Button>
+            <Button onClick={() => setNameModalOpen(false)}>Go Back</Button>
+          </Space>
+        </Modal>
+      </div>
     )
   }
 

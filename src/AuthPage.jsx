@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Typography, Input, Button, Alert, Checkbox, Modal, ConfigProvider } from 'antd'
-import { MailOutlined, ArrowLeftOutlined } from '@ant-design/icons'
+import { MailOutlined, ArrowLeftOutlined, LockOutlined } from '@ant-design/icons'
 import iconLogo from './assets/automatisor-logo-short.png'
 import wordmarkLogo from './assets/automatisor-wordmark.png'
 import { brandNavy, borderGray } from './tagStyles.js'
-import { sendOtp, verifyOtp, getSession } from './api/auth.js'
+import { getSession, signInWithPassword, signOut, signUpWithPassword } from './api/auth.js'
 import { acceptUserPolicies, lookupUserVerified, refreshCurrentAbmUser } from './lib/abmUser.js'
 import { LEGAL_POLICIES } from './legal/policyContent.js'
 import PolicyDocument from './legal/PolicyDocument.jsx'
@@ -12,6 +12,7 @@ import PolicyDocument from './legal/PolicyDocument.jsx'
 const { Title, Text } = Typography
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const MIN_PASSWORD_LENGTH = 8
 
 const authCardStyle = {
   width: 420,
@@ -106,17 +107,20 @@ function PolicyAcceptanceCheckbox({ checked, onChange, onOpenPolicy }) {
 function AuthPage({ onAuthenticated, initialEmail = '', onAuthInProgressChange }) {
   const [step, setStep] = useState('email')
   const [email, setEmail] = useState(initialEmail)
-  const [otp, setOtp] = useState('')
-  const [sending, setSending] = useState(false)
-  const [verifying, setVerifying] = useState(false)
+  const [password, setPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [checkingEmail, setCheckingEmail] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState(null)
   const [policiesAccepted, setPoliciesAccepted] = useState(false)
   const [openPolicyId, setOpenPolicyId] = useState(null)
-  const [policiesRequired, setPoliciesRequired] = useState(false)
 
   const openPolicy = openPolicyId ? LEGAL_POLICIES[openPolicyId] : null
-  const otpReady = otp.length === 6
-  const canContinue = otpReady && (!policiesRequired || policiesAccepted)
+  const isSignUp = step === 'signup'
+  const passwordReady = password.length >= MIN_PASSWORD_LENGTH
+  const confirmReady = !isSignUp || password === confirmPassword
+  const canSubmit =
+    passwordReady && confirmReady && (!isSignUp || policiesAccepted)
 
   useEffect(() => {
     if (initialEmail) setEmail(initialEmail)
@@ -126,67 +130,76 @@ function AuthPage({ onAuthenticated, initialEmail = '', onAuthInProgressChange }
     onAuthenticated?.(user)
   }
 
-  const handleSendOtp = async () => {
+  const completeAfterSession = async () => {
+    const user = await refreshCurrentAbmUser()
+    if (user.user_verified) {
+      finishLogin(user)
+      return
+    }
+    if (!isSignUp || !policiesAccepted) {
+      setError('Please accept the policies to continue.')
+      onAuthInProgressChange?.(false)
+      return
+    }
+    const verified = await acceptUserPolicies()
+    finishLogin(verified)
+  }
+
+  const handleContinueEmail = async () => {
     if (!EMAIL_RE.test(email)) {
       setError('Enter a valid email address.')
       return
     }
-    setSending(true)
+    setCheckingEmail(true)
     setError(null)
     try {
       const verified = await lookupUserVerified(email.trim())
-      setPoliciesRequired(verified === false)
       setPoliciesAccepted(false)
-      await sendOtp(email.trim())
-      setStep('otp')
+      setPassword('')
+      setConfirmPassword('')
+      setStep(verified === true ? 'signin' : 'signup')
     } catch (err) {
       setError(err.message)
     } finally {
-      setSending(false)
+      setCheckingEmail(false)
     }
   }
 
-  const handleContinue = async () => {
-    if (!otpReady) {
-      setError('Enter the 6-digit code sent to your email.')
+  const handleSubmitPassword = async () => {
+    if (!passwordReady) {
+      setError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`)
+      return
+    }
+    if (isSignUp && password !== confirmPassword) {
+      setError('Passwords do not match.')
+      return
+    }
+    if (isSignUp && !policiesAccepted) {
+      setError('Please accept the policies to continue.')
       return
     }
 
-    setVerifying(true)
+    setSubmitting(true)
     setError(null)
     onAuthInProgressChange?.(true)
     try {
       const existingSession = await getSession()
-      if (!existingSession) {
-        await verifyOtp(email.trim(), otp)
-      }
-
-      const user = await refreshCurrentAbmUser()
-      if (user.user_verified) {
-        finishLogin(user)
-        return
-      }
-
-      if (!policiesAccepted) {
-        setPoliciesRequired(true)
-        setError('Please accept the policies to continue.')
-        onAuthInProgressChange?.(false)
-        return
-      }
-      const verified = await acceptUserPolicies()
-      finishLogin(verified)
+      if (existingSession) await signOut()
+      if (isSignUp) await signUpWithPassword(email.trim(), password)
+      else await signInWithPassword(email.trim(), password)
+      await completeAfterSession()
     } catch (err) {
       setError(err.message)
       onAuthInProgressChange?.(false)
     } finally {
-      setVerifying(false)
+      setSubmitting(false)
     }
   }
 
   const handleChangeEmail = () => {
     setStep('email')
-    setOtp('')
-    setPoliciesRequired(false)
+    setPassword('')
+    setConfirmPassword('')
     setPoliciesAccepted(false)
     setError(null)
   }
@@ -223,7 +236,7 @@ function AuthPage({ onAuthenticated, initialEmail = '', onAuthInProgressChange }
                 Log in
               </Title>
               <Text type="secondary" style={authSubtitleStyle}>
-                Enter your work email to receive a one-time login code.
+                Enter your work email to continue.
               </Text>
               <div style={authFormStyle}>
                 <Input
@@ -232,34 +245,54 @@ function AuthPage({ onAuthenticated, initialEmail = '', onAuthInProgressChange }
                   placeholder="you@company.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  onPressEnter={handleSendOtp}
+                  onPressEnter={handleContinueEmail}
                   autoFocus
                 />
                 {error && <Alert type="error" showIcon title={error} />}
-                <Button type="primary" size="large" block loading={sending} onClick={handleSendOtp}>
-                  Send code
+                <Button type="primary" size="large" block loading={checkingEmail} onClick={handleContinueEmail}>
+                  Continue
                 </Button>
               </div>
             </>
           )}
 
-          {step === 'otp' && (
+          {(step === 'signup' || step === 'signin') && (
             <>
               <Title level={4} style={authTitleStyle}>
-                Enter your code
+                {isSignUp ? 'Create your password' : 'Enter your password'}
               </Title>
               <Text type="secondary" style={authSubtitleStyle}>
-                We sent a 6-digit code to <Text strong>{email}</Text>.
+                {isSignUp ? (
+                  <>
+                    Create a password for <Text strong>{email}</Text>.
+                  </>
+                ) : (
+                  <>
+                    Sign in as <Text strong>{email}</Text>.
+                  </>
+                )}
               </Text>
               <div style={authFormStyle}>
-                <Input.OTP
-                  length={6}
-                  value={otp}
-                  onChange={setOtp}
-                  onInput={() => setError(null)}
-                  style={{ width: '100%', justifyContent: 'space-between' }}
+                <Input.Password
+                  size="large"
+                  prefix={<LockOutlined style={{ color: 'rgba(0,0,0,0.35)' }} />}
+                  placeholder="Password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  onPressEnter={handleSubmitPassword}
+                  autoFocus
                 />
-                {policiesRequired && (
+                {isSignUp && (
+                  <Input.Password
+                    size="large"
+                    prefix={<LockOutlined style={{ color: 'rgba(0,0,0,0.35)' }} />}
+                    placeholder="Confirm password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    onPressEnter={handleSubmitPassword}
+                  />
+                )}
+                {isSignUp && (
                   <PolicyAcceptanceCheckbox
                     checked={policiesAccepted}
                     onChange={setPoliciesAccepted}
@@ -272,11 +305,11 @@ function AuthPage({ onAuthenticated, initialEmail = '', onAuthInProgressChange }
                     type="primary"
                     size="large"
                     block
-                    loading={verifying}
-                    disabled={!canContinue}
-                    onClick={handleContinue}
+                    loading={submitting}
+                    disabled={!canSubmit}
+                    onClick={handleSubmitPassword}
                   >
-                    Continue
+                    {isSignUp ? 'Sign up' : 'Sign in'}
                   </Button>
                   <Button
                     type="link"
