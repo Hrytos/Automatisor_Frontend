@@ -8,6 +8,11 @@ function textField(value) {
   return typeof value === 'string' ? value.trim() : String(value).trim()
 }
 
+function normalizeEvidenceFields(value) {
+  if (!Array.isArray(value)) return []
+  return [...new Set(value.map(textField).filter(Boolean))]
+}
+
 function isPlaceholderTitle(title) {
   return /^signal\s+\d+$/i.test(title)
 }
@@ -18,7 +23,8 @@ export function normalizeSignalRow(raw) {
   const costOfNotAutomating = textField(raw?.costOfNotAutomating || raw?.cost_of_not_automating)
   const risk = VALID_RISKS.has(raw?.risk) ? raw.risk : 'Medium'
   const confidence = VALID_CONFIDENCE.has(raw?.confidence) ? raw.confidence : 'Medium'
-  return { signal, description, costOfNotAutomating, risk, confidence }
+  const evidenceFields = normalizeEvidenceFields(raw?.evidenceFields || raw?.evidence_fields)
+  return { signal, description, costOfNotAutomating, risk, confidence, evidenceFields }
 }
 
 /** Keep up to 6 evidence-backed signals; drop empty, placeholder, or duplicate titles. */

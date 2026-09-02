@@ -117,6 +117,18 @@ function readSignalsOrInsights(raw, { solutionKey, solutionKeys, solutionLabels,
   return flattenSolutionKeyedList(raw, { solutionKey, solutionKeys, solutionLabels, nestedKey })
 }
 
+function stripSignalEvidenceFields(raw) {
+  const keyed = normalizeSolutionKeyedList(raw, { nestedKey: 'signals' })
+  if (!Object.keys(keyed).length) return {}
+
+  return Object.fromEntries(
+    Object.entries(keyed).map(([solutionKey, signals]) => [
+      solutionKey,
+      signals.map(({ evidenceFields: _evidenceFields, evidence_fields: _legacyEvidenceFields, ...signal }) => signal),
+    ]),
+  )
+}
+
 function unwrapAccountBase(dataRow) {
   const nested = dataRow?.[ACCOUNT_RESEARCH_TABLE]
   if (Array.isArray(nested)) return nested[0] || null
@@ -449,6 +461,10 @@ export function hasAccountSignals(researchRow) {
   return isNonEmptyList(researchRow?.account_level_signals)
 }
 
+export function hasAccountInsights(researchRow) {
+  return isNonEmptyList(researchRow?.account_level_insights)
+}
+
 export function hasSiteContext(researchRow) {
   if (!researchRow?.site_id) return false
   return isNonEmptyObject(researchRow.site_level_context)
@@ -457,6 +473,11 @@ export function hasSiteContext(researchRow) {
 export function hasSiteSignals(researchRow) {
   if (!researchRow?.site_id) return false
   return isNonEmptyList(researchRow.facility_level_signals)
+}
+
+export function hasSiteInsights(researchRow) {
+  if (!researchRow?.site_id) return false
+  return isNonEmptyList(researchRow.facility_level_insights)
 }
 
 /** Account context + extracted account signals (independent of sites). */
@@ -630,7 +651,20 @@ export async function saveTeamAccountSignals(accountId, accountLevelSignals, tea
   const { error } = await supabase
     .from(ACCOUNT_DATA_TABLE)
     .update({
-      account_level_signals: accountLevelSignals,
+      account_level_signals: stripSignalEvidenceFields(accountLevelSignals),
+      updated_at: new Date().toISOString(),
+    })
+    .eq('team_id', tid)
+    .eq('account_id', accountId)
+  if (error) throw error
+}
+
+export async function saveTeamAccountInsights(accountId, accountLevelInsights, teamId) {
+  const tid = teamId || (await getTeamId())
+  const { error } = await supabase
+    .from(ACCOUNT_DATA_TABLE)
+    .update({
+      account_level_insights: accountLevelInsights,
       updated_at: new Date().toISOString(),
     })
     .eq('team_id', tid)
@@ -643,7 +677,21 @@ export async function saveTeamSiteSignals(accountId, siteId, facilityLevelSignal
   const { error } = await supabase
     .from(SITE_DATA_TABLE)
     .update({
-      facility_level_signals: facilityLevelSignals,
+      facility_level_signals: stripSignalEvidenceFields(facilityLevelSignals),
+      updated_at: new Date().toISOString(),
+    })
+    .eq('team_id', tid)
+    .eq('account_id', accountId)
+    .eq('site_id', siteId)
+  if (error) throw error
+}
+
+export async function saveTeamSiteInsights(accountId, siteId, facilityLevelInsights, teamId) {
+  const tid = teamId || (await getTeamId())
+  const { error } = await supabase
+    .from(SITE_DATA_TABLE)
+    .update({
+      facility_level_insights: facilityLevelInsights,
       updated_at: new Date().toISOString(),
     })
     .eq('team_id', tid)

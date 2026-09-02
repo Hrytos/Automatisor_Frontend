@@ -5,20 +5,30 @@ import {
   findResearchRow,
   getTeamAccountResearch,
   hasAccountContext,
+  hasAccountInsights,
   hasAccountSignals,
   hasSiteContext,
+  hasSiteInsights,
+  hasSiteSignals,
   isFacilityPipelineComplete,
   listTeamResearch,
   needsAccountSignalExtraction,
+  saveTeamAccountInsights,
   saveTeamAccountSignals,
+  saveTeamSiteInsights,
   saveTeamSiteSignals,
 } from '../api/teamResearch.js'
 import { getTeamId } from '../lib/teamId.js'
 import { supabase } from '../lib/supabaseClient.js'
-import { DEFAULT_SOLUTION_KEY, toSolutionKeyedList } from '../lib/solutionKeyedData.js'
+import {
+  DEFAULT_SOLUTION_KEY,
+  flattenSolutionKeyedList,
+  toSolutionKeyedList,
+} from '../lib/solutionKeyedData.js'
 import { classifySiteFitment } from './fitment.js'
 import { matchSiteAgainstExistingIcpSegments } from './icpSegments.js'
 import { extractAccountSignals, extractSiteSignals } from './signalExtraction.js'
+import { extractAccountInsights, extractSiteInsights } from './insightExtraction.js'
 import { mapWithConcurrency } from '../lib/mapWithConcurrency.js'
 
 const activeAccountPipelines = new Set()
@@ -103,18 +113,39 @@ export async function processAccountPipeline(accountId, { force = false } = {}) 
     return { status: 'waiting_for_context' }
   }
 
-  if (!force && hasAccountSignals(accountRow)) {
+  if (!force && hasAccountSignals(accountRow) && hasAccountInsights(accountRow)) {
     return { status: 'complete' }
   }
 
   activeAccountPipelines.add(lockKey)
   try {
-    const solution = await getSolution(accountId)
-    const accountSignals = await extractAccountSignals({
-      solution,
+    const needsSignals = force || !hasAccountSignals(accountRow)
+    const solution = needsSignals ? await getSolution(accountId) : null
+    const accountSignals = needsSignals
+      ? await extractAccountSignals({
+          solution,
+          accountContext: accountRow.account_level_context,
+          accountReport: accountRow.account_report,
+        })
+      : flattenSolutionKeyedList(accountRow.account_level_signals, {
+          solutionKey: DEFAULT_SOLUTION_KEY,
+          nestedKey: 'signals',
+        })
+    if (needsSignals) {
+      await saveTeamAccountSignals(
+        accountId,
+        toSolutionKeyedList(accountSignals, DEFAULT_SOLUTION_KEY),
+      )
+    }
+    const accountInsights = extractAccountInsights({
+      signals: accountSignals,
+      accountReport: accountRow.account_report,
       accountContext: accountRow.account_level_context,
     })
-    await saveTeamAccountSignals(accountId, toSolutionKeyedList(accountSignals, DEFAULT_SOLUTION_KEY))
+    await saveTeamAccountInsights(
+      accountId,
+      toSolutionKeyedList(accountInsights, DEFAULT_SOLUTION_KEY),
+    )
     return { status: 'complete' }
   } catch (err) {
     console.error('[pipeline] Account signal extraction failed', err)
@@ -163,20 +194,43 @@ export async function processSitePipeline(accountId, siteId, { address, force = 
     }
   }
 
+  if (!force && hasSiteSignals(row) && hasSiteInsights(row)) {
+    return { status: 'complete' }
+  }
+
   activeSitePipelines.add(lockKey)
   try {
-    const solution = await getSolution(accountId)
+    const needsSignals = force || !hasSiteSignals(row)
+    const solution = needsSignals ? await getSolution(accountId) : null
     const siteLabel = row.site_address || address || `Site ${siteId}`
-
-    const siteSignals = await extractSiteSignals({
-      solution,
+    const siteSignals = needsSignals
+      ? await extractSiteSignals({
+          solution,
+          siteContext: row.site_level_context,
+          siteReport: row.site_report,
+          siteLabel,
+        })
+      : flattenSolutionKeyedList(row.facility_level_signals, {
+          solutionKey: DEFAULT_SOLUTION_KEY,
+          nestedKey: 'signals',
+        })
+    if (needsSignals) {
+      await saveTeamSiteSignals(
+        accountId,
+        siteId,
+        toSolutionKeyedList(siteSignals, DEFAULT_SOLUTION_KEY),
+      )
+    }
+    const siteInsights = extractSiteInsights({
+      signals: siteSignals,
+      siteReport: row.site_report,
       siteContext: row.site_level_context,
       siteLabel,
     })
-    await saveTeamSiteSignals(
+    await saveTeamSiteInsights(
       accountId,
       siteId,
-      toSolutionKeyedList(siteSignals, DEFAULT_SOLUTION_KEY),
+      toSolutionKeyedList(siteInsights, DEFAULT_SOLUTION_KEY),
     )
 
     const refreshedRows = await listTeamResearch(accountId)
@@ -336,12 +390,25 @@ export async function regenerateAllTeamSignals(teamId, { accountIds: onlyAccount
     const siteSignals = await extractSiteSignals({
       solution,
       siteContext: row.site_level_context,
+      siteReport: row.site_report,
       siteLabel: address || `Site ${link.site_id}`,
     })
     await saveTeamSiteSignals(
       link.account_id,
       link.site_id,
       toSolutionKeyedList(siteSignals, DEFAULT_SOLUTION_KEY),
+      tid,
+    )
+    const siteInsights = extractSiteInsights({
+      signals: siteSignals,
+      siteReport: row.site_report,
+      siteContext: row.site_level_context,
+      siteLabel: address || `Site ${link.site_id}`,
+    })
+    await saveTeamSiteInsights(
+      link.account_id,
+      link.site_id,
+      toSolutionKeyedList(siteInsights, DEFAULT_SOLUTION_KEY),
       tid,
     )
     siteResults.push({
