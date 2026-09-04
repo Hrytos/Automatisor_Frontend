@@ -59,11 +59,7 @@ function AccountIcpFitPanel({
       dataIndex: 'segment',
       key: 'segment',
       width: scopedToSite ? 320 : 240,
-      render: (segment) => (
-        <Tooltip title={segment}>
-          <span className="ellipsis-cell">{segment}</span>
-        </Tooltip>
-      ),
+      render: (segment) => <span className="wrap-cell">{segment}</span>,
     },
     !scopedToSite && {
       title: 'Facility',

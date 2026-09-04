@@ -23,7 +23,7 @@ import AskTag from './AskTag.jsx'
 import AskAutomatisorPanel from './AskAutomatisorPanel.jsx'
 import SequenceTimeline from './SequenceTimeline.jsx'
 import { listProjectPeople } from './api/people.js'
-import { getMessagingContent } from './api/messaging.js'
+import { getMessagingContent, setMessagingContent as persistMessagingContent } from './api/messaging.js'
 import { listCampaignSequence, updateSequenceDays } from './api/sequence.js'
 import { patchCampaignForProject } from './api/campaigns.js'
 import { formulateMessaging, createAllCampaigns } from './services/openaiGenerate.js'
@@ -136,8 +136,45 @@ function SignalRow({ item, expanded, onToggle }) {
   )
 }
 
-function MessagingCard({ title, text, signals, onAsk }) {
+function MessagingCard({ title, text, signals, onAsk, onSave, disabled }) {
   const [expandedIndex, setExpandedIndex] = useState(null)
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState(text || '')
+  const [saving, setSaving] = useState(false)
+  const canEdit = !signals && typeof onSave === 'function'
+
+  const startEdit = () => {
+    if (!canEdit || disabled) return
+    setDraft(text || '')
+    setEditing(true)
+  }
+
+  const cancelEdit = () => {
+    setDraft(text || '')
+    setEditing(false)
+  }
+
+  const saveEdit = async () => {
+    const next = draft.trim()
+    if (!next) {
+      message.warning('Messaging strategy cannot be empty')
+      return
+    }
+    if (next === (text || '').trim()) {
+      setEditing(false)
+      return
+    }
+    setSaving(true)
+    try {
+      await onSave(next)
+      setEditing(false)
+    } catch (err) {
+      console.error('Failed to save messaging strategy', err)
+      message.error(err.message || 'Failed to save messaging strategy')
+    } finally {
+      setSaving(false)
+    }
+  }
 
   return (
     <Card title={title} size="small">
@@ -152,27 +189,50 @@ function MessagingCard({ title, text, signals, onAsk }) {
             />
           ))}
         </Space>
+      ) : editing ? (
+        <TextArea
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          autoSize={{ minRows: 4, maxRows: 12 }}
+          disabled={saving}
+        />
       ) : (
-        <div>
+        <div style={{ cursor: canEdit && !disabled ? 'text' : undefined }} onClick={startEdit}>
           <Text>{text}</Text>
         </div>
       )}
       <div style={{ marginTop: 16 }}>
-        <Space size={12} style={{ fontSize: 13 }}>
-          <Tooltip title="Regenerate">
-            <ReloadOutlined />
-          </Tooltip>
-          <Tooltip title="Edit">
-            <EditOutlined />
-          </Tooltip>
-          <Tooltip title="Helpful">
-            <LikeOutlined />
-          </Tooltip>
-          <Tooltip title="Not helpful">
-            <DislikeOutlined />
-          </Tooltip>
-          <AskTag onClick={onAsk} />
-        </Space>
+        {editing ? (
+          <Space size={8}>
+            <Button type="primary" size="small" loading={saving} onClick={saveEdit}>
+              Save
+            </Button>
+            <Button size="small" disabled={saving} onClick={cancelEdit}>
+              Cancel
+            </Button>
+          </Space>
+        ) : (
+          <Space size={12} style={{ fontSize: 13 }}>
+            <Tooltip title="Regenerate">
+              <ReloadOutlined />
+            </Tooltip>
+            {canEdit && (
+              <Tooltip title={disabled ? 'Editing is unavailable' : 'Edit'}>
+                <EditOutlined
+                  style={{ cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.45 : 1 }}
+                  onClick={startEdit}
+                />
+              </Tooltip>
+            )}
+            <Tooltip title="Helpful">
+              <LikeOutlined />
+            </Tooltip>
+            <Tooltip title="Not helpful">
+              <DislikeOutlined />
+            </Tooltip>
+            <AskTag onClick={onAsk} />
+          </Space>
+        )}
       </div>
     </Card>
   )
@@ -363,6 +423,18 @@ function EditPanel({ record, projectId, onWorkflowChange, tableStage, panelState
     } catch (err) {
       console.error('Failed to save goal', err)
     }
+  }
+
+  const handleSaveStrategy = async (department, strategy) => {
+    const next = {
+      ...messagingContent,
+      [department]: {
+        ...(messagingContent[department] || {}),
+        strategy,
+      },
+    }
+    await persistMessagingContent(projectId, next)
+    setMessagingContent(next)
   }
 
   const handleFormulate = async () => {
@@ -639,6 +711,8 @@ function EditPanel({ record, projectId, onWorkflowChange, tableStage, panelState
                   <MessagingCard
                     title="Messaging Strategy"
                     text={content.strategy}
+                    disabled={launched || formulating || creating}
+                    onSave={(strategy) => handleSaveStrategy(department, strategy)}
                     onAsk={() =>
                       setMessagingAsk({
                         department,

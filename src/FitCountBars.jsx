@@ -1,21 +1,22 @@
 import { Tooltip } from 'antd'
-import { brandOrange } from './tagStyles.js'
+
+const FIT_GOLD = '#d48806'
 
 export const ICP_FIT_BANDS = [
   { key: 'High', color: '#389e0d' },
-  { key: 'Medium', color: brandOrange },
+  { key: 'Medium', color: FIT_GOLD },
   { key: 'Low', color: '#cf1322' },
 ]
 
 export const SOLUTION_FIT_BANDS = [
   { key: 'Yes', color: '#389e0d' },
-  { key: 'Maybe', color: brandOrange },
+  { key: 'Maybe', color: FIT_GOLD },
   { key: 'No', color: '#cf1322' },
 ]
 
 export const SOLUTION_FIT_COLOR = {
   Yes: '#389e0d',
-  Maybe: brandOrange,
+  Maybe: FIT_GOLD,
   No: '#cf1322',
 }
 
