@@ -6,7 +6,7 @@ import { DeleteOutlined } from '@ant-design/icons'
 
 import { borderGray } from './tagStyles.js'
 
-import { getTeamSolutions, saveTeamSolutions } from './api/solution.js'
+import { getTeamSolutions, hasUsableSolution, saveTeamSolutions } from './api/solution.js'
 
 import { archiveSolutionStaleChatSessions } from './api/abmChat.js'
 
@@ -64,6 +64,11 @@ function SettingsPage() {
     [solutions, savedSignature],
 
   )
+
+
+  // Signals, insights and Solution Fit only run for a fully described solution.
+
+  const solutionUsable = useMemo(() => hasUsableSolution(solutions), [solutions])
 
 
 
@@ -235,9 +240,15 @@ function SettingsPage() {
 
       message.success('Solution saved.')
 
-      if (hadMaterialChanges) {
+      if (hadMaterialChanges && solutionUsable) {
 
         setSaveModalPhase('regen-confirm')
+
+      } else if (hadMaterialChanges) {
+
+        message.info(
+          'Add a description, a good fit and a bad fit to at least one solution to generate signals, insights and Solution Fit.',
+        )
 
       }
 
@@ -253,7 +264,7 @@ function SettingsPage() {
 
     }
 
-  }, [dirty, solutions])
+  }, [dirty, solutionUsable, solutions])
 
 
 
@@ -313,6 +324,17 @@ function SettingsPage() {
 
       </div>
 
+
+
+      {!solutionUsable && (
+        <Alert
+          type="info"
+          showIcon
+          style={{ marginBottom: 16 }}
+          title="Signals, insights and Solution Fit are paused"
+          description="Fill in the description, the good fit and the bad fit for at least one solution. Research and ICP scoring keep running in the meantime."
+        />
+      )}
 
 
       <Space orientation="vertical" size={16} style={{ width: '100%' }}>

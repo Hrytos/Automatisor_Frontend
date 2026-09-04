@@ -583,7 +583,15 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated }) {
           }}
         />
         <Space size={12} style={{ marginTop: 16 }} wrap>
-          <Button type="primary" loading={saving} onClick={() => setNameModalOpen(true)}>
+          <Button
+            type="primary"
+            loading={saving}
+            onClick={() => {
+              const nextName = segmentNameDraft.trim() || resolvedCriteria || criteria
+              setSegmentNameDraft(nextName.trim())
+              setNameModalOpen(true)
+            }}
+          >
             Create Segment
           </Button>
           <Button onClick={() => patchIcpDraftSession({ phase: questions.length ? 'clarifying' : 'input' })}>
@@ -600,7 +608,7 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated }) {
           <Input
             value={segmentNameDraft}
             onChange={(e) => setSegmentNameDraft(e.target.value)}
-            placeholder="e.g. Fortune 500 retail — peak picking pressure"
+            placeholder="Uses the finalised ICP criteria"
             style={{ marginBottom: 16 }}
           />
           <Space size={12}>

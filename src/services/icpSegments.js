@@ -1,5 +1,6 @@
 import {
   createIcpSegment,
+  icpMatchScore,
   icpMatchSiteId,
   listAccountsForIcpMatching,
   listIcpSegments,
@@ -71,11 +72,19 @@ async function classifyIcpFitment(input) {
   const text = getAssistantContent(payload)
   const parsed = JSON.parse(text)
   const verdict = parsed?.fitment
-  if (VALID_FITMENT.has(verdict)) return verdict
   if (verdict === ICP_NO_MATCH) return null
+  if (!VALID_FITMENT.has(verdict)) {
+    console.warn('[icp] Unexpected model output — skipping site')
+    return null
+  }
 
-  console.warn('[icp] Unexpected model output — skipping site')
-  return null
+  const rawScore = typeof parsed?.score === 'string' ? Number(parsed.score) : parsed?.score
+  const score =
+    typeof rawScore === 'number' && Number.isFinite(rawScore) && rawScore >= 0 && rawScore <= 1
+      ? Math.round(rawScore * 20) / 20
+      : icpMatchScore({ fitment: verdict })
+  const fitment = score >= 0.8 ? 'High' : score >= 0.4 ? 'Medium' : 'Low'
+  return { fitment, score }
 }
 
 function aggregateFitment(matches) {
@@ -106,7 +115,7 @@ function buildIcpCandidate(researchRow, account, siteId) {
   }
 }
 
-function toStoredMatchRow({ account, siteId, address, label, fitment }) {
+function toStoredMatchRow({ account, siteId, address, label, fitment, score }) {
   const peopleTotal = account.peopleTotal || 0
   const peopleActive = account.peopleActive || peopleTotal
 
@@ -117,13 +126,14 @@ function toStoredMatchRow({ account, siteId, address, label, fitment }) {
     site_id: siteId,
     facility_address: address || label,
     fitment: normalizeFitment(fitment),
+    score,
     people_active: peopleActive,
     people_total: peopleTotal,
     account_facilities_total: account.facilities?.length || 0,
   }
 }
 
-function toUiMatchRow({ account, siteId, address, label, fitment }) {
+function toUiMatchRow({ account, siteId, address, label, fitment, score }) {
   const peopleTotal = account.peopleTotal || 0
   const peopleActive = account.peopleActive || peopleTotal
 
@@ -135,6 +145,7 @@ function toUiMatchRow({ account, siteId, address, label, fitment }) {
     site_id: siteId,
     facility_address: address || label,
     fitment: normalizeFitment(fitment),
+    score,
     people_active: peopleActive,
     people_total: peopleTotal,
     account_facilities_total: account.facilities?.length || 0,
@@ -154,21 +165,22 @@ async function scoreIcpCandidate(criteria, candidate) {
 
   const label = facilityLabel(candidate.address, candidate.siteId)
   try {
-    const fitment = await classifyIcpFitment({
+    const classification = await classifyIcpFitment({
       criteria: trimmed,
       accountName: candidate.account.name,
       facilityLabel: label,
       accountContext: candidate.accountContext,
       siteContext: candidate.siteContext,
     })
-    if (!fitment) return null
+    if (!classification) return null
 
     return toUiMatchRow({
       account: candidate.account,
       siteId: candidate.siteId,
       address: candidate.address,
       label,
-      fitment,
+      fitment: classification.fitment,
+      score: classification.score,
     })
   } catch (err) {
     console.error(`[icp] Failed to score site ${candidate.siteId}:`, err)
@@ -231,6 +243,7 @@ export async function matchSiteAgainstExistingIcpSegments(accountId, siteId, { a
           address: candidate.address,
           label,
           fitment: scored.fitment,
+          score: scored.score,
         })
       : null
 

@@ -1,5 +1,5 @@
 import { applyFacilityFitments, updateFacility } from '../api/facilities.js'
-import { getSolution } from '../api/solution.js'
+import { getSolution, isSolutionReady } from '../api/solution.js'
 import {
   ensureTeamAccountResearchRow,
   findResearchRow,
@@ -7,10 +7,11 @@ import {
   hasAccountContext,
   hasAccountInsights,
   hasAccountSignals,
+  hasFacilitySignalCoverage,
   hasSiteContext,
   hasSiteInsights,
   hasSiteSignals,
-  isFacilityPipelineComplete,
+  hasSolutionFitScore,
   listTeamResearch,
   needsAccountSignalExtraction,
   saveTeamAccountInsights,
@@ -117,9 +118,13 @@ export async function processAccountPipeline(accountId, { force = false } = {}) 
     return { status: 'complete' }
   }
 
+  const needsSignals = force || !hasAccountSignals(accountRow)
+  if (needsSignals && !(await isSolutionReady())) {
+    return { status: 'waiting_for_solution' }
+  }
+
   activeAccountPipelines.add(lockKey)
   try {
-    const needsSignals = force || !hasAccountSignals(accountRow)
     const solution = needsSignals ? await getSolution(accountId) : null
     const accountSignals = needsSignals
       ? await extractAccountSignals({
@@ -182,6 +187,21 @@ export async function processSitePipeline(accountId, siteId, { address, force = 
     return { status: 'waiting_for_context' }
   }
 
+  const needsSignals = force || !hasSiteSignals(row)
+  if ((needsSignals || !hasAccountSignals(row)) && !(await isSolutionReady())) {
+    // Research itself is finished — only signals, insights and Solution Fit wait for My Solution.
+    // ICP still runs: segment criteria are independent of the seller solution.
+    await updateFacility(accountId, siteId, { preAssessmentStatus: 'done' })
+    if (!skipIcp) {
+      try {
+        await runSiteIcpMatching(accountId, siteId, { address })
+      } catch (err) {
+        console.error('[pipeline] ICP segment match for site failed', err)
+      }
+    }
+    return { status: 'waiting_for_solution' }
+  }
+
   if (!hasAccountSignals(row)) {
     const accountResult = await processAccountPipeline(accountId, { force })
     if (accountResult.status !== 'complete') {
@@ -194,13 +214,14 @@ export async function processSitePipeline(accountId, siteId, { address, force = 
     }
   }
 
-  if (!force && hasSiteSignals(row) && hasSiteInsights(row)) {
+  // A site with signals but no scored verdict still needs the fitment step — this backfills
+  // rows whose Solution Fit predates scoring without re-extracting signals.
+  if (!force && hasSiteSignals(row) && hasSiteInsights(row) && hasSolutionFitScore(row)) {
     return { status: 'complete' }
   }
 
   activeSitePipelines.add(lockKey)
   try {
-    const needsSignals = force || !hasSiteSignals(row)
     const solution = needsSignals ? await getSolution(accountId) : null
     const siteLabel = row.site_address || address || `Site ${siteId}`
     const siteSignals = needsSignals
@@ -235,12 +256,15 @@ export async function processSitePipeline(accountId, siteId, { address, force = 
 
     const refreshedRows = await listTeamResearch(accountId)
     const refreshedRow = findResearchRow(refreshedRows, { siteId, address })
-    if (!isFacilityPipelineComplete(refreshedRow)) {
+    if (!hasFacilitySignalCoverage(refreshedRow)) {
       return { status: 'extraction_incomplete' }
     }
 
-    const fitment = await classifySiteFitment(accountId, refreshedRow, { overwrite: true })
-    await applyFacilityFitments(accountId, { [siteId]: { fitment } })
+    const classification = await classifySiteFitment(accountId, refreshedRow, { overwrite: true })
+    if (!classification) {
+      return { status: 'fitment_incomplete' }
+    }
+    await applyFacilityFitments(accountId, { [siteId]: classification })
     await updateFacility(accountId, siteId, { preAssessmentStatus: 'done' })
 
     if (!skipIcp) {
@@ -251,7 +275,7 @@ export async function processSitePipeline(accountId, siteId, { address, force = 
       }
     }
 
-    return { status: 'complete', fitment }
+    return { status: 'complete', fitment: classification.fitment, score: classification.score }
   } catch (err) {
     console.error('[pipeline] Site research pipeline failed', err)
     return { status: 'error', message: err.message }
@@ -302,12 +326,20 @@ export async function processAllPendingAccountPipelines(teamId) {
   await processPendingAccountPipelines(pending)
 }
 
-/** Legacy View rows missing signals — reset to running so site pipeline can backfill. */
+/**
+ * View rows that are still incomplete — reset to running so the site pipeline can backfill.
+ * Signal-less rows only qualify once My Solution is complete, otherwise they would flip
+ * between running and done on every poll.
+ */
 export async function reconcileIncompleteDoneSites(rows) {
-  const targets = (rows || []).filter((row) => {
-    const stored = row.storedPreAssessmentStatus || ''
-    return stored === 'done' && !row.researchReady
-  })
+  const doneRows = (rows || []).filter((row) => (row.storedPreAssessmentStatus || '') === 'done')
+  const missingResearch = doneRows.filter((row) => !row.researchReady)
+  const missingSignals = doneRows.filter((row) => row.researchReady && row.signalsReady === false)
+
+  const targets = [...missingResearch]
+  if (missingSignals.length && (await isSolutionReady())) {
+    targets.push(...missingSignals)
+  }
   if (!targets.length) return
 
   await Promise.all(
@@ -339,6 +371,9 @@ export async function processRunningSitePipelines(rows) {
 /** Re-extract account + site signals for team portfolio (force overwrite). */
 export async function regenerateAllTeamSignals(teamId, { accountIds: onlyAccountIds } = {}) {
   const tid = teamId || (await getTeamId())
+  if (!(await isSolutionReady())) {
+    return { skipped: 'incomplete_solution', accountResults: [], siteResults: [] }
+  }
   const solution = await getSolution()
 
   let accountQuery = supabase
@@ -428,6 +463,9 @@ export async function regenerateAllTeamSignals(teamId, { accountIds: onlyAccount
  */
 export async function regenerateTeamPortfolioAfterSolutionChange(teamId, { onProgress } = {}) {
   const tid = teamId || (await getTeamId())
+  if (!(await isSolutionReady())) {
+    return { skipped: 'incomplete_solution', accountResults: [], siteResults: [] }
+  }
 
   const { data: accountLinks, error: acctErr } = await supabase
     .from('automatisor_team_account')

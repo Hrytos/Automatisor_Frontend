@@ -245,7 +245,25 @@ export async function updateIcpSegmentMatches(icpId, { matches, fitment, metadat
   return toDiscoverRow(data)
 }
 
-const FITMENT_SCORE = { High: 90, Medium: 55, Low: 25 }
+const FITMENT_SCORE_FALLBACK = { High: 0.9, Medium: 0.55, Low: 0.15 }
+
+/**
+ * Numeric ICP score for one segment/site match (0–1).
+ * New ranking matches carry score; legacy fitment-only matches use band midpoints.
+ */
+export function icpMatchScore(match) {
+  const raw = match?.score
+  const score = typeof raw === 'string' && raw.trim() ? Number(raw) : raw
+  if (typeof score === 'number' && Number.isFinite(score) && score >= 0 && score <= 1) {
+    return score
+  }
+  return FITMENT_SCORE_FALLBACK[normalizeFitment(match?.fitment)] ?? null
+}
+
+function averagePercent(scores) {
+  if (!scores.length) return null
+  return Math.round((scores.reduce((sum, score) => sum + score, 0) / scores.length) * 100)
+}
 
 function bestFitment(fitments) {
   if (fitments.includes('High')) return 'High'
@@ -291,26 +309,45 @@ export function accountIdsForSegmentNames(segments, segmentNames) {
 }
 
 /**
- * Percent for Accounts ICP-Fit column from linked segments.
- * Averages High=90 / Medium=55 / Low=25 across segments the account is in.
- * Returns null when the account has no ICP linkage.
+ * Percent for Accounts ICP-Fit column.
+ * Each matched site gets one vote: first average its scores across segments,
+ * then average those site-level scores for the account.
  */
-export function computeAccountIcpFitPercent(accountId, segments, icpIds = []) {
+function relevantSegmentsForAccount(accountId, segments, icpIds = []) {
   const linkedIds = asIdList(icpIds)
-  const relevant = (segments || []).filter((seg) => {
+  return (segments || []).filter((seg) => {
     if (linkedIds.length) return linkedIds.includes(seg.icpId)
     return (seg.matches || []).some((m) => matchAccountId(m, accountId))
   })
+}
+
+export function computeAccountIcpFitPercent(accountId, segments, icpIds = []) {
+  const relevant = relevantSegmentsForAccount(accountId, segments, icpIds)
   if (!relevant.length) return null
 
-  const scores = []
+  const scoresBySite = new Map()
   for (const seg of relevant) {
-    const fitment = accountFitmentInSegment(seg, accountId) || normalizeFitment(seg.fitment)
-    const score = FITMENT_SCORE[fitment]
-    if (typeof score === 'number') scores.push(score)
+    for (const match of seg.matches || []) {
+      if (!matchAccountId(match, accountId)) continue
+      const siteId = icpMatchSiteId(match)
+      const score = icpMatchScore(match)
+      if (!siteId || score == null) continue
+      if (!scoresBySite.has(siteId)) scoresBySite.set(siteId, [])
+      scoresBySite.get(siteId).push(score)
+    }
   }
-  if (!scores.length) return null
-  return Math.round(scores.reduce((a, b) => a + b, 0) / scores.length)
+  const siteScores = [...scoresBySite.values()]
+    .map((scores) => scores.reduce((sum, score) => sum + score, 0) / scores.length)
+  return averagePercent(siteScores)
+}
+
+/** High / Medium / Low counts for (segment × site) matches on one account. */
+export function computeAccountIcpFitCounts(accountId, segments, icpIds = []) {
+  const relevant = relevantSegmentsForAccount(accountId, segments, icpIds)
+  const matches = relevant.flatMap((seg) =>
+    (seg.matches || []).filter((match) => matchAccountId(match, accountId)),
+  )
+  return icpFitmentCounts(matches)
 }
 
 /**
@@ -328,11 +365,25 @@ export function computeSiteIcpFitPercent(accountId, siteId, segments) {
       (m) => matchAccountId(m, accountId) && icpMatchSiteId(m) === sid,
     )
     if (!match) continue
-    const score = FITMENT_SCORE[normalizeFitment(match.fitment)]
-    if (typeof score === 'number') scores.push(score)
+    const score = icpMatchScore(match)
+    if (score != null) scores.push(score)
   }
-  if (!scores.length) return null
-  return Math.round(scores.reduce((a, b) => a + b, 0) / scores.length)
+  return averagePercent(scores)
+}
+
+/** High / Medium / Low counts for one site across ICP segments. */
+export function computeSiteIcpFitCounts(accountId, siteId, segments) {
+  const sid = normalizeSiteIdFilter(siteId)
+  if (!accountId || !sid) return { High: 0, Medium: 0, Low: 0 }
+
+  const matches = []
+  for (const seg of segments || []) {
+    const match = (seg.matches || []).find(
+      (m) => matchAccountId(m, accountId) && icpMatchSiteId(m) === sid,
+    )
+    if (match) matches.push(match)
+  }
+  return icpFitmentCounts(matches)
 }
 
 /** Facilities table row.key is `${accountId}:${siteId}` — normalize to site UUID. */
@@ -420,4 +471,4 @@ export function accountIdsFromIcpMatches(matches) {
   return [...new Set(normalizeIcpMatches(matches).map((match) => match.account_id).filter(Boolean))]
 }
 
-export { asIdList, normalizeFitment, VALID_FITMENT, FITMENT_SCORE }
+export { asIdList, normalizeFitment, VALID_FITMENT, FITMENT_SCORE_FALLBACK }

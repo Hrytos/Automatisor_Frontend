@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Modal, Steps, Input, Button, Typography, Table, Space, Avatar, Tag, Progress, Alert, ConfigProvider, Spin } from 'antd'
+import { Modal, Steps, Input, Button, Typography, Table, Space, Avatar, Tag, Alert, ConfigProvider, Spin } from 'antd'
 import { CloseOutlined } from '@ant-design/icons'
 import PeopleCountCell from './PeopleCountCell.jsx'
 import { primaryTagStyle, circleTagStyle, brandOrange, borderGray } from './tagStyles.js'
 import { listAccounts } from './api/accounts.js'
-import { computeAccountIcpFitPercent, listIcpSegments } from './api/icp.js'
+import { computeAccountIcpFitCounts, listIcpSegments } from './api/icp.js'
+import { FitCountBars, hasFitCounts, ICP_FIT_BANDS } from './FitCountBars.jsx'
 import { useCaptureOpen } from './lib/analytics.js'
 
 const MODAL_WIDTH = 900
@@ -56,7 +57,7 @@ function mapAccountRow(row, segments) {
     logo: row.logo,
     facilitiesCount: row.facilitiesCount ?? 0,
     accountLevelSignals: row.accountLevelBuyingSignals || [],
-    icpFit: computeAccountIcpFitPercent(row.id, segments, row.icpIds),
+    icpFitCounts: computeAccountIcpFitCounts(row.id, segments, row.icpIds),
     people: row.peopleCount ?? 0,
   }
 }
@@ -95,17 +96,14 @@ const accountColumns = [
   },
   {
     title: 'ICP-Fit',
-    dataIndex: 'icpFit',
+    dataIndex: 'icpFitCounts',
     key: 'icpFit',
     width: 130,
-    render: (icpFit) =>
-      icpFit == null ? (
-        <span>-</span>
+    render: (counts) =>
+      hasFitCounts(counts, ICP_FIT_BANDS) ? (
+        <FitCountBars counts={counts} bands={ICP_FIT_BANDS} />
       ) : (
-        <Space size={8} align="center" style={{ whiteSpace: 'nowrap' }}>
-          <Progress percent={icpFit} steps={5} strokeColor={brandOrange} showInfo={false} style={{ width: 70 }} />
-          <Text>{icpFit}%</Text>
-        </Space>
+        <span>-</span>
       ),
   },
   {

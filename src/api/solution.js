@@ -50,6 +50,22 @@ export function formatSolutionForPrompt(raw) {
   return parts.join('\n\n').trim()
 }
 
+/**
+ * A solution can drive signals / insights / fitment only when the seller has described
+ * the offering, a good-fit facility, and a bad-fit facility.
+ */
+export function isSolutionUsable(solution) {
+  return (
+    !!textField(solution?.description) &&
+    !!textField(solution?.goodFit) &&
+    !!textField(solution?.badFit)
+  )
+}
+
+export function hasUsableSolution(solutions) {
+  return (solutions || []).some(isSolutionUsable)
+}
+
 async function loadSolutionRow() {
   const teamId = await getTeamId()
   const { data, error } = await supabase
@@ -73,6 +89,12 @@ export async function getSolution(_accountId) {
 export async function getTeamSolutions() {
   const { solution, updatedAt } = await loadSolutionRow()
   return { ...parseSolutionPayload(solution), updatedAt }
+}
+
+/** Team has at least one fully described solution (Settings → Section 1). */
+export async function isSolutionReady() {
+  const { solution } = await loadSolutionRow()
+  return hasUsableSolution(parseSolutionPayload(solution).solutions)
 }
 
 export async function updateSolution(solution) {

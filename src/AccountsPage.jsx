@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Typography, Table, Tag, Avatar, Space, Progress, Tooltip, Button, Spin, Alert, message } from 'antd'
+import { Typography, Table, Tag, Avatar, Space, Tooltip, Button, Spin, Alert, message } from 'antd'
 import {
   FileTextOutlined,
   StarOutlined,
@@ -10,7 +10,7 @@ import {
 } from '@ant-design/icons'
 import { primaryTagStyle, circleTagStyle, brandOrange } from './tagStyles.js'
 import { listAccounts } from './api/accounts.js'
-import { computeAccountIcpFitPercent, listIcpSegments } from './api/icp.js'
+import { computeAccountIcpFitCounts, computeAccountIcpFitPercent, listIcpSegments } from './api/icp.js'
 import AddAccountModal from './AddAccountModal.jsx'
 import Drawer from './AppDrawer.jsx'
 import FacilitiesPanel from './FacilitiesPanel.jsx'
@@ -18,6 +18,7 @@ import AccountLevelSignalsPanel from './AccountLevelSignalsPanel.jsx'
 import NotesPanel from './NotesPanel.jsx'
 import AccountIcpFitPanel from './AccountIcpFitPanel.jsx'
 import PeopleCountCell from './PeopleCountCell.jsx'
+import { FitCell, FitCountBars, hasFitCounts, ICP_FIT_BANDS, SOLUTION_FIT_BANDS } from './FitCountBars.jsx'
 import { FREE_TRIAL_FEATURE_MESSAGE } from './lib/freeTrial.js'
 import { capture } from './lib/analytics.js'
 
@@ -102,6 +103,7 @@ function AccountsPage({ onOpenFacilities, onOpenPeople, onOpenFacilityResearch, 
   const [error, setError] = useState(null)
   const [addAccountOpen, setAddAccountOpen] = useState(false)
   const [panel, setPanel] = useState(null)
+  const [solutionFitSortDir, setSolutionFitSortDir] = useState(null)
   const [icpFitSortDir, setIcpFitSortDir] = useState(null)
   const accountsRef = useRef([])
   accountsRef.current = accounts
@@ -117,6 +119,7 @@ function AccountsPage({ onOpenFacilities, onOpenPeople, onOpenFacilityResearch, 
       rows.map((row) => ({
         ...row,
         icpFit: computeAccountIcpFitPercent(row.id, segs, row.icpIds),
+        icpFitCounts: computeAccountIcpFitCounts(row.id, segs, row.icpIds),
       })),
     )
   }, [])
@@ -149,7 +152,14 @@ function AccountsPage({ onOpenFacilities, onOpenPeople, onOpenFacilityResearch, 
   const openPanel = (type, row) => setPanel({ type, row })
   const closePanel = () => setPanel(null)
 
-  const toggleIcpFitSort = () => setIcpFitSortDir((prev) => (prev === 'desc' ? 'asc' : 'desc'))
+  const toggleIcpFitSort = () => {
+    setSolutionFitSortDir(null)
+    setIcpFitSortDir((prev) => (prev === 'desc' ? 'asc' : 'desc'))
+  }
+  const toggleSolutionFitSort = () => {
+    setIcpFitSortDir(null)
+    setSolutionFitSortDir((prev) => (prev === 'desc' ? 'asc' : 'desc'))
+  }
 
   const matchingSegmentIds = (row) => {
     const names = segments
@@ -168,6 +178,11 @@ function AccountsPage({ onOpenFacilities, onOpenPeople, onOpenFacilityResearch, 
   if (icpFitSortDir) {
     const sign = icpFitSortDir === 'asc' ? -1 : 1
     sortedAccounts = [...sortedAccounts].sort((a, b) => sign * ((b.icpFit ?? -1) - (a.icpFit ?? -1)))
+  } else if (solutionFitSortDir) {
+    const sign = solutionFitSortDir === 'asc' ? -1 : 1
+    sortedAccounts = [...sortedAccounts].sort(
+      (a, b) => sign * ((b.solutionFit ?? -1) - (a.solutionFit ?? -1)),
+    )
   }
 
   const columns = [
@@ -213,25 +228,42 @@ function AccountsPage({ onOpenFacilities, onOpenPeople, onOpenFacilityResearch, 
     {
       title: (
         <span>
+          Solution Fit
+          <SortToggleIcon direction={solutionFitSortDir} onClick={toggleSolutionFitSort} />
+        </span>
+      ),
+      key: 'solutionFit',
+      align: 'center',
+      onHeaderCell: () => ({ style: { textAlign: 'center' } }),
+      onCell: () => ({ style: { textAlign: 'center' } }),
+      render: (_, row) => {
+        const counts = row.solutionFitCounts || {}
+        if (!hasFitCounts(counts, SOLUTION_FIT_BANDS)) return <EmptyCell />
+        return (
+          <FitCell onClick={() => onOpenFacilities?.(row.name)}>
+            <FitCountBars counts={counts} bands={SOLUTION_FIT_BANDS} />
+          </FitCell>
+        )
+      },
+    },
+    {
+      title: (
+        <span>
           ICP Fit
           <SortToggleIcon direction={icpFitSortDir} onClick={toggleIcpFitSort} />
         </span>
       ),
       key: 'icpFit',
+      align: 'center',
+      onHeaderCell: () => ({ style: { textAlign: 'center' } }),
+      onCell: () => ({ style: { textAlign: 'center' } }),
       render: (_, row) => {
-        const icpFit = row.icpFit
-        if (icpFit == null) return <EmptyCell />
+        const counts = row.icpFitCounts || {}
+        if (!hasFitCounts(counts, ICP_FIT_BANDS)) return <EmptyCell />
         return (
-          <Space size={8} align="center" style={{ cursor: 'pointer' }} onClick={() => openPanel('icpFit', row)}>
-            <Progress
-              percent={icpFit}
-              steps={5}
-              strokeColor={brandOrange}
-              showInfo={false}
-              style={{ minWidth: 100 }}
-            />
-            <Text>{icpFit}%</Text>
-          </Space>
+          <FitCell onClick={() => openPanel('icpFit', row)}>
+            <FitCountBars counts={counts} bands={ICP_FIT_BANDS} />
+          </FitCell>
         )
       },
     },

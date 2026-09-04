@@ -9,6 +9,7 @@ import {
   ArrowDownOutlined,
 } from '@ant-design/icons'
 import { pillTagStyle, brandOrange } from './tagStyles.js'
+import { SOLUTION_FIT_FILTERS, SOLUTION_FIT_TAG } from './FitCountBars.jsx'
 import AskTag from './AskTag.jsx'
 import AskAutomatisorPanel from './AskAutomatisorPanel.jsx'
 import { listFacilities, updateFacility } from './api/facilities.js'
@@ -45,13 +46,6 @@ function researchRank(status) {
   if (status === 'done') return 0
   if (status === 'running') return 1
   return 2
-}
-
-function fitmentRank(fitment) {
-  if (fitment === 'Yes') return 0
-  if (fitment === 'Maybe') return 1
-  if (fitment === 'No') return 2
-  return 3
 }
 
 function SortToggleIcon({ direction, onClick }) {
@@ -104,14 +98,10 @@ function FacilitiesPanel({ accountId, projectId, onCohortChange, onOpenResearch 
   const [error, setError] = useState(null)
   const [chatKey, setChatKey] = useState(null)
   const [researchSortDir, setResearchSortDir] = useState(null)
-  const [fitmentSortDir, setFitmentSortDir] = useState(null)
   const rowsRef = useRef([])
   rowsRef.current = rows
 
-  const toggleSort = (setDir, resetOtherDir) => {
-    resetOtherDir(null)
-    setDir((prev) => (prev === 'desc' ? 'asc' : 'desc'))
-  }
+  const toggleSort = (setDir) => setDir((prev) => (prev === 'desc' ? 'asc' : 'desc'))
 
   const persistFacility = useCallback(
     async (key, patch) => {
@@ -226,10 +216,6 @@ function FacilitiesPanel({ accountId, projectId, onCohortChange, onOpenResearch 
       (a, b) => sign * (researchRank(a.preAssessmentStatus) - researchRank(b.preAssessmentStatus)),
     )
   }
-  if (fitmentSortDir) {
-    const sign = fitmentSortDir === 'asc' ? -1 : 1
-    displayedRows = [...displayedRows].sort((a, b) => sign * (fitmentRank(a.fitment) - fitmentRank(b.fitment)))
-  }
 
   const columns = [
     {
@@ -266,7 +252,7 @@ function FacilitiesPanel({ accountId, projectId, onCohortChange, onOpenResearch 
           Research
           <SortToggleIcon
             direction={researchSortDir}
-            onClick={() => toggleSort(setResearchSortDir, setFitmentSortDir)}
+            onClick={() => toggleSort(setResearchSortDir)}
           />
         </span>
       ),
@@ -303,18 +289,16 @@ function FacilitiesPanel({ accountId, projectId, onCohortChange, onOpenResearch 
       },
     },
     {
-      title: (
-        <span>
-          Solution Fit
-          <SortToggleIcon
-            direction={fitmentSortDir}
-            onClick={() => toggleSort(setFitmentSortDir, setResearchSortDir)}
-          />
-        </span>
-      ),
+      title: 'Solution Fit',
       dataIndex: 'fitment',
       key: 'fitment',
       width: 150,
+      filters: SOLUTION_FIT_FILTERS,
+      filterMultiple: true,
+      onFilter: (value, row) => row.fitment === value,
+      filterIcon: (filtered) => (
+        <ArrowDownOutlined style={{ color: filtered ? brandOrange : undefined }} />
+      ),
       render: (fitment, row) => {
         if (row.preAssessmentStatus === 'running') {
           return <LoadingOutlined spin style={{ color: brandOrange }} />
@@ -331,7 +315,7 @@ function FacilitiesPanel({ accountId, projectId, onCohortChange, onOpenResearch 
               columnGap: 8,
             }}
           >
-            <Text style={{ textAlign: 'left' }}>{fitment}</Text>
+            <Tag color={SOLUTION_FIT_TAG[fitment]}>{fitment}</Tag>
             <AskTag onClick={() => setChatKey(row.key)} />
           </span>
         )

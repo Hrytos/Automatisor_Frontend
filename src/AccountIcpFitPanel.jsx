@@ -97,7 +97,7 @@ function AccountIcpFitPanel({
   ].filter(Boolean)
 
   return (
-    <div>
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
       <Text type="secondary" style={{ display: 'block', marginBottom: 20 }}>
         {description}
       </Text>
@@ -115,7 +115,8 @@ function AccountIcpFitPanel({
           rowKey="key"
           pagination={false}
           bordered
-          scroll={{ y: 360 }}
+          style={{ flex: 1, minHeight: 0 }}
+          scroll={{ y: 'calc(100vh - 220px)' }}
           locale={{
             emptyText: scopedToSite
               ? 'This facility is not linked to any ICP segments yet.'

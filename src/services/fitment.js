@@ -1,12 +1,12 @@
 import { listFacilities, applyFacilityFitments } from '../api/facilities.js'
 import { getAskContext } from '../api/askContext.js'
-import { getSolution } from '../api/solution.js'
+import { getSolution, isSolutionReady } from '../api/solution.js'
 import {
   findResearchRow,
   getAccountLevelSignalsFromRows,
   getFacilityLevelSignalRowsFromResearch,
+  hasFacilitySignalCoverage,
   isAddressResearchReady,
-  isFacilityPipelineComplete,
   listTeamResearch,
 } from '../api/teamResearch.js'
 import { DEFAULT_SOLUTION_KEY } from '../lib/solutionKeyedData.js'
@@ -77,19 +77,30 @@ async function classifyFacilityFit(input) {
     const text = getAssistantContent(payload)
     const parsed = JSON.parse(text)
     const verdict = parsed?.fitment
-    if (VALID_VERDICTS.has(verdict)) return verdict
+    const rawScore = typeof parsed?.score === 'string' ? Number(parsed.score) : parsed?.score
+    if (
+      !VALID_VERDICTS.has(verdict) ||
+      typeof rawScore !== 'number' ||
+      !Number.isFinite(rawScore) ||
+      rawScore < 0 ||
+      rawScore > 1
+    ) {
+      throw new Error('Invalid Solution Fit response')
+    }
+
+    const score = Math.round(rawScore * 20) / 20
+    const fitment = score >= 0.8 ? 'Yes' : score >= 0.4 ? 'Maybe' : 'No'
+    return { fitment, score }
   } catch (err) {
     console.error('[fitment] OpenAI error:', err.message)
+    throw err
   }
-
-  console.warn('[fitment] Unexpected model output — defaulting to Maybe')
-  return 'Maybe'
 }
 
 /** Classify one facility using extracted signals + merged context. */
 export async function classifySiteFitment(accountId, researchRow, { overwrite = false } = {}) {
-  if (!researchRow?.site_id || !isFacilityPipelineComplete(researchRow)) {
-    return 'Maybe'
+  if (!researchRow?.site_id || !hasFacilitySignalCoverage(researchRow)) {
+    return null
   }
 
   const address = researchRow.site_address || ''
@@ -114,9 +125,12 @@ export async function classifySiteFitment(accountId, researchRow, { overwrite = 
 
 /**
  * Classify fitment for facilities with completed pipeline.
- * Fitment is stored in account_sites.metadata.fitment (Yes/No/Maybe).
+ * Fitment is stored in automatisor_team_site_data.solution_fit as { fitment, score }.
  */
 export async function runFitmentForAccount(accountId) {
+  // Solution Fit is meaningless without a complete My Solution.
+  if (!(await isSolutionReady())) return
+
   const [facilities, researchRows] = await Promise.all([
     listFacilities(accountId),
     listTeamResearch(accountId),
@@ -132,20 +146,21 @@ export async function runFitmentForAccount(accountId) {
     const row = findResearchRow(researchRows, { siteId, address })
 
     if (!isAddressResearchReady(researchRows, address, siteId)) return null
-    if (hasFitmentVerdict(facility.fitment)) return null
+    if (!hasFacilitySignalCoverage(row)) return null
+    if (hasFitmentVerdict(facility.fitment) && facility.solutionFitScore != null) return null
 
-    let verdict = 'Maybe'
+    let classification = null
     try {
-      verdict = await classifySiteFitment(accountId, row)
+      classification = await classifySiteFitment(accountId, row)
     } catch (err) {
       console.error(`[fitment] Failed to classify facility "${address || siteId}":`, err)
     }
-    return { key: facility.key, verdict }
+    return classification ? { key: facility.key, ...classification } : null
   })
 
   for (const result of classifications) {
     if (!result) continue
-    fitmentsByKey[result.key] = { fitment: result.verdict }
+    fitmentsByKey[result.key] = { fitment: result.fitment, score: result.score }
   }
 
   if (!Object.keys(fitmentsByKey).length) return
@@ -155,10 +170,12 @@ export async function runFitmentForAccount(accountId) {
 
 /** Classify research-ready directory rows that still lack a verdict. */
 export async function runFitmentForDirectoryRows(rows) {
+  if (!(await isSolutionReady())) return
+
   const accountIds = [
     ...new Set(
       (rows || [])
-        .filter((r) => r.researchReady && !hasFitmentVerdict(r.fitment))
+        .filter((r) => r.researchReady && (!hasFitmentVerdict(r.fitment) || r.solutionFitScore == null))
         .map((r) => r.accountId)
         .filter(Boolean),
     ),

@@ -3,7 +3,7 @@ import { getTeamId } from '../lib/teamId.js'
 import { normalizeDomain } from '../utils/domain.js'
 import { facilitiesAddressMatch } from '../utils/facilityAddress.js'
 import { buildGoogleMapsSearchLink } from '../lib/googleMaps.js'
-import { ensureTeamSiteResearchRow } from './teamResearch.js'
+import { ensureTeamSiteResearchRow, saveTeamSiteSolutionFit } from './teamResearch.js'
 import { addAccounts } from './accounts.js'
 
 async function startSitePipeline(accountId, siteId, address) {
@@ -180,7 +180,9 @@ export async function listFacilities(accountId, { projectId } = {}) {
       preAssessmentStatus: normalizeResearchStatus(r.preAssessmentStatus),
       storedPreAssessmentStatus: normalizeResearchStatus(r.storedPreAssessmentStatus),
       researchReady: !!r.researchReady,
+      signalsReady: !!r.signalsReady,
       fitment: r.fitment,
+      solutionFitScore: r.solutionFitScore ?? null,
       icpScoredAt: r.icpScoredAt ?? null,
       icpProcessing: !!r.icpProcessing,
       inCohort: cohortSiteIds ? cohortSiteIds.has(r.siteId) : false,
@@ -199,16 +201,32 @@ export async function updateFacility(accountId, facilityKey, patch, { projectId 
     })
     return
   }
-  await patchAccountSiteMetadata(facilityKey, patch)
+
+  const { fitment, ...metadataPatch } = patch
+  if (fitment !== undefined) {
+    await saveTeamSiteSolutionFit(accountId, siteIdFromFacilityKey(facilityKey), {
+      fitment,
+    })
+  }
+  if (Object.keys(metadataPatch).length) {
+    await patchAccountSiteMetadata(facilityKey, metadataPatch)
+  }
 }
 
 /**
- * Patch facilities in one DB round-trip per site.
+ * Store team-specific Solution Fit on the team/site data row.
  * fitmentsByKey: { [facilityKey]: { fitment?: 'Yes'|'No'|'Maybe', ... } }
  */
-export async function applyFacilityFitments(_accountId, fitmentsByKey) {
+export async function applyFacilityFitments(accountId, fitmentsByKey) {
   const entries = Object.entries(fitmentsByKey || {})
-  await Promise.all(entries.map(([key, patch]) => patchAccountSiteMetadata(key, patch)))
+  await Promise.all(
+    entries.map(([key, patch]) =>
+      saveTeamSiteSolutionFit(accountId, siteIdFromFacilityKey(key), {
+        fitment: patch.fitment ?? null,
+        score: patch.score ?? null,
+      }),
+    ),
+  )
 }
 
 /**
@@ -284,7 +302,6 @@ export async function addFacilityForCustomer({
     metadata: {
       notes: '',
       preAssessmentStatus: '',
-      fitment: null,
       place_id: placeId || null,
       google_map_url: mapsUrl,
     },

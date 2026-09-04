@@ -30,7 +30,33 @@ const ACCOUNT_DATA_SELECT =
   'id, team_id, account_id, account_research_id, account_level_signals, account_level_insights, notes, updated_at'
 
 const SITE_DATA_SELECT =
-  'id, team_id, site_id, account_id, site_research_id, facility_level_signals, facility_level_insights, notes, updated_at'
+  'id, team_id, site_id, account_id, site_research_id, facility_level_signals, facility_level_insights, solution_fit, notes, updated_at'
+
+const SOLUTION_FIT_LABELS = new Set(['Yes', 'No', 'Maybe'])
+
+/** Normalize the JSON stored in automatisor_team_site_data.solution_fit. */
+export function parseSolutionFit(raw) {
+  let value = raw
+  if (typeof value === 'string') {
+    const trimmed = value.trim()
+    if (SOLUTION_FIT_LABELS.has(trimmed)) return { fitment: trimmed, score: null }
+    try {
+      value = JSON.parse(trimmed)
+    } catch {
+      return { fitment: null, score: null }
+    }
+  }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return { fitment: null, score: null }
+  }
+  const fitment = SOLUTION_FIT_LABELS.has(value.fitment) ? value.fitment : null
+  const rawScore = typeof value.score === 'string' ? Number(value.score) : value.score
+  const score =
+    typeof rawScore === 'number' && Number.isFinite(rawScore) && rawScore >= 0 && rawScore <= 1
+      ? rawScore
+      : null
+  return { fitment, score }
+}
 
 const ACCOUNT_DATA_JOIN = `
   ${ACCOUNT_DATA_SELECT},
@@ -171,6 +197,7 @@ function flattenSiteRow(dataRow, baseRow, siteAddress = '') {
     site_address: siteAddress,
     facility_level_signals: dataRow?.facility_level_signals || {},
     facility_level_insights: dataRow?.facility_level_insights || {},
+    solution_fit: dataRow?.solution_fit ?? null,
     site_level_context: base?.site_level_context || {},
     site_report: base?.site_report || {},
     notes: dataRow?.notes || '',
@@ -217,6 +244,7 @@ function mergeResearchView(accountRow, siteRows) {
     account_level_context: accountRow?.account_level_context || {},
     facility_level_signals: site.facility_level_signals || {},
     facility_level_insights: site.facility_level_insights || {},
+    solution_fit: site.solution_fit ?? null,
     site_level_context: site.site_level_context || {},
     site_report: mergeReportMetadata(accountRow?.account_report, site.site_report),
     account_report: accountRow?.account_report || {},
@@ -238,6 +266,7 @@ function mergeResearchView(accountRow, siteRows) {
       account_level_context: accountRow.account_level_context || {},
       facility_level_signals: {},
       facility_level_insights: {},
+      solution_fit: null,
       site_level_context: {},
       site_report: accountRow.account_report || {},
       account_report: accountRow.account_report || {},
@@ -485,15 +514,22 @@ export function needsAccountSignalExtraction(researchRow) {
   return hasAccountContext(researchRow) && !hasAccountSignals(researchRow)
 }
 
-/** ICP scoring eligibility — site + account context and signals on the merged row. */
+/** ICP scoring eligibility — site + account context on the merged row.
+ * ICP criteria are independent of the seller solution, so signals are not required. */
 export function isIcpEligible(researchRow) {
   if (!researchRow?.site_id) return false
-  return (
-    hasSiteContext(researchRow) &&
-    hasSiteSignals(researchRow) &&
-    hasAccountContext(researchRow) &&
-    hasAccountSignals(researchRow)
-  )
+  return hasSiteContext(researchRow) && hasAccountContext(researchRow)
+}
+
+/** A Solution Fit verdict that carries a real model score (migrated labels do not). */
+export function hasSolutionFitScore(researchRow) {
+  return parseSolutionFit(researchRow?.solution_fit).score != null
+}
+
+/** Signals needed by solution-derived work (insights, Solution Fit). */
+export function hasFacilitySignalCoverage(researchRow) {
+  if (!researchRow?.site_id) return false
+  return hasSiteContext(researchRow) && hasSiteSignals(researchRow) && hasAccountSignals(researchRow)
 }
 
 /** @deprecated Use isIcpEligible */
@@ -501,17 +537,18 @@ export function isIcpSiteEligible(researchRow) {
   return isIcpEligible(researchRow)
 }
 
-/** Site context + site signals + account signals (account may come from merged row). */
+/** Research landed for the site — site + account context.
+ * Signals, insights and Solution Fit need a complete My Solution, so they are not part of this. */
 export function isFacilityPipelineComplete(researchRow) {
   if (!researchRow?.site_id) return false
-  return hasSiteContext(researchRow) && hasSiteSignals(researchRow) && hasAccountSignals(researchRow)
+  return hasSiteContext(researchRow) && hasAccountContext(researchRow)
 }
 
 export function isFacilityResearchReady(researchRow) {
   return isFacilityPipelineComplete(researchRow)
 }
 
-/** Running → View when signals+context pipeline completed. */
+/** Running → View when the research context pipeline completed. */
 export function isFacilityPreAssessmentReady(researchRow) {
   return isFacilityPipelineComplete(researchRow)
 }
@@ -633,6 +670,7 @@ export async function ensureTeamSiteResearchRow({ accountId, siteId, siteAddress
     site_research_id: siteBase.id,
     facility_level_signals: {},
     facility_level_insights: {},
+    solution_fit: null,
     notes: '',
     updated_at: new Date().toISOString(),
   }
@@ -692,6 +730,25 @@ export async function saveTeamSiteInsights(accountId, siteId, facilityLevelInsig
     .from(SITE_DATA_TABLE)
     .update({
       facility_level_insights: facilityLevelInsights,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('team_id', tid)
+    .eq('account_id', accountId)
+    .eq('site_id', siteId)
+  if (error) throw error
+}
+
+export async function saveTeamSiteSolutionFit(accountId, siteId, { fitment, score }, teamId) {
+  const tid = teamId || (await getTeamId())
+  const payload = {}
+  if (SOLUTION_FIT_LABELS.has(fitment)) payload.fitment = fitment
+  if (typeof score === 'number' && Number.isFinite(score) && score >= 0 && score <= 1) {
+    payload.score = Math.round(score * 20) / 20
+  }
+  const { error } = await supabase
+    .from(SITE_DATA_TABLE)
+    .update({
+      solution_fit: Object.keys(payload).length ? payload : null,
       updated_at: new Date().toISOString(),
     })
     .eq('team_id', tid)

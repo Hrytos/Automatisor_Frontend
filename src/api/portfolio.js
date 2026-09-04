@@ -3,7 +3,13 @@ import { getTeamId } from '../lib/teamId.js'
 import { logoUrlForDomain, resolveAccountLogo } from '../utils/logo.js'
 import { buildGoogleMapsSearchLink } from '../lib/googleMaps.js'
 import { getCampaignForProject } from './campaigns.js'
-import { isFacilityPipelineComplete, isFacilityResearchReady, signalTitlesFromRows } from './teamResearch.js'
+import {
+  hasFacilitySignalCoverage,
+  isFacilityPipelineComplete,
+  isFacilityResearchReady,
+  parseSolutionFit,
+  signalTitlesFromRows,
+} from './teamResearch.js'
 
 const AVATAR_COLORS = ['#fa8c16', '#4C6FFF', '#13c2c2', '#eb2f96', '#722ed1', '#52c41a']
 
@@ -19,7 +25,7 @@ async function loadResearchByPlatformAccountIds(accountIds, teamId) {
         .in('account_id', accountIds),
       supabase
         .from('automatisor_team_site_data')
-        .select('account_id, site_id, facility_level_signals, facility_level_insights')
+        .select('account_id, site_id, facility_level_signals, facility_level_insights, solution_fit')
         .eq('team_id', teamId)
         .in('account_id', accountIds),
     ])
@@ -52,6 +58,24 @@ async function loadResearchByPlatformAccountIds(accountIds, teamId) {
 
 function signalTitles(rows, key) {
   return signalTitlesFromRows(rows, key)
+}
+
+function accountSolutionFitPercent(siteRows, totalSites) {
+  const scores = (siteRows || [])
+    .map((row) => parseSolutionFit(row.solution_fit).score)
+    .filter((score) => score != null)
+  if (!scores.length) return null
+  const denominator = totalSites && scores.length === totalSites ? totalSites : scores.length
+  return Math.round((scores.reduce((sum, score) => sum + score, 0) / denominator) * 100)
+}
+
+function accountSolutionFitCounts(siteRows) {
+  const counts = { Yes: 0, Maybe: 0, No: 0 }
+  for (const row of siteRows || []) {
+    const fitment = parseSolutionFit(row.solution_fit).fitment
+    if (counts[fitment] != null) counts[fitment] += 1
+  }
+  return counts
 }
 
 /**
@@ -130,6 +154,8 @@ export async function listTeamAccounts(teamId) {
           'account_level_signals',
         ),
         facilityLevelBuyingSignals: signalTitles(research.sites, 'facility_level_signals'),
+        solutionFit: accountSolutionFitPercent(research.sites, facilitiesCount),
+        solutionFitCounts: accountSolutionFitCounts(research.sites),
         peopleCount,
         people: Array.from({ length: Math.min(peopleCount, 5) }, (_, i) => ({
           label: '?',
@@ -261,6 +287,7 @@ export async function listTeamFacilities(teamId, { accountId } = {}) {
           site_id,
           account_id,
           facility_level_signals,
+          solution_fit,
           automatisor_site_research ( site_level_context, site_report )
         `)
         .eq('team_id', tid)
@@ -306,6 +333,7 @@ export async function listTeamFacilities(teamId, { accountId } = {}) {
           site_id: r.site_id,
           account_id: r.account_id,
           facility_level_signals: r.facility_level_signals,
+          solution_fit: r.solution_fit ?? null,
           site_level_context: r.automatisor_site_research?.site_level_context ?? {},
           site_report: r.automatisor_site_research?.site_report ?? {},
           account_level_context: accountResearch.account_level_context ?? {},
@@ -340,6 +368,7 @@ export async function listTeamFacilities(teamId, { accountId } = {}) {
               ? 'done'
               : 'running'
             : storedStatus
+      const solutionFit = parseSolutionFit(researchRow?.solution_fit)
       return {
         key: `${link.account_id}:${link.site_id}`,
         facilityKey: link.site_id,
@@ -351,7 +380,9 @@ export async function listTeamFacilities(teamId, { accountId } = {}) {
         preAssessmentStatus,
         storedPreAssessmentStatus: storedStatus,
         researchReady,
-        fitment: meta.fitment ?? null,
+        signalsReady: hasFacilitySignalCoverage(researchRow),
+        fitment: solutionFit.fitment,
+        solutionFitScore: solutionFit.score,
         icpScoredAt: meta.icpScoredAt ?? null,
         icpProcessing: !!meta.icpProcessing,
         account: {

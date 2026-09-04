@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { Typography, Table, Tag, Tooltip, Space, Avatar, Button, Spin, Alert, Progress, Breadcrumb } from 'antd'
+import { Typography, Table, Tag, Tooltip, Space, Avatar, Button, Spin, Alert, Breadcrumb } from 'antd'
 
 import {
 
@@ -46,7 +46,8 @@ import AddFacilityPanel from './AddFacilityPanel.jsx'
 
 import { updateFacility } from './api/facilities.js'
 
-import { listIcpSegments, computeSiteIcpFitPercent, segmentMatchedSiteIds } from './api/icp.js'
+import { listIcpSegments, computeSiteIcpFitCounts, computeSiteIcpFitPercent, segmentMatchedSiteIds } from './api/icp.js'
+import { FitCell, FitCountBars, hasFitCounts, ICP_FIT_BANDS, SOLUTION_FIT_FILTERS, SOLUTION_FIT_TAG } from './FitCountBars.jsx'
 
 import { hasFitmentVerdict } from './services/fitment.js'
 
@@ -176,20 +177,6 @@ function researchRank(status) {
   if (status === 'running') return 1
 
   return 2
-
-}
-
-
-
-function fitmentRank(fitment) {
-
-  if (fitment === 'Yes') return 0
-
-  if (fitment === 'Maybe') return 1
-
-  if (fitment === 'No') return 2
-
-  return 3
 
 }
 
@@ -340,8 +327,6 @@ function FacilitiesPage({ onOpenFacility, filter, onClearFilter }) {
   const [groupByAccount, setGroupByAccount] = useState(false)
 
   const [researchSortDir, setResearchSortDir] = useState(null)
-
-  const [fitmentSortDir, setFitmentSortDir] = useState(null)
 
   const [icpFitSortDir, setIcpFitSortDir] = useState(null)
 
@@ -583,18 +568,6 @@ function FacilitiesPage({ onOpenFacility, filter, onClearFilter }) {
 
   }
 
-  if (fitmentSortDir) {
-
-    const sign = fitmentSortDir === 'asc' ? -1 : 1
-
-    displayedFacilities = [...displayedFacilities].sort(
-
-      (a, b) => sign * (fitmentRank(a.fitment) - fitmentRank(b.fitment)),
-
-    )
-
-  }
-
   if (icpFitSortDir) {
 
     const sign = icpFitSortDir === 'asc' ? -1 : 1
@@ -761,23 +734,25 @@ function FacilitiesPage({ onOpenFacility, filter, onClearFilter }) {
 
     {
 
-      title: (
-
-        <span>
-
-          Solution Fit
-
-          <SortToggleIcon direction={fitmentSortDir} onClick={() => toggleSort(setFitmentSortDir)} />
-
-        </span>
-
-      ),
+      title: 'Solution Fit',
 
       dataIndex: 'fitment',
 
       key: 'fitment',
 
       width: 160,
+
+      filters: SOLUTION_FIT_FILTERS,
+
+      filterMultiple: true,
+
+      onFilter: (value, row) => row.fitment === value,
+
+      filterIcon: (filtered) => (
+
+        <ArrowDownOutlined style={{ color: filtered ? brandOrange : undefined }} />
+
+      ),
 
       render: (fitment, row) => {
 
@@ -791,7 +766,7 @@ function FacilitiesPage({ onOpenFacility, filter, onClearFilter }) {
 
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
 
-            <Text>{fitment}</Text>
+            <Tag color={SOLUTION_FIT_TAG[fitment]}>{fitment}</Tag>
 
             <AskTag onClick={() => setChatKey(row.key)} />
 
@@ -821,35 +796,27 @@ function FacilitiesPage({ onOpenFacility, filter, onClearFilter }) {
 
       width: 180,
 
+      align: 'center',
+
+      onHeaderCell: () => ({ style: { textAlign: 'center' } }),
+
+      onCell: () => ({ style: { textAlign: 'center' } }),
+
       render: (_, row) => {
 
         if (row.icpProcessing || siteIcpPending(row, icpSegments)) return <RowSpinner />
 
-        const icpFit = icpFitFor(row)
+        const counts = computeSiteIcpFitCounts(row.accountId, row.siteId || row.facilityKey, icpSegments)
 
-        if (icpFit == null) return <Text>-</Text>
+        if (!hasFitCounts(counts, ICP_FIT_BANDS)) return <Text>-</Text>
 
         return (
 
-          <Space size={8} align="center" style={{ cursor: 'pointer' }} onClick={() => setIcpFitPanelRow(row)}>
+          <FitCell onClick={() => setIcpFitPanelRow(row)}>
 
-            <Progress
+            <FitCountBars counts={counts} bands={ICP_FIT_BANDS} />
 
-              percent={icpFit}
-
-              steps={5}
-
-              strokeColor={brandOrange}
-
-              showInfo={false}
-
-              style={{ minWidth: 100 }}
-
-            />
-
-            <Text>{icpFit}%</Text>
-
-          </Space>
+          </FitCell>
 
         )
 
