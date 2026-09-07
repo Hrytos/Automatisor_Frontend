@@ -49,6 +49,7 @@ export function identifyUser(user, extras = {}) {
     org_id: user.org_id,
     team_id: extras.team_id,
     user_verified: user.user_verified,
+    access_enabled: user.access_enabled,
     is_super_admin: extras.is_super_admin,
     workspace_org_id: orgId,
     impersonating: extras.impersonating,

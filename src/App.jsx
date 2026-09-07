@@ -14,11 +14,13 @@ import ProfilePage from './ProfilePage.jsx'
 import SettingsPage from './SettingsPage.jsx'
 import AuthPage from './AuthPage.jsx'
 import OrgSelectPage from './OrgSelectPage.jsx'
+import SignupPendingPage from './SignupPendingPage.jsx'
+import SignupRequestsPage from './SignupRequestsPage.jsx'
 import { getSession, onAuthStateChange } from './api/auth.js'
 import { getProject } from './api/projects.js'
 import { ensureCampaignForProject } from './api/campaigns.js'
 import { POST_LOGIN_NAV_ID } from './authConfig.js'
-import { refreshCurrentAbmUser } from './lib/abmUser.js'
+import { markEmailVerified, refreshCurrentAbmUser } from './lib/abmUser.js'
 import { isSuperAdmin } from './lib/superAdmin.js'
 import { getSelectedWorkspace, clearSelectedWorkspace } from './lib/workspaceContext.js'
 import { clearTeamIdCache, getTeamId } from './lib/teamId.js'
@@ -35,6 +37,7 @@ function resolveAnalyticsScreen({
 }) {
   const needsLogin = authInProgress || !session || (abmUser && !abmUser.user_verified)
   if (needsLogin) return 'auth'
+  if (abmUser && !abmUser.access_enabled) return 'signup_pending'
   if (tenancyState === 'loading') return null
   if (tenancyState === 'org-select') return 'org_select'
   if (activeNavId === 'facilities') return selectedFacility ? 'facility_research' : 'facilities'
@@ -116,7 +119,15 @@ function App() {
     let cancelled = false
     setAbmUserLoading(true)
     refreshCurrentAbmUser()
-      .then((user) => {
+      .then(async (user) => {
+        if (cancelled) return
+        if (user && !user.email_verified && session?.user?.email_confirmed_at) {
+          try {
+            user = await markEmailVerified()
+          } catch (err) {
+            console.warn('[app] Failed to mark email verified', err)
+          }
+        }
         if (!cancelled) setAbmUser(user)
       })
       .catch((err) => {
@@ -133,7 +144,7 @@ function App() {
   }, [session])
 
   useEffect(() => {
-    if (!session || !abmUser?.user_verified) {
+    if (!session || !abmUser?.user_verified || !abmUser.access_enabled) {
       if (!session) setTenancyState('loading')
       return undefined
     }
@@ -162,7 +173,7 @@ function App() {
   }, [session, abmUser])
 
   useEffect(() => {
-    if (!abmUser?.user_id || !abmUser.user_verified) return undefined
+    if (!abmUser?.user_id || !abmUser.user_verified || !abmUser.access_enabled) return undefined
     let cancelled = false
     ;(async () => {
       let teamId
@@ -264,6 +275,7 @@ function App() {
   const showCohortList = activeNavId === 'prospect' && !selectedCohortId
 
   const needsLoginFlow = authInProgress || !session || (abmUser && !abmUser.user_verified)
+  const accessPending = Boolean(session && abmUser?.user_verified && !abmUser.access_enabled)
 
   if (session === undefined) {
     return (
@@ -291,6 +303,20 @@ function App() {
     )
   }
 
+  if (session && !abmUser) {
+    return (
+      <AuthPage
+        initialEmail={loginEmailHint || ''}
+        onAuthInProgressChange={setAuthInProgress}
+        onAuthenticated={handleAuthenticated}
+      />
+    )
+  }
+
+  if (accessPending) {
+    return <SignupPendingPage email={abmUser.email} />
+  }
+
   if (tenancyState === 'loading') {
     return (
       <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh' }}>
@@ -305,7 +331,11 @@ function App() {
 
   return (
     <div className="app-layout">
-      <NavigationPanel activeNavId={activeNavId} onNavChange={handleNavChange} />
+      <NavigationPanel
+        activeNavId={activeNavId}
+        onNavChange={handleNavChange}
+        superAdmin={isSuperAdmin(abmUser?.user_id)}
+      />
       <div className="app-shell">
         {/* Ask Automatisor page disabled until feature-ready:
             activeNavId === 'ask' ? <AskAutomatisorPage /> : ... */}
@@ -327,7 +357,9 @@ function App() {
         ) : activeNavId === 'people' ? (
           <PeoplePage filter={peopleFilter} onClearFilter={() => setPeopleFilter(null)} />
         ) : activeNavId === 'profile' ? (
-          <ProfilePage onSwitchOrg={handleSwitchOrg} />
+          <ProfilePage onSwitchOrg={handleSwitchOrg} onOpenRequests={() => setActiveNavId('requests')} />
+        ) : activeNavId === 'requests' ? (
+          <SignupRequestsPage />
         ) : activeNavId === 'settings' ? (
           <SettingsPage />
         ) : showCohortList ? (

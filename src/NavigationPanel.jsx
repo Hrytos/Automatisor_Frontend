@@ -8,7 +8,8 @@ import {
   SettingOutlined,
   UserOutlined,
   // QuestionCircleOutlined,
-  TeamOutlined
+  TeamOutlined,
+  UserAddOutlined,
 } from '@ant-design/icons'
 import iconLogo from './assets/automatisor-logo-short.png'
 import wordmarkLogo from './assets/automatisor-wordmark.png'
@@ -80,10 +81,13 @@ function NavItem({ icon, label, collapsed, active, onClick }) {
   )
 }
 
-function NavigationPanel({ activeNavId, onNavChange }) {
+function NavigationPanel({ activeNavId, onNavChange, superAdmin = false }) {
   const [collapsed, setCollapsed] = useState(false)
+  const adminItems = superAdmin ? [{ id: 'requests', label: 'Signup requests', icon: <UserAddOutlined /> }] : []
 
-  const activeItem = [...mainNavItems, ...opportunityItems].find((item) => item.id === activeNavId)
+  const activeItem = [...mainNavItems, ...opportunityItems, ...adminItems, ...bottomItems].find(
+    (item) => item.id === activeNavId,
+  )
 
   useEffect(() => {
     document.title = activeItem ? `${activeItem.label} - Automatisor` : 'Automatisor'
@@ -158,6 +162,15 @@ function NavigationPanel({ activeNavId, onNavChange }) {
 
       <div style={{ padding: '12px 12px 24px' }}>
         <Space orientation="vertical" size={2} style={{ width: '100%' }}>
+          {adminItems.map((item) => (
+            <NavItem
+              key={item.id}
+              {...item}
+              collapsed={collapsed}
+              active={item.id === activeNavId}
+              onClick={() => onNavChange(item.id)}
+            />
+          ))}
           {bottomItems.map((item) => (
             <NavItem
               key={item.id}

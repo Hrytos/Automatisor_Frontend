@@ -10,7 +10,7 @@ import { supabase } from './lib/supabaseClient.js'
 
 const { Title } = Typography
 
-function ProfilePage({ onSwitchOrg }) {
+function ProfilePage({ onSwitchOrg, onOpenRequests }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [profile, setProfile] = useState(null)
@@ -80,9 +80,12 @@ function ProfilePage({ onSwitchOrg }) {
       )}
       <Space style={{ marginTop: 24 }}>
         {superAdmin && (
-          <Button icon={<SwapOutlined />} onClick={onSwitchOrg}>
-            Switch organization
-          </Button>
+          <>
+            <Button onClick={onOpenRequests}>Signup requests</Button>
+            <Button icon={<SwapOutlined />} onClick={onSwitchOrg}>
+              Switch organization
+            </Button>
+          </>
         )}
         <Button danger icon={<LogoutOutlined />} onClick={handleLogout}>
           Log out

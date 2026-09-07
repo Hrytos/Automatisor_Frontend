@@ -1,26 +1,17 @@
 import { supabase } from './supabaseClient.js'
 
 let cachedUser = null
-/** Deduplicate concurrent getCurrentAbmUser / first-login provision (Strict Mode, parallel page loads). */
+/** Deduplicate concurrent getCurrentAbmUser (Strict Mode, parallel page loads). */
 let inflight = null
 
-function emailLocalPart(email) {
-  return String(email || '')
-    .split('@')[0]
-    .replace(/[._-]+/g, ' ')
-    .trim()
+export const USER_SELECT =
+  'user_id, org_id, email, full_name, first_name, last_name, user_verified, access_enabled, email_verified, email_verified_at, created_at'
+
+export function cacheAbmUser(user) {
+  cachedUser = user || null
 }
 
-function emailDomain(email) {
-  const part = String(email || '').split('@')[1] || ''
-  return part.trim().toLowerCase() || null
-}
-
-const USER_SELECT =
-  'user_id, org_id, email, full_name, first_name, last_name, designation, user_verified, created_at'
-
-async function findUsersByEmail(email) {
-  // Prefer exact lowercase match; also catch legacy mixed-case rows via ilike.
+export async function findUsersByEmail(email) {
   const { data, error } = await supabase
     .from('automatisor_user')
     .select(USER_SELECT)
@@ -29,114 +20,6 @@ async function findUsersByEmail(email) {
 
   if (error) throw new Error(`Failed to load automatisor_user: ${error.message}`)
   return data || []
-}
-
-/** Reuse an org for this email domain instead of inserting another "domain-as-name" stub. */
-async function findOrCreateOrgForDomain(domain, companyName) {
-  if (domain) {
-    const { data: orgs, error } = await supabase
-      .from('automatisor_org')
-      .select('org_id, company_name, company_domain')
-      .eq('company_domain', domain)
-    if (error) throw new Error(`Failed to look up org: ${error.message}`)
-    if (orgs?.length) {
-      const named = orgs.find((row) => {
-        const name = String(row.company_name || '').trim().toLowerCase()
-        return name && name !== domain
-      })
-      return named || orgs[0]
-    }
-  }
-
-  const { data: org, error: orgErr } = await supabase
-    .from('automatisor_org')
-    .insert({
-      company_name: companyName,
-      company_domain: domain,
-    })
-    .select('org_id')
-    .single()
-  if (orgErr) throw new Error(`Failed to create org: ${orgErr.message}`)
-  return org
-}
-
-async function findExistingTeam(orgId) {
-  const { data, error } = await supabase
-    .from('automatisor_team')
-    .select('team_id')
-    .eq('org_id', orgId)
-    .order('created_at', { ascending: true })
-    .limit(1)
-  if (error) throw new Error(`Failed to look up team: ${error.message}`)
-  return data?.[0] || null
-}
-
-/**
- * First-time login: create empty org + user + default team (no portfolio data).
- * Re-checks email before insert so parallel calls don't multiply rows.
- */
-async function provisionNewUser(email) {
-  const existing = await findUsersByEmail(email)
-  if (existing.length) return existing.find((row) => row.user_verified) || existing[0]
-
-  const domain = emailDomain(email)
-  const companyName = domain || `${emailLocalPart(email) || 'New'}'s Company`
-  const displayName = emailLocalPart(email) || email
-
-  const org = await findOrCreateOrgForDomain(domain, companyName)
-
-  const { data: user, error: userErr } = await supabase
-    .from('automatisor_user')
-    .insert({
-      org_id: org.org_id,
-      email,
-      full_name: displayName,
-      first_name: displayName.split(' ')[0] || displayName,
-    })
-    .select(USER_SELECT)
-    .single()
-
-  // Unique race: another tab/request created the same email under this org (or we raced).
-  if (userErr) {
-    const again = await findUsersByEmail(email)
-    if (again.length) return again[0]
-    throw new Error(`Failed to create user: ${userErr.message}`)
-  }
-
-  let team = await findExistingTeam(org.org_id)
-  if (!team) {
-    const { data: createdTeam, error: teamErr } = await supabase
-      .from('automatisor_team')
-      .insert({
-        org_id: org.org_id,
-        name: `${companyName} Team`,
-        solution: { solutions: [{ key: 1, description: '', goodFit: '', badFit: '' }] },
-        note: [],
-        note_comments: [],
-      })
-      .select('team_id')
-      .single()
-    if (teamErr) throw new Error(`Failed to create team: ${teamErr.message}`)
-    team = createdTeam
-  }
-
-  const memberPayload = {
-    team_id: team.team_id,
-    user_id: user.user_id,
-    org_id: org.org_id,
-    role: 'admin',
-  }
-  let { error: memErr } = await supabase.from('automatisor_team_member').insert(memberPayload)
-  if (memErr && /org_id/i.test(memErr.message)) {
-    ;({ error: memErr } = await supabase.from('automatisor_team_member').insert({
-      team_id: team.team_id,
-      user_id: user.user_id,
-      role: 'admin',
-    }))
-  }
-  if (memErr) throw new Error(`Failed to create team membership: ${memErr.message}`)
-
-  return user
 }
 
 async function loadCurrentAbmUser() {
@@ -154,22 +37,18 @@ async function loadCurrentAbmUser() {
   }
 
   const matches = await findUsersByEmail(email)
-  if (matches.length) {
-    if (matches.length > 1) {
-      console.warn(
-        `[abmUser] ${matches.length} automatisor_user rows for ${email}; using oldest verified row. Clean up duplicates in DB.`,
-      )
-    }
-    return matches.find((row) => row.user_verified) || matches[0]
+  if (!matches.length) return null
+  if (matches.length > 1) {
+    console.warn(
+      `[abmUser] ${matches.length} automatisor_user rows for ${email}; using oldest access-enabled row.`,
+    )
   }
-
-  // New login email → own empty org/team (not another user's workspace)
-  return provisionNewUser(email)
+  return matches.find((row) => row.access_enabled) || matches.find((row) => row.user_verified) || matches[0]
 }
 
 /**
  * Current ABM person row (automatisor_user), resolved from the Supabase Auth session email.
- * Cached for the page session. Never falls back to another user's workspace.
+ * Cached for the page session. Returns null when Auth exists but no request row yet.
  */
 export async function getCurrentAbmUser({ refresh = false } = {}) {
   if (!refresh && cachedUser) return cachedUser
@@ -196,12 +75,66 @@ export async function refreshCurrentAbmUser() {
 
 export async function getOrgId() {
   const user = await getCurrentAbmUser()
+  if (!user) throw new Error('No Automatisor user for this login.')
   return user.org_id
 }
 
 export function clearAbmUserCache() {
   cachedUser = null
   inflight = null
+}
+
+/**
+ * Pre-auth lookup: whether this email already requested / has an account.
+ * { exists, user_verified, access_enabled } or null if the RPC is missing.
+ */
+async function lookupUserAccessFromTable(email) {
+  const { data, error } = await supabase
+    .from('automatisor_user')
+    .select('user_verified, access_enabled, email_verified')
+    .ilike('email', email)
+    .order('created_at', { ascending: true })
+    .limit(1)
+  if (error || !data?.length) return null
+  return {
+    exists: true,
+    user_verified: Boolean(data[0].user_verified),
+    access_enabled: Boolean(data[0].access_enabled),
+    email_verified: Boolean(data[0].email_verified),
+  }
+}
+
+export async function lookupUserAccess(email) {
+  const normalized = String(email || '').trim().toLowerCase()
+  if (!normalized) return null
+
+  const { data, error } = await supabase.rpc('lookup_user_access', { p_email: normalized })
+  if (!error && data && typeof data === 'object' && typeof data.exists === 'boolean') {
+    return data
+  }
+  if (error) console.warn('[abmUser] lookup_user_access RPC failed:', error.message)
+
+  const fromTable = await lookupUserAccessFromTable(normalized)
+  if (fromTable) return fromTable
+
+  const { data: exists, error: existsErr } = await supabase.rpc('check_user_exists', {
+    p_email: normalized,
+  })
+  if (!existsErr && exists === true) {
+    const verified = await lookupUserVerified(normalized)
+    return {
+      exists: true,
+      user_verified: verified === true,
+      access_enabled: verified === true,
+      email_verified: verified === true,
+    }
+  }
+
+  const verified = await lookupUserVerified(normalized)
+  if (verified === true) {
+    return { exists: true, user_verified: true, access_enabled: true, email_verified: true }
+  }
+  return { exists: false, user_verified: false, access_enabled: false, email_verified: false }
 }
 
 /**
@@ -223,6 +156,7 @@ export async function lookupUserVerified(email) {
 /** Mark current user as having accepted Terms, Privacy, and Cookie policies. */
 export async function acceptUserPolicies() {
   const user = await getCurrentAbmUser()
+  if (!user) throw new Error('No Automatisor user for this login.')
   const now = new Date().toISOString()
   const { data, error } = await supabase
     .from('automatisor_user')
@@ -233,6 +167,33 @@ export async function acceptUserPolicies() {
 
   if (error) throw new Error(`Failed to save policy acceptance: ${error.message}`)
 
+  cachedUser = data
+  return data
+}
+
+/** Mark the signed-in person's inbox as confirmed after they click the Auth link. */
+export async function markEmailVerified() {
+  const user = await getCurrentAbmUser()
+  if (!user) throw new Error('No Automatisor user for this login.')
+  if (user.email_verified) return user
+
+  const { error: rpcError } = await supabase.rpc('mark_email_verified')
+  if (!rpcError) {
+    cachedUser = null
+    inflight = null
+    return getCurrentAbmUser({ refresh: true })
+  }
+  console.warn('[abmUser] mark_email_verified RPC failed:', rpcError.message)
+
+  const now = new Date().toISOString()
+  const { data, error } = await supabase
+    .from('automatisor_user')
+    .update({ email_verified: true, email_verified_at: now, updated_at: now })
+    .eq('user_id', user.user_id)
+    .select(USER_SELECT)
+    .single()
+
+  if (error) throw new Error(`Failed to save email confirmation: ${error.message}`)
   cachedUser = data
   return data
 }
