@@ -10,9 +10,11 @@
  *   node run.mjs cartesiankinetics.com
  *   node run.mjs --vendors vendors.txt --concurrency 3
  *   node run.mjs --vendors vendors.txt --only exotec
+ *   node run.mjs vecnarobotics.com --offering CaseFlow
  *
  * Output:
  *   output/<domain>/01-offerings.json   offerings, citations, proof points
+ *   output/<domain>/03-fit.json         goodFit / badFit for the chosen offering
  *   output/<domain>/trace.json          what the agent searched and opened
  *   output/offerings.json + offerings.md
  */
@@ -24,19 +26,31 @@ import { mapWithConcurrency } from './lib/concurrency.mjs'
 import { hostOf } from './lib/http.mjs'
 import { loadEnvLocal } from './lib/env.mjs'
 import { researchVendorWithAgent } from './lib/research.mjs'
-import { buildTrace, flushTracing, initTracing, tracePathFor, tracingEnabled, writeTrace } from './lib/observability.mjs'
+import { findOffering, loadStep1 } from './lib/catalogue.mjs'
+import { fitOfferingWithAgent, renderFitMarkdown, step3Path } from './lib/fit.mjs'
+import {
+  buildFitTrace,
+  buildTrace,
+  fitTracePathFor,
+  flushTracing,
+  initTracing,
+  tracePathFor,
+  tracingEnabled,
+  writeTrace,
+} from './lib/observability.mjs'
 
 const ROOT = dirname(fileURLToPath(import.meta.url))
 const OUTPUT_DIR = resolve(ROOT, 'output')
 const DEFAULT_CONCURRENCY = 3
 
 function parseArgs(argv) {
-  const args = { vendors: [], file: '', concurrency: DEFAULT_CONCURRENCY, only: '' }
+  const args = { vendors: [], file: '', concurrency: DEFAULT_CONCURRENCY, only: '', offering: '' }
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]
     if ((arg === '--vendors' || arg === '-v') && argv[i + 1]) args.file = argv[++i]
     else if (arg === '--concurrency' && argv[i + 1]) args.concurrency = Math.max(1, Number(argv[++i]) || DEFAULT_CONCURRENCY)
     else if (arg === '--only' && argv[i + 1]) args.only = argv[++i].trim().toLowerCase()
+    else if (arg === '--offering' && argv[i + 1]) args.offering = argv[++i].trim()
     else if (!arg.startsWith('-')) args.vendors.push(arg)
   }
   return args
@@ -83,10 +97,57 @@ function renderMarkdown(results) {
   return lines.join('\n')
 }
 
+async function runFit(domain, offeringName) {
+  const host = hostOf(domain)
+  const step1 = loadStep1(OUTPUT_DIR, host)
+  if (!step1?.offerings?.length) {
+    console.error(`No step-1 output for ${host}. Run this first:\n  node run.mjs ${host}`)
+    process.exit(1)
+  }
+  const { offering, matches } = findOffering(step1.offerings, offeringName)
+  if (!offering) {
+    const names = (matches.length ? matches : step1.offerings).map((row) => row.name).join(', ')
+    console.error(`No offering matched "${offeringName}". Available: ${names}`)
+    process.exit(1)
+  }
+
+  console.log(`Solution Finder — step 3, ${offering.name} on ${host}\n`)
+  const result = await fitOfferingWithAgent({
+    vendor: step1.vendor || '',
+    domain: host,
+    offering,
+    siblings: step1.offerings.map((row) => row.name),
+  })
+  writeJson(step3Path(OUTPUT_DIR, host), result)
+  writeFileSync(resolve(OUTPUT_DIR, host, '03-fit.md'), renderFitMarkdown(result), 'utf8')
+  writeTrace(
+    fitTracePathFor(OUTPUT_DIR, result.domain),
+    buildFitTrace({ vendor: result.vendor, domain: result.domain, result, attempts: result.attempts }),
+  )
+  const s = result.stats
+  console.log(
+    `✓ ${result.name} — ${s.goodFit} goodFit, ${s.badFit} badFit (${s.derived} derived), ` +
+      `${s.citationsOk}/${s.citations} citations ok, ${s.searches} search(es), ` +
+      `${(result.elapsedMs / 1000).toFixed(1)}s`,
+  )
+  for (const warning of result.warnings) console.log(`    ! ${warning}`)
+  if (result.error) console.log(`    ! ${result.error}`)
+  await flushTracing()
+  console.log(`  ${step3Path(OUTPUT_DIR, host)}`)
+}
+
 async function main() {
   loadEnvLocal(ROOT)
   await initTracing()
   const args = parseArgs(process.argv.slice(2))
+  if (args.offering) {
+    const domain = args.vendors[0]
+    if (!domain) {
+      console.error('Usage: node run.mjs <domain> --offering <name>')
+      process.exit(1)
+    }
+    return runFit(domain, args.offering)
+  }
 
   let vendors = args.file
     ? readFileSync(resolve(process.cwd(), args.file), 'utf8').split(/\r?\n/).map(parseVendorLine).filter(Boolean)

@@ -136,7 +136,7 @@ function classifyPage(res) {
  * is repeated requests to the same pages, so keep concurrency modest — hammering one
  * vendor is what trips a WAF.
  */
-async function verifyUrls(urls) {
+export async function verifyUrls(urls) {
   const checked = await mapWithConcurrency(urls, CITATION_CHECK_CONCURRENCY, async (url) => {
     const res = await fetchText(url, { timeoutMs: 15000 })
     const verdict = classifyPage(res)

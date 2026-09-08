@@ -40,8 +40,8 @@ Judge any change to this pipeline by holding its output next to that file.
 ```
 domain
   → 1. offerings        what the vendor sells            ← user picks one     [BUILT]
-  → 2. description      deep research on the chosen one  ← user edits
-  → 3. fit profile      goodFit / badFit thresholds      ← user edits
+  → 2. description      (parked — offering card is used)                    [STASHED]
+  → 3. fit profile      goodFit / badFit thresholds      ← user edits         [BUILT]
   → 4. ICP criteria     segment recommendations          ← user picks/edits
   → 5. assemble         { name, description, goodFit, badFit }
 ```
@@ -67,36 +67,40 @@ Measured on real vendors:
 
 Roughly 30–90s and ~50k tokens per vendor.
 
-## Steps 2–5 — still to build
+## Step 2 — Description (parked)
 
-### Step 2 — Description
+Step 2 deep-research (`prompts/describe-offering.md`, `lib/describe.mjs`) is built but
+**not used in the pipeline**. The offering card from step 1 is the description — it already
+has mechanism, numbers, and proof points without the sibling-SKU drift the deepen pass
+introduced.
 
-Deep-research the chosen offering: its own pages plus linked case studies. Write the
-`description` against the rubric in the bar above — what it is, **the mechanism and why that
-mechanism produces the gain**, deployment facts, quantified outcomes, named customer proof.
+The code remains for reference. Do not wire new flows through it until the prompt is
+revisited.
 
-Every factual claim must trace to a cited page. Drop uncited numbers rather than keep them;
-a hallucinated ROI figure is worse than a missing one. Step 1's citation verification
-should be reused here unchanged.
+## Step 3 — Fit profile (built)
 
-### Step 3 — Fit profile (the hard one)
+Reads the chosen offering out of `01-offerings.json`. The offering card is passed through
+unchanged as `description`. The agent extracts published `goodFit` lines and derives
+`badFit` lines from hooks, tagging each line `published` or `derived`.
 
-Produce `goodFit` and `badFit` as newline-separated **measurable thresholds**, never prose.
+Prompt: `prompts/fit-profile.md`. Citation verification reuses step 1's function. Output:
 
-Two findings from research on Vecna, and they shape the whole step:
+```
+output/<domain>/03-fit.json
+output/<domain>/03-fit.md
+output/<domain>/03-trace.json
+```
 
-- **`goodFit` is usually published.** Vecna's case-picking page states outright: *"CaseFlow
-  is ideal for case picking operations that: Have 10+ pickers today per shift / Are running
-  multiple shifts per day, 5+ days per week / Move more than 2 million cases per year…"* —
-  nearly verbatim the `goodFit` block in `example-solution.md`. This is extraction.
-- **`badFit` is never published.** No vendor writes "don't sell to us if you have fewer than
-  7 pickers" or "frozen environment". Disqualifiers must be **derived** from the mechanism:
-  robots absorb travel ⇒ very short pick-face distances are a bad fit; the workflow is
-  explicitly case-to-pallet ⇒ pick-to-tote is a bad fit.
+```bash
+node run.mjs vecnarobotics.com --offering CaseFlow
+```
 
-So tag every line `source: "published" | "derived"` and show the user which is which.
-`badFit` will be almost entirely derived, and this is the stage most needing human review.
-Design the UI so the derived lines are the ones that catch the eye.
+In the UI, pick **Use this offering** on a step-1 card.
+
+The UI highlights derived lines so they are easy to review. `goodFitText` and `badFitText`
+are newline-separated thresholds — what Settings stores for scoring.
+
+## Steps 4–5 — still to build
 
 ### Step 4 — ICP recommendations
 

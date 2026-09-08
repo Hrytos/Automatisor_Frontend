@@ -1,10 +1,8 @@
 #!/usr/bin/env node
 /**
- * Local harness server for the step-1 UI.
+ * Local harness server for steps 1 and 3.
  *
- * Research takes ~30s, so progress is streamed over SSE rather than leaving the
- * page on a blank spinner. Results are also written to output/<domain>/ so the
- * CLI and the UI share one source of truth.
+ * Step 2 is parked — the chosen offering card is the description.
  *
  * Usage:  node ui/server.mjs        →  http://localhost:5178
  */
@@ -14,10 +12,19 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { researchVendorWithAgent } from '../lib/research.mjs'
+import { findOffering, loadStep1 } from '../lib/catalogue.mjs'
+import { fitOfferingWithAgent, loadStep3, renderFitMarkdown, step3Path } from '../lib/fit.mjs'
 import { loadEnvLocal } from '../lib/env.mjs'
 import { hostOf } from '../lib/http.mjs'
 import {
-  buildTrace, flushTracing, initTracing, tracePathFor, tracingEnabled, writeTrace,
+  buildFitTrace,
+  buildTrace,
+  fitTracePathFor,
+  flushTracing,
+  initTracing,
+  tracePathFor,
+  tracingEnabled,
+  writeTrace,
 } from '../lib/observability.mjs'
 
 const UI_DIR = dirname(fileURLToPath(import.meta.url))
@@ -27,19 +34,48 @@ const PORT = Number(process.env.PORT) || 5178
 
 loadEnvLocal(ROOT)
 
+function sendJson(res, status, data) {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' })
+  res.end(`${JSON.stringify(data)}\n`)
+}
+
 function sendSse(res, event, data) {
   res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
+}
+
+function openSse(res) {
+  res.writeHead(200, {
+    'Content-Type': 'text/event-stream',
+    'Cache-Control': 'no-cache',
+    Connection: 'keep-alive',
+  })
+}
+
+function readBody(req) {
+  return new Promise((resolveBody, reject) => {
+    const chunks = []
+    req.on('data', (chunk) => chunks.push(chunk))
+    req.on('end', () => resolveBody(Buffer.concat(chunks).toString('utf8')))
+    req.on('error', reject)
+  })
+}
+
+function persistFit(result) {
+  const dir = resolve(OUTPUT_DIR, result.domain)
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(step3Path(OUTPUT_DIR, result.domain), `${JSON.stringify(result, null, 2)}\n`, 'utf8')
+  writeFileSync(resolve(dir, '03-fit.md'), renderFitMarkdown(result), 'utf8')
+  writeTrace(
+    fitTracePathFor(OUTPUT_DIR, result.domain),
+    buildFitTrace({ vendor: result.vendor, domain: result.domain, result, attempts: result.attempts }),
+  )
 }
 
 async function handleResearch(req, res, url) {
   const domain = (url.searchParams.get('domain') || '').trim()
   const name = (url.searchParams.get('name') || '').trim()
 
-  res.writeHead(200, {
-    'Content-Type': 'text/event-stream',
-    'Cache-Control': 'no-cache',
-    Connection: 'keep-alive',
-  })
+  openSse(res)
 
   if (!domain) {
     sendSse(res, 'failed', { error: 'Enter a domain first.' })
@@ -70,10 +106,97 @@ async function handleResearch(req, res, url) {
   res.end()
 }
 
+async function handleFit(req, res, url) {
+  const domain = hostOf(url.searchParams.get('domain') || '')
+  const offeringName = (url.searchParams.get('offering') || '').trim()
+
+  openSse(res)
+
+  if (!domain) {
+    sendSse(res, 'failed', { error: 'Enter a domain first.' })
+    return res.end()
+  }
+  if (!offeringName) {
+    sendSse(res, 'failed', { error: 'Pick an offering first.' })
+    return res.end()
+  }
+
+  const step1 = loadStep1(OUTPUT_DIR, domain)
+  if (!step1?.offerings?.length) {
+    sendSse(res, 'failed', { error: 'Research the vendor first, then pick an offering.' })
+    return res.end()
+  }
+
+  const { offering, matches } = findOffering(step1.offerings, offeringName)
+  if (!offering) {
+    const names = (matches.length ? matches : step1.offerings).map((row) => row.name).join(', ')
+    sendSse(res, 'failed', { error: `No offering matched "${offeringName}". Available: ${names}` })
+    return res.end()
+  }
+
+  try {
+    const result = await fitOfferingWithAgent(
+      {
+        vendor: step1.vendor || '',
+        domain,
+        offering,
+        siblings: step1.offerings.map((row) => row.name),
+      },
+      { onProgress: ({ phase, detail }) => sendSse(res, 'progress', { phase, detail }) },
+    )
+    persistFit(result)
+    await flushTracing()
+    sendSse(res, result.error ? 'failed' : 'done', result)
+  } catch (err) {
+    sendSse(res, 'failed', { error: err.message })
+  }
+  res.end()
+}
+
+function handleLoad(req, res, url) {
+  const domain = hostOf(url.searchParams.get('domain') || '')
+  if (!domain) return sendJson(res, 400, { error: 'Enter a domain first.' })
+  const offerings = loadStep1(OUTPUT_DIR, domain)
+  const fit = loadStep3(OUTPUT_DIR, domain)
+  if (!offerings && !fit) {
+    return sendJson(res, 404, { error: `No saved run for ${domain}.` })
+  }
+  sendJson(res, 200, { domain, offerings, fit })
+}
+
+async function handleSaveFit(req, res) {
+  let body
+  try {
+    body = JSON.parse(await readBody(req))
+  } catch {
+    return sendJson(res, 400, { error: 'Expected JSON.' })
+  }
+  const domain = hostOf(body.domain || '')
+  const goodFitText = String(body.goodFitText ?? body.goodFit ?? '').trim()
+  const badFitText = String(body.badFitText ?? body.badFit ?? '').trim()
+  if (!domain) return sendJson(res, 400, { error: 'Missing domain.' })
+
+  const current = loadStep3(OUTPUT_DIR, domain)
+  if (!current) return sendJson(res, 404, { error: 'No fit profile to edit. Pick an offering first.' })
+
+  const next = {
+    ...current,
+    goodFitText,
+    badFitText,
+    edited: true,
+  }
+  writeFileSync(step3Path(OUTPUT_DIR, domain), `${JSON.stringify(next, null, 2)}\n`, 'utf8')
+  writeFileSync(resolve(OUTPUT_DIR, domain, '03-fit.md'), renderFitMarkdown(next), 'utf8')
+  sendJson(res, 200, next)
+}
+
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${PORT}`)
 
   if (url.pathname === '/api/research') return handleResearch(req, res, url)
+  if (url.pathname === '/api/fit' && req.method === 'POST') return handleSaveFit(req, res)
+  if (url.pathname === '/api/fit') return handleFit(req, res, url)
+  if (url.pathname === '/api/load' && req.method === 'GET') return handleLoad(req, res, url)
 
   if (url.pathname === '/' || url.pathname === '/index.html') {
     try {
@@ -92,7 +215,6 @@ const server = createServer(async (req, res) => {
 
 await initTracing()
 
-// A shared tool should say what is wrong, not print a stack trace at someone.
 server.on('error', (err) => {
   if (err.code === 'EADDRINUSE') {
     console.error(`Port ${PORT} is already in use. Start it on another port:\n  PORT=5179 npm start`)

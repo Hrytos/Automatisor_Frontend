@@ -13,6 +13,8 @@
     --line: #E4E4ED;
     --bg: #F7F7FA;
     --card: #FFFFFF;
+    --derived-bg: #FFF8E8;
+    --derived-border: #F0D9A8;
   }
   * { box-sizing: border-box; }
   body {
@@ -25,7 +27,7 @@
   h1 { font-size: 24px; margin: 0 0 6px; letter-spacing: -0.02em; }
   .sub { color: var(--muted); margin: 0 0 28px; }
 
-  form { display: flex; gap: 10px; margin-bottom: 28px; }
+  form { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
   input[type=text] {
     flex: 1; padding: 12px 14px; font: inherit; color: var(--ink);
     background: var(--card); border: 1px solid var(--line); border-radius: 8px;
@@ -37,6 +39,48 @@
   }
   button:hover:not(:disabled) { background: #1A1766; }
   button:disabled { opacity: .55; cursor: default; }
+  button.ghost {
+    color: var(--navy); background: var(--card); border: 1px solid var(--line);
+  }
+  button.ghost:hover:not(:disabled) { background: #EEEDF7; }
+  button.pick {
+    margin-top: 16px; padding: 8px 14px; font-size: 13px;
+  }
+  .step { display: none; color: var(--muted); font-size: 13px; margin: 0 0 18px; }
+  .step.on { display: block; }
+  .back { margin: 0 0 16px; padding: 0; background: none; color: var(--navy); border: none; cursor: pointer; font: inherit; }
+  .back:hover { text-decoration: underline; }
+
+  .fit-label { font-size: 13px; font-weight: 600; color: var(--navy); margin: 18px 0 8px; }
+  .fit-label:first-of-type { margin-top: 0; }
+  textarea.fit-draft {
+    width: 100%; min-height: 140px; padding: 14px 16px; margin: 0 0 6px;
+    font: inherit; line-height: 1.65; color: var(--ink);
+    background: var(--card); border: 1px solid var(--line); border-radius: 8px;
+    resize: vertical; white-space: pre-wrap;
+  }
+  textarea.fit-draft:focus { outline: none; border-color: var(--navy); box-shadow: 0 0 0 3px rgba(16,13,92,.10); }
+  .desc-readonly {
+    margin: 0 0 16px; padding: 14px 16px; line-height: 1.65;
+    background: #F9F9FC; border: 1px solid var(--line); border-radius: 8px;
+    white-space: pre-wrap; color: var(--ink);
+  }
+  .fit-actions { display: flex; gap: 10px; align-items: center; margin: 14px 0 16px; }
+  .fit-breakdown { margin-top: 8px; font-size: 13px; }
+  .fit-line {
+    display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px;
+    margin-bottom: 6px; border-radius: 6px; border: 1px solid var(--line);
+    background: var(--card);
+  }
+  .fit-line.derived { background: var(--derived-bg); border-color: var(--derived-border); }
+  .fit-line .tag {
+    flex-shrink: 0; font-size: 10px; font-weight: 600; text-transform: uppercase;
+    letter-spacing: .04em; padding: 2px 6px; border-radius: 4px;
+    background: #E8E8F2; color: var(--navy);
+  }
+  .fit-line.derived .tag { background: #F5E4B8; color: #7A5A10; }
+  .fit-line .text { flex: 1; }
+  .fit-line .why { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; }
 
   .status { display: none; align-items: center; gap: 10px; padding: 14px 16px; margin-bottom: 24px;
             background: var(--card); border: 1px solid var(--line); border-radius: 8px; color: var(--muted); }
@@ -78,12 +122,14 @@
 <body>
 <div class="wrap">
   <h1>Solution Finder</h1>
-  <p class="sub">Enter a company domain. The agent researches what they sell, finds customer proof points, and every citation is checked.</p>
+  <p class="sub" id="sub">Enter a company domain. The agent researches what they sell. Pick one offering to build its fit profile.</p>
 
   <form id="form">
     <input id="domain" type="text" placeholder="vecnarobotics.com" autocomplete="off" spellcheck="false" />
     <button id="go" type="submit">Research</button>
+    <button id="load" class="ghost" type="button">Load last</button>
   </form>
+  <p class="step" id="step"></p>
 
   <div class="status" id="status"><div class="spinner"></div><span id="statusText">Starting…</span></div>
   <div class="error" id="error"></div>
@@ -95,15 +141,19 @@
   const form = document.getElementById('form')
   const input = document.getElementById('domain')
   const button = document.getElementById('go')
+  const loadBtn = document.getElementById('load')
   const status = document.getElementById('status')
   const statusText = document.getElementById('statusText')
   const errorBox = document.getElementById('error')
   const meta = document.getElementById('meta')
   const cards = document.getElementById('cards')
+  const step = document.getElementById('step')
+  const sub = document.getElementById('sub')
 
   const PHASE_LABEL = {
-    researching: 'Researching the vendor',
+    researching: 'Researching',
     verifying: 'Checking every citation',
+    repairing: 'Fixing citations',
     discovering: 'Finding their pages',
     fetching: 'Reading pages',
     identifying: 'Working out what they sell',
@@ -111,18 +161,27 @@
   }
 
   let stream = null
+  let lastOfferings = null
+  let lastFit = null
 
   function reset() {
     errorBox.className = 'error'
     meta.className = 'meta'
     cards.innerHTML = ''
+    step.className = 'step'
+  }
+
+  function setStep(text) {
+    step.textContent = text || ''
+    step.className = text ? 'step on' : 'step'
   }
 
   function busy(on, text) {
     status.className = on ? 'status on' : 'status'
     if (text) statusText.textContent = text
     button.disabled = on
-    button.textContent = on ? 'Researching…' : 'Research'
+    loadBtn.disabled = on
+    button.textContent = on ? 'Working…' : 'Research'
   }
 
   function fail(message) {
@@ -131,6 +190,11 @@
   }
 
   function render(result) {
+    lastOfferings = result
+    cards.innerHTML = ''
+    errorBox.className = 'error'
+    setStep('Step 1 of 5 — Offerings. Pick the one to profile.')
+    sub.textContent = 'Enter a company domain. The agent researches what they sell. Pick one offering to build its fit profile.'
     const offerings = result.offerings || []
     const seconds = result.elapsedMs ? (result.elapsedMs / 1000).toFixed(1) + 's' : ''
     meta.textContent = offerings.length
@@ -215,8 +279,6 @@
           a.href = cite.url
           a.target = '_blank'
           a.rel = 'noreferrer'
-          // Several links to the vendor's own site all read the same as hostnames,
-          // so show the path for those and the hostname for outside sources.
           try {
             const u = new URL(cite.url)
             const host = u.hostname.replace(/^www\./, '')
@@ -243,7 +305,262 @@
         card.appendChild(why)
       }
 
+      const pick = document.createElement('button')
+      pick.type = 'button'
+      pick.className = 'pick'
+      pick.textContent = 'Use this offering'
+      pick.addEventListener('click', () => fitOffering(offering.name))
+      card.appendChild(pick)
+
       cards.appendChild(card)
+    }
+  }
+
+  function renderCitations(parent, cites, sourceUrl) {
+    if (!cites.length) return
+    const box = document.createElement('div')
+    box.className = 'cites'
+    box.appendChild(document.createTextNode('Cited: '))
+    let vendorHost = ''
+    try { vendorHost = new URL(sourceUrl).hostname.replace(/^www\./, '') } catch {}
+    cites.forEach((cite, i) => {
+      if (i) {
+        const sep = document.createElement('span')
+        sep.className = 'sep'
+        sep.textContent = '·'
+        box.appendChild(sep)
+      }
+      const a = document.createElement('a')
+      a.href = cite.url
+      a.target = '_blank'
+      a.rel = 'noreferrer'
+      try {
+        const u = new URL(cite.url)
+        const host = u.hostname.replace(/^www\./, '')
+        const path = u.pathname.replace(/\/$/, '')
+        a.textContent = host === vendorHost && path ? path : host
+      } catch { a.textContent = cite.url }
+      a.title = cite.url
+      if (cite.state === 'blocked') {
+        a.className = 'blocked'
+        a.title = cite.url + ' — behind bot protection, content unconfirmed'
+      } else if (!cite.ok) {
+        a.className = 'dead'
+        a.title = cite.url + ' — did not resolve (HTTP ' + cite.status + ')'
+      }
+      box.appendChild(a)
+    })
+    parent.appendChild(box)
+  }
+
+  function renderFitBreakdown(parent, rows, heading) {
+    if (!rows?.length) return
+    const label = document.createElement('div')
+    label.className = 'fit-label'
+    label.textContent = heading + ' — line by line'
+    parent.appendChild(label)
+
+    const box = document.createElement('div')
+    box.className = 'fit-breakdown'
+    for (const row of rows) {
+      const line = document.createElement('div')
+      line.className = 'fit-line' + (row.source === 'derived' ? ' derived' : '')
+      const tag = document.createElement('span')
+      tag.className = 'tag'
+      tag.textContent = row.source || 'derived'
+      const text = document.createElement('span')
+      text.className = 'text'
+      text.textContent = row.line
+      if (row.why) {
+        const why = document.createElement('span')
+        why.className = 'why'
+        why.textContent = row.why
+        text.appendChild(why)
+      }
+      line.appendChild(tag)
+      line.appendChild(text)
+      box.appendChild(line)
+    }
+    parent.appendChild(box)
+  }
+
+  function renderFit(result) {
+    lastFit = result
+    reset()
+    setStep('Step 3 of 5 — Fit profile. Edit freely; derived lines are highlighted below.')
+    sub.textContent = 'Description is the offering card from step 1. goodFit and badFit are what Settings stores for scoring.'
+
+    const s = result.stats || {}
+    const seconds = result.elapsedMs ? (result.elapsedMs / 1000).toFixed(1) + 's' : ''
+    meta.textContent = (result.name || 'Fit profile')
+      + ` · ${s.goodFit ?? 0} goodFit, ${s.badFit ?? 0} badFit`
+      + ((s.derived ?? 0) ? ` (${s.derived} derived)` : '')
+      + (s.citations ? ` · ${s.citationsOk ?? 0}/${s.citations} citations read` : '')
+      + (seconds ? ' · ' + seconds : '')
+    meta.className = 'meta on'
+
+    if ((result.warnings || []).length) {
+      const warn = document.createElement('div')
+      warn.className = 'warn'
+      warn.textContent = 'Note: ' + result.warnings.join(' · ')
+      cards.appendChild(warn)
+    }
+
+    const back = document.createElement('button')
+    back.type = 'button'
+    back.className = 'back'
+    back.textContent = '← Back to offerings'
+    back.addEventListener('click', () => {
+      if (lastOfferings) render(lastOfferings)
+    })
+    cards.appendChild(back)
+
+    const card = document.createElement('div')
+    card.className = 'card'
+
+    const title = document.createElement('h2')
+    title.textContent = result.name || 'Fit profile'
+    card.appendChild(title)
+
+    if (result.source_url) {
+      const link = document.createElement('a')
+      link.href = result.source_url
+      link.target = '_blank'
+      link.rel = 'noreferrer'
+      link.textContent = result.source_url
+      card.appendChild(link)
+    }
+
+    const descLabel = document.createElement('div')
+    descLabel.className = 'fit-label'
+    descLabel.textContent = 'Description (offering card — not edited here)'
+    card.appendChild(descLabel)
+
+    const desc = document.createElement('div')
+    desc.className = 'desc-readonly'
+    desc.textContent = result.description || '(none)'
+    card.appendChild(desc)
+
+    const goodLabel = document.createElement('label')
+    goodLabel.className = 'fit-label'
+    goodLabel.textContent = 'Good fit'
+    card.appendChild(goodLabel)
+
+    const goodDraft = document.createElement('textarea')
+    goodDraft.className = 'fit-draft'
+    goodDraft.value = result.goodFitText || (result.goodFit || []).map((row) => row.line).join('\n')
+    card.appendChild(goodDraft)
+
+    renderFitBreakdown(card, result.goodFit, 'Good fit')
+
+    const badLabel = document.createElement('label')
+    badLabel.className = 'fit-label'
+    badLabel.textContent = 'Bad fit'
+    card.appendChild(badLabel)
+
+    const badDraft = document.createElement('textarea')
+    badDraft.className = 'fit-draft'
+    badDraft.value = result.badFitText || (result.badFit || []).map((row) => row.line).join('\n')
+    card.appendChild(badDraft)
+
+    renderFitBreakdown(card, result.badFit, 'Bad fit')
+
+    const actions = document.createElement('div')
+    actions.className = 'fit-actions'
+    const save = document.createElement('button')
+    save.type = 'button'
+    save.textContent = 'Save edits'
+    save.addEventListener('click', () => saveFit(goodDraft.value, badDraft.value, save))
+    actions.appendChild(save)
+    card.appendChild(actions)
+
+    renderCitations(card, result.citations || [], result.source_url)
+    cards.appendChild(card)
+  }
+
+  function listen(source, { onDone }) {
+    source.addEventListener('progress', (event) => {
+      const { phase, detail } = JSON.parse(event.data)
+      statusText.textContent = (PHASE_LABEL[phase] || phase) + (detail ? ' — ' + detail : '')
+    })
+    source.addEventListener('done', (event) => {
+      onDone(JSON.parse(event.data))
+      busy(false)
+      source.close()
+      stream = null
+    })
+    source.addEventListener('failed', (event) => {
+      fail(JSON.parse(event.data).error || 'Research failed.')
+      busy(false)
+      source.close()
+      stream = null
+    })
+    source.onerror = () => {
+      if (!stream) return
+      fail('Lost connection to the local server. Is it still running?')
+      busy(false)
+      source.close()
+      stream = null
+    }
+  }
+
+  function fitOffering(name) {
+    const domain = input.value.trim() || lastOfferings?.domain
+    if (!domain || !name) return
+    if (stream) stream.close()
+    reset()
+    busy(true, 'Building fit profile…')
+    setStep('Step 3 of 5 — fit profile for ' + name)
+    stream = new EventSource('/api/fit?domain=' + encodeURIComponent(domain) + '&offering=' + encodeURIComponent(name))
+    listen(stream, { onDone: renderFit })
+  }
+
+  async function saveFit(goodFitText, badFitText, saveButton) {
+    const domain = input.value.trim() || lastFit?.domain
+    if (!domain) return
+    saveButton.disabled = true
+    saveButton.textContent = 'Saving…'
+    try {
+      const res = await fetch('/api/fit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ domain, goodFitText, badFitText }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Save failed')
+      lastFit = data
+      saveButton.textContent = 'Saved'
+      setTimeout(() => { saveButton.textContent = 'Save edits'; saveButton.disabled = false }, 1200)
+    } catch (err) {
+      fail(err.message)
+      saveButton.textContent = 'Save edits'
+      saveButton.disabled = false
+    }
+  }
+
+  async function loadLast() {
+    const domain = input.value.trim()
+    if (!domain) return fail('Enter a domain first.')
+    reset()
+    try {
+      const res = await fetch('/api/load?domain=' + encodeURIComponent(domain))
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Nothing saved for this domain.')
+      if (data.offerings) {
+        render(data.offerings)
+        if (data.fit?.name) {
+          const open = document.createElement('button')
+          open.type = 'button'
+          open.className = 'back'
+          open.textContent = 'Open last fit profile — ' + data.fit.name
+          open.addEventListener('click', () => renderFit(data.fit))
+          cards.insertBefore(open, cards.firstChild)
+        }
+      } else if (data.fit) {
+        renderFit(data.fit)
+      }
+    } catch (err) {
+      fail(err.message)
     }
   }
 
@@ -257,34 +574,10 @@
     busy(true, 'Starting…')
 
     stream = new EventSource('/api/research?domain=' + encodeURIComponent(domain))
-
-    stream.addEventListener('progress', (event) => {
-      const { phase, detail } = JSON.parse(event.data)
-      statusText.textContent = (PHASE_LABEL[phase] || phase) + (detail ? ' — ' + detail : '')
-    })
-
-    stream.addEventListener('done', (event) => {
-      render(JSON.parse(event.data))
-      busy(false)
-      stream.close()
-      stream = null
-    })
-
-    stream.addEventListener('failed', (event) => {
-      fail(JSON.parse(event.data).error || 'Research failed.')
-      busy(false)
-      stream.close()
-      stream = null
-    })
-
-    stream.onerror = () => {
-      if (!stream) return
-      fail('Lost connection to the local server. Is it still running?')
-      busy(false)
-      stream.close()
-      stream = null
-    }
+    listen(stream, { onDone: render })
   })
+
+  loadBtn.addEventListener('click', () => void loadLast())
 
   input.focus()
 </script>

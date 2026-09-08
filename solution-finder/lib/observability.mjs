@@ -105,3 +105,65 @@ export function writeTrace(path, trace) {
 export function tracePathFor(outputDir, domain) {
   return resolve(outputDir, domain, 'trace.json')
 }
+
+export function describeTracePathFor(outputDir, domain) {
+  return resolve(outputDir, domain, '02-trace.json')
+}
+
+export function fitTracePathFor(outputDir, domain) {
+  return resolve(outputDir, domain, '03-trace.json')
+}
+
+export function buildFitTrace({ vendor, domain, result, attempts }) {
+  return {
+    domain,
+    vendor: vendor || '',
+    at: new Date().toISOString(),
+    elapsedMs: result.elapsedMs,
+    model: attempts[0]?.model || '',
+    outcome: {
+      name: result.name,
+      goodFit: (result.goodFit || []).map((row) => row.line),
+      badFit: (result.badFit || []).map((row) => row.line),
+      citations: result.stats.citations,
+      citationsOk: result.stats.citationsOk,
+      warnings: result.warnings,
+    },
+    attempts: attempts.map((attempt, index) => ({
+      attempt: index + 1,
+      reason: attempt.reason,
+      searches: attempt.actions.filter((a) => a.kind === 'search').map((a) => a.value),
+      opened: attempt.actions.filter((a) => a.kind === 'open').map((a) => a.value),
+      usage: attempt.usage,
+      problems: attempt.problems,
+    })),
+    citations: result.sources.map((s) => ({ url: s.url, state: s.state, status: s.status })),
+  }
+}
+
+/** Same idea as buildTrace, for a single-offering description run. */
+export function buildDescribeTrace({ vendor, domain, result, attempts }) {
+  return {
+    domain,
+    vendor: vendor || '',
+    at: new Date().toISOString(),
+    elapsedMs: result.elapsedMs,
+    model: attempts[0]?.model || '',
+    outcome: {
+      name: result.name,
+      proofPoints: result.stats.proofPoints,
+      citations: result.stats.citations,
+      citationsOk: result.stats.citationsOk,
+      warnings: result.warnings,
+    },
+    attempts: attempts.map((attempt, index) => ({
+      attempt: index + 1,
+      reason: attempt.reason,
+      searches: attempt.actions.filter((a) => a.kind === 'search').map((a) => a.value),
+      opened: attempt.actions.filter((a) => a.kind === 'open').map((a) => a.value),
+      usage: attempt.usage,
+      problems: attempt.problems,
+    })),
+    citations: result.sources.map((s) => ({ url: s.url, state: s.state, status: s.status })),
+  }
+}
