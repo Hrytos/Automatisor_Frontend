@@ -1,0 +1,18 @@
+{
+  "name": "solution-finder",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Given a vendor's domain, research what they sell: named offerings, mechanism-level descriptions, customer proof points, and verified citations.",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "node ui/server.mjs",
+    "ui": "node ui/server.mjs",
+    "run:vendor": "node run.mjs",
+    "run:all": "node run.mjs --vendors vendors.txt"
+  },
+  "optionalDependencies": {
+    "@pydantic/logfire-api": "^0.9.0",
+    "@pydantic/logfire-node": "^0.18.23"
+  }
+}

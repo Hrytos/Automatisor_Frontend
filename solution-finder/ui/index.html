@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Solution Finder</title>
+<style>
+  :root {
+    --navy: #100D5C;
+    --orange: #F4763A;
+    --ink: #14142B;
+    --muted: #6B6B85;
+    --line: #E4E4ED;
+    --bg: #F7F7FA;
+    --card: #FFFFFF;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 15px/1.6 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 56px 24px 80px; }
+  h1 { font-size: 24px; margin: 0 0 6px; letter-spacing: -0.02em; }
+  .sub { color: var(--muted); margin: 0 0 28px; }
+
+  form { display: flex; gap: 10px; margin-bottom: 28px; }
+  input[type=text] {
+    flex: 1; padding: 12px 14px; font: inherit; color: var(--ink);
+    background: var(--card); border: 1px solid var(--line); border-radius: 8px;
+  }
+  input[type=text]:focus { outline: none; border-color: var(--navy); box-shadow: 0 0 0 3px rgba(16,13,92,.10); }
+  button {
+    padding: 12px 22px; font: inherit; font-weight: 500; color: #fff;
+    background: var(--navy); border: none; border-radius: 8px; cursor: pointer;
+  }
+  button:hover:not(:disabled) { background: #1A1766; }
+  button:disabled { opacity: .55; cursor: default; }
+
+  .status { display: none; align-items: center; gap: 10px; padding: 14px 16px; margin-bottom: 24px;
+            background: var(--card); border: 1px solid var(--line); border-radius: 8px; color: var(--muted); }
+  .status.on { display: flex; }
+  .spinner { width: 15px; height: 15px; flex-shrink: 0; border: 2px solid var(--line);
+             border-top-color: var(--navy); border-radius: 50%; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .error { display: none; padding: 14px 16px; margin-bottom: 24px; border-radius: 8px;
+           background: #FDEDE8; border: 1px solid #F6C6B4; color: #8A2C0B; }
+  .error.on { display: block; }
+
+  .meta { display: none; color: var(--muted); font-size: 13px; margin-bottom: 14px; }
+  .meta.on { display: block; }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+          padding: 20px 22px; margin-bottom: 14px; }
+  .card h2 { font-size: 17px; margin: 0 0 10px; letter-spacing: -0.01em; }
+  .card p { margin: 0 0 14px; }
+  .card a { color: var(--navy); font-size: 13px; word-break: break-all; }
+  .flag { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 20px;
+          font-size: 11px; font-weight: 500; background: #FFF3E8; color: #9A4A12;
+          border: 1px solid #F6D5BB; vertical-align: middle; }
+  .why { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line);
+         color: var(--muted); font-size: 13px; }
+  .warn { color: #8A5A00; font-size: 13px; margin-bottom: 14px; }
+  .proof { margin: 12px 0 0; padding: 10px 12px; background: #F3F8F3; border: 1px solid #D9E8D9;
+           border-radius: 8px; font-size: 13px; }
+  .proof b { color: #1E5B2E; }
+  .proof .bad { color: #8A2C0B; }
+  .cites { margin-top: 10px; font-size: 12px; color: var(--muted); }
+  .cites a { font-size: 12px; }
+  .cites .sep { color: var(--line); margin: 0 7px; }
+  .cites .dead { color: #8A2C0B; text-decoration: line-through; }
+  .cites .blocked { color: #8A5A00; border-bottom: 1px dotted #8A5A00; }
+  .empty { color: var(--muted); padding: 32px 0; text-align: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Solution Finder</h1>
+  <p class="sub">Enter a company domain. The agent researches what they sell, finds customer proof points, and every citation is checked.</p>
+
+  <form id="form">
+    <input id="domain" type="text" placeholder="vecnarobotics.com" autocomplete="off" spellcheck="false" />
+    <button id="go" type="submit">Research</button>
+  </form>
+
+  <div class="status" id="status"><div class="spinner"></div><span id="statusText">Starting…</span></div>
+  <div class="error" id="error"></div>
+  <div class="meta" id="meta"></div>
+  <div id="cards"></div>
+</div>
+
+<script>
+  const form = document.getElementById('form')
+  const input = document.getElementById('domain')
+  const button = document.getElementById('go')
+  const status = document.getElementById('status')
+  const statusText = document.getElementById('statusText')
+  const errorBox = document.getElementById('error')
+  const meta = document.getElementById('meta')
+  const cards = document.getElementById('cards')
+
+  const PHASE_LABEL = {
+    researching: 'Researching the vendor',
+    verifying: 'Checking every citation',
+    discovering: 'Finding their pages',
+    fetching: 'Reading pages',
+    identifying: 'Working out what they sell',
+    describing: 'Writing it up',
+  }
+
+  let stream = null
+
+  function reset() {
+    errorBox.className = 'error'
+    meta.className = 'meta'
+    cards.innerHTML = ''
+  }
+
+  function busy(on, text) {
+    status.className = on ? 'status on' : 'status'
+    if (text) statusText.textContent = text
+    button.disabled = on
+    button.textContent = on ? 'Researching…' : 'Research'
+  }
+
+  function fail(message) {
+    errorBox.textContent = message
+    errorBox.className = 'error on'
+  }
+
+  function render(result) {
+    const offerings = result.offerings || []
+    const seconds = result.elapsedMs ? (result.elapsedMs / 1000).toFixed(1) + 's' : ''
+    meta.textContent = offerings.length
+      ? `${offerings.length} offering${offerings.length === 1 ? '' : 's'} on ${result.domain}`
+        + ` · ${result.stats?.proofPoints ?? 0} proof point(s)`
+        + ` · ${result.stats?.citationsOk ?? 0}/${result.stats?.citations ?? 0} citations read`
+        + ((result.stats?.citationsBlocked ?? 0) ? `, ${result.stats.citationsBlocked} blocked` : '')
+        + ((result.stats?.citationsDead ?? 0) ? `, ${result.stats.citationsDead} dead` : '')
+        + (seconds ? ' · ' + seconds : '')
+      : ''
+    meta.className = offerings.length ? 'meta on' : 'meta'
+
+    if (!offerings.length) {
+      cards.innerHTML = '<div class="empty">Nothing sellable found on this site.</div>'
+      return
+    }
+
+    if ((result.warnings || []).length) {
+      const warn = document.createElement('div')
+      warn.className = 'warn'
+      warn.textContent = 'Note: ' + result.warnings.join(' · ')
+      cards.appendChild(warn)
+    }
+
+    for (const offering of offerings) {
+      const card = document.createElement('div')
+      card.className = 'card'
+
+      const title = document.createElement('h2')
+      title.textContent = offering.name
+      if (offering.confidence && offering.confidence !== 'High') {
+        const flag = document.createElement('span')
+        flag.className = 'flag'
+        flag.textContent = offering.confidence.toLowerCase() + ' confidence'
+        title.appendChild(flag)
+      }
+      card.appendChild(title)
+
+      const body = document.createElement('p')
+      body.textContent = offering.description || 'No description returned.'
+      card.appendChild(body)
+
+      const link = document.createElement('a')
+      link.href = offering.source_url
+      link.target = '_blank'
+      link.rel = 'noreferrer'
+      link.textContent = offering.source_url
+      card.appendChild(link)
+
+      for (const point of offering.proof_points || []) {
+        const proof = document.createElement('div')
+        proof.className = 'proof'
+        const who = document.createElement('b')
+        who.textContent = point.customer
+        proof.appendChild(who)
+        proof.appendChild(document.createTextNode(' — ' + point.result + ' '))
+        const src = document.createElement('a')
+        src.href = point.url
+        src.target = '_blank'
+        src.rel = 'noreferrer'
+        src.textContent = point.url_ok ? 'source' : 'source (unreachable)'
+        if (!point.url_ok) src.className = 'bad'
+        proof.appendChild(src)
+        card.appendChild(proof)
+      }
+
+      const cites = offering.citations || []
+      if (cites.length) {
+        const box = document.createElement('div')
+        box.className = 'cites'
+        box.appendChild(document.createTextNode('Cited: '))
+        let vendorHost = ''
+        try { vendorHost = new URL(offering.source_url).hostname.replace(/^www\./, '') } catch {}
+        cites.forEach((cite, i) => {
+          if (i) {
+            const sep = document.createElement('span')
+            sep.className = 'sep'
+            sep.textContent = '·'
+            box.appendChild(sep)
+          }
+          const a = document.createElement('a')
+          a.href = cite.url
+          a.target = '_blank'
+          a.rel = 'noreferrer'
+          // Several links to the vendor's own site all read the same as hostnames,
+          // so show the path for those and the hostname for outside sources.
+          try {
+            const u = new URL(cite.url)
+            const host = u.hostname.replace(/^www\./, '')
+            const path = u.pathname.replace(/\/$/, '')
+            a.textContent = host === vendorHost && path ? path : host
+          } catch { a.textContent = cite.url }
+          a.title = cite.url
+          if (cite.state === 'blocked') {
+            a.className = 'blocked'
+            a.title = cite.url + ' — behind bot protection, content unconfirmed'
+          } else if (!cite.ok) {
+            a.className = 'dead'
+            a.title = cite.url + ' — did not resolve (HTTP ' + cite.status + ')'
+          }
+          box.appendChild(a)
+        })
+        card.appendChild(box)
+      }
+
+      if (offering.why) {
+        const why = document.createElement('div')
+        why.className = 'why'
+        why.textContent = offering.why
+        card.appendChild(why)
+      }
+
+      cards.appendChild(card)
+    }
+  }
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault()
+    const domain = input.value.trim()
+    if (!domain) return
+
+    if (stream) stream.close()
+    reset()
+    busy(true, 'Starting…')
+
+    stream = new EventSource('/api/research?domain=' + encodeURIComponent(domain))
+
+    stream.addEventListener('progress', (event) => {
+      const { phase, detail } = JSON.parse(event.data)
+      statusText.textContent = (PHASE_LABEL[phase] || phase) + (detail ? ' — ' + detail : '')
+    })
+
+    stream.addEventListener('done', (event) => {
+      render(JSON.parse(event.data))
+      busy(false)
+      stream.close()
+      stream = null
+    })
+
+    stream.addEventListener('failed', (event) => {
+      fail(JSON.parse(event.data).error || 'Research failed.')
+      busy(false)
+      stream.close()
+      stream = null
+    })
+
+    stream.onerror = () => {
+      if (!stream) return
+      fail('Lost connection to the local server. Is it still running?')
+      busy(false)
+      stream.close()
+      stream = null
+    }
+  })
+
+  input.focus()
+</script>
+</body>
+</html>

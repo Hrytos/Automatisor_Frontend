@@ -36,3 +36,6 @@ supabase/*
 src/Regulatory/
 
 to-work-on/
+
+CLAUDE.md
+testing-mysolution/
