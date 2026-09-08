@@ -1,6 +1,6 @@
 // @ts-nocheck
+import nodemailer from 'npm:nodemailer@6.10.1'
 import { createClient } from 'npm:@supabase/supabase-js@2'
-import { sendSesMail } from '../_shared/smtp.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -34,8 +34,25 @@ Deno.serve(async (req) => {
 
     if (!user || user.access_enabled) return json({ ok: true })
 
+    const smtpUser = Deno.env.get('SES_SMTP_USER')
+    const smtpPass = Deno.env.get('SES_SMTP_PASSWORD')
+    if (!smtpUser || !smtpPass) {
+      throw new Error('SES_SMTP_USER and SES_SMTP_PASSWORD must be set as function secrets.')
+    }
+
+    const fromEmail = Deno.env.get('SES_FROM_EMAIL') || 'notifications@automatisor.com'
+    const fromName = Deno.env.get('SES_FROM_NAME') || 'Automatisor'
     const name = user.first_name || user.full_name || 'there'
-    await sendSesMail({
+
+    const transporter = nodemailer.createTransport({
+      host: Deno.env.get('SES_SMTP_HOST') || 'email-smtp.us-east-1.amazonaws.com',
+      port: Number(Deno.env.get('SES_SMTP_PORT') || 587),
+      secure: false,
+      auth: { user: smtpUser, pass: smtpPass },
+    })
+
+    await transporter.sendMail({
+      from: `${fromName} <${fromEmail}>`,
       to: user.email,
       subject: 'We received your Automatisor request',
       text: [

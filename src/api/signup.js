@@ -240,12 +240,11 @@ export async function sendApprovalEmail(userId) {
   const { data, error } = await supabase.functions.invoke('send-approval-email', {
     body: {
       userId,
-      redirectTo: typeof window !== 'undefined' ? `${window.location.origin}/` : undefined,
+      redirectTo: typeof window !== 'undefined' ? `${window.location.origin}/?setPassword=1` : undefined,
     },
   })
   const detail = data?.error || (await readFunctionError(error))
   if (error || data?.error) {
-    console.warn('[signup] Approval email failed:', detail || error?.message, data)
     throw new Error(detail || error?.message || 'Failed to send approval email.')
   }
 }

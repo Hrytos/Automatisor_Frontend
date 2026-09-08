@@ -21,6 +21,7 @@ import { getProject } from './api/projects.js'
 import { ensureCampaignForProject } from './api/campaigns.js'
 import { POST_LOGIN_NAV_ID } from './authConfig.js'
 import { markEmailVerified, refreshCurrentAbmUser } from './lib/abmUser.js'
+import { consumePendingPasswordSetup } from './lib/supabaseClient.js'
 import { isSuperAdmin } from './lib/superAdmin.js'
 import { getSelectedWorkspace, clearSelectedWorkspace } from './lib/workspaceContext.js'
 import { clearTeamIdCache, getTeamId } from './lib/teamId.js'
@@ -73,11 +74,13 @@ function App() {
       .catch(() => {
         if (!cancelled) setSession(null)
       })
-    if (/type=(recovery|invite|signup)/.test(window.location.hash || '')) {
-      setPasswordRecovery(true)
-    }
     const subscription = onAuthStateChange((s, event) => {
-      if (event === 'PASSWORD_RECOVERY') setPasswordRecovery(true)
+      if (event === 'PASSWORD_RECOVERY') {
+        consumePendingPasswordSetup()
+        setPasswordRecovery(true)
+      } else if (event === 'SIGNED_IN' && consumePendingPasswordSetup()) {
+        setPasswordRecovery(true)
+      }
       if (!s) setPasswordRecovery(false)
       setSession(s)
     })
