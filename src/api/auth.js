@@ -109,6 +109,18 @@ export async function resendSignupConfirmation(email) {
   if (error) throw new Error(authErrorMessage(error))
 }
 
+export async function sendPasswordReset(email) {
+  const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+    redirectTo: authRedirectTo(),
+  })
+  if (error) throw new Error(authErrorMessage(error))
+}
+
+export async function updatePassword(password) {
+  const { error } = await supabase.auth.updateUser({ password })
+  if (error) throw new Error(authErrorMessage(error))
+}
+
 export async function signInWithPassword(email, password) {
   const { data, error } = await supabase.auth.signInWithPassword({
     email: email.trim(),
@@ -128,12 +140,12 @@ export async function getSession() {
 export function onAuthStateChange(callback) {
   const {
     data: { subscription },
-  } = supabase.auth.onAuthStateChange((_event, session) => {
+  } = supabase.auth.onAuthStateChange((event, session) => {
     if (!session) {
       resetAnalyticsIfIdentified()
       clearTenancyCaches()
     }
-    callback(session)
+    callback(session, event)
   })
   return subscription
 }

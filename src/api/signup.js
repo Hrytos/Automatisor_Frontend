@@ -41,22 +41,12 @@ async function createOrg({ companyName, domain }) {
   return data
 }
 
-function teamNameForUser(org, user) {
-  const person =
-    [user.first_name, user.last_name].filter(Boolean).join(' ').trim() ||
-    String(user.full_name || '').trim() ||
-    String(user.email || '').split('@')[0] ||
-    'User'
-  const company = String(org.company_name || '').trim() || 'Company'
-  return `${company} — ${person}`
-}
-
 async function createTeamForUser(org, user) {
   const { data, error } = await supabase
     .from('automatisor_team')
     .insert({
       org_id: org.org_id,
-      name: teamNameForUser(org, user),
+      name: 'Default',
       solution: DEFAULT_SOLUTION,
       note: [],
       note_comments: [],
@@ -170,15 +160,21 @@ export async function submitSignupRequest({
   return { user, org, joinedExistingOrg }
 }
 
+export async function sendRequestReceivedEmail(email) {
+  const { error } = await supabase.functions.invoke('send-request-received-email', {
+    body: { email: String(email || '').trim().toLowerCase() },
+  })
+  if (error) throw new Error(error.message || 'Failed to send request email.')
+}
+
 export async function listSignupRequests() {
   const { data, error } = await supabase
     .from('automatisor_user')
     .select(
       'user_id, org_id, email, full_name, first_name, last_name, access_enabled, email_verified, created_at',
     )
-    .eq('access_enabled', false)
     .order('created_at', { ascending: false })
-  if (error) throw new Error(`Failed to load signup requests: ${error.message}`)
+  if (error) throw new Error(`Failed to load users: ${error.message}`)
 
   const orgIds = [...new Set((data || []).map((row) => row.org_id).filter(Boolean))]
   let orgs = []
@@ -191,10 +187,17 @@ export async function listSignupRequests() {
     orgs = orgRows || []
   }
   const orgById = new Map(orgs.map((org) => [org.org_id, org]))
-  return (data || []).map((row) => ({
-    ...row,
-    org: orgById.get(row.org_id) || null,
-  }))
+  return (data || [])
+    .map((row) => ({
+      ...row,
+      org: orgById.get(row.org_id) || null,
+    }))
+    .sort((a, b) => {
+      if (Boolean(a.access_enabled) !== Boolean(b.access_enabled)) {
+        return Number(a.access_enabled) - Number(b.access_enabled)
+      }
+      return new Date(b.created_at) - new Date(a.created_at)
+    })
 }
 
 /** Enable access and create a new team for this user. Never joins an existing team. */
@@ -205,9 +208,6 @@ export async function approveSignupRequest(userId) {
     .eq('user_id', userId)
     .single()
   if (userErr) throw new Error(`Failed to load user: ${userErr.message}`)
-  if (!user.email_verified) {
-    throw new Error('They need to confirm their email before you can approve this request.')
-  }
 
   const { data: org, error: orgErr } = await supabase
     .from('automatisor_org')
@@ -228,16 +228,35 @@ export async function approveSignupRequest(userId) {
   if (updateErr) throw new Error(`Failed to enable access: ${updateErr.message}`)
 
   try {
-    const { error: mailErr } = await supabase.functions.invoke('send-approval-email', {
-      body: { userId },
-    })
-    if (mailErr) {
-      console.warn('[signup] Approval email failed:', mailErr.message)
-      return { user: updated, emailWarning: mailErr.message }
-    }
+    await sendApprovalEmail(userId)
   } catch (err) {
     console.warn('[signup] Approval email failed:', err.message)
     return { user: updated, emailWarning: err.message }
   }
   return { user: updated }
+}
+
+export async function sendApprovalEmail(userId) {
+  const { data, error } = await supabase.functions.invoke('send-approval-email', {
+    body: {
+      userId,
+      redirectTo: typeof window !== 'undefined' ? `${window.location.origin}/` : undefined,
+    },
+  })
+  const detail = data?.error || (await readFunctionError(error))
+  if (error || data?.error) {
+    console.warn('[signup] Approval email failed:', detail || error?.message, data)
+    throw new Error(detail || error?.message || 'Failed to send approval email.')
+  }
+}
+
+async function readFunctionError(error) {
+  if (!error) return ''
+  try {
+    const body = await error.context?.json?.()
+    if (body?.error) return body.error
+  } catch {
+    // Body may already have been consumed.
+  }
+  return error.message || ''
 }

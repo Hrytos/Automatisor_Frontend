@@ -62,6 +62,7 @@ function App() {
   const [tenancyState, setTenancyState] = useState('loading')
   const [loginEmailHint, setLoginEmailHint] = useState('')
   const [authInProgress, setAuthInProgress] = useState(false)
+  const [passwordRecovery, setPasswordRecovery] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -72,7 +73,14 @@ function App() {
       .catch(() => {
         if (!cancelled) setSession(null)
       })
-    const subscription = onAuthStateChange((s) => setSession(s))
+    if (/type=(recovery|invite|signup)/.test(window.location.hash || '')) {
+      setPasswordRecovery(true)
+    }
+    const subscription = onAuthStateChange((s, event) => {
+      if (event === 'PASSWORD_RECOVERY') setPasswordRecovery(true)
+      if (!s) setPasswordRecovery(false)
+      setSession(s)
+    })
     return () => {
       cancelled = true
       subscription.unsubscribe()
@@ -213,6 +221,7 @@ function App() {
     if (user) setAbmUser(user)
     setLoginEmailHint('')
     setAuthInProgress(false)
+    setPasswordRecovery(false)
     setActiveNavId(POST_LOGIN_NAV_ID)
     capture('user logged in')
   }
@@ -282,6 +291,17 @@ function App() {
       <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh' }}>
         <Spin />
       </div>
+    )
+  }
+
+  if (passwordRecovery) {
+    return (
+      <AuthPage
+        passwordRecovery
+        initialEmail={session?.user?.email || loginEmailHint || abmUser?.email || ''}
+        onAuthInProgressChange={setAuthInProgress}
+        onAuthenticated={handleAuthenticated}
+      />
     )
   }
 

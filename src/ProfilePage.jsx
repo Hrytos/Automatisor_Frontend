@@ -81,7 +81,7 @@ function ProfilePage({ onSwitchOrg, onOpenRequests }) {
       <Space style={{ marginTop: 24 }}>
         {superAdmin && (
           <>
-            <Button onClick={onOpenRequests}>Signup requests</Button>
+            <Button onClick={onOpenRequests}>Users</Button>
             <Button icon={<SwapOutlined />} onClick={onSwitchOrg}>
               Switch organization
             </Button>

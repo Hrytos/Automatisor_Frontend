@@ -83,7 +83,7 @@ function NavItem({ icon, label, collapsed, active, onClick }) {
 
 function NavigationPanel({ activeNavId, onNavChange, superAdmin = false }) {
   const [collapsed, setCollapsed] = useState(false)
-  const adminItems = superAdmin ? [{ id: 'requests', label: 'Signup requests', icon: <UserAddOutlined /> }] : []
+  const adminItems = superAdmin ? [{ id: 'requests', label: 'Users', icon: <UserAddOutlined /> }] : []
 
   const activeItem = [...mainNavItems, ...opportunityItems, ...adminItems, ...bottomItems].find(
     (item) => item.id === activeNavId,
