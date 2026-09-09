@@ -2,6 +2,20 @@ import { supabase } from './supabaseClient.js'
 import defaultPortfolio from '../config/defaultApprovalPortfolio.json'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const DEFAULT_DEPARTMENT = 'Others'
+const DEFAULT_SENIORITY = 'Execution'
+const DEFAULT_CONTACT_META = { isTarget: false, cohorts: 0 }
+
+function readDeptSenFromContact(contact) {
+  const meta = contact?.metadata && typeof contact.metadata === 'object' ? contact.metadata : {}
+  return {
+    department:
+      String(contact?.department || meta.department || DEFAULT_DEPARTMENT).trim() ||
+      DEFAULT_DEPARTMENT,
+    seniority:
+      String(contact?.seniority || meta.seniority || DEFAULT_SENIORITY).trim() || DEFAULT_SENIORITY,
+  }
+}
 
 function assertUuid(value, label) {
   const id = String(value || '').trim()
@@ -44,6 +58,42 @@ async function ensureTeamAccount(teamId, accountId) {
     account_id: accountId,
   })
   if (error) throw new Error(`Failed to link account ${accountId}: ${error.message}`)
+}
+
+/** Link platform contacts for an account to the team People portfolio. */
+async function ensureTeamContactsForAccount(teamId, accountId) {
+  const { data: contacts, error: cErr } = await supabase
+    .from('contacts')
+    .select('id, account_id, department, seniority, metadata')
+    .eq('account_id', accountId)
+  if (cErr) throw new Error(`Failed to load contacts for ${accountId}: ${cErr.message}`)
+  if (!contacts?.length) return
+
+  const { data: existingLinks, error: linkErr } = await supabase
+    .from('automatisor_team_contact')
+    .select('contact_id')
+    .eq('team_id', teamId)
+  if (linkErr) throw new Error(`Failed to load team contacts: ${linkErr.message}`)
+
+  const linkedContacts = new Set((existingLinks || []).map((row) => row.contact_id))
+
+  for (const contact of contacts) {
+    if (linkedContacts.has(contact.id)) continue
+
+    const { department, seniority } = readDeptSenFromContact(contact)
+    const { error } = await supabase.from('automatisor_team_contact').insert({
+      team_id: teamId,
+      account_id: accountId,
+      contact_id: contact.id,
+      department,
+      seniority,
+      metadata: DEFAULT_CONTACT_META,
+    })
+    if (error) {
+      throw new Error(`Failed to link contact ${contact.id} for ${accountId}: ${error.message}`)
+    }
+    linkedContacts.add(contact.id)
+  }
 }
 
 async function ensureTeamSite(teamId, accountId, siteId) {
@@ -150,7 +200,7 @@ async function ensureResearchRows(teamId, accountId, siteId) {
 }
 
 /**
- * Link platform accounts/sites to a team and ensure empty research rows.
+ * Link platform accounts/sites/contacts to a team and ensure empty research rows.
  * Does not extract signals or fitment — those follow the team solution later.
  */
 export async function seedTeamPortfolio(teamId, portfolio = getDefaultApprovalPortfolio()) {
@@ -167,6 +217,7 @@ export async function seedTeamPortfolio(teamId, portfolio = getDefaultApprovalPo
     if (!account) throw new Error(`Platform account not found: ${accountId}`)
 
     await ensureTeamAccount(tid, accountId)
+    await ensureTeamContactsForAccount(tid, accountId)
 
     const { data: sites, error: siteErr } = await supabase
       .from('account_sites')
@@ -195,6 +246,7 @@ export async function rollbackNewTeam(teamId, userId) {
 
   await supabase.from('automatisor_team_site_data').delete().eq('team_id', tid)
   await supabase.from('automatisor_team_account_data').delete().eq('team_id', tid)
+  await supabase.from('automatisor_team_contact').delete().eq('team_id', tid)
   await supabase.from('automatisor_team_site').delete().eq('team_id', tid)
   await supabase.from('automatisor_team_account').delete().eq('team_id', tid)
   if (userId) {

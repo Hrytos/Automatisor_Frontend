@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabaseClient.js'
 import { clearAbmUserCache } from '../lib/abmUser.js'
+import { clearPendingPasswordSetup } from '../lib/pendingPasswordSetup.js'
 import { clearTeamIdCache } from '../lib/teamId.js'
 import { clearSelectedWorkspace } from '../lib/workspaceContext.js'
 import { capture, resetAnalyticsIfIdentified } from '../lib/analytics.js'
@@ -154,6 +155,7 @@ export async function signOut() {
   capture('user logged out')
   resetAnalyticsIfIdentified()
   clearTenancyCaches()
+  clearPendingPasswordSetup()
   const { error } = await supabase.auth.signOut()
   if (error) throw error
 }

@@ -120,7 +120,7 @@ BEGIN
     v_first,
     v_last,
     NULLIF(btrim(concat_ws(' ', v_first, v_last)), ''),
-    true,
+    false,
     false,
     false
   )

@@ -23,10 +23,17 @@ import {
   updatePassword,
 } from './api/auth.js'
 import { sendRequestReceivedEmail, submitSignupRequest } from './api/signup.js'
-import { markEmailVerified, lookupUserAccess, refreshCurrentAbmUser } from './lib/abmUser.js'
+import {
+  acceptUserPolicies,
+  getCurrentAbmUser,
+  markEmailVerified,
+  lookupUserAccess,
+  refreshCurrentAbmUser,
+} from './lib/abmUser.js'
 import { companyDomainError } from './lib/companyDomain.js'
 import { workEmailError } from './lib/workEmail.js'
-import { LEGAL_POLICIES } from './legal/policyContent.js'
+import { clearPendingPasswordSetup } from './lib/pendingPasswordSetup.js'
+import { getPolicyVersions, LEGAL_POLICIES } from './legal/policyContent.js'
 import PolicyDocument from './legal/PolicyDocument.jsx'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -76,6 +83,7 @@ function AuthPage({
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState(null)
   const [policiesAccepted, setPoliciesAccepted] = useState(false)
+  const [needsPolicyAcceptance, setNeedsPolicyAcceptance] = useState(false)
   const [openPolicyId, setOpenPolicyId] = useState(null)
   const [resending, setResending] = useState(false)
   const [resent, setResent] = useState(false)
@@ -94,8 +102,24 @@ function AuthPage({
     setStep('new-password')
     setPassword('')
     setConfirmPassword('')
+    setPoliciesAccepted(false)
     setError(null)
   }, [passwordRecovery])
+
+  useEffect(() => {
+    if (step !== 'new-password') return undefined
+    let cancelled = false
+    getCurrentAbmUser()
+      .then((user) => {
+        if (!cancelled) setNeedsPolicyAcceptance(!user?.user_verified)
+      })
+      .catch(() => {
+        if (!cancelled) setNeedsPolicyAcceptance(true)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [step])
 
   const finishLogin = (user) => {
     onAuthenticated?.(user)
@@ -153,10 +177,6 @@ function AuthPage({
     }
     if (!companyName.trim()) {
       setError('Enter the organization name.')
-      return
-    }
-    if (!policiesAccepted) {
-      setError('Please accept the policies to continue.')
       return
     }
 
@@ -226,9 +246,20 @@ function AuthPage({
   }
 
   const handleForgotPassword = async () => {
+    if (!EMAIL_RE.test(email)) {
+      setError('Enter a valid email address.')
+      return
+    }
     setSubmitting(true)
     setError(null)
     try {
+      const access = await lookupUserAccess(email.trim())
+      if (access?.exists && !access.access_enabled) {
+        setError('Your account is not approved yet. You will receive a set-password email after approval.')
+        return
+      }
+      const existingSession = await getSession()
+      if (existingSession) await signOut()
       await sendPasswordReset(email.trim())
       setResent(false)
       setStep('reset-sent')
@@ -249,16 +280,30 @@ function AuthPage({
       setError('Passwords do not match.')
       return
     }
+    if (needsPolicyAcceptance && !policiesAccepted) {
+      setError('Please accept the policies to continue.')
+      return
+    }
     setSubmitting(true)
     setError(null)
     onAuthInProgressChange?.(true)
     try {
       await updatePassword(password)
-      try {
-        await markEmailVerified()
-      } catch (err) {
-        console.warn('[auth] Failed to mark email verified', err)
+      if (needsPolicyAcceptance) {
+        const versions = getPolicyVersions()
+        await acceptUserPolicies({
+          userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : '',
+          ...versions,
+        })
       }
+      if (needsPolicyAcceptance) {
+        try {
+          await markEmailVerified()
+        } catch (err) {
+          console.warn('[auth] Failed to mark email verified', err)
+        }
+      }
+      clearPendingPasswordSetup()
       await completeAfterSession()
     } catch (err) {
       setError(err.message)
@@ -363,38 +408,23 @@ function AuthPage({
                       required
                     />
                   </Field>
-                  <div className="flex items-start gap-3">
-                    <Checkbox
-                      id="policies"
-                      className="mt-0.5"
-                      checked={policiesAccepted}
-                      onCheckedChange={(value) => setPoliciesAccepted(value === true)}
-                    />
-                    <label
-                      htmlFor="policies"
-                      className="text-sm leading-relaxed text-muted-foreground cursor-pointer"
-                    >
-                      By signing up, you agree to the{' '}
-                      <PolicyLink onClick={() => setOpenPolicyId('terms')}>
-                        {LEGAL_POLICIES.terms.title}
-                      </PolicyLink>
-                      ,{' '}
-                      <PolicyLink onClick={() => setOpenPolicyId('privacy')}>
-                        {LEGAL_POLICIES.privacy.title}
-                      </PolicyLink>
-                      , and{' '}
-                      <PolicyLink onClick={() => setOpenPolicyId('cookies')}>
-                        {LEGAL_POLICIES.cookies.title}
-                      </PolicyLink>
-                      .
-                    </label>
-                  </div>
+                  <p className="text-sm leading-relaxed text-muted-foreground">
+                    By proceeding further, you acknowledge our{' '}
+                    <PolicyLink onClick={() => setOpenPolicyId('privacy')}>
+                      Privacy Policy
+                    </PolicyLink>{' '}
+                    governs how we handle this information, and our{' '}
+                    <PolicyLink onClick={() => setOpenPolicyId('cookies')}>
+                      Cookie Policy
+                    </PolicyLink>{' '}
+                    describes how we use cookies.
+                  </p>
                   <AuthError message={error} />
                   <Field>
                     <Button
                       type="submit"
                       className="w-full"
-                      disabled={!policiesAccepted || submitting}
+                      disabled={submitting}
                     >
                       {submitting ? <Loader2 className="animate-spin" /> : null}
                       Sign up
@@ -509,12 +539,45 @@ function AuthPage({
                       required
                     />
                   </Field>
+                  {needsPolicyAcceptance ? (
+                    <div className="flex items-start gap-3">
+                      <Checkbox
+                        id="policies-password"
+                        className="mt-0.5"
+                        checked={policiesAccepted}
+                        onCheckedChange={(value) => setPoliciesAccepted(value === true)}
+                      />
+                      <label
+                        htmlFor="policies-password"
+                        className="text-sm leading-relaxed text-muted-foreground cursor-pointer"
+                      >
+                        I agree to the{' '}
+                        <PolicyLink onClick={() => setOpenPolicyId('terms')}>
+                          {LEGAL_POLICIES.terms.title}
+                        </PolicyLink>
+                        ,{' '}
+                        <PolicyLink onClick={() => setOpenPolicyId('privacy')}>
+                          {LEGAL_POLICIES.privacy.title}
+                        </PolicyLink>
+                        , and{' '}
+                        <PolicyLink onClick={() => setOpenPolicyId('cookies')}>
+                          {LEGAL_POLICIES.cookies.title}
+                        </PolicyLink>
+                        .
+                      </label>
+                    </div>
+                  ) : null}
                   <AuthError message={error} />
                   <Field>
                     <Button
                       type="submit"
                       className="w-full"
-                      disabled={!passwordReady || password !== confirmPassword || submitting}
+                      disabled={
+                        !passwordReady ||
+                        password !== confirmPassword ||
+                        (needsPolicyAcceptance && !policiesAccepted) ||
+                        submitting
+                      }
                     >
                       {submitting ? <Loader2 className="animate-spin" /> : null}
                       Save password

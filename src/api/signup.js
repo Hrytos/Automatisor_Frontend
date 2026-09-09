@@ -141,7 +141,7 @@ export async function submitSignupRequest({
       first_name: first,
       last_name: last,
       full_name: fullName,
-      user_verified: true,
+      user_verified: false,
       access_enabled: false,
       email_verified: false,
     })

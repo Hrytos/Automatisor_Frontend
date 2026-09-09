@@ -20,7 +20,13 @@ import { getSession, onAuthStateChange } from './api/auth.js'
 import { getProject } from './api/projects.js'
 import { ensureCampaignForProject } from './api/campaigns.js'
 import { POST_LOGIN_NAV_ID } from './authConfig.js'
-import { markEmailVerified, refreshCurrentAbmUser } from './lib/abmUser.js'
+import { refreshCurrentAbmUser } from './lib/abmUser.js'
+import {
+  clearPendingPasswordSetup,
+  markPendingPasswordSetup,
+  needsFirstTimePasswordSetup,
+  shouldShowPasswordSetup,
+} from './lib/pendingPasswordSetup.js'
 import { consumePendingPasswordSetup } from './lib/supabaseClient.js'
 import { isSuperAdmin } from './lib/superAdmin.js'
 import { getSelectedWorkspace, clearSelectedWorkspace } from './lib/workspaceContext.js'
@@ -74,14 +80,26 @@ function App() {
       .catch(() => {
         if (!cancelled) setSession(null)
       })
+    const enterPasswordSetupMode = (nextSession) => {
+      consumePendingPasswordSetup()
+      markPendingPasswordSetup(nextSession?.user?.email)
+      setPasswordRecovery(true)
+    }
+
     const subscription = onAuthStateChange((s, event) => {
       if (event === 'PASSWORD_RECOVERY') {
+        enterPasswordSetupMode(s)
+      } else if (
+        s &&
+        (event === 'SIGNED_IN' || event === 'INITIAL_SESSION') &&
         consumePendingPasswordSetup()
-        setPasswordRecovery(true)
-      } else if (event === 'SIGNED_IN' && consumePendingPasswordSetup()) {
-        setPasswordRecovery(true)
+      ) {
+        enterPasswordSetupMode(s)
       }
-      if (!s) setPasswordRecovery(false)
+      if (!s) {
+        clearPendingPasswordSetup()
+        setPasswordRecovery(false)
+      }
       setSession(s)
     })
     return () => {
@@ -130,15 +148,7 @@ function App() {
     let cancelled = false
     setAbmUserLoading(true)
     refreshCurrentAbmUser()
-      .then(async (user) => {
-        if (cancelled) return
-        if (user && !user.email_verified && session?.user?.email_confirmed_at) {
-          try {
-            user = await markEmailVerified()
-          } catch (err) {
-            console.warn('[app] Failed to mark email verified', err)
-          }
-        }
+      .then((user) => {
         if (!cancelled) setAbmUser(user)
       })
       .catch((err) => {
@@ -225,6 +235,7 @@ function App() {
     setLoginEmailHint('')
     setAuthInProgress(false)
     setPasswordRecovery(false)
+    clearPendingPasswordSetup()
     setActiveNavId(POST_LOGIN_NAV_ID)
     capture('user logged in')
   }
@@ -286,7 +297,17 @@ function App() {
 
   const showCohortList = activeNavId === 'prospect' && !selectedCohortId
 
-  const needsLoginFlow = authInProgress || !session || (abmUser && !abmUser.user_verified)
+  const sessionEmail = session?.user?.email || ''
+  const incompleteFirstTimeSetup = needsFirstTimePasswordSetup(abmUser)
+  const showPasswordSetup = shouldShowPasswordSetup({
+    session,
+    abmUser,
+    passwordRecovery,
+  })
+  const needsLoginFlow =
+    authInProgress ||
+    !session ||
+    (abmUser && !abmUser.user_verified && !incompleteFirstTimeSetup)
   const accessPending = Boolean(session && abmUser?.user_verified && !abmUser.access_enabled)
 
   if (session === undefined) {
@@ -297,11 +318,11 @@ function App() {
     )
   }
 
-  if (passwordRecovery) {
+  if (showPasswordSetup) {
     return (
       <AuthPage
         passwordRecovery
-        initialEmail={session?.user?.email || loginEmailHint || abmUser?.email || ''}
+        initialEmail={sessionEmail || loginEmailHint || abmUser?.email || ''}
         onAuthInProgressChange={setAuthInProgress}
         onAuthenticated={handleAuthenticated}
       />

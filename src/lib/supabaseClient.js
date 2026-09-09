@@ -4,22 +4,25 @@ const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
 
 const AUTH_CALLBACK_TYPES = new Set(['invite', 'recovery', 'signup', 'magiclink', 'email'])
+const PASSWORD_SETUP_CALLBACK_TYPES = new Set(['invite', 'recovery'])
 
 function readAuthCallback() {
   if (typeof window === 'undefined') {
-    return { setPassword: false, fromAuthLink: false }
+    return { setPassword: false, fromAuthLink: false, isPasswordSetupLink: false }
   }
   const search = new URLSearchParams(window.location.search)
   const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''))
   const type = hash.get('type') || search.get('type')
+  const fromAuthLink = Boolean(
+    hash.get('access_token') ||
+      hash.get('refresh_token') ||
+      search.get('code') ||
+      AUTH_CALLBACK_TYPES.has(type),
+  )
   return {
     setPassword: search.get('setPassword') === '1',
-    fromAuthLink: Boolean(
-      hash.get('access_token') ||
-        hash.get('refresh_token') ||
-        search.get('code') ||
-        AUTH_CALLBACK_TYPES.has(type),
-    ),
+    fromAuthLink,
+    isPasswordSetupLink: fromAuthLink && PASSWORD_SETUP_CALLBACK_TYPES.has(type),
   }
 }
 
@@ -33,7 +36,10 @@ function stripSetPasswordFlag() {
 }
 
 const authCallbackAtLoad = readAuthCallback()
-let pendingPasswordSetup = authCallbackAtLoad.setPassword && authCallbackAtLoad.fromAuthLink
+// Approval links use ?setPassword=1; forgot-password uses type=recovery in the hash.
+let pendingPasswordSetup =
+  authCallbackAtLoad.fromAuthLink &&
+  (authCallbackAtLoad.setPassword || authCallbackAtLoad.isPasswordSetupLink)
 stripSetPasswordFlag()
 
 /** True once if this page load came from an invite/recovery link. */

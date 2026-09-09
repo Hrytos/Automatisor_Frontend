@@ -153,22 +153,38 @@ export async function lookupUserVerified(email) {
   return Boolean(data)
 }
 
-/** Mark current user as having accepted Terms, Privacy, and Cookie policies. */
-export async function acceptUserPolicies() {
+/**
+ * Record policy acceptance (audit row + user_verified) for the signed-in user.
+ * IP is captured server-side; pass userAgent and policy versions from the client.
+ */
+export async function acceptUserPolicies({
+  userAgent,
+  termsVersion,
+  privacyVersion,
+  cookiesVersion,
+} = {}) {
   const user = await getCurrentAbmUser()
   if (!user) throw new Error('No Automatisor user for this login.')
-  const now = new Date().toISOString()
-  const { data, error } = await supabase
-    .from('automatisor_user')
-    .update({ user_verified: true, updated_at: now })
-    .eq('user_id', user.user_id)
-    .select(USER_SELECT)
-    .single()
 
-  if (error) throw new Error(`Failed to save policy acceptance: ${error.message}`)
+  const { data: rpcData, error: rpcError } = await supabase.rpc('accept_user_policies', {
+    p_user_agent: userAgent || null,
+    p_terms_version: termsVersion,
+    p_privacy_version: privacyVersion,
+    p_cookies_version: cookiesVersion,
+  })
 
-  cachedUser = data
-  return data
+  if (rpcError) {
+    throw new Error(
+      `Failed to save policy acceptance: ${rpcError.message}. Run scripts/migrate_policy_acceptance.sql in Supabase.`,
+    )
+  }
+  if (!rpcData?.ok) {
+    throw new Error('Failed to save policy acceptance: unexpected server response.')
+  }
+
+  cachedUser = null
+  inflight = null
+  return getCurrentAbmUser({ refresh: true })
 }
 
 /** Mark the signed-in person's inbox as confirmed after they click the Auth link. */
