@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Local harness server for steps 1 and 3.
+ * Local harness server for steps 1, 3, and 4.
  *
  * Step 2 is parked — the chosen offering card is the description.
  *
@@ -14,13 +14,16 @@ import { fileURLToPath } from 'node:url'
 import { researchVendorWithAgent } from '../lib/research.mjs'
 import { findOffering, loadStep1 } from '../lib/catalogue.mjs'
 import { fitOfferingWithAgent, loadStep3, renderFitMarkdown, step3Path } from '../lib/fit.mjs'
+import { loadStep4, recommendIcpSegments, renderIcpMarkdown, step4Path } from '../lib/icp.mjs'
 import { loadEnvLocal } from '../lib/env.mjs'
 import { hostOf } from '../lib/http.mjs'
 import {
   buildFitTrace,
+  buildIcpTrace,
   buildTrace,
   fitTracePathFor,
   flushTracing,
+  icpTracePathFor,
   initTracing,
   tracePathFor,
   tracingEnabled,
@@ -68,6 +71,24 @@ function persistFit(result) {
   writeTrace(
     fitTracePathFor(OUTPUT_DIR, result.domain),
     buildFitTrace({ vendor: result.vendor, domain: result.domain, result, attempts: result.attempts }),
+  )
+}
+
+function enrichFitWithProof(fit, step1) {
+  if (!fit || fit.proof_points?.length) return fit
+  const { offering } = findOffering(step1?.offerings || [], fit.name)
+  if (!offering?.proof_points?.length) return fit
+  return { ...fit, proof_points: offering.proof_points }
+}
+
+function persistIcp(result) {
+  const dir = resolve(OUTPUT_DIR, result.domain)
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(step4Path(OUTPUT_DIR, result.domain), `${JSON.stringify(result, null, 2)}\n`, 'utf8')
+  writeFileSync(resolve(dir, '04-icp.md'), renderIcpMarkdown(result), 'utf8')
+  writeTrace(
+    icpTracePathFor(OUTPUT_DIR, result.domain),
+    buildIcpTrace({ vendor: result.vendor, domain: result.domain, result }),
   )
 }
 
@@ -153,15 +174,46 @@ async function handleFit(req, res, url) {
   res.end()
 }
 
+async function handleIcp(req, res) {
+  const domain = hostOf(new URL(req.url, `http://localhost:${PORT}`).searchParams.get('domain') || '')
+
+  openSse(res)
+
+  if (!domain) {
+    sendSse(res, 'failed', { error: 'Enter a domain first.' })
+    return res.end()
+  }
+
+  const step1 = loadStep1(OUTPUT_DIR, domain)
+  const fit = enrichFitWithProof(loadStep3(OUTPUT_DIR, domain), step1)
+  if (!fit?.name) {
+    sendSse(res, 'failed', { error: 'Build a fit profile first, then generate ICP segments.' })
+    return res.end()
+  }
+
+  try {
+    const result = await recommendIcpSegments(fit, {
+      onProgress: ({ phase, detail }) => sendSse(res, 'progress', { phase, detail }),
+    })
+    persistIcp(result)
+    await flushTracing()
+    sendSse(res, result.error ? 'failed' : 'done', result)
+  } catch (err) {
+    sendSse(res, 'failed', { error: err.message })
+  }
+  res.end()
+}
+
 function handleLoad(req, res, url) {
   const domain = hostOf(url.searchParams.get('domain') || '')
   if (!domain) return sendJson(res, 400, { error: 'Enter a domain first.' })
   const offerings = loadStep1(OUTPUT_DIR, domain)
   const fit = loadStep3(OUTPUT_DIR, domain)
-  if (!offerings && !fit) {
+  const icp = loadStep4(OUTPUT_DIR, domain)
+  if (!offerings && !fit && !icp) {
     return sendJson(res, 404, { error: `No saved run for ${domain}.` })
   }
-  sendJson(res, 200, { domain, offerings, fit })
+  sendJson(res, 200, { domain, offerings, fit, icp })
 }
 
 async function handleSaveFit(req, res) {
@@ -190,12 +242,34 @@ async function handleSaveFit(req, res) {
   sendJson(res, 200, next)
 }
 
+async function handleSaveIcp(req, res) {
+  let body
+  try {
+    body = JSON.parse(await readBody(req))
+  } catch {
+    return sendJson(res, 400, { error: 'Expected JSON.' })
+  }
+  const domain = hostOf(body.domain || '')
+  if (!domain) return sendJson(res, 400, { error: 'Missing domain.' })
+
+  const current = loadStep4(OUTPUT_DIR, domain)
+  if (!current) return sendJson(res, 404, { error: 'No ICP recommendations to edit. Generate them first.' })
+
+  const segments = Array.isArray(body.segments) ? body.segments : current.segments
+  const next = { ...current, segments, edited: true }
+  writeFileSync(step4Path(OUTPUT_DIR, domain), `${JSON.stringify(next, null, 2)}\n`, 'utf8')
+  writeFileSync(resolve(OUTPUT_DIR, domain, '04-icp.md'), renderIcpMarkdown(next), 'utf8')
+  sendJson(res, 200, next)
+}
+
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${PORT}`)
 
   if (url.pathname === '/api/research') return handleResearch(req, res, url)
   if (url.pathname === '/api/fit' && req.method === 'POST') return handleSaveFit(req, res)
   if (url.pathname === '/api/fit') return handleFit(req, res, url)
+  if (url.pathname === '/api/icp' && req.method === 'POST') return handleSaveIcp(req, res)
+  if (url.pathname === '/api/icp') return handleIcp(req, res)
   if (url.pathname === '/api/load' && req.method === 'GET') return handleLoad(req, res, url)
 
   if (url.pathname === '/' || url.pathname === '/index.html') {

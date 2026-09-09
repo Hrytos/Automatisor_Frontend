@@ -11,10 +11,12 @@
  *   node run.mjs --vendors vendors.txt --concurrency 3
  *   node run.mjs --vendors vendors.txt --only exotec
  *   node run.mjs vecnarobotics.com --offering CaseFlow
+ *   node run.mjs vecnarobotics.com --icp
  *
  * Output:
  *   output/<domain>/01-offerings.json   offerings, citations, proof points
  *   output/<domain>/03-fit.json         goodFit / badFit for the chosen offering
+ *   output/<domain>/04-icp.json         ICP segment recommendations
  *   output/<domain>/trace.json          what the agent searched and opened
  *   output/offerings.json + offerings.md
  */
@@ -27,12 +29,15 @@ import { hostOf } from './lib/http.mjs'
 import { loadEnvLocal } from './lib/env.mjs'
 import { researchVendorWithAgent } from './lib/research.mjs'
 import { findOffering, loadStep1 } from './lib/catalogue.mjs'
-import { fitOfferingWithAgent, renderFitMarkdown, step3Path } from './lib/fit.mjs'
+import { fitOfferingWithAgent, loadStep3, renderFitMarkdown, step3Path } from './lib/fit.mjs'
+import { recommendIcpSegments, renderIcpMarkdown, step4Path } from './lib/icp.mjs'
 import {
   buildFitTrace,
+  buildIcpTrace,
   buildTrace,
   fitTracePathFor,
   flushTracing,
+  icpTracePathFor,
   initTracing,
   tracePathFor,
   tracingEnabled,
@@ -44,13 +49,14 @@ const OUTPUT_DIR = resolve(ROOT, 'output')
 const DEFAULT_CONCURRENCY = 3
 
 function parseArgs(argv) {
-  const args = { vendors: [], file: '', concurrency: DEFAULT_CONCURRENCY, only: '', offering: '' }
+  const args = { vendors: [], file: '', concurrency: DEFAULT_CONCURRENCY, only: '', offering: '', icp: false }
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]
     if ((arg === '--vendors' || arg === '-v') && argv[i + 1]) args.file = argv[++i]
     else if (arg === '--concurrency' && argv[i + 1]) args.concurrency = Math.max(1, Number(argv[++i]) || DEFAULT_CONCURRENCY)
     else if (arg === '--only' && argv[i + 1]) args.only = argv[++i].trim().toLowerCase()
     else if (arg === '--offering' && argv[i + 1]) args.offering = argv[++i].trim()
+    else if (arg === '--icp') args.icp = true
     else if (!arg.startsWith('-')) args.vendors.push(arg)
   }
   return args
@@ -136,10 +142,53 @@ async function runFit(domain, offeringName) {
   console.log(`  ${step3Path(OUTPUT_DIR, host)}`)
 }
 
+function enrichFitWithProof(fit, step1) {
+  if (!fit || fit.proof_points?.length) return fit
+  const { offering } = findOffering(step1?.offerings || [], fit.name)
+  if (!offering?.proof_points?.length) return fit
+  return { ...fit, proof_points: offering.proof_points }
+}
+
+async function runIcp(domain) {
+  const host = hostOf(domain)
+  const step1 = loadStep1(OUTPUT_DIR, host)
+  const fit = enrichFitWithProof(loadStep3(OUTPUT_DIR, host), step1)
+  if (!fit?.name) {
+    console.error(`No step-3 output for ${host}. Run fit first:\n  node run.mjs ${host} --offering <name>`)
+    process.exit(1)
+  }
+
+  console.log(`Solution Finder — step 4, ${fit.name} on ${host}\n`)
+  const result = await recommendIcpSegments(fit)
+  writeJson(step4Path(OUTPUT_DIR, host), result)
+  writeFileSync(resolve(OUTPUT_DIR, host, '04-icp.md'), renderIcpMarkdown(result), 'utf8')
+  writeTrace(
+    icpTracePathFor(OUTPUT_DIR, host),
+    buildIcpTrace({ vendor: result.vendor, domain: result.domain, result }),
+  )
+  console.log(
+    `✓ ${result.name} — ${result.stats.segments} ICP segment(s), ` +
+      `${(result.elapsedMs / 1000).toFixed(1)}s`,
+  )
+  for (const row of result.segments) console.log(`    · ${row.name} (${row.axis})`)
+  for (const warning of result.warnings) console.log(`    ! ${warning}`)
+  if (result.error) console.log(`    ! ${result.error}`)
+  await flushTracing()
+  console.log(`  ${step4Path(OUTPUT_DIR, host)}`)
+}
+
 async function main() {
   loadEnvLocal(ROOT)
   await initTracing()
   const args = parseArgs(process.argv.slice(2))
+  if (args.icp) {
+    const domain = args.vendors[0]
+    if (!domain) {
+      console.error('Usage: node run.mjs <domain> --icp')
+      process.exit(1)
+    }
+    return runIcp(domain)
+  }
   if (args.offering) {
     const domain = args.vendors[0]
     if (!domain) {

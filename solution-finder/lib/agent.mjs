@@ -167,3 +167,52 @@ export async function researchJson(prompt, { model = MODEL, schema, retries = 2,
   }
   throw lastError
 }
+
+/**
+ * Structured JSON completion without web search — for steps that derive from
+ * prior pipeline output (ICP recommendations, assemble).
+ */
+export async function completeJson(prompt, { model = MODEL, schema, retries = 2 } = {}) {
+  const key = process.env.OPENAI_API_KEY
+  if (!key) throw new Error('Missing OPENAI_API_KEY in .env')
+
+  const body = { model, input: prompt }
+  if (schema) {
+    body.text = { format: { type: 'json_schema', name: 'completion', strict: true, schema } }
+  }
+
+  let lastError = null
+  for (let attempt = 0; attempt <= retries; attempt += 1) {
+    try {
+      const res = await fetch(RESPONSES_URL, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+      const payload = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        const error = new Error(payload?.error?.message || `OpenAI failed (${res.status})`)
+        error.status = res.status
+        throw error
+      }
+
+      const raw = collectText(payload)
+      if (!raw) throw new Error('Model returned an empty response')
+
+      let data = raw
+      if (schema) {
+        try {
+          data = JSON.parse(raw)
+        } catch {
+          throw new Error(`Model returned non-JSON: ${raw.slice(0, 200)}`)
+        }
+      }
+      return { data, usage: collectUsage(payload), raw }
+    } catch (err) {
+      lastError = err
+      if (!RETRYABLE.has(err?.status) || attempt >= retries) throw err
+      await new Promise((done) => setTimeout(done, 1500 * 2 ** attempt))
+    }
+  }
+  throw lastError
+}

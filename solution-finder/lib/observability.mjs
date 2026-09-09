@@ -114,6 +114,10 @@ export function fitTracePathFor(outputDir, domain) {
   return resolve(outputDir, domain, '03-trace.json')
 }
 
+export function icpTracePathFor(outputDir, domain) {
+  return resolve(outputDir, domain, '04-trace.json')
+}
+
 export function buildFitTrace({ vendor, domain, result, attempts }) {
   return {
     domain,
@@ -138,6 +142,22 @@ export function buildFitTrace({ vendor, domain, result, attempts }) {
       problems: attempt.problems,
     })),
     citations: result.sources.map((s) => ({ url: s.url, state: s.state, status: s.status })),
+  }
+}
+
+export function buildIcpTrace({ vendor, domain, result }) {
+  return {
+    domain,
+    vendor: vendor || '',
+    at: new Date().toISOString(),
+    elapsedMs: result.elapsedMs,
+    model: result.model || '',
+    outcome: {
+      name: result.name,
+      segments: (result.segments || []).map((row) => ({ name: row.name, axis: row.axis })),
+      warnings: result.warnings,
+    },
+    usage: result.usage,
   }
 }
 

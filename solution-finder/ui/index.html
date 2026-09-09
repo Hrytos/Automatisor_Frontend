@@ -82,6 +82,24 @@
   .fit-line .text { flex: 1; }
   .fit-line .why { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; }
 
+  .icp-segment { margin-bottom: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+  .icp-segment:first-of-type { border-top: none; padding-top: 0; }
+  .icp-head { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+  .icp-head input {
+    flex: 1; min-width: 160px; padding: 8px 10px; font: inherit; font-weight: 600;
+    border: 1px solid var(--line); border-radius: 6px;
+  }
+  .axis-tag {
+    font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em;
+    padding: 3px 8px; border-radius: 4px; background: #EEF4FF; color: #1A4A8A;
+  }
+  textarea.icp-criteria {
+    width: 100%; min-height: 88px; padding: 12px 14px; margin: 0 0 6px;
+    font: inherit; line-height: 1.6; border: 1px solid var(--line); border-radius: 8px;
+    resize: vertical;
+  }
+  .icp-why { color: var(--muted); font-size: 13px; margin: 0; }
+
   .status { display: none; align-items: center; gap: 10px; padding: 14px 16px; margin-bottom: 24px;
             background: var(--card); border: 1px solid var(--line); border-radius: 8px; color: var(--muted); }
   .status.on { display: flex; }
@@ -163,6 +181,7 @@
   let stream = null
   let lastOfferings = null
   let lastFit = null
+  let lastIcp = null
 
   function reset() {
     errorBox.className = 'error'
@@ -475,6 +494,110 @@
     card.appendChild(actions)
 
     renderCitations(card, result.citations || [], result.source_url)
+
+    const icpActions = document.createElement('div')
+    icpActions.className = 'fit-actions'
+    const genIcp = document.createElement('button')
+    genIcp.type = 'button'
+    genIcp.className = 'ghost'
+    genIcp.textContent = 'Generate ICP recommendations'
+    genIcp.addEventListener('click', () => generateIcp())
+    icpActions.appendChild(genIcp)
+    card.appendChild(icpActions)
+
+    cards.appendChild(card)
+  }
+
+  function renderIcp(result) {
+    lastIcp = result
+    reset()
+    setStep('Step 4 of 5 — ICP recommendations. Edit criteria; paste into Discover when ready.')
+    sub.textContent = 'Each segment is one criteria sentence for the ABM ICP pipeline — not goodFit lines, not badFit disqualifiers.'
+
+    const seconds = result.elapsedMs ? (result.elapsedMs / 1000).toFixed(1) + 's' : ''
+    meta.textContent = (result.name || 'ICP')
+      + ` · ${(result.segments || []).length} segment(s)`
+      + (seconds ? ' · ' + seconds : '')
+    meta.className = 'meta on'
+
+    if ((result.warnings || []).length) {
+      const warn = document.createElement('div')
+      warn.className = 'warn'
+      warn.textContent = 'Note: ' + result.warnings.join(' · ')
+      cards.appendChild(warn)
+    }
+
+    const back = document.createElement('button')
+    back.type = 'button'
+    back.className = 'back'
+    back.textContent = '← Back to fit profile'
+    back.addEventListener('click', () => {
+      if (lastFit) renderFit(lastFit)
+    })
+    cards.appendChild(back)
+
+    const card = document.createElement('div')
+    card.className = 'card'
+
+    const title = document.createElement('h2')
+    title.textContent = (result.name || 'Offering') + ' — ICP segments'
+    card.appendChild(title)
+
+    const segmentEditors = []
+    const segments = result.segments || []
+    if (!segments.length) {
+      const empty = document.createElement('p')
+      empty.textContent = 'No segments returned.'
+      card.appendChild(empty)
+    }
+
+    for (const segment of segments) {
+      const block = document.createElement('div')
+      block.className = 'icp-segment'
+
+      const head = document.createElement('div')
+      head.className = 'icp-head'
+      const nameInput = document.createElement('input')
+      nameInput.type = 'text'
+      nameInput.value = segment.name || ''
+      const axis = document.createElement('span')
+      axis.className = 'axis-tag'
+      axis.textContent = segment.axis || 'operation'
+      head.appendChild(nameInput)
+      head.appendChild(axis)
+      block.appendChild(head)
+
+      const criteria = document.createElement('textarea')
+      criteria.className = 'icp-criteria'
+      criteria.value = segment.criteria || ''
+      block.appendChild(criteria)
+
+      if (segment.why) {
+        const why = document.createElement('p')
+        why.className = 'icp-why'
+        why.textContent = segment.why
+        block.appendChild(why)
+      }
+
+      segmentEditors.push({ nameInput, criteria, axis: segment.axis || 'operation', why: segment.why || '' })
+      card.appendChild(block)
+    }
+
+    const actions = document.createElement('div')
+    actions.className = 'fit-actions'
+    const regen = document.createElement('button')
+    regen.type = 'button'
+    regen.className = 'ghost'
+    regen.textContent = 'Regenerate'
+    regen.addEventListener('click', () => generateIcp())
+    actions.appendChild(regen)
+    const save = document.createElement('button')
+    save.type = 'button'
+    save.textContent = 'Save edits'
+    save.addEventListener('click', () => saveIcp(segmentEditors, save))
+    actions.appendChild(save)
+    card.appendChild(actions)
+
     cards.appendChild(card)
   }
 
@@ -515,6 +638,46 @@
     listen(stream, { onDone: renderFit })
   }
 
+  function generateIcp() {
+    const domain = input.value.trim() || lastFit?.domain || lastIcp?.domain
+    if (!domain) return
+    if (stream) stream.close()
+    reset()
+    busy(true, 'Generating ICP segments…')
+    setStep('Step 4 of 5 — ICP recommendations')
+    stream = new EventSource('/api/icp?domain=' + encodeURIComponent(domain))
+    listen(stream, { onDone: renderIcp })
+  }
+
+  async function saveIcp(editors, saveButton) {
+    const domain = input.value.trim() || lastIcp?.domain
+    if (!domain) return
+    saveButton.disabled = true
+    saveButton.textContent = 'Saving…'
+    const segments = editors.map((row) => ({
+      name: row.nameInput.value.trim(),
+      axis: row.axis,
+      criteria: row.criteria.value.trim(),
+      why: row.why,
+    })).filter((row) => row.name && row.criteria)
+    try {
+      const res = await fetch('/api/icp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ domain, segments }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Save failed')
+      lastIcp = data
+      saveButton.textContent = 'Saved'
+      setTimeout(() => { saveButton.textContent = 'Save edits'; saveButton.disabled = false }, 1200)
+    } catch (err) {
+      fail(err.message)
+      saveButton.textContent = 'Save edits'
+      saveButton.disabled = false
+    }
+  }
+
   async function saveFit(goodFitText, badFitText, saveButton) {
     const domain = input.value.trim() || lastFit?.domain
     if (!domain) return
@@ -549,6 +712,7 @@
       if (data.offerings) {
         render(data.offerings)
         if (data.fit?.name) {
+          lastFit = data.fit
           const open = document.createElement('button')
           open.type = 'button'
           open.className = 'back'
@@ -556,6 +720,17 @@
           open.addEventListener('click', () => renderFit(data.fit))
           cards.insertBefore(open, cards.firstChild)
         }
+        if (data.icp?.segments?.length) {
+          lastIcp = data.icp
+          const openIcp = document.createElement('button')
+          openIcp.type = 'button'
+          openIcp.className = 'back'
+          openIcp.textContent = 'Open last ICP recommendations — ' + (data.icp.name || 'segments')
+          openIcp.addEventListener('click', () => renderIcp(data.icp))
+          cards.insertBefore(openIcp, cards.firstChild)
+        }
+      } else if (data.icp?.segments?.length) {
+        renderIcp(data.icp)
       } else if (data.fit) {
         renderFit(data.fit)
       }

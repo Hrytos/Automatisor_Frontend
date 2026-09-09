@@ -40,10 +40,12 @@ node run.mjs cartesiankinetics.com
 node run.mjs --vendors vendors.txt --concurrency 3
 node run.mjs --vendors vendors.txt --only exotec
 node run.mjs vecnarobotics.com --offering CaseFlow
+node run.mjs vecnarobotics.com --icp
 ```
 
 After step 1, pick an offering in the UI (**Use this offering**) or pass
 `--offering` on the command line. That builds the fit profile (goodFit / badFit).
+Then **Generate ICP recommendations** (or `--icp` on the CLI).
 
 The offering card from step 1 is the description — step 2 deep-research is parked.
 
@@ -54,8 +56,11 @@ output/
   <domain>/01-offerings.json    offerings, citations, proof points
   <domain>/03-fit.json          goodFit / badFit for the chosen offering
   <domain>/03-fit.md            same text, for reading next to example-solution.md
+  <domain>/04-icp.json          ICP segment recommendations (criteria per segment)
+  <domain>/04-icp.md            same text, for review
   <domain>/trace.json           step-1 trace — what the agent searched and opened
   <domain>/03-trace.json        step-3 trace
+  <domain>/04-trace.json        step-4 trace
   offerings.json                all vendors combined
   offerings.md                  readable review sheet
 ```

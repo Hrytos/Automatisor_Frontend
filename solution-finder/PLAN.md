@@ -42,7 +42,7 @@ domain
   → 1. offerings        what the vendor sells            ← user picks one     [BUILT]
   → 2. description      (parked — offering card is used)                    [STASHED]
   → 3. fit profile      goodFit / badFit thresholds      ← user edits         [BUILT]
-  → 4. ICP criteria     segment recommendations          ← user picks/edits
+  → 4. ICP criteria     segment recommendations          ← user picks/edits   [BUILT]
   → 5. assemble         { name, description, goodFit, badFit }
 ```
 
@@ -100,18 +100,30 @@ In the UI, pick **Use this offering** on a step-1 card.
 The UI highlights derived lines so they are easy to review. `goodFitText` and `badFitText`
 are newline-separated thresholds — what Settings stores for scoring.
 
-## Steps 4–5 — still to build
+## Step 4 — ICP recommendations (built)
 
-### Step 4 — ICP recommendations
+Reads `03-fit.json` (description, goodFit, badFit, proof points from step 1). No web search —
+one model call derives rankable ICP segment criteria for the ABM Discover pipeline.
 
-Generate as many as the solution genuinely supports — no fixed minimum, no padding. Derive
-them from the solution alone, and force diversity across axes so they are not several
-rewordings of one idea: operation type, scale band, timing or trigger, vertical, workflow
-signature.
+Prompt: `prompts/icp-recommendations.md`. Aligned with `src/prompts/icp/rank.md`,
+`synthesize.md`, and `ambiguity.md`: each segment is one self-contained criteria sentence,
+diverse across axes (`operation`, `scale`, `trigger`, `vertical`, `workflow`).
 
-Each must be a **precise, self-contained criteria statement**, written so a downstream
-scorer reads it one way only. Vague criteria are the failure mode here — the same phrase
-over the same data lands in different bands depending on how it is read.
+Output:
+
+```
+output/<domain>/04-icp.json
+output/<domain>/04-icp.md
+output/<domain>/04-trace.json
+```
+
+```bash
+node run.mjs vecnarobotics.com --icp
+```
+
+In the UI, open the fit profile and click **Generate ICP recommendations**.
+
+## Step 5 — still to build
 
 ### Step 5 — Assemble
 
