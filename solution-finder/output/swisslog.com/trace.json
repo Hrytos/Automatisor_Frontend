@@ -1,0 +1,197 @@
+{
+  "domain": "swisslog.com",
+  "vendor": "",
+  "at": "2026-09-08T14:01:06.046Z",
+  "elapsedMs": 79388,
+  "model": "gpt-5.6-luna",
+  "outcome": {
+    "offerings": [
+      "AgileStore",
+      "ACPaQ",
+      "AutoStore",
+      "CaddyPick",
+      "CarryPick",
+      "CycloneCarrier",
+      "FastMove",
+      "IntraMove",
+      "ItemPiQ",
+      "PowerStore",
+      "ProMove",
+      "QuickMove",
+      "SAP EWM",
+      "SynQ",
+      "Vectura"
+    ],
+    "proofPoints": 7,
+    "citations": 23,
+    "citationsOk": 23,
+    "warnings": []
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "reason": "initial",
+      "searches": [
+        "site:swisslog.com warehouse distribution products solutions Swisslog AutoStore SynQ CarryPick",
+        "site:swisslog.com products warehouse automation Swisslog",
+        "site:swisslog.com customer case study warehouse throughput Swisslog",
+        "site:swisslog.com Swisslog customer case study AutoStore throughput picks per hour",
+        "site:swisslog.com Swisslog customer case study SynQ warehouse results throughput",
+        "site:swisslog.com Swisslog customer case study ACPaQ results pallets per hour",
+        "site:swisslog.com Swisslog customer case study CarryPick results",
+        "site:swisslog.com CaddyPick customer result Home Bargains throughput",
+        "site:swisslog.com ProMove customer Rusta distribution center result",
+        "site:swisslog.com Vectura customer case study pallets throughput",
+        "site:swisslog.com CycloneCarrier customer case study throughput"
+      ],
+      "opened": [
+        "https://www.swisslog.com/en-us/products-systems-solutions/overview-by-products",
+        "https://www.swisslog.com/en-us/products-systems-solutions/overview-by-products",
+        "https://www.swisslog.com/en-us/products-systems-solutions/overview-by-products/caddypick-redirect",
+        "https://www.swisslog.com/en-us/case-studies-and-resources/case-studies/2025/07/weiling-germany-doubles-revenue-with-autostore"
+      ],
+      "usage": {
+        "inputTokens": 65702,
+        "outputTokens": 6664,
+        "reasoningTokens": 1504,
+        "cachedTokens": 0,
+        "totalTokens": 72366
+      },
+      "returned": [
+        "AgileStore",
+        "ACPaQ",
+        "AutoStore",
+        "CaddyPick",
+        "CarryPick",
+        "CycloneCarrier",
+        "FastMove",
+        "IntraMove",
+        "ItemPiQ",
+        "PowerStore",
+        "ProMove",
+        "QuickMove",
+        "SAP EWM",
+        "SynQ",
+        "Vectura"
+      ],
+      "problems": []
+    }
+  ],
+  "citations": [
+    {
+      "url": "https://www.swisslog.com/en-us/products-systems-solutions/overview-by-products",
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/automated-pallet-warehouse/agilestore-4-way-pallet-shuttle-asrs",
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.swisslog.com/en-us/products-systems-solutions/picking-palletizing-order-fulfillment/mixed-case-palletizing-acpaq",
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/autostore-integrator",
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.swisslog.com/en-us/products-systems-solutions/picking-palletizing-order-fulfillment/person-to-goods-caddypick-case-order-picking",
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/boxes-cartons-small-parts-items/carrypick-storage-and-picking-system",
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/boxes-cartons-small-parts-items/cyclonecarrier-shuttle-system-logistics",
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.swisslog.com/en-us/products-systems-solutions/transport/monorail-pallet-transport-system-fastmove",
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.swisslog.com/en-us/products-systems-solutions/transport/mobile-robotics",
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.swisslog.com/en-us/products-systems-solutions/picking-palletizing-order-fulfillment/robotic-piece-picking-itempiq",
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/automated-pallet-warehouse/powerstore-shuttle-system-for-pallet-warehousing",
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.swisslog.com/en-us/products-systems-solutions/transport/promove-pallet-conveyor",
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.swisslog.com/en-us/products-systems-solutions/transport/quickmove-conveyor-system-for-small-loads",
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.swisslog.com/en-us/products-systems-solutions/software-inventory-management/sap-ewm-extended-warehouse-management",
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.swisslog.com/en-us/products-systems-solutions/software-inventory-management/synq-warehouse-management-system-wms-mfcs",
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/automated-pallet-warehouse/vectura-pallet-stacker-crane-high-bay-warehouse-hbw",
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.swisslog.com/en-us/case-studies-and-resources/case-studies/2025/07/weiling-germany-doubles-revenue-with-autostore",
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.swisslog.com/en-gb/case-studies-and-resources/case-studies/2024/06/medline",
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.swisslog.com/sv-se/case-studies-och-white-papers/case-studies-och-referenser/2017/11/radwell",
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.swisslog.com/en-us/case-studies-and-resources/case-studies/2023/07/vectura-usa-case-study",
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.swisslog.com/en-gb/case-studies-and-resources/case-studies/2024/09/agile-cold-storage-automation",
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.swisslog.com/en-my/about-swisslog/newsroom/news/2017/07/hoch-dynamische-loesung---alnatura-setzt-den-cyclonecarrier-von-swisslog-ein",
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.swisslog.com/sv-se/case-studies-och-white-papers/world-automation-tour-catch-up",
+      "state": "ok",
+      "status": 200
+    }
+  ]
+}

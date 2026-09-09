@@ -1,0 +1,419 @@
+{
+  "domain": "vecnarobotics.com",
+  "vendor": "",
+  "mode": "agent",
+  "step": 3,
+  "name": "CaseFlow",
+  "description": "CaseFlow is Vecna Robotics’ end-to-end case-picking solution for fulfilment and distribution centres. It connects to the WMS and operational systems, uses Pivotal to prioritise work and coordinate people, robots and tasks, and uses autonomous mobile robots to handle travel while workers focus on picking; deployments can use the Vecna CPJ, Vecna ATG or Vecna AFL depending on load and facility requirements. The system is designed for operations with 10 or more workers per shift, multiple shifts, more than 2 million cases per year and at least 80% pick-to-ground work, with deployment in four weeks or less. Vecna reports two-times-or-more productivity improvement, less than one year to ROI and a 50% reduction in training; at GEODIS, CaseFlow delivered two-times picker throughput, 90% less non-value-added walking, zero reported injuries and deployment in under four weeks.",
+  "source_url": "https://www.vecnarobotics.com/solutions/caseflow/",
+  "goodFit": [
+    {
+      "line": "10+ workers per shift, running multiple shifts",
+      "source": "published",
+      "why": "Vendor lists this under “Where CaseFlow works best.”",
+      "url": "https://www.vecnarobotics.com/solutions/caseflow/",
+      "url_ok": true,
+      "url_state": "ok"
+    },
+    {
+      "line": "5+ case-picking operating days per week",
+      "source": "published",
+      "why": "Vendor lists this under “Where CaseFlow works best.”",
+      "url": "https://www.vecnarobotics.com/solutions/caseflow/",
+      "url_ok": true,
+      "url_state": "ok"
+    },
+    {
+      "line": ">2M cases moved annually",
+      "source": "published",
+      "why": "Vendor lists this under “Where CaseFlow works best.”",
+      "url": "https://www.vecnarobotics.com/solutions/caseflow/",
+      "url_ok": true,
+      "url_state": "ok"
+    },
+    {
+      "line": "80% or more pick-to-ground operations",
+      "source": "published",
+      "why": "Vendor lists this under “Where CaseFlow works best.”",
+      "url": "https://www.vecnarobotics.com/solutions/caseflow/",
+      "url_ok": true,
+      "url_state": "ok"
+    },
+    {
+      "line": "Pallet-based case-picking workflow",
+      "source": "published",
+      "why": "The CaseFlow case study describes pallet-handling robots, pallet travel, and orchestration from pallet pickup through outbound dock.",
+      "url": "https://www.vecnarobotics.com/resources/geodis-vecna-robotics-case-picking-automation/",
+      "url_ok": true,
+      "url_state": "ok"
+    }
+  ],
+  "badFit": [
+    {
+      "line": "Pick to totes or bins, not cases to pallets",
+      "source": "derived",
+      "why": "Workflow mismatch: CaseFlow is described as an end-to-end case-picking solution using pallet-handling robots and pallet-based picking workflows.",
+      "url": "https://www.vecnarobotics.com/resources/geodis-vecna-robotics-case-picking-automation/",
+      "url_ok": true,
+      "url_state": "ok"
+    },
+    {
+      "line": "Majority of case volume from high racking or multi-level case picking",
+      "source": "derived",
+      "why": "Physical-layout mismatch: the vendor identifies 80% or more pick-to-ground operations as where CaseFlow works best.",
+      "url": "https://www.vecnarobotics.com/solutions/caseflow/",
+      "url_ok": true,
+      "url_state": "ok"
+    },
+    {
+      "line": "Very low distance between pick faces",
+      "source": "derived",
+      "why": "Mechanism mismatch: CaseFlow’s AMRs automate travel-intensive movement and are intended to reduce workers’ long-distance walking.",
+      "url": "https://www.vecnarobotics.com/solutions/caseflow/",
+      "url_ok": true,
+      "url_state": "ok"
+    },
+    {
+      "line": "No WMS",
+      "source": "derived",
+      "why": "Integration mismatch: CaseFlow connects directly to the WMS to orchestrate the workflow from pallet pickup to outbound dock.",
+      "url": "https://www.vecnarobotics.com/resources/geodis-vecna-robotics-case-picking-automation/",
+      "url_ok": true,
+      "url_state": "ok"
+    },
+    {
+      "line": "Less than 7 pickers per shift",
+      "source": "derived",
+      "why": "Scale band: below the vendor’s 10+ workers-per-shift profile, there is too little labor and travel activity for the stated orchestration and travel-reduction mechanism to support the deployment economics.",
+      "url": "https://www.vecnarobotics.com/solutions/caseflow/",
+      "url_ok": true,
+      "url_state": "ok"
+    },
+    {
+      "line": "Only 1 shift",
+      "source": "derived",
+      "why": "Operational-pattern mismatch: the vendor identifies operations running multiple shifts as where CaseFlow works best.",
+      "url": "https://www.vecnarobotics.com/solutions/caseflow/",
+      "url_ok": true,
+      "url_state": "ok"
+    },
+    {
+      "line": "Operation relies on double or triple pallet jacks",
+      "source": "derived",
+      "why": "Mechanism mismatch: CaseFlow is built around pallet-handling robots automating pallet travel and coordinating that movement with pickers.",
+      "url": "https://www.vecnarobotics.com/resources/geodis-vecna-robotics-case-picking-automation/",
+      "url_ok": true,
+      "url_state": "ok"
+    }
+  ],
+  "goodFitText": "10+ workers per shift, running multiple shifts\n5+ case-picking operating days per week\n>2M cases moved annually\n80% or more pick-to-ground operations\nPallet-based case-picking workflow",
+  "badFitText": "Pick to totes or bins, not cases to pallets\nMajority of case volume from high racking or multi-level case picking\nVery low distance between pick faces\nNo WMS\nLess than 7 pickers per shift\nOnly 1 shift\nOperation relies on double or triple pallet jacks",
+  "citations": [
+    {
+      "url": "https://www.vecnarobotics.com/solutions/caseflow/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.vecnarobotics.com/resources/geodis-vecna-robotics-case-picking-automation/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.vecnarobotics.com/news/vecna-robotics-to-showcase-caseflow-robotic-case-picking-solution-at-promat-2025/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://www.vecnarobotics.com/solutions/caseflow/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.vecnarobotics.com/resources/geodis-vecna-robotics-case-picking-automation/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.vecnarobotics.com/news/vecna-robotics-to-showcase-caseflow-robotic-case-picking-solution-at-promat-2025/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    }
+  ],
+  "stats": {
+    "searches": 1,
+    "citations": 3,
+    "citationsOk": 3,
+    "citationsBlocked": 0,
+    "citationsDead": 0,
+    "goodFit": 5,
+    "badFit": 7,
+    "derived": 7,
+    "repaired": false
+  },
+  "error": null,
+  "note": "",
+  "warnings": [],
+  "elapsedMs": 18995,
+  "attempts": [
+    {
+      "data": {
+        "note": "",
+        "name": "CaseFlow",
+        "goodFit": [
+          {
+            "line": "10+ workers per shift, running multiple shifts",
+            "source": "published",
+            "why": "Vendor lists this under “Where CaseFlow works best.”",
+            "url": "https://www.vecnarobotics.com/solutions/caseflow/"
+          },
+          {
+            "line": "5+ case-picking operating days per week",
+            "source": "published",
+            "why": "Vendor lists this under “Where CaseFlow works best.”",
+            "url": "https://www.vecnarobotics.com/solutions/caseflow/"
+          },
+          {
+            "line": ">2M cases moved annually",
+            "source": "published",
+            "why": "Vendor lists this under “Where CaseFlow works best.”",
+            "url": "https://www.vecnarobotics.com/solutions/caseflow/"
+          },
+          {
+            "line": "80% or more pick-to-ground operations",
+            "source": "published",
+            "why": "Vendor lists this under “Where CaseFlow works best.”",
+            "url": "https://www.vecnarobotics.com/solutions/caseflow/"
+          },
+          {
+            "line": "Pallet-based case-picking workflow",
+            "source": "published",
+            "why": "The CaseFlow case study describes pallet-handling robots, pallet travel, and orchestration from pallet pickup through outbound dock.",
+            "url": "https://www.vecnarobotics.com/resources/geodis-vecna-robotics-case-picking-automation/"
+          }
+        ],
+        "badFit": [
+          {
+            "line": "Pick to totes or bins, not cases to pallets",
+            "source": "derived",
+            "why": "Workflow mismatch: CaseFlow is described as an end-to-end case-picking solution using pallet-handling robots and pallet-based picking workflows.",
+            "url": "https://www.vecnarobotics.com/resources/geodis-vecna-robotics-case-picking-automation/"
+          },
+          {
+            "line": "Majority of case volume from high racking or multi-level case picking",
+            "source": "derived",
+            "why": "Physical-layout mismatch: the vendor identifies 80% or more pick-to-ground operations as where CaseFlow works best.",
+            "url": "https://www.vecnarobotics.com/solutions/caseflow/"
+          },
+          {
+            "line": "Very low distance between pick faces",
+            "source": "derived",
+            "why": "Mechanism mismatch: CaseFlow’s AMRs automate travel-intensive movement and are intended to reduce workers’ long-distance walking.",
+            "url": "https://www.vecnarobotics.com/solutions/caseflow/"
+          },
+          {
+            "line": "No WMS",
+            "source": "derived",
+            "why": "Integration mismatch: CaseFlow connects directly to the WMS to orchestrate the workflow from pallet pickup to outbound dock.",
+            "url": "https://www.vecnarobotics.com/resources/geodis-vecna-robotics-case-picking-automation/"
+          },
+          {
+            "line": "Less than 7 pickers per shift",
+            "source": "derived",
+            "why": "Scale band: below the vendor’s 10+ workers-per-shift profile, there is too little labor and travel activity for the stated orchestration and travel-reduction mechanism to support the deployment economics.",
+            "url": "https://www.vecnarobotics.com/solutions/caseflow/"
+          },
+          {
+            "line": "Only 1 shift",
+            "source": "derived",
+            "why": "Operational-pattern mismatch: the vendor identifies operations running multiple shifts as where CaseFlow works best.",
+            "url": "https://www.vecnarobotics.com/solutions/caseflow/"
+          },
+          {
+            "line": "Operation relies on double or triple pallet jacks",
+            "source": "derived",
+            "why": "Mechanism mismatch: CaseFlow is built around pallet-handling robots automating pallet travel and coordinating that movement with pickers.",
+            "url": "https://www.vecnarobotics.com/resources/geodis-vecna-robotics-case-picking-automation/"
+          }
+        ],
+        "citations": [
+          "https://www.vecnarobotics.com/solutions/caseflow/",
+          "https://www.vecnarobotics.com/resources/geodis-vecna-robotics-case-picking-automation/",
+          "https://www.vecnarobotics.com/news/vecna-robotics-to-showcase-caseflow-robotic-case-picking-solution-at-promat-2025/"
+        ],
+        "sources": [
+          "https://www.vecnarobotics.com/solutions/caseflow/",
+          "https://www.vecnarobotics.com/resources/geodis-vecna-robotics-case-picking-automation/",
+          "https://www.vecnarobotics.com/news/vecna-robotics-to-showcase-caseflow-robotic-case-picking-solution-at-promat-2025/"
+        ]
+      },
+      "name": "CaseFlow",
+      "goodFit": [
+        {
+          "line": "10+ workers per shift, running multiple shifts",
+          "source": "published",
+          "why": "Vendor lists this under “Where CaseFlow works best.”",
+          "url": "https://www.vecnarobotics.com/solutions/caseflow/",
+          "url_ok": true,
+          "url_state": "ok"
+        },
+        {
+          "line": "5+ case-picking operating days per week",
+          "source": "published",
+          "why": "Vendor lists this under “Where CaseFlow works best.”",
+          "url": "https://www.vecnarobotics.com/solutions/caseflow/",
+          "url_ok": true,
+          "url_state": "ok"
+        },
+        {
+          "line": ">2M cases moved annually",
+          "source": "published",
+          "why": "Vendor lists this under “Where CaseFlow works best.”",
+          "url": "https://www.vecnarobotics.com/solutions/caseflow/",
+          "url_ok": true,
+          "url_state": "ok"
+        },
+        {
+          "line": "80% or more pick-to-ground operations",
+          "source": "published",
+          "why": "Vendor lists this under “Where CaseFlow works best.”",
+          "url": "https://www.vecnarobotics.com/solutions/caseflow/",
+          "url_ok": true,
+          "url_state": "ok"
+        },
+        {
+          "line": "Pallet-based case-picking workflow",
+          "source": "published",
+          "why": "The CaseFlow case study describes pallet-handling robots, pallet travel, and orchestration from pallet pickup through outbound dock.",
+          "url": "https://www.vecnarobotics.com/resources/geodis-vecna-robotics-case-picking-automation/",
+          "url_ok": true,
+          "url_state": "ok"
+        }
+      ],
+      "badFit": [
+        {
+          "line": "Pick to totes or bins, not cases to pallets",
+          "source": "derived",
+          "why": "Workflow mismatch: CaseFlow is described as an end-to-end case-picking solution using pallet-handling robots and pallet-based picking workflows.",
+          "url": "https://www.vecnarobotics.com/resources/geodis-vecna-robotics-case-picking-automation/",
+          "url_ok": true,
+          "url_state": "ok"
+        },
+        {
+          "line": "Majority of case volume from high racking or multi-level case picking",
+          "source": "derived",
+          "why": "Physical-layout mismatch: the vendor identifies 80% or more pick-to-ground operations as where CaseFlow works best.",
+          "url": "https://www.vecnarobotics.com/solutions/caseflow/",
+          "url_ok": true,
+          "url_state": "ok"
+        },
+        {
+          "line": "Very low distance between pick faces",
+          "source": "derived",
+          "why": "Mechanism mismatch: CaseFlow’s AMRs automate travel-intensive movement and are intended to reduce workers’ long-distance walking.",
+          "url": "https://www.vecnarobotics.com/solutions/caseflow/",
+          "url_ok": true,
+          "url_state": "ok"
+        },
+        {
+          "line": "No WMS",
+          "source": "derived",
+          "why": "Integration mismatch: CaseFlow connects directly to the WMS to orchestrate the workflow from pallet pickup to outbound dock.",
+          "url": "https://www.vecnarobotics.com/resources/geodis-vecna-robotics-case-picking-automation/",
+          "url_ok": true,
+          "url_state": "ok"
+        },
+        {
+          "line": "Less than 7 pickers per shift",
+          "source": "derived",
+          "why": "Scale band: below the vendor’s 10+ workers-per-shift profile, there is too little labor and travel activity for the stated orchestration and travel-reduction mechanism to support the deployment economics.",
+          "url": "https://www.vecnarobotics.com/solutions/caseflow/",
+          "url_ok": true,
+          "url_state": "ok"
+        },
+        {
+          "line": "Only 1 shift",
+          "source": "derived",
+          "why": "Operational-pattern mismatch: the vendor identifies operations running multiple shifts as where CaseFlow works best.",
+          "url": "https://www.vecnarobotics.com/solutions/caseflow/",
+          "url_ok": true,
+          "url_state": "ok"
+        },
+        {
+          "line": "Operation relies on double or triple pallet jacks",
+          "source": "derived",
+          "why": "Mechanism mismatch: CaseFlow is built around pallet-handling robots automating pallet travel and coordinating that movement with pickers.",
+          "url": "https://www.vecnarobotics.com/resources/geodis-vecna-robotics-case-picking-automation/",
+          "url_ok": true,
+          "url_state": "ok"
+        }
+      ],
+      "citations": [
+        {
+          "url": "https://www.vecnarobotics.com/solutions/caseflow/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.vecnarobotics.com/resources/geodis-vecna-robotics-case-picking-automation/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.vecnarobotics.com/news/vecna-robotics-to-showcase-caseflow-robotic-case-picking-solution-at-promat-2025/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        }
+      ],
+      "sources": [
+        {
+          "url": "https://www.vecnarobotics.com/solutions/caseflow/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.vecnarobotics.com/resources/geodis-vecna-robotics-case-picking-automation/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.vecnarobotics.com/news/vecna-robotics-to-showcase-caseflow-robotic-case-picking-solution-at-promat-2025/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        }
+      ],
+      "searches": 1,
+      "problems": [],
+      "actions": [
+        {
+          "kind": "open",
+          "value": "https://www.vecnarobotics.com/solutions/caseflow/",
+          "status": "completed"
+        }
+      ],
+      "usage": {
+        "inputTokens": 17028,
+        "outputTokens": 1532,
+        "reasoningTokens": 655,
+        "cachedTokens": 7293,
+        "totalTokens": 18560
+      },
+      "model": "gpt-5.6-luna",
+      "reason": "initial"
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 import { supabase } from '../lib/supabaseClient.js'
 import { normalizeCompanyDomain } from '../lib/companyDomain.js'
 import { USER_SELECT, cacheAbmUser, findUsersByEmail } from '../lib/abmUser.js'
+import { rollbackNewTeam, seedTeamPortfolio } from '../lib/seedTeamPortfolio.js'
 
 const DEFAULT_SOLUTION = {
   solutions: [{ key: 1, description: '', goodFit: '', badFit: '' }],
@@ -218,6 +219,15 @@ export async function approveSignupRequest(userId) {
 
   const created = await createTeamForUser(org, user)
   await ensureTeamMembership(user, created.team_id, org.org_id)
+
+  try {
+    await seedTeamPortfolio(created.team_id)
+  } catch (err) {
+    await rollbackNewTeam(created.team_id, user.user_id).catch((rollbackErr) => {
+      console.warn('[signup] Failed to roll back team after seed error:', rollbackErr.message)
+    })
+    throw new Error(err.message || 'Failed to seed the default portfolio.')
+  }
 
   const { data: updated, error: updateErr } = await supabase
     .from('automatisor_user')

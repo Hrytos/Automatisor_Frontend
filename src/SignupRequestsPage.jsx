@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { CheckCircleFilled } from '@ant-design/icons'
 import { Typography, Table, Button, Alert, message, Space } from 'antd'
-import { approveSignupRequest, listSignupRequests, sendApprovalEmail } from './api/signup.js'
+import { approveSignupRequest, listSignupRequests } from './api/signup.js'
 
 const { Title, Text } = Typography
 
@@ -39,18 +39,6 @@ function SignupRequestsPage() {
       await load()
     } catch (err) {
       message.error(err.message || 'Failed to approve request')
-    } finally {
-      setApprovingId(null)
-    }
-  }
-
-  const handleResend = async (row) => {
-    setApprovingId(row.user_id)
-    try {
-      await sendApprovalEmail(row.user_id)
-      message.success(`Sent set-password email to ${row.email}`)
-    } catch (err) {
-      message.error(err.message || 'Failed to send email')
     } finally {
       setApprovingId(null)
     }
@@ -99,16 +87,10 @@ function SignupRequestsPage() {
     {
       title: '',
       key: 'action',
-      width: 140,
+      width: 120,
       render: (_, row) =>
         row.access_enabled ? (
-          <Button
-            size="small"
-            loading={approvingId === row.user_id}
-            onClick={() => handleResend(row)}
-          >
-            Resend email
-          </Button>
+          '—'
         ) : (
           <Button
             type="primary"
@@ -128,8 +110,8 @@ function SignupRequestsPage() {
         Users
       </Title>
       <Text type="secondary" style={{ display: 'block', marginBottom: 24 }}>
-        Approve a request to create their team and email a set-password link. Approved people stay on
-        this list.
+        Approve a request to create their team, link starter accounts, and email a set-password link.
+        Approved people stay on this list.
       </Text>
       {error && <Alert type="error" showIcon title={error} style={{ marginBottom: 16 }} />}
       <Table

@@ -1,0 +1,1558 @@
+{
+  "domain": "swisslog.com",
+  "vendor": "",
+  "mode": "agent",
+  "offerings": [
+    {
+      "name": "AgileStore",
+      "description": "AgileStore is a four-way roaming pallet shuttle ASRS for high-density pallet storage in distribution centres and warehouses. Roaming shuttles travel forward, backward, laterally and vertically, using integrated lifts, dynamic routing and deep-lane racking to access pallets across storage lanes and levels. The modular design supports ambient, chilled and deep-freeze environments and can be expanded by adding shuttles or lifts without major structural changes.",
+      "source_url": "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/automated-pallet-warehouse/agilestore-4-way-pallet-shuttle-asrs",
+      "kind": "product",
+      "confidence": "High",
+      "why": "Swisslog lists AgileStore as a named pallet ASRS product with its own product page and warehouse applications.",
+      "citations": [
+        {
+          "url": "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/automated-pallet-warehouse/agilestore-4-way-pallet-shuttle-asrs",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.swisslog.com/en-us/products-systems-solutions/overview-by-products",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        }
+      ],
+      "proof_points": []
+    },
+    {
+      "name": "ACPaQ",
+      "description": "ACPaQ is Swisslog's automated mixed-case palletizing solution for retail, FMCG, beverage and 3PL distribution centres. It combines the CycloneCarrier shuttle system and conveyors with KUKA depalletizing and palletizing robots; the robots pick cases from single-SKU inbound pallets and build stable, sequenced mixed-SKU outbound pallets. SynQ sequences pallets around store planograms and constraints such as height limits, fragile cases and dangerous goods, while the system can start semi-automated and expand toward full automation.",
+      "source_url": "https://www.swisslog.com/en-us/products-systems-solutions/picking-palletizing-order-fulfillment/mixed-case-palletizing-acpaq",
+      "kind": "product",
+      "confidence": "High",
+      "why": "Swisslog presents ACPaQ as a named, deployable automated order-picking and palletizing solution for warehouses and distribution centres.",
+      "citations": [
+        {
+          "url": "https://www.swisslog.com/en-us/products-systems-solutions/picking-palletizing-order-fulfillment/mixed-case-palletizing-acpaq",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.swisslog.com/en-us/products-systems-solutions/overview-by-products",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        }
+      ],
+      "proof_points": []
+    },
+    {
+      "name": "AutoStore",
+      "description": "AutoStore is a cube-based goods-to-person storage and order-picking system for small parts, items and grocery products. Robots run on a grid, retrieve stacked bins and present them at picking ports, while Swisslog's SynQ or SAP EWM packages orchestrate the system and connect it with host systems and other warehouse automation. It is designed to integrate into existing buildings, can be expanded modularly and is offered for ambient, chilled and deep-freeze applications.",
+      "source_url": "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/autostore-integrator",
+      "kind": "product",
+      "confidence": "High",
+      "why": "Swisslog lists AutoStore as a named warehouse ASRS offering and describes its integration, software and temperature-zone applications.",
+      "citations": [
+        {
+          "url": "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/autostore-integrator",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.swisslog.com/en-us/products-systems-solutions/overview-by-products",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.swisslog.com/en-us/case-studies-and-resources/case-studies/2025/07/weiling-germany-doubles-revenue-with-autostore",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.swisslog.com/en-gb/case-studies-and-resources/case-studies/2024/06/medline",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.swisslog.com/sv-se/case-studies-och-white-papers/case-studies-och-referenser/2017/11/radwell",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        }
+      ],
+      "proof_points": [
+        {
+          "customer": "Weiling GmbH",
+          "result": "An AutoStore installation in a 1,050-square-meter warehouse reached up to 1,200 bin movements and 160 picks per hour; Weiling also reported doubled revenue in its dry-goods segment.",
+          "url": "https://www.swisslog.com/en-us/case-studies-and-resources/case-studies/2025/07/weiling-germany-doubles-revenue-with-autostore",
+          "url_ok": true
+        },
+        {
+          "customer": "Medline",
+          "result": "After implementing 20 AutoStore systems across its U.S. network, Medline reported pick rates improving by 2 to 4 times and next-day delivery reaching 95% of the United States.",
+          "url": "https://www.swisslog.com/en-gb/case-studies-and-resources/case-studies/2024/06/medline",
+          "url_ok": true
+        },
+        {
+          "customer": "Radwell International",
+          "result": "Swisslog's AutoStore-based Click&Pick solution increased pick productivity by 400% and reached up to 450 order lines per hour.",
+          "url": "https://www.swisslog.com/sv-se/case-studies-och-white-papers/case-studies-och-referenser/2017/11/radwell",
+          "url_ok": true
+        }
+      ]
+    },
+    {
+      "name": "CaddyPick",
+      "description": "CaddyPick is a semi-automated case-order-picking system for store-specific pallets and roll cages in ambient and chilled warehouse zones. Monorail vehicles called Caddies carry the order unit through the picking aisles, combining person-to-goods and zone-to-zone picking; operator displays guide the work and an integrated weighing system checks picked weight against the order. The system also automates hauling, putaway and replenishment and is designed to use integrated storage and picking areas.",
+      "source_url": "https://www.swisslog.com/en-us/products-systems-solutions/picking-palletizing-order-fulfillment/person-to-goods-caddypick-case-order-picking",
+      "kind": "product",
+      "confidence": "High",
+      "why": "Swisslog gives CaddyPick its own product page and identifies it as a deployable semi-automated case-picking solution.",
+      "citations": [
+        {
+          "url": "https://www.swisslog.com/en-us/products-systems-solutions/picking-palletizing-order-fulfillment/person-to-goods-caddypick-case-order-picking",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.swisslog.com/en-us/products-systems-solutions/overview-by-products",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        }
+      ],
+      "proof_points": []
+    },
+    {
+      "name": "CarryPick",
+      "description": "CarryPick is an AMR-based storage and order-picking system for small loads and multi-channel warehouse operations. KMP600 mobile vehicles navigate a grid and bring mobile racks to workstations, reducing picker travel while allowing storage capacity and robot numbers to be adjusted as demand changes. Swisslog describes it as modular and suitable for facilities that want to expand without constructional changes to the building.",
+      "source_url": "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/boxes-cartons-small-parts-items/carrypick-storage-and-picking-system",
+      "kind": "product",
+      "confidence": "High",
+      "why": "CarryPick is listed as a named storage and picking system with its own warehouse product page.",
+      "citations": [
+        {
+          "url": "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/boxes-cartons-small-parts-items/carrypick-storage-and-picking-system",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.swisslog.com/en-us/products-systems-solutions/overview-by-products",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        }
+      ],
+      "proof_points": []
+    },
+    {
+      "name": "CycloneCarrier",
+      "description": "CycloneCarrier is a high-throughput shuttle ASRS for totes, trays and cartons in small-load warehouses. Shuttles move through multi-level, double- to quadruple-deep storage, with elevators and peripheral picking, repacking and palletizing stations connecting storage to order fulfilment. Swisslog says the system can be built up to 150 metres long and 25 metres high, making it suited to distribution centres that need high storage capacity and rapid retrieval.",
+      "source_url": "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/boxes-cartons-small-parts-items/cyclonecarrier-shuttle-system-logistics",
+      "kind": "product",
+      "confidence": "High",
+      "why": "Swisslog lists CycloneCarrier as a named small-load shuttle system with a distinct product page and warehouse use cases.",
+      "citations": [
+        {
+          "url": "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/boxes-cartons-small-parts-items/cyclonecarrier-shuttle-system-logistics",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.swisslog.com/en-us/products-systems-solutions/overview-by-products",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.swisslog.com/en-my/about-swisslog/newsroom/news/2017/07/hoch-dynamische-loesung---alnatura-setzt-den-cyclonecarrier-von-swisslog-ein",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        }
+      ],
+      "proof_points": [
+        {
+          "customer": "Alnatura",
+          "result": "Alnatura's shuttle warehouse used 13,480 bin locations and 32 high-speed shuttles; the system performed up to 1,000 automated in- and outfeeds per hour.",
+          "url": "https://www.swisslog.com/en-my/about-swisslog/newsroom/news/2017/07/hoch-dynamische-loesung---alnatura-setzt-den-cyclonecarrier-von-swisslog-ein",
+          "url_ok": true
+        }
+      ]
+    },
+    {
+      "name": "FastMove",
+      "description": "FastMove is Swisslog's electrified monorail pallet transport system for long-distance, high-capacity warehouse flows. It transports pallets and roll containers along a monorail backbone at speeds of up to 2 metres per second, linking warehouse areas where conventional conveyors would require long runs. Swisslog states that the system can handle more than 600 pallets per hour and can be configured for complex warehouse layouts.",
+      "source_url": "https://www.swisslog.com/en-us/products-systems-solutions/transport/monorail-pallet-transport-system-fastmove",
+      "kind": "product",
+      "confidence": "High",
+      "why": "Swisslog's product page identifies FastMove as the named monorail system under its warehouse transport portfolio.",
+      "citations": [
+        {
+          "url": "https://www.swisslog.com/en-us/products-systems-solutions/transport/monorail-pallet-transport-system-fastmove",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.swisslog.com/en-us/products-systems-solutions/overview-by-products",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        }
+      ],
+      "proof_points": []
+    },
+    {
+      "name": "IntraMove",
+      "description": "IntraMove is Swisslog's autonomous mobile robotics offering for horizontal transport of medium-to-heavy loads. The AMRs move between configurable source and target points, with the fleet size adjustable to throughput requirements, and can connect to SynQ, another WMS or operate as a standalone subsystem. It is intended for dynamic warehouse transport where routes and volumes change over time.",
+      "source_url": "https://www.swisslog.com/en-us/products-systems-solutions/transport/mobile-robotics",
+      "kind": "product",
+      "confidence": "Medium",
+      "why": "Swisslog names IntraMove in its product overview and presents a dedicated mobile-robotics portfolio for warehouse transport, although the page describes a family rather than one model.",
+      "citations": [
+        {
+          "url": "https://www.swisslog.com/en-us/products-systems-solutions/transport/mobile-robotics",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.swisslog.com/en-us/products-systems-solutions/overview-by-products",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        }
+      ],
+      "proof_points": []
+    },
+    {
+      "name": "ItemPiQ",
+      "description": "ItemPiQ is an automated robotic piece-picking system for transferring individual items from source bins into target bins or cartons. Its robot uses autonomous gripper exchange to handle different item shapes and sizes, while continuous learning allows it to pick newly introduced products. The system is aimed at repetitive single-item fulfilment work in warehouses where flexibility and labour availability are constraints.",
+      "source_url": "https://www.swisslog.com/en-us/products-systems-solutions/picking-palletizing-order-fulfillment/robotic-piece-picking-itempiq",
+      "kind": "product",
+      "confidence": "High",
+      "why": "ItemPiQ has a dedicated Swisslog product page and is presented as a complete robotic piece-picking solution.",
+      "citations": [
+        {
+          "url": "https://www.swisslog.com/en-us/products-systems-solutions/picking-palletizing-order-fulfillment/robotic-piece-picking-itempiq",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.swisslog.com/en-us/products-systems-solutions/overview-by-products",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        }
+      ],
+      "proof_points": []
+    },
+    {
+      "name": "PowerStore",
+      "description": "PowerStore is a modular high-density pallet shuttle system for warehouses with relatively few unique products, high throughput requirements or limited ceiling height. Pallet shuttles move within dense storage lanes, while the rack and shuttle design can be tailored to different building shapes and pallet loads. Swisslog states that PowerStore can store up to 60% more pallets than manual systems and can be expanded as demand changes.",
+      "source_url": "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/automated-pallet-warehouse/powerstore-shuttle-system-for-pallet-warehousing",
+      "kind": "product",
+      "confidence": "High",
+      "why": "PowerStore is listed as a named pallet-shuttle product with its own warehouse product page and quantified storage-density claim.",
+      "citations": [
+        {
+          "url": "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/automated-pallet-warehouse/powerstore-shuttle-system-for-pallet-warehousing",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.swisslog.com/en-us/products-systems-solutions/overview-by-products",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.swisslog.com/sv-se/case-studies-och-white-papers/world-automation-tour-catch-up",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        }
+      ],
+      "proof_points": [
+        {
+          "customer": "Trinchero Family Estates",
+          "result": "Using PowerStore, Trinchero stored more than 4 million cases in 190,000 square feet and handled throughput of 249 pallets per hour.",
+          "url": "https://www.swisslog.com/sv-se/case-studies-och-white-papers/world-automation-tour-catch-up",
+          "url_ok": true
+        }
+      ]
+    },
+    {
+      "name": "ProMove",
+      "description": "ProMove is a configurable, fully automated pallet conveyor system for light and heavy loads in pallet warehouses. It transports pallets through inbound, storage, replenishment and outbound areas, with configurations including high-capacity feeds to automated pallet warehouses. The system handles loads up to 1,500 kilograms per conveyor position, operates from -30°C to 50°C and can carry up to 4,500 kilograms across three loads on one longer element.",
+      "source_url": "https://www.swisslog.com/en-us/products-systems-solutions/transport/promove-pallet-conveyor",
+      "kind": "product",
+      "confidence": "High",
+      "why": "Swisslog presents ProMove as a named pallet conveyor product with its own technical and warehouse-transport page.",
+      "citations": [
+        {
+          "url": "https://www.swisslog.com/en-us/products-systems-solutions/transport/promove-pallet-conveyor",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.swisslog.com/en-us/products-systems-solutions/overview-by-products",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.swisslog.com/en-gb/case-studies-and-resources/case-studies/2024/09/agile-cold-storage-automation",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        }
+      ],
+      "proof_points": []
+    },
+    {
+      "name": "QuickMove",
+      "description": "QuickMove is a modular conveyor system for bins, trays and cartons in small-load warehouse operations. Roller and belt conveyor modules provide material flow between storage, picking and fulfilment areas, with configurations adapted to the building and process. Swisslog specifies loads up to 50 kilograms, throughput up to 3,400 transport units per hour and operation in ambient or chilled temperatures from 0°C to 45°C.",
+      "source_url": "https://www.swisslog.com/en-us/products-systems-solutions/transport/quickmove-conveyor-system-for-small-loads",
+      "kind": "product",
+      "confidence": "High",
+      "why": "QuickMove is listed as a named small-load conveyor system with a dedicated warehouse product page and technical specifications.",
+      "citations": [
+        {
+          "url": "https://www.swisslog.com/en-us/products-systems-solutions/transport/quickmove-conveyor-system-for-small-loads",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.swisslog.com/en-us/products-systems-solutions/overview-by-products",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        }
+      ],
+      "proof_points": []
+    },
+    {
+      "name": "SAP EWM",
+      "description": "Swisslog SAP EWM is an extended warehouse management solution that integrates warehouse controls and automation with SAP EWM processes. Swisslog connects its automation using the SAP material flow standard, aiming to avoid an additional software layer between SAP EWM and the automation technology. The offering covers end-to-end warehouse implementation and operation across hardware, control software, material flow and EWM processes.",
+      "source_url": "https://www.swisslog.com/en-us/products-systems-solutions/software-inventory-management/sap-ewm-extended-warehouse-management",
+      "kind": "software",
+      "confidence": "High",
+      "why": "Swisslog gives SAP EWM its own offering page and describes integration, implementation and operation as a sellable end-to-end solution.",
+      "citations": [
+        {
+          "url": "https://www.swisslog.com/en-us/products-systems-solutions/software-inventory-management/sap-ewm-extended-warehouse-management",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.swisslog.com/en-us/products-systems-solutions/overview-by-products",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        }
+      ],
+      "proof_points": []
+    },
+    {
+      "name": "SynQ",
+      "description": "SynQ is Swisslog's warehouse software platform for orchestrating automation, data and workflows across an automated intralogistics operation. It combines warehouse management, warehouse control, material-flow control and supervisory control functions, providing a common layer for inbound, storage, picking, fulfilment and outbound processes. SynQ can connect Swisslog automation and customer systems, while its analytics, real-time visibility and emulation functions support operational control and testing.",
+      "source_url": "https://www.swisslog.com/en-us/products-systems-solutions/software-inventory-management/synq-warehouse-management-system-wms-mfcs",
+      "kind": "software",
+      "confidence": "High",
+      "why": "Swisslog describes SynQ as its own unified warehouse software platform and lists it separately in the warehouse product taxonomy.",
+      "citations": [
+        {
+          "url": "https://www.swisslog.com/en-us/products-systems-solutions/software-inventory-management/synq-warehouse-management-system-wms-mfcs",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.swisslog.com/en-us/products-systems-solutions/overview-by-products",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.swisslog.com/en-us/case-studies-and-resources/case-studies/2023/07/vectura-usa-case-study",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        }
+      ],
+      "proof_points": []
+    },
+    {
+      "name": "Vectura",
+      "description": "Vectura is Swisslog's pallet stacker crane for automated high-bay warehouses and distribution centres. The crane travels horizontally through a rack aisle and uses a vertical load-handling mechanism to store and retrieve pallets in single-, double- or multi-deep layouts, with configurations for different storage density and throughput requirements. Swisslog specifies operation from -30°C to 50°C and positions Vectura for chilled, frozen and ambient pallet warehouses.",
+      "source_url": "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/automated-pallet-warehouse/vectura-pallet-stacker-crane-high-bay-warehouse-hbw",
+      "kind": "product",
+      "confidence": "High",
+      "why": "Vectura is a named stacker-crane product with a dedicated Swisslog page and documented warehouse deployments.",
+      "citations": [
+        {
+          "url": "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/automated-pallet-warehouse/vectura-pallet-stacker-crane-high-bay-warehouse-hbw",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.swisslog.com/en-us/products-systems-solutions/overview-by-products",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.swisslog.com/en-gb/case-studies-and-resources/case-studies/2024/09/agile-cold-storage-automation",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.swisslog.com/en-us/case-studies-and-resources/case-studies/2023/07/vectura-usa-case-study",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        }
+      ],
+      "proof_points": [
+        {
+          "customer": "Agile Cold Storage",
+          "result": "The automated storage and retrieval system increased storage density by nearly three times, while energy costs were about half the original estimate.",
+          "url": "https://www.swisslog.com/en-gb/case-studies-and-resources/case-studies/2024/09/agile-cold-storage-automation",
+          "url_ok": true
+        },
+        {
+          "customer": "Global food company",
+          "result": "A Swisslog solution including Vectura doubled distribution capacity at the existing site and achieved a three-year ROI; Swisslog did not name the customer.",
+          "url": "https://www.swisslog.com/en-us/case-studies-and-resources/case-studies/2023/07/vectura-usa-case-study",
+          "url_ok": true
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://www.swisslog.com/en-us/products-systems-solutions/overview-by-products",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/automated-pallet-warehouse/agilestore-4-way-pallet-shuttle-asrs",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.swisslog.com/en-us/products-systems-solutions/picking-palletizing-order-fulfillment/mixed-case-palletizing-acpaq",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/autostore-integrator",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.swisslog.com/en-us/products-systems-solutions/picking-palletizing-order-fulfillment/person-to-goods-caddypick-case-order-picking",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/boxes-cartons-small-parts-items/carrypick-storage-and-picking-system",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/boxes-cartons-small-parts-items/cyclonecarrier-shuttle-system-logistics",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.swisslog.com/en-us/products-systems-solutions/transport/monorail-pallet-transport-system-fastmove",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.swisslog.com/en-us/products-systems-solutions/transport/mobile-robotics",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.swisslog.com/en-us/products-systems-solutions/picking-palletizing-order-fulfillment/robotic-piece-picking-itempiq",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/automated-pallet-warehouse/powerstore-shuttle-system-for-pallet-warehousing",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.swisslog.com/en-us/products-systems-solutions/transport/promove-pallet-conveyor",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.swisslog.com/en-us/products-systems-solutions/transport/quickmove-conveyor-system-for-small-loads",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.swisslog.com/en-us/products-systems-solutions/software-inventory-management/sap-ewm-extended-warehouse-management",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.swisslog.com/en-us/products-systems-solutions/software-inventory-management/synq-warehouse-management-system-wms-mfcs",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/automated-pallet-warehouse/vectura-pallet-stacker-crane-high-bay-warehouse-hbw",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.swisslog.com/en-us/case-studies-and-resources/case-studies/2025/07/weiling-germany-doubles-revenue-with-autostore",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.swisslog.com/en-gb/case-studies-and-resources/case-studies/2024/06/medline",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.swisslog.com/sv-se/case-studies-och-white-papers/case-studies-och-referenser/2017/11/radwell",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.swisslog.com/en-us/case-studies-and-resources/case-studies/2023/07/vectura-usa-case-study",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.swisslog.com/en-gb/case-studies-and-resources/case-studies/2024/09/agile-cold-storage-automation",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.swisslog.com/en-my/about-swisslog/newsroom/news/2017/07/hoch-dynamische-loesung---alnatura-setzt-den-cyclonecarrier-von-swisslog-ein",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.swisslog.com/sv-se/case-studies-och-white-papers/world-automation-tour-catch-up",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    }
+  ],
+  "stats": {
+    "searches": 7,
+    "returned": 15,
+    "citations": 23,
+    "citationsOk": 23,
+    "citationsBlocked": 0,
+    "citationsDead": 0,
+    "proofPoints": 7,
+    "repaired": false
+  },
+  "error": null,
+  "warnings": [],
+  "elapsedMs": 79388,
+  "attempts": [
+    {
+      "data": {
+        "note": "Swisslog sells a broad warehouse and distribution automation portfolio spanning pallet and small-load storage, transport, picking, palletizing, mobile robotics and warehouse software. Airport, parcel/postal-hub and seaport offerings were excluded. The product taxonomy below follows Swisslog's own warehouse product overview and product pages; AutoStore is included as a Swisslog-integrated offering, while SynQ and SAP EWM are included as separately presented software offerings.",
+        "sources": [
+          "https://www.swisslog.com/en-us/products-systems-solutions/overview-by-products",
+          "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/automated-pallet-warehouse/agilestore-4-way-pallet-shuttle-asrs",
+          "https://www.swisslog.com/en-us/products-systems-solutions/picking-palletizing-order-fulfillment/mixed-case-palletizing-acpaq",
+          "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/autostore-integrator",
+          "https://www.swisslog.com/en-us/products-systems-solutions/picking-palletizing-order-fulfillment/person-to-goods-caddypick-case-order-picking",
+          "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/boxes-cartons-small-parts-items/carrypick-storage-and-picking-system",
+          "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/boxes-cartons-small-parts-items/cyclonecarrier-shuttle-system-logistics",
+          "https://www.swisslog.com/en-us/products-systems-solutions/transport/monorail-pallet-transport-system-fastmove",
+          "https://www.swisslog.com/en-us/products-systems-solutions/transport/mobile-robotics",
+          "https://www.swisslog.com/en-us/products-systems-solutions/picking-palletizing-order-fulfillment/robotic-piece-picking-itempiq",
+          "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/automated-pallet-warehouse/powerstore-shuttle-system-for-pallet-warehousing",
+          "https://www.swisslog.com/en-us/products-systems-solutions/transport/promove-pallet-conveyor",
+          "https://www.swisslog.com/en-us/products-systems-solutions/transport/quickmove-conveyor-system-for-small-loads",
+          "https://www.swisslog.com/en-us/products-systems-solutions/software-inventory-management/sap-ewm-extended-warehouse-management",
+          "https://www.swisslog.com/en-us/products-systems-solutions/software-inventory-management/synq-warehouse-management-system-wms-mfcs",
+          "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/automated-pallet-warehouse/vectura-pallet-stacker-crane-high-bay-warehouse-hbw",
+          "https://www.swisslog.com/en-us/case-studies-and-resources/case-studies/2025/07/weiling-germany-doubles-revenue-with-autostore",
+          "https://www.swisslog.com/en-gb/case-studies-and-resources/case-studies/2024/06/medline",
+          "https://www.swisslog.com/sv-se/case-studies-och-white-papers/case-studies-och-referenser/2017/11/radwell",
+          "https://www.swisslog.com/en-us/case-studies-and-resources/case-studies/2023/07/vectura-usa-case-study",
+          "https://www.swisslog.com/en-gb/case-studies-and-resources/case-studies/2024/09/agile-cold-storage-automation",
+          "https://www.swisslog.com/en-my/about-swisslog/newsroom/news/2017/07/hoch-dynamische-loesung---alnatura-setzt-den-cyclonecarrier-von-swisslog-ein",
+          "https://www.swisslog.com/en-us/products-systems-solutions/picking-palletizing-order-fulfillment/person-to-goods-caddypick-case-order-picking",
+          "https://www.swisslog.com/sv-se/case-studies-och-white-papers/world-automation-tour-catch-up"
+        ],
+        "offerings": [
+          {
+            "name": "AgileStore",
+            "description": "AgileStore is a four-way roaming pallet shuttle ASRS for high-density pallet storage in distribution centres and warehouses. Roaming shuttles travel forward, backward, laterally and vertically, using integrated lifts, dynamic routing and deep-lane racking to access pallets across storage lanes and levels. The modular design supports ambient, chilled and deep-freeze environments and can be expanded by adding shuttles or lifts without major structural changes.",
+            "source_url": "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/automated-pallet-warehouse/agilestore-4-way-pallet-shuttle-asrs",
+            "kind": "product",
+            "confidence": "High",
+            "why": "Swisslog lists AgileStore as a named pallet ASRS product with its own product page and warehouse applications.",
+            "citations": [
+              "https://www.swisslog.com/en-us/products-systems-solutions/overview-by-products",
+              "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/automated-pallet-warehouse/agilestore-4-way-pallet-shuttle-asrs"
+            ],
+            "proof_points": []
+          },
+          {
+            "name": "ACPaQ",
+            "description": "ACPaQ is Swisslog's automated mixed-case palletizing solution for retail, FMCG, beverage and 3PL distribution centres. It combines the CycloneCarrier shuttle system and conveyors with KUKA depalletizing and palletizing robots; the robots pick cases from single-SKU inbound pallets and build stable, sequenced mixed-SKU outbound pallets. SynQ sequences pallets around store planograms and constraints such as height limits, fragile cases and dangerous goods, while the system can start semi-automated and expand toward full automation.",
+            "source_url": "https://www.swisslog.com/en-us/products-systems-solutions/picking-palletizing-order-fulfillment/mixed-case-palletizing-acpaq",
+            "kind": "product",
+            "confidence": "High",
+            "why": "Swisslog presents ACPaQ as a named, deployable automated order-picking and palletizing solution for warehouses and distribution centres.",
+            "citations": [
+              "https://www.swisslog.com/en-us/products-systems-solutions/overview-by-products",
+              "https://www.swisslog.com/en-us/products-systems-solutions/picking-palletizing-order-fulfillment/mixed-case-palletizing-acpaq"
+            ],
+            "proof_points": []
+          },
+          {
+            "name": "AutoStore",
+            "description": "AutoStore is a cube-based goods-to-person storage and order-picking system for small parts, items and grocery products. Robots run on a grid, retrieve stacked bins and present them at picking ports, while Swisslog's SynQ or SAP EWM packages orchestrate the system and connect it with host systems and other warehouse automation. It is designed to integrate into existing buildings, can be expanded modularly and is offered for ambient, chilled and deep-freeze applications.",
+            "source_url": "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/autostore-integrator",
+            "kind": "product",
+            "confidence": "High",
+            "why": "Swisslog lists AutoStore as a named warehouse ASRS offering and describes its integration, software and temperature-zone applications.",
+            "citations": [
+              "https://www.swisslog.com/en-us/products-systems-solutions/overview-by-products",
+              "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/autostore-integrator",
+              "https://www.swisslog.com/en-us/case-studies-and-resources/case-studies/2025/07/weiling-germany-doubles-revenue-with-autostore",
+              "https://www.swisslog.com/en-gb/case-studies-and-resources/case-studies/2024/06/medline",
+              "https://www.swisslog.com/sv-se/case-studies-och-white-papers/case-studies-och-referenser/2017/11/radwell"
+            ],
+            "proof_points": [
+              {
+                "customer": "Weiling GmbH",
+                "result": "An AutoStore installation in a 1,050-square-meter warehouse reached up to 1,200 bin movements and 160 picks per hour; Weiling also reported doubled revenue in its dry-goods segment.",
+                "url": "https://www.swisslog.com/en-us/case-studies-and-resources/case-studies/2025/07/weiling-germany-doubles-revenue-with-autostore"
+              },
+              {
+                "customer": "Medline",
+                "result": "After implementing 20 AutoStore systems across its U.S. network, Medline reported pick rates improving by 2 to 4 times and next-day delivery reaching 95% of the United States.",
+                "url": "https://www.swisslog.com/en-gb/case-studies-and-resources/case-studies/2024/06/medline"
+              },
+              {
+                "customer": "Radwell International",
+                "result": "Swisslog's AutoStore-based Click&Pick solution increased pick productivity by 400% and reached up to 450 order lines per hour.",
+                "url": "https://www.swisslog.com/sv-se/case-studies-och-white-papers/case-studies-och-referenser/2017/11/radwell"
+              }
+            ]
+          },
+          {
+            "name": "CaddyPick",
+            "description": "CaddyPick is a semi-automated case-order-picking system for store-specific pallets and roll cages in ambient and chilled warehouse zones. Monorail vehicles called Caddies carry the order unit through the picking aisles, combining person-to-goods and zone-to-zone picking; operator displays guide the work and an integrated weighing system checks picked weight against the order. The system also automates hauling, putaway and replenishment and is designed to use integrated storage and picking areas.",
+            "source_url": "https://www.swisslog.com/en-us/products-systems-solutions/picking-palletizing-order-fulfillment/person-to-goods-caddypick-case-order-picking",
+            "kind": "product",
+            "confidence": "High",
+            "why": "Swisslog gives CaddyPick its own product page and identifies it as a deployable semi-automated case-picking solution.",
+            "citations": [
+              "https://www.swisslog.com/en-us/products-systems-solutions/overview-by-products",
+              "https://www.swisslog.com/en-us/products-systems-solutions/picking-palletizing-order-fulfillment/person-to-goods-caddypick-case-order-picking"
+            ],
+            "proof_points": []
+          },
+          {
+            "name": "CarryPick",
+            "description": "CarryPick is an AMR-based storage and order-picking system for small loads and multi-channel warehouse operations. KMP600 mobile vehicles navigate a grid and bring mobile racks to workstations, reducing picker travel while allowing storage capacity and robot numbers to be adjusted as demand changes. Swisslog describes it as modular and suitable for facilities that want to expand without constructional changes to the building.",
+            "source_url": "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/boxes-cartons-small-parts-items/carrypick-storage-and-picking-system",
+            "kind": "product",
+            "confidence": "High",
+            "why": "CarryPick is listed as a named storage and picking system with its own warehouse product page.",
+            "citations": [
+              "https://www.swisslog.com/en-us/products-systems-solutions/overview-by-products",
+              "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/boxes-cartons-small-parts-items/carrypick-storage-and-picking-system"
+            ],
+            "proof_points": []
+          },
+          {
+            "name": "CycloneCarrier",
+            "description": "CycloneCarrier is a high-throughput shuttle ASRS for totes, trays and cartons in small-load warehouses. Shuttles move through multi-level, double- to quadruple-deep storage, with elevators and peripheral picking, repacking and palletizing stations connecting storage to order fulfilment. Swisslog says the system can be built up to 150 metres long and 25 metres high, making it suited to distribution centres that need high storage capacity and rapid retrieval.",
+            "source_url": "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/boxes-cartons-small-parts-items/cyclonecarrier-shuttle-system-logistics",
+            "kind": "product",
+            "confidence": "High",
+            "why": "Swisslog lists CycloneCarrier as a named small-load shuttle system with a distinct product page and warehouse use cases.",
+            "citations": [
+              "https://www.swisslog.com/en-us/products-systems-solutions/overview-by-products",
+              "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/boxes-cartons-small-parts-items/cyclonecarrier-shuttle-system-logistics",
+              "https://www.swisslog.com/en-my/about-swisslog/newsroom/news/2017/07/hoch-dynamische-loesung---alnatura-setzt-den-cyclonecarrier-von-swisslog-ein"
+            ],
+            "proof_points": [
+              {
+                "customer": "Alnatura",
+                "result": "Alnatura's shuttle warehouse used 13,480 bin locations and 32 high-speed shuttles; the system performed up to 1,000 automated in- and outfeeds per hour.",
+                "url": "https://www.swisslog.com/en-my/about-swisslog/newsroom/news/2017/07/hoch-dynamische-loesung---alnatura-setzt-den-cyclonecarrier-von-swisslog-ein"
+              }
+            ]
+          },
+          {
+            "name": "FastMove",
+            "description": "FastMove is Swisslog's electrified monorail pallet transport system for long-distance, high-capacity warehouse flows. It transports pallets and roll containers along a monorail backbone at speeds of up to 2 metres per second, linking warehouse areas where conventional conveyors would require long runs. Swisslog states that the system can handle more than 600 pallets per hour and can be configured for complex warehouse layouts.",
+            "source_url": "https://www.swisslog.com/en-us/products-systems-solutions/transport/monorail-pallet-transport-system-fastmove",
+            "kind": "product",
+            "confidence": "High",
+            "why": "Swisslog's product page identifies FastMove as the named monorail system under its warehouse transport portfolio.",
+            "citations": [
+              "https://www.swisslog.com/en-us/products-systems-solutions/overview-by-products",
+              "https://www.swisslog.com/en-us/products-systems-solutions/transport/monorail-pallet-transport-system-fastmove"
+            ],
+            "proof_points": []
+          },
+          {
+            "name": "IntraMove",
+            "description": "IntraMove is Swisslog's autonomous mobile robotics offering for horizontal transport of medium-to-heavy loads. The AMRs move between configurable source and target points, with the fleet size adjustable to throughput requirements, and can connect to SynQ, another WMS or operate as a standalone subsystem. It is intended for dynamic warehouse transport where routes and volumes change over time.",
+            "source_url": "https://www.swisslog.com/en-us/products-systems-solutions/transport/mobile-robotics",
+            "kind": "product",
+            "confidence": "Medium",
+            "why": "Swisslog names IntraMove in its product overview and presents a dedicated mobile-robotics portfolio for warehouse transport, although the page describes a family rather than one model.",
+            "citations": [
+              "https://www.swisslog.com/en-us/products-systems-solutions/overview-by-products",
+              "https://www.swisslog.com/en-us/products-systems-solutions/transport/mobile-robotics"
+            ],
+            "proof_points": []
+          },
+          {
+            "name": "ItemPiQ",
+            "description": "ItemPiQ is an automated robotic piece-picking system for transferring individual items from source bins into target bins or cartons. Its robot uses autonomous gripper exchange to handle different item shapes and sizes, while continuous learning allows it to pick newly introduced products. The system is aimed at repetitive single-item fulfilment work in warehouses where flexibility and labour availability are constraints.",
+            "source_url": "https://www.swisslog.com/en-us/products-systems-solutions/picking-palletizing-order-fulfillment/robotic-piece-picking-itempiq",
+            "kind": "product",
+            "confidence": "High",
+            "why": "ItemPiQ has a dedicated Swisslog product page and is presented as a complete robotic piece-picking solution.",
+            "citations": [
+              "https://www.swisslog.com/en-us/products-systems-solutions/overview-by-products",
+              "https://www.swisslog.com/en-us/products-systems-solutions/picking-palletizing-order-fulfillment/robotic-piece-picking-itempiq"
+            ],
+            "proof_points": []
+          },
+          {
+            "name": "PowerStore",
+            "description": "PowerStore is a modular high-density pallet shuttle system for warehouses with relatively few unique products, high throughput requirements or limited ceiling height. Pallet shuttles move within dense storage lanes, while the rack and shuttle design can be tailored to different building shapes and pallet loads. Swisslog states that PowerStore can store up to 60% more pallets than manual systems and can be expanded as demand changes.",
+            "source_url": "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/automated-pallet-warehouse/powerstore-shuttle-system-for-pallet-warehousing",
+            "kind": "product",
+            "confidence": "High",
+            "why": "PowerStore is listed as a named pallet-shuttle product with its own warehouse product page and quantified storage-density claim.",
+            "citations": [
+              "https://www.swisslog.com/en-us/products-systems-solutions/overview-by-products",
+              "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/automated-pallet-warehouse/powerstore-shuttle-system-for-pallet-warehousing",
+              "https://www.swisslog.com/sv-se/case-studies-och-white-papers/world-automation-tour-catch-up"
+            ],
+            "proof_points": [
+              {
+                "customer": "Trinchero Family Estates",
+                "result": "Using PowerStore, Trinchero stored more than 4 million cases in 190,000 square feet and handled throughput of 249 pallets per hour.",
+                "url": "https://www.swisslog.com/sv-se/case-studies-och-white-papers/world-automation-tour-catch-up"
+              }
+            ]
+          },
+          {
+            "name": "ProMove",
+            "description": "ProMove is a configurable, fully automated pallet conveyor system for light and heavy loads in pallet warehouses. It transports pallets through inbound, storage, replenishment and outbound areas, with configurations including high-capacity feeds to automated pallet warehouses. The system handles loads up to 1,500 kilograms per conveyor position, operates from -30°C to 50°C and can carry up to 4,500 kilograms across three loads on one longer element.",
+            "source_url": "https://www.swisslog.com/en-us/products-systems-solutions/transport/promove-pallet-conveyor",
+            "kind": "product",
+            "confidence": "High",
+            "why": "Swisslog presents ProMove as a named pallet conveyor product with its own technical and warehouse-transport page.",
+            "citations": [
+              "https://www.swisslog.com/en-us/products-systems-solutions/overview-by-products",
+              "https://www.swisslog.com/en-us/products-systems-solutions/transport/promove-pallet-conveyor",
+              "https://www.swisslog.com/en-gb/case-studies-and-resources/case-studies/2024/09/agile-cold-storage-automation"
+            ],
+            "proof_points": []
+          },
+          {
+            "name": "QuickMove",
+            "description": "QuickMove is a modular conveyor system for bins, trays and cartons in small-load warehouse operations. Roller and belt conveyor modules provide material flow between storage, picking and fulfilment areas, with configurations adapted to the building and process. Swisslog specifies loads up to 50 kilograms, throughput up to 3,400 transport units per hour and operation in ambient or chilled temperatures from 0°C to 45°C.",
+            "source_url": "https://www.swisslog.com/en-us/products-systems-solutions/transport/quickmove-conveyor-system-for-small-loads",
+            "kind": "product",
+            "confidence": "High",
+            "why": "QuickMove is listed as a named small-load conveyor system with a dedicated warehouse product page and technical specifications.",
+            "citations": [
+              "https://www.swisslog.com/en-us/products-systems-solutions/overview-by-products",
+              "https://www.swisslog.com/en-us/products-systems-solutions/transport/quickmove-conveyor-system-for-small-loads"
+            ],
+            "proof_points": []
+          },
+          {
+            "name": "SAP EWM",
+            "description": "Swisslog SAP EWM is an extended warehouse management solution that integrates warehouse controls and automation with SAP EWM processes. Swisslog connects its automation using the SAP material flow standard, aiming to avoid an additional software layer between SAP EWM and the automation technology. The offering covers end-to-end warehouse implementation and operation across hardware, control software, material flow and EWM processes.",
+            "source_url": "https://www.swisslog.com/en-us/products-systems-solutions/software-inventory-management/sap-ewm-extended-warehouse-management",
+            "kind": "software",
+            "confidence": "High",
+            "why": "Swisslog gives SAP EWM its own offering page and describes integration, implementation and operation as a sellable end-to-end solution.",
+            "citations": [
+              "https://www.swisslog.com/en-us/products-systems-solutions/overview-by-products",
+              "https://www.swisslog.com/en-us/products-systems-solutions/software-inventory-management/sap-ewm-extended-warehouse-management"
+            ],
+            "proof_points": []
+          },
+          {
+            "name": "SynQ",
+            "description": "SynQ is Swisslog's warehouse software platform for orchestrating automation, data and workflows across an automated intralogistics operation. It combines warehouse management, warehouse control, material-flow control and supervisory control functions, providing a common layer for inbound, storage, picking, fulfilment and outbound processes. SynQ can connect Swisslog automation and customer systems, while its analytics, real-time visibility and emulation functions support operational control and testing.",
+            "source_url": "https://www.swisslog.com/en-us/products-systems-solutions/software-inventory-management/synq-warehouse-management-system-wms-mfcs",
+            "kind": "software",
+            "confidence": "High",
+            "why": "Swisslog describes SynQ as its own unified warehouse software platform and lists it separately in the warehouse product taxonomy.",
+            "citations": [
+              "https://www.swisslog.com/en-us/products-systems-solutions/overview-by-products",
+              "https://www.swisslog.com/en-us/products-systems-solutions/software-inventory-management/synq-warehouse-management-system-wms-mfcs",
+              "https://www.swisslog.com/en-us/case-studies-and-resources/case-studies/2023/07/vectura-usa-case-study"
+            ],
+            "proof_points": []
+          },
+          {
+            "name": "Vectura",
+            "description": "Vectura is Swisslog's pallet stacker crane for automated high-bay warehouses and distribution centres. The crane travels horizontally through a rack aisle and uses a vertical load-handling mechanism to store and retrieve pallets in single-, double- or multi-deep layouts, with configurations for different storage density and throughput requirements. Swisslog specifies operation from -30°C to 50°C and positions Vectura for chilled, frozen and ambient pallet warehouses.",
+            "source_url": "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/automated-pallet-warehouse/vectura-pallet-stacker-crane-high-bay-warehouse-hbw",
+            "kind": "product",
+            "confidence": "High",
+            "why": "Vectura is a named stacker-crane product with a dedicated Swisslog page and documented warehouse deployments.",
+            "citations": [
+              "https://www.swisslog.com/en-us/products-systems-solutions/overview-by-products",
+              "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/automated-pallet-warehouse/vectura-pallet-stacker-crane-high-bay-warehouse-hbw",
+              "https://www.swisslog.com/en-gb/case-studies-and-resources/case-studies/2024/09/agile-cold-storage-automation",
+              "https://www.swisslog.com/en-us/case-studies-and-resources/case-studies/2023/07/vectura-usa-case-study"
+            ],
+            "proof_points": [
+              {
+                "customer": "Agile Cold Storage",
+                "result": "The automated storage and retrieval system increased storage density by nearly three times, while energy costs were about half the original estimate.",
+                "url": "https://www.swisslog.com/en-gb/case-studies-and-resources/case-studies/2024/09/agile-cold-storage-automation"
+              },
+              {
+                "customer": "Global food company",
+                "result": "A Swisslog solution including Vectura doubled distribution capacity at the existing site and achieved a three-year ROI; Swisslog did not name the customer.",
+                "url": "https://www.swisslog.com/en-us/case-studies-and-resources/case-studies/2023/07/vectura-usa-case-study"
+              }
+            ]
+          }
+        ]
+      },
+      "offerings": [
+        {
+          "name": "AgileStore",
+          "description": "AgileStore is a four-way roaming pallet shuttle ASRS for high-density pallet storage in distribution centres and warehouses. Roaming shuttles travel forward, backward, laterally and vertically, using integrated lifts, dynamic routing and deep-lane racking to access pallets across storage lanes and levels. The modular design supports ambient, chilled and deep-freeze environments and can be expanded by adding shuttles or lifts without major structural changes.",
+          "source_url": "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/automated-pallet-warehouse/agilestore-4-way-pallet-shuttle-asrs",
+          "kind": "product",
+          "confidence": "High",
+          "why": "Swisslog lists AgileStore as a named pallet ASRS product with its own product page and warehouse applications.",
+          "citations": [
+            {
+              "url": "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/automated-pallet-warehouse/agilestore-4-way-pallet-shuttle-asrs",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://www.swisslog.com/en-us/products-systems-solutions/overview-by-products",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            }
+          ],
+          "proof_points": []
+        },
+        {
+          "name": "ACPaQ",
+          "description": "ACPaQ is Swisslog's automated mixed-case palletizing solution for retail, FMCG, beverage and 3PL distribution centres. It combines the CycloneCarrier shuttle system and conveyors with KUKA depalletizing and palletizing robots; the robots pick cases from single-SKU inbound pallets and build stable, sequenced mixed-SKU outbound pallets. SynQ sequences pallets around store planograms and constraints such as height limits, fragile cases and dangerous goods, while the system can start semi-automated and expand toward full automation.",
+          "source_url": "https://www.swisslog.com/en-us/products-systems-solutions/picking-palletizing-order-fulfillment/mixed-case-palletizing-acpaq",
+          "kind": "product",
+          "confidence": "High",
+          "why": "Swisslog presents ACPaQ as a named, deployable automated order-picking and palletizing solution for warehouses and distribution centres.",
+          "citations": [
+            {
+              "url": "https://www.swisslog.com/en-us/products-systems-solutions/picking-palletizing-order-fulfillment/mixed-case-palletizing-acpaq",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://www.swisslog.com/en-us/products-systems-solutions/overview-by-products",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            }
+          ],
+          "proof_points": []
+        },
+        {
+          "name": "AutoStore",
+          "description": "AutoStore is a cube-based goods-to-person storage and order-picking system for small parts, items and grocery products. Robots run on a grid, retrieve stacked bins and present them at picking ports, while Swisslog's SynQ or SAP EWM packages orchestrate the system and connect it with host systems and other warehouse automation. It is designed to integrate into existing buildings, can be expanded modularly and is offered for ambient, chilled and deep-freeze applications.",
+          "source_url": "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/autostore-integrator",
+          "kind": "product",
+          "confidence": "High",
+          "why": "Swisslog lists AutoStore as a named warehouse ASRS offering and describes its integration, software and temperature-zone applications.",
+          "citations": [
+            {
+              "url": "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/autostore-integrator",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://www.swisslog.com/en-us/products-systems-solutions/overview-by-products",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://www.swisslog.com/en-us/case-studies-and-resources/case-studies/2025/07/weiling-germany-doubles-revenue-with-autostore",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://www.swisslog.com/en-gb/case-studies-and-resources/case-studies/2024/06/medline",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://www.swisslog.com/sv-se/case-studies-och-white-papers/case-studies-och-referenser/2017/11/radwell",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            }
+          ],
+          "proof_points": [
+            {
+              "customer": "Weiling GmbH",
+              "result": "An AutoStore installation in a 1,050-square-meter warehouse reached up to 1,200 bin movements and 160 picks per hour; Weiling also reported doubled revenue in its dry-goods segment.",
+              "url": "https://www.swisslog.com/en-us/case-studies-and-resources/case-studies/2025/07/weiling-germany-doubles-revenue-with-autostore",
+              "url_ok": true
+            },
+            {
+              "customer": "Medline",
+              "result": "After implementing 20 AutoStore systems across its U.S. network, Medline reported pick rates improving by 2 to 4 times and next-day delivery reaching 95% of the United States.",
+              "url": "https://www.swisslog.com/en-gb/case-studies-and-resources/case-studies/2024/06/medline",
+              "url_ok": true
+            },
+            {
+              "customer": "Radwell International",
+              "result": "Swisslog's AutoStore-based Click&Pick solution increased pick productivity by 400% and reached up to 450 order lines per hour.",
+              "url": "https://www.swisslog.com/sv-se/case-studies-och-white-papers/case-studies-och-referenser/2017/11/radwell",
+              "url_ok": true
+            }
+          ]
+        },
+        {
+          "name": "CaddyPick",
+          "description": "CaddyPick is a semi-automated case-order-picking system for store-specific pallets and roll cages in ambient and chilled warehouse zones. Monorail vehicles called Caddies carry the order unit through the picking aisles, combining person-to-goods and zone-to-zone picking; operator displays guide the work and an integrated weighing system checks picked weight against the order. The system also automates hauling, putaway and replenishment and is designed to use integrated storage and picking areas.",
+          "source_url": "https://www.swisslog.com/en-us/products-systems-solutions/picking-palletizing-order-fulfillment/person-to-goods-caddypick-case-order-picking",
+          "kind": "product",
+          "confidence": "High",
+          "why": "Swisslog gives CaddyPick its own product page and identifies it as a deployable semi-automated case-picking solution.",
+          "citations": [
+            {
+              "url": "https://www.swisslog.com/en-us/products-systems-solutions/picking-palletizing-order-fulfillment/person-to-goods-caddypick-case-order-picking",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://www.swisslog.com/en-us/products-systems-solutions/overview-by-products",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            }
+          ],
+          "proof_points": []
+        },
+        {
+          "name": "CarryPick",
+          "description": "CarryPick is an AMR-based storage and order-picking system for small loads and multi-channel warehouse operations. KMP600 mobile vehicles navigate a grid and bring mobile racks to workstations, reducing picker travel while allowing storage capacity and robot numbers to be adjusted as demand changes. Swisslog describes it as modular and suitable for facilities that want to expand without constructional changes to the building.",
+          "source_url": "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/boxes-cartons-small-parts-items/carrypick-storage-and-picking-system",
+          "kind": "product",
+          "confidence": "High",
+          "why": "CarryPick is listed as a named storage and picking system with its own warehouse product page.",
+          "citations": [
+            {
+              "url": "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/boxes-cartons-small-parts-items/carrypick-storage-and-picking-system",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://www.swisslog.com/en-us/products-systems-solutions/overview-by-products",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            }
+          ],
+          "proof_points": []
+        },
+        {
+          "name": "CycloneCarrier",
+          "description": "CycloneCarrier is a high-throughput shuttle ASRS for totes, trays and cartons in small-load warehouses. Shuttles move through multi-level, double- to quadruple-deep storage, with elevators and peripheral picking, repacking and palletizing stations connecting storage to order fulfilment. Swisslog says the system can be built up to 150 metres long and 25 metres high, making it suited to distribution centres that need high storage capacity and rapid retrieval.",
+          "source_url": "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/boxes-cartons-small-parts-items/cyclonecarrier-shuttle-system-logistics",
+          "kind": "product",
+          "confidence": "High",
+          "why": "Swisslog lists CycloneCarrier as a named small-load shuttle system with a distinct product page and warehouse use cases.",
+          "citations": [
+            {
+              "url": "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/boxes-cartons-small-parts-items/cyclonecarrier-shuttle-system-logistics",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://www.swisslog.com/en-us/products-systems-solutions/overview-by-products",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://www.swisslog.com/en-my/about-swisslog/newsroom/news/2017/07/hoch-dynamische-loesung---alnatura-setzt-den-cyclonecarrier-von-swisslog-ein",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            }
+          ],
+          "proof_points": [
+            {
+              "customer": "Alnatura",
+              "result": "Alnatura's shuttle warehouse used 13,480 bin locations and 32 high-speed shuttles; the system performed up to 1,000 automated in- and outfeeds per hour.",
+              "url": "https://www.swisslog.com/en-my/about-swisslog/newsroom/news/2017/07/hoch-dynamische-loesung---alnatura-setzt-den-cyclonecarrier-von-swisslog-ein",
+              "url_ok": true
+            }
+          ]
+        },
+        {
+          "name": "FastMove",
+          "description": "FastMove is Swisslog's electrified monorail pallet transport system for long-distance, high-capacity warehouse flows. It transports pallets and roll containers along a monorail backbone at speeds of up to 2 metres per second, linking warehouse areas where conventional conveyors would require long runs. Swisslog states that the system can handle more than 600 pallets per hour and can be configured for complex warehouse layouts.",
+          "source_url": "https://www.swisslog.com/en-us/products-systems-solutions/transport/monorail-pallet-transport-system-fastmove",
+          "kind": "product",
+          "confidence": "High",
+          "why": "Swisslog's product page identifies FastMove as the named monorail system under its warehouse transport portfolio.",
+          "citations": [
+            {
+              "url": "https://www.swisslog.com/en-us/products-systems-solutions/transport/monorail-pallet-transport-system-fastmove",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://www.swisslog.com/en-us/products-systems-solutions/overview-by-products",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            }
+          ],
+          "proof_points": []
+        },
+        {
+          "name": "IntraMove",
+          "description": "IntraMove is Swisslog's autonomous mobile robotics offering for horizontal transport of medium-to-heavy loads. The AMRs move between configurable source and target points, with the fleet size adjustable to throughput requirements, and can connect to SynQ, another WMS or operate as a standalone subsystem. It is intended for dynamic warehouse transport where routes and volumes change over time.",
+          "source_url": "https://www.swisslog.com/en-us/products-systems-solutions/transport/mobile-robotics",
+          "kind": "product",
+          "confidence": "Medium",
+          "why": "Swisslog names IntraMove in its product overview and presents a dedicated mobile-robotics portfolio for warehouse transport, although the page describes a family rather than one model.",
+          "citations": [
+            {
+              "url": "https://www.swisslog.com/en-us/products-systems-solutions/transport/mobile-robotics",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://www.swisslog.com/en-us/products-systems-solutions/overview-by-products",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            }
+          ],
+          "proof_points": []
+        },
+        {
+          "name": "ItemPiQ",
+          "description": "ItemPiQ is an automated robotic piece-picking system for transferring individual items from source bins into target bins or cartons. Its robot uses autonomous gripper exchange to handle different item shapes and sizes, while continuous learning allows it to pick newly introduced products. The system is aimed at repetitive single-item fulfilment work in warehouses where flexibility and labour availability are constraints.",
+          "source_url": "https://www.swisslog.com/en-us/products-systems-solutions/picking-palletizing-order-fulfillment/robotic-piece-picking-itempiq",
+          "kind": "product",
+          "confidence": "High",
+          "why": "ItemPiQ has a dedicated Swisslog product page and is presented as a complete robotic piece-picking solution.",
+          "citations": [
+            {
+              "url": "https://www.swisslog.com/en-us/products-systems-solutions/picking-palletizing-order-fulfillment/robotic-piece-picking-itempiq",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://www.swisslog.com/en-us/products-systems-solutions/overview-by-products",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            }
+          ],
+          "proof_points": []
+        },
+        {
+          "name": "PowerStore",
+          "description": "PowerStore is a modular high-density pallet shuttle system for warehouses with relatively few unique products, high throughput requirements or limited ceiling height. Pallet shuttles move within dense storage lanes, while the rack and shuttle design can be tailored to different building shapes and pallet loads. Swisslog states that PowerStore can store up to 60% more pallets than manual systems and can be expanded as demand changes.",
+          "source_url": "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/automated-pallet-warehouse/powerstore-shuttle-system-for-pallet-warehousing",
+          "kind": "product",
+          "confidence": "High",
+          "why": "PowerStore is listed as a named pallet-shuttle product with its own warehouse product page and quantified storage-density claim.",
+          "citations": [
+            {
+              "url": "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/automated-pallet-warehouse/powerstore-shuttle-system-for-pallet-warehousing",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://www.swisslog.com/en-us/products-systems-solutions/overview-by-products",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://www.swisslog.com/sv-se/case-studies-och-white-papers/world-automation-tour-catch-up",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            }
+          ],
+          "proof_points": [
+            {
+              "customer": "Trinchero Family Estates",
+              "result": "Using PowerStore, Trinchero stored more than 4 million cases in 190,000 square feet and handled throughput of 249 pallets per hour.",
+              "url": "https://www.swisslog.com/sv-se/case-studies-och-white-papers/world-automation-tour-catch-up",
+              "url_ok": true
+            }
+          ]
+        },
+        {
+          "name": "ProMove",
+          "description": "ProMove is a configurable, fully automated pallet conveyor system for light and heavy loads in pallet warehouses. It transports pallets through inbound, storage, replenishment and outbound areas, with configurations including high-capacity feeds to automated pallet warehouses. The system handles loads up to 1,500 kilograms per conveyor position, operates from -30°C to 50°C and can carry up to 4,500 kilograms across three loads on one longer element.",
+          "source_url": "https://www.swisslog.com/en-us/products-systems-solutions/transport/promove-pallet-conveyor",
+          "kind": "product",
+          "confidence": "High",
+          "why": "Swisslog presents ProMove as a named pallet conveyor product with its own technical and warehouse-transport page.",
+          "citations": [
+            {
+              "url": "https://www.swisslog.com/en-us/products-systems-solutions/transport/promove-pallet-conveyor",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://www.swisslog.com/en-us/products-systems-solutions/overview-by-products",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://www.swisslog.com/en-gb/case-studies-and-resources/case-studies/2024/09/agile-cold-storage-automation",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            }
+          ],
+          "proof_points": []
+        },
+        {
+          "name": "QuickMove",
+          "description": "QuickMove is a modular conveyor system for bins, trays and cartons in small-load warehouse operations. Roller and belt conveyor modules provide material flow between storage, picking and fulfilment areas, with configurations adapted to the building and process. Swisslog specifies loads up to 50 kilograms, throughput up to 3,400 transport units per hour and operation in ambient or chilled temperatures from 0°C to 45°C.",
+          "source_url": "https://www.swisslog.com/en-us/products-systems-solutions/transport/quickmove-conveyor-system-for-small-loads",
+          "kind": "product",
+          "confidence": "High",
+          "why": "QuickMove is listed as a named small-load conveyor system with a dedicated warehouse product page and technical specifications.",
+          "citations": [
+            {
+              "url": "https://www.swisslog.com/en-us/products-systems-solutions/transport/quickmove-conveyor-system-for-small-loads",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://www.swisslog.com/en-us/products-systems-solutions/overview-by-products",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            }
+          ],
+          "proof_points": []
+        },
+        {
+          "name": "SAP EWM",
+          "description": "Swisslog SAP EWM is an extended warehouse management solution that integrates warehouse controls and automation with SAP EWM processes. Swisslog connects its automation using the SAP material flow standard, aiming to avoid an additional software layer between SAP EWM and the automation technology. The offering covers end-to-end warehouse implementation and operation across hardware, control software, material flow and EWM processes.",
+          "source_url": "https://www.swisslog.com/en-us/products-systems-solutions/software-inventory-management/sap-ewm-extended-warehouse-management",
+          "kind": "software",
+          "confidence": "High",
+          "why": "Swisslog gives SAP EWM its own offering page and describes integration, implementation and operation as a sellable end-to-end solution.",
+          "citations": [
+            {
+              "url": "https://www.swisslog.com/en-us/products-systems-solutions/software-inventory-management/sap-ewm-extended-warehouse-management",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://www.swisslog.com/en-us/products-systems-solutions/overview-by-products",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            }
+          ],
+          "proof_points": []
+        },
+        {
+          "name": "SynQ",
+          "description": "SynQ is Swisslog's warehouse software platform for orchestrating automation, data and workflows across an automated intralogistics operation. It combines warehouse management, warehouse control, material-flow control and supervisory control functions, providing a common layer for inbound, storage, picking, fulfilment and outbound processes. SynQ can connect Swisslog automation and customer systems, while its analytics, real-time visibility and emulation functions support operational control and testing.",
+          "source_url": "https://www.swisslog.com/en-us/products-systems-solutions/software-inventory-management/synq-warehouse-management-system-wms-mfcs",
+          "kind": "software",
+          "confidence": "High",
+          "why": "Swisslog describes SynQ as its own unified warehouse software platform and lists it separately in the warehouse product taxonomy.",
+          "citations": [
+            {
+              "url": "https://www.swisslog.com/en-us/products-systems-solutions/software-inventory-management/synq-warehouse-management-system-wms-mfcs",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://www.swisslog.com/en-us/products-systems-solutions/overview-by-products",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://www.swisslog.com/en-us/case-studies-and-resources/case-studies/2023/07/vectura-usa-case-study",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            }
+          ],
+          "proof_points": []
+        },
+        {
+          "name": "Vectura",
+          "description": "Vectura is Swisslog's pallet stacker crane for automated high-bay warehouses and distribution centres. The crane travels horizontally through a rack aisle and uses a vertical load-handling mechanism to store and retrieve pallets in single-, double- or multi-deep layouts, with configurations for different storage density and throughput requirements. Swisslog specifies operation from -30°C to 50°C and positions Vectura for chilled, frozen and ambient pallet warehouses.",
+          "source_url": "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/automated-pallet-warehouse/vectura-pallet-stacker-crane-high-bay-warehouse-hbw",
+          "kind": "product",
+          "confidence": "High",
+          "why": "Vectura is a named stacker-crane product with a dedicated Swisslog page and documented warehouse deployments.",
+          "citations": [
+            {
+              "url": "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/automated-pallet-warehouse/vectura-pallet-stacker-crane-high-bay-warehouse-hbw",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://www.swisslog.com/en-us/products-systems-solutions/overview-by-products",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://www.swisslog.com/en-gb/case-studies-and-resources/case-studies/2024/09/agile-cold-storage-automation",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://www.swisslog.com/en-us/case-studies-and-resources/case-studies/2023/07/vectura-usa-case-study",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            }
+          ],
+          "proof_points": [
+            {
+              "customer": "Agile Cold Storage",
+              "result": "The automated storage and retrieval system increased storage density by nearly three times, while energy costs were about half the original estimate.",
+              "url": "https://www.swisslog.com/en-gb/case-studies-and-resources/case-studies/2024/09/agile-cold-storage-automation",
+              "url_ok": true
+            },
+            {
+              "customer": "Global food company",
+              "result": "A Swisslog solution including Vectura doubled distribution capacity at the existing site and achieved a three-year ROI; Swisslog did not name the customer.",
+              "url": "https://www.swisslog.com/en-us/case-studies-and-resources/case-studies/2023/07/vectura-usa-case-study",
+              "url_ok": true
+            }
+          ]
+        }
+      ],
+      "sources": [
+        {
+          "url": "https://www.swisslog.com/en-us/products-systems-solutions/overview-by-products",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/automated-pallet-warehouse/agilestore-4-way-pallet-shuttle-asrs",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.swisslog.com/en-us/products-systems-solutions/picking-palletizing-order-fulfillment/mixed-case-palletizing-acpaq",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/autostore-integrator",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.swisslog.com/en-us/products-systems-solutions/picking-palletizing-order-fulfillment/person-to-goods-caddypick-case-order-picking",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/boxes-cartons-small-parts-items/carrypick-storage-and-picking-system",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/boxes-cartons-small-parts-items/cyclonecarrier-shuttle-system-logistics",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.swisslog.com/en-us/products-systems-solutions/transport/monorail-pallet-transport-system-fastmove",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.swisslog.com/en-us/products-systems-solutions/transport/mobile-robotics",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.swisslog.com/en-us/products-systems-solutions/picking-palletizing-order-fulfillment/robotic-piece-picking-itempiq",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/automated-pallet-warehouse/powerstore-shuttle-system-for-pallet-warehousing",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.swisslog.com/en-us/products-systems-solutions/transport/promove-pallet-conveyor",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.swisslog.com/en-us/products-systems-solutions/transport/quickmove-conveyor-system-for-small-loads",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.swisslog.com/en-us/products-systems-solutions/software-inventory-management/sap-ewm-extended-warehouse-management",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.swisslog.com/en-us/products-systems-solutions/software-inventory-management/synq-warehouse-management-system-wms-mfcs",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.swisslog.com/en-us/products-systems-solutions/asrs-automated-storage-retrieval-systems/automated-pallet-warehouse/vectura-pallet-stacker-crane-high-bay-warehouse-hbw",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.swisslog.com/en-us/case-studies-and-resources/case-studies/2025/07/weiling-germany-doubles-revenue-with-autostore",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.swisslog.com/en-gb/case-studies-and-resources/case-studies/2024/06/medline",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.swisslog.com/sv-se/case-studies-och-white-papers/case-studies-och-referenser/2017/11/radwell",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.swisslog.com/en-us/case-studies-and-resources/case-studies/2023/07/vectura-usa-case-study",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.swisslog.com/en-gb/case-studies-and-resources/case-studies/2024/09/agile-cold-storage-automation",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.swisslog.com/en-my/about-swisslog/newsroom/news/2017/07/hoch-dynamische-loesung---alnatura-setzt-den-cyclonecarrier-von-swisslog-ein",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.swisslog.com/sv-se/case-studies-och-white-papers/world-automation-tour-catch-up",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        }
+      ],
+      "searches": 7,
+      "problems": [],
+      "actions": [
+        {
+          "kind": "search",
+          "value": "site:swisslog.com warehouse distribution products solutions Swisslog AutoStore SynQ CarryPick",
+          "status": "completed"
+        },
+        {
+          "kind": "search",
+          "value": "site:swisslog.com products warehouse automation Swisslog",
+          "status": "completed"
+        },
+        {
+          "kind": "search",
+          "value": "site:swisslog.com customer case study warehouse throughput Swisslog",
+          "status": "completed"
+        },
+        {
+          "kind": "open",
+          "value": "https://www.swisslog.com/en-us/products-systems-solutions/overview-by-products",
+          "status": "completed"
+        },
+        {
+          "kind": "open",
+          "value": "https://www.swisslog.com/en-us/products-systems-solutions/overview-by-products",
+          "status": "completed"
+        },
+        {
+          "kind": "search",
+          "value": "site:swisslog.com Swisslog customer case study AutoStore throughput picks per hour",
+          "status": "completed"
+        },
+        {
+          "kind": "search",
+          "value": "site:swisslog.com Swisslog customer case study SynQ warehouse results throughput",
+          "status": "completed"
+        },
+        {
+          "kind": "search",
+          "value": "site:swisslog.com Swisslog customer case study ACPaQ results pallets per hour",
+          "status": "completed"
+        },
+        {
+          "kind": "search",
+          "value": "site:swisslog.com Swisslog customer case study CarryPick results",
+          "status": "completed"
+        },
+        {
+          "kind": "open",
+          "value": "https://www.swisslog.com/en-us/products-systems-solutions/overview-by-products/caddypick-redirect",
+          "status": "completed"
+        },
+        {
+          "kind": "search",
+          "value": "site:swisslog.com CaddyPick customer result Home Bargains throughput",
+          "status": "completed"
+        },
+        {
+          "kind": "search",
+          "value": "site:swisslog.com ProMove customer Rusta distribution center result",
+          "status": "completed"
+        },
+        {
+          "kind": "search",
+          "value": "site:swisslog.com Vectura customer case study pallets throughput",
+          "status": "completed"
+        },
+        {
+          "kind": "search",
+          "value": "site:swisslog.com CycloneCarrier customer case study throughput",
+          "status": "completed"
+        },
+        {
+          "kind": "open",
+          "value": "https://www.swisslog.com/en-us/case-studies-and-resources/case-studies/2025/07/weiling-germany-doubles-revenue-with-autostore",
+          "status": "completed"
+        }
+      ],
+      "usage": {
+        "inputTokens": 65702,
+        "outputTokens": 6664,
+        "reasoningTokens": 1504,
+        "cachedTokens": 0,
+        "totalTokens": 72366
+      },
+      "model": "gpt-5.6-luna",
+      "reason": "initial"
+    }
+  ]
+}

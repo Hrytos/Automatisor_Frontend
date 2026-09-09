@@ -1,0 +1,54 @@
+{
+  "domain": "vecnarobotics.com",
+  "vendor": "",
+  "at": "2026-09-08T13:18:19.972Z",
+  "elapsedMs": 17524,
+  "model": "gpt-5.6-luna",
+  "outcome": {
+    "name": "CaseFlow",
+    "proofPoints": 1,
+    "citations": 4,
+    "citationsOk": 4,
+    "warnings": []
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "reason": "initial",
+      "searches": [],
+      "opened": [
+        "https://www.vecnarobotics.com/solutions/caseflow/"
+      ],
+      "usage": {
+        "inputTokens": 16737,
+        "outputTokens": 1368,
+        "reasoningTokens": 839,
+        "cachedTokens": 4477,
+        "totalTokens": 18105
+      },
+      "problems": []
+    }
+  ],
+  "citations": [
+    {
+      "url": "https://www.vecnarobotics.com/solutions/caseflow/",
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.vecnarobotics.com/workflows/case-picking/",
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.vecnarobotics.com/resources/geodis-vecna-robotics-case-picking-automation/",
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.vecnarobotics.com/solutions/warehousing-automation/",
+      "state": "ok",
+      "status": 200
+    }
+  ]
+}
