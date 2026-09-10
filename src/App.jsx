@@ -14,11 +14,20 @@ import ProfilePage from './ProfilePage.jsx'
 import SettingsPage from './SettingsPage.jsx'
 import AuthPage from './AuthPage.jsx'
 import OrgSelectPage from './OrgSelectPage.jsx'
+import SignupPendingPage from './SignupPendingPage.jsx'
+import SignupRequestsPage from './SignupRequestsPage.jsx'
 import { getSession, onAuthStateChange } from './api/auth.js'
 import { getProject } from './api/projects.js'
 import { ensureCampaignForProject } from './api/campaigns.js'
 import { POST_LOGIN_NAV_ID } from './authConfig.js'
 import { refreshCurrentAbmUser } from './lib/abmUser.js'
+import {
+  clearPendingPasswordSetup,
+  markPendingPasswordSetup,
+  needsFirstTimePasswordSetup,
+  shouldShowPasswordSetup,
+} from './lib/pendingPasswordSetup.js'
+import { consumePendingPasswordSetup } from './lib/supabaseClient.js'
 import { isSuperAdmin } from './lib/superAdmin.js'
 import { getSelectedWorkspace, clearSelectedWorkspace } from './lib/workspaceContext.js'
 import { clearTeamIdCache, getTeamId } from './lib/teamId.js'
@@ -35,6 +44,7 @@ function resolveAnalyticsScreen({
 }) {
   const needsLogin = authInProgress || !session || (abmUser && !abmUser.user_verified)
   if (needsLogin) return 'auth'
+  if (abmUser && !abmUser.access_enabled) return 'signup_pending'
   if (tenancyState === 'loading') return null
   if (tenancyState === 'org-select') return 'org_select'
   if (activeNavId === 'facilities') return selectedFacility ? 'facility_research' : 'facilities'
@@ -59,6 +69,7 @@ function App() {
   const [tenancyState, setTenancyState] = useState('loading')
   const [loginEmailHint, setLoginEmailHint] = useState('')
   const [authInProgress, setAuthInProgress] = useState(false)
+  const [passwordRecovery, setPasswordRecovery] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -69,7 +80,28 @@ function App() {
       .catch(() => {
         if (!cancelled) setSession(null)
       })
-    const subscription = onAuthStateChange((s) => setSession(s))
+    const enterPasswordSetupMode = (nextSession) => {
+      consumePendingPasswordSetup()
+      markPendingPasswordSetup(nextSession?.user?.email)
+      setPasswordRecovery(true)
+    }
+
+    const subscription = onAuthStateChange((s, event) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        enterPasswordSetupMode(s)
+      } else if (
+        s &&
+        (event === 'SIGNED_IN' || event === 'INITIAL_SESSION') &&
+        consumePendingPasswordSetup()
+      ) {
+        enterPasswordSetupMode(s)
+      }
+      if (!s) {
+        clearPendingPasswordSetup()
+        setPasswordRecovery(false)
+      }
+      setSession(s)
+    })
     return () => {
       cancelled = true
       subscription.unsubscribe()
@@ -133,7 +165,7 @@ function App() {
   }, [session])
 
   useEffect(() => {
-    if (!session || !abmUser?.user_verified) {
+    if (!session || !abmUser?.user_verified || !abmUser.access_enabled) {
       if (!session) setTenancyState('loading')
       return undefined
     }
@@ -162,7 +194,7 @@ function App() {
   }, [session, abmUser])
 
   useEffect(() => {
-    if (!abmUser?.user_id || !abmUser.user_verified) return undefined
+    if (!abmUser?.user_id || !abmUser.user_verified || !abmUser.access_enabled) return undefined
     let cancelled = false
     ;(async () => {
       let teamId
@@ -202,6 +234,8 @@ function App() {
     if (user) setAbmUser(user)
     setLoginEmailHint('')
     setAuthInProgress(false)
+    setPasswordRecovery(false)
+    clearPendingPasswordSetup()
     setActiveNavId(POST_LOGIN_NAV_ID)
     capture('user logged in')
   }
@@ -263,13 +297,35 @@ function App() {
 
   const showCohortList = activeNavId === 'prospect' && !selectedCohortId
 
-  const needsLoginFlow = authInProgress || !session || (abmUser && !abmUser.user_verified)
+  const sessionEmail = session?.user?.email || ''
+  const incompleteFirstTimeSetup = needsFirstTimePasswordSetup(abmUser)
+  const showPasswordSetup = shouldShowPasswordSetup({
+    session,
+    abmUser,
+    passwordRecovery,
+  })
+  const needsLoginFlow =
+    authInProgress ||
+    !session ||
+    (abmUser && !abmUser.user_verified && !incompleteFirstTimeSetup)
+  const accessPending = Boolean(session && abmUser?.user_verified && !abmUser.access_enabled)
 
   if (session === undefined) {
     return (
       <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh' }}>
         <Spin />
       </div>
+    )
+  }
+
+  if (showPasswordSetup) {
+    return (
+      <AuthPage
+        passwordRecovery
+        initialEmail={sessionEmail || loginEmailHint || abmUser?.email || ''}
+        onAuthInProgressChange={setAuthInProgress}
+        onAuthenticated={handleAuthenticated}
+      />
     )
   }
 
@@ -291,6 +347,20 @@ function App() {
     )
   }
 
+  if (session && !abmUser) {
+    return (
+      <AuthPage
+        initialEmail={loginEmailHint || ''}
+        onAuthInProgressChange={setAuthInProgress}
+        onAuthenticated={handleAuthenticated}
+      />
+    )
+  }
+
+  if (accessPending) {
+    return <SignupPendingPage email={abmUser.email} />
+  }
+
   if (tenancyState === 'loading') {
     return (
       <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh' }}>
@@ -305,7 +375,11 @@ function App() {
 
   return (
     <div className="app-layout">
-      <NavigationPanel activeNavId={activeNavId} onNavChange={handleNavChange} />
+      <NavigationPanel
+        activeNavId={activeNavId}
+        onNavChange={handleNavChange}
+        superAdmin={isSuperAdmin(abmUser?.user_id)}
+      />
       <div className="app-shell">
         {/* Ask Automatisor page disabled until feature-ready:
             activeNavId === 'ask' ? <AskAutomatisorPage /> : ... */}
@@ -327,7 +401,9 @@ function App() {
         ) : activeNavId === 'people' ? (
           <PeoplePage filter={peopleFilter} onClearFilter={() => setPeopleFilter(null)} />
         ) : activeNavId === 'profile' ? (
-          <ProfilePage onSwitchOrg={handleSwitchOrg} />
+          <ProfilePage onSwitchOrg={handleSwitchOrg} onOpenRequests={() => setActiveNavId('requests')} />
+        ) : activeNavId === 'requests' ? (
+          <SignupRequestsPage />
         ) : activeNavId === 'settings' ? (
           <SettingsPage />
         ) : showCohortList ? (

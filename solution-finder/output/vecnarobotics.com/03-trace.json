@@ -1,0 +1,64 @@
+{
+  "domain": "vecnarobotics.com",
+  "vendor": "",
+  "at": "2026-09-08T14:08:21.550Z",
+  "elapsedMs": 18995,
+  "model": "gpt-5.6-luna",
+  "outcome": {
+    "name": "CaseFlow",
+    "goodFit": [
+      "10+ workers per shift, running multiple shifts",
+      "5+ case-picking operating days per week",
+      ">2M cases moved annually",
+      "80% or more pick-to-ground operations",
+      "Pallet-based case-picking workflow"
+    ],
+    "badFit": [
+      "Pick to totes or bins, not cases to pallets",
+      "Majority of case volume from high racking or multi-level case picking",
+      "Very low distance between pick faces",
+      "No WMS",
+      "Less than 7 pickers per shift",
+      "Only 1 shift",
+      "Operation relies on double or triple pallet jacks"
+    ],
+    "citations": 3,
+    "citationsOk": 3,
+    "warnings": []
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "reason": "initial",
+      "searches": [],
+      "opened": [
+        "https://www.vecnarobotics.com/solutions/caseflow/"
+      ],
+      "usage": {
+        "inputTokens": 17028,
+        "outputTokens": 1532,
+        "reasoningTokens": 655,
+        "cachedTokens": 7293,
+        "totalTokens": 18560
+      },
+      "problems": []
+    }
+  ],
+  "citations": [
+    {
+      "url": "https://www.vecnarobotics.com/solutions/caseflow/",
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.vecnarobotics.com/resources/geodis-vecna-robotics-case-picking-automation/",
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.vecnarobotics.com/news/vecna-robotics-to-showcase-caseflow-robotic-case-picking-solution-at-promat-2025/",
+      "state": "ok",
+      "status": 200
+    }
+  ]
+}

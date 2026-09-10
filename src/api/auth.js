@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabaseClient.js'
 import { clearAbmUserCache } from '../lib/abmUser.js'
+import { clearPendingPasswordSetup } from '../lib/pendingPasswordSetup.js'
 import { clearTeamIdCache } from '../lib/teamId.js'
 import { clearSelectedWorkspace } from '../lib/workspaceContext.js'
 import { capture, resetAnalyticsIfIdentified } from '../lib/analytics.js'
@@ -10,16 +11,31 @@ function clearTenancyCaches() {
   clearSelectedWorkspace()
 }
 
+function isAlreadyRegisteredError(error) {
+  return /already registered|already been registered|user already registered/i.test(
+    String(error?.message || ''),
+  )
+}
+
+export function isEmailNotConfirmedError(error) {
+  return /email not confirmed/i.test(String(error?.message || ''))
+}
+
+function authRedirectTo() {
+  if (typeof window === 'undefined') return undefined
+  return `${window.location.origin}/`
+}
+
 function authErrorMessage(error) {
   const message = String(error?.message || '').trim()
-  if (/already registered|already been registered|user already registered/i.test(message)) {
+  if (isAlreadyRegisteredError(error)) {
     return 'This email already has a login. Sign in with your password.'
   }
   if (/invalid login credentials|invalid credentials/i.test(message)) {
     return 'Incorrect email or password.'
   }
-  if (/email not confirmed/i.test(message)) {
-    return 'This email is not confirmed. In Supabase Auth, turn Confirm email off, or confirm the address and try again.'
+  if (isEmailNotConfirmedError(error)) {
+    return 'Confirm your email first. We sent a link to your work inbox.'
   }
   return message || 'Something went wrong. Try again.'
 }
@@ -28,15 +44,82 @@ export async function signUpWithPassword(email, password) {
   const { data, error } = await supabase.auth.signUp({
     email: email.trim(),
     password,
+    options: { emailRedirectTo: authRedirectTo() },
   })
   if (error) throw new Error(authErrorMessage(error))
-  if (!data.session) {
+  clearTenancyCaches()
+  return data
+}
+
+async function signInExistingForRequest(email, password) {
+  try {
+    return await signInWithPassword(email, password)
+  } catch (err) {
+    if (isEmailNotConfirmedError(err)) throw err
     throw new Error(
-      'Sign up did not return a session. In Supabase Authentication → Providers → Email, turn Confirm email off.',
+      'This email already has a login. Use the password you already set for Automatisor, not a new one.',
     )
   }
-  clearTenancyCaches()
-  return data.session
+}
+
+/**
+ * New Auth user (confirmation link, usually no session), or sign in when
+ * this work email already has a login.
+ */
+export async function requestAccessWithPassword(email, password) {
+  const trimmed = email.trim()
+  const { data, error } = await supabase.auth.signUp({
+    email: trimmed,
+    password,
+    options: { emailRedirectTo: authRedirectTo() },
+  })
+
+  if (error && isAlreadyRegisteredError(error)) {
+    const session = await signInExistingForRequest(trimmed, password)
+    return { session, needsEmailConfirmation: false }
+  }
+  if (error) throw new Error(authErrorMessage(error))
+
+  if (data.session) {
+    clearTenancyCaches()
+    return { session: data.session, needsEmailConfirmation: false }
+  }
+
+  const alreadyHasLogin = data.user && !(data.user.identities || []).length
+  if (alreadyHasLogin) {
+    try {
+      const session = await signInExistingForRequest(trimmed, password)
+      return { session, needsEmailConfirmation: false }
+    } catch (err) {
+      if (isEmailNotConfirmedError(err)) {
+        return { session: null, needsEmailConfirmation: true }
+      }
+      throw err
+    }
+  }
+
+  return { session: data.session || null, needsEmailConfirmation: !data.session }
+}
+
+export async function resendSignupConfirmation(email) {
+  const { error } = await supabase.auth.resend({
+    type: 'signup',
+    email: email.trim(),
+    options: { emailRedirectTo: authRedirectTo() },
+  })
+  if (error) throw new Error(authErrorMessage(error))
+}
+
+export async function sendPasswordReset(email) {
+  const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+    redirectTo: authRedirectTo(),
+  })
+  if (error) throw new Error(authErrorMessage(error))
+}
+
+export async function updatePassword(password) {
+  const { error } = await supabase.auth.updateUser({ password })
+  if (error) throw new Error(authErrorMessage(error))
 }
 
 export async function signInWithPassword(email, password) {
@@ -58,12 +141,12 @@ export async function getSession() {
 export function onAuthStateChange(callback) {
   const {
     data: { subscription },
-  } = supabase.auth.onAuthStateChange((_event, session) => {
+  } = supabase.auth.onAuthStateChange((event, session) => {
     if (!session) {
       resetAnalyticsIfIdentified()
       clearTenancyCaches()
     }
-    callback(session)
+    callback(session, event)
   })
   return subscription
 }
@@ -72,6 +155,7 @@ export async function signOut() {
   capture('user logged out')
   resetAnalyticsIfIdentified()
   clearTenancyCaches()
+  clearPendingPasswordSetup()
   const { error } = await supabase.auth.signOut()
   if (error) throw error
 }

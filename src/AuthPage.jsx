@@ -1,130 +1,125 @@
 import { useEffect, useState } from 'react'
-import { Typography, Input, Button, Alert, Checkbox, Modal, ConfigProvider } from 'antd'
-import { MailOutlined, ArrowLeftOutlined, LockOutlined } from '@ant-design/icons'
-import iconLogo from './assets/automatisor-logo-short.png'
-import wordmarkLogo from './assets/automatisor-wordmark.png'
-import { brandNavy, borderGray } from './tagStyles.js'
-import { getSession, signInWithPassword, signOut, signUpWithPassword } from './api/auth.js'
-import { acceptUserPolicies, lookupUserVerified, refreshCurrentAbmUser } from './lib/abmUser.js'
-import { LEGAL_POLICIES } from './legal/policyContent.js'
+import { AlertCircle, ArrowLeft, Loader2 } from 'lucide-react'
+import { AuthShell } from './components/auth/auth-shell.jsx'
+import { Alert, AlertDescription } from './components/ui/alert.jsx'
+import { Button } from './components/ui/button.jsx'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './components/ui/card.jsx'
+import { Checkbox } from './components/ui/checkbox.jsx'
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from './components/ui/dialog.jsx'
+import { Field, FieldDescription, FieldGroup, FieldLabel } from './components/ui/field.jsx'
+import { Input } from './components/ui/input.jsx'
+import {
+  getSession,
+  isEmailNotConfirmedError,
+  sendPasswordReset,
+  signInWithPassword,
+  signOut,
+  updatePassword,
+} from './api/auth.js'
+import { sendRequestReceivedEmail, submitSignupRequest } from './api/signup.js'
+import {
+  acceptUserPolicies,
+  getCurrentAbmUser,
+  markEmailVerified,
+  lookupUserAccess,
+  refreshCurrentAbmUser,
+} from './lib/abmUser.js'
+import { companyDomainError } from './lib/companyDomain.js'
+import { workEmailError } from './lib/workEmail.js'
+import { clearPendingPasswordSetup } from './lib/pendingPasswordSetup.js'
+import { getPolicyVersions, LEGAL_POLICIES } from './legal/policyContent.js'
 import PolicyDocument from './legal/PolicyDocument.jsx'
-
-const { Title, Text } = Typography
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const MIN_PASSWORD_LENGTH = 8
 
-const authCardStyle = {
-  width: 420,
-  background: '#fff',
-  border: `1px solid ${borderGray}`,
-  borderRadius: 16,
-  padding: '44px 40px',
-  boxShadow: '0 4px 24px rgba(0, 0, 0, 0.06)',
-}
-
-const authTitleStyle = { marginBottom: 8 }
-const authSubtitleStyle = { display: 'block', marginBottom: 28 }
-const authFormStyle = { display: 'flex', flexDirection: 'column', gap: 24, width: '100%' }
-const authActionsStyle = { display: 'flex', flexDirection: 'column', gap: 12, width: '100%' }
-
-function PolicyModal({ policy, open, onClose }) {
-  if (!policy) return null
-  return (
-    <Modal
-      title={policy.title}
-      open={open}
-      onCancel={onClose}
-      footer={[
-        <Button key="close" type="primary" onClick={onClose}>
-          Close
-        </Button>,
-      ]}
-      width={640}
-      styles={{ body: { maxHeight: '70vh', overflowY: 'auto', paddingTop: 8 } }}
-    >
-      <PolicyDocument html={policy.bodyHtml} />
-    </Modal>
-  )
-}
-
 function PolicyLink({ children, onClick }) {
   return (
-    <span
-      role="button"
-      tabIndex={0}
+    <button
+      type="button"
+      className="inline text-primary font-medium underline underline-offset-3 hover:opacity-80"
       onClick={(e) => {
         e.preventDefault()
         e.stopPropagation()
         onClick()
       }}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault()
-          e.stopPropagation()
-          onClick()
-        }
-      }}
-      style={{
-        color: brandNavy,
-        fontWeight: 500,
-        cursor: 'pointer',
-        textDecoration: 'underline',
-        textUnderlineOffset: 3,
-      }}
     >
       {children}
-    </span>
+    </button>
   )
 }
 
-function PolicyAcceptanceCheckbox({ checked, onChange, onOpenPolicy }) {
+function AuthError({ message }) {
+  if (!message) return null
   return (
-    <Checkbox
-      checked={checked}
-      onChange={(e) => onChange(e.target.checked)}
-      style={{ alignItems: 'flex-start', marginInlineStart: 0, width: '100%', padding: '4px 0' }}
-    >
-      <span
-        style={{
-          fontSize: 14,
-          lineHeight: 1.65,
-          color: 'rgba(0,0,0,0.72)',
-          display: 'inline-block',
-          paddingTop: 2,
-          paddingLeft: 4,
-        }}
-      >
-        By signing up, you agree to the{' '}
-        <PolicyLink onClick={() => onOpenPolicy('terms')}>{LEGAL_POLICIES.terms.title}</PolicyLink>,{' '}
-        <PolicyLink onClick={() => onOpenPolicy('privacy')}>{LEGAL_POLICIES.privacy.title}</PolicyLink>, and{' '}
-        <PolicyLink onClick={() => onOpenPolicy('cookies')}>{LEGAL_POLICIES.cookies.title}</PolicyLink>.
-      </span>
-    </Checkbox>
+    <Alert variant="destructive">
+      <AlertCircle />
+      <AlertDescription>{message}</AlertDescription>
+    </Alert>
   )
 }
 
-function AuthPage({ onAuthenticated, initialEmail = '', onAuthInProgressChange }) {
-  const [step, setStep] = useState('email')
+function AuthPage({
+  onAuthenticated,
+  initialEmail = '',
+  onAuthInProgressChange,
+  passwordRecovery = false,
+}) {
+  const [step, setStep] = useState(passwordRecovery ? 'new-password' : 'email')
   const [email, setEmail] = useState(initialEmail)
+  const [firstName, setFirstName] = useState('')
+  const [lastName, setLastName] = useState('')
+  const [companyName, setCompanyName] = useState('')
+  const [companyDomain, setCompanyDomain] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [checkingEmail, setCheckingEmail] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState(null)
   const [policiesAccepted, setPoliciesAccepted] = useState(false)
+  const [needsPolicyAcceptance, setNeedsPolicyAcceptance] = useState(false)
   const [openPolicyId, setOpenPolicyId] = useState(null)
+  const [resending, setResending] = useState(false)
+  const [resent, setResent] = useState(false)
 
   const openPolicy = openPolicyId ? LEGAL_POLICIES[openPolicyId] : null
-  const isSignUp = step === 'signup'
+  const isNewPassword = step === 'new-password'
   const passwordReady = password.length >= MIN_PASSWORD_LENGTH
-  const confirmReady = !isSignUp || password === confirmPassword
-  const canSubmit =
-    passwordReady && confirmReady && (!isSignUp || policiesAccepted)
+  const canSubmitSignIn = passwordReady
 
   useEffect(() => {
     if (initialEmail) setEmail(initialEmail)
   }, [initialEmail])
+
+  useEffect(() => {
+    if (!passwordRecovery) return
+    setStep('new-password')
+    setPassword('')
+    setConfirmPassword('')
+    setPoliciesAccepted(false)
+    setError(null)
+  }, [passwordRecovery])
+
+  useEffect(() => {
+    if (step !== 'new-password') return undefined
+    let cancelled = false
+    getCurrentAbmUser()
+      .then((user) => {
+        if (!cancelled) setNeedsPolicyAcceptance(!user?.user_verified)
+      })
+      .catch(() => {
+        if (!cancelled) setNeedsPolicyAcceptance(true)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [step])
 
   const finishLogin = (user) => {
     onAuthenticated?.(user)
@@ -132,32 +127,36 @@ function AuthPage({ onAuthenticated, initialEmail = '', onAuthInProgressChange }
 
   const completeAfterSession = async () => {
     const user = await refreshCurrentAbmUser()
-    if (user.user_verified) {
-      finishLogin(user)
-      return
-    }
-    if (!isSignUp || !policiesAccepted) {
-      setError('Please accept the policies to continue.')
+    if (!user) {
+      setError('This login has no Automatisor account. Sign up to continue.')
       onAuthInProgressChange?.(false)
       return
     }
-    const verified = await acceptUserPolicies()
-    finishLogin(verified)
+    finishLogin(user)
   }
 
-  const handleContinueEmail = async () => {
+  const handleContinueEmail = async (event) => {
+    event?.preventDefault()
     if (!EMAIL_RE.test(email)) {
       setError('Enter a valid email address.')
+      return
+    }
+    const personal = workEmailError(email.trim())
+    if (personal) {
+      setError(personal)
       return
     }
     setCheckingEmail(true)
     setError(null)
     try {
-      const verified = await lookupUserVerified(email.trim())
+      const access = await lookupUserAccess(email.trim())
       setPoliciesAccepted(false)
       setPassword('')
       setConfirmPassword('')
-      setStep(verified === true ? 'signin' : 'signup')
+      setResent(false)
+      if (access?.exists && !access.access_enabled) setStep('request-received')
+      else if (access?.exists) setStep('signin')
+      else setStep('details')
     } catch (err) {
       setError(err.message)
     } finally {
@@ -165,17 +164,50 @@ function AuthPage({ onAuthenticated, initialEmail = '', onAuthInProgressChange }
     }
   }
 
-  const handleSubmitPassword = async () => {
+  const handleSubmitDetails = async (event) => {
+    event?.preventDefault()
+    if (!firstName.trim() || !lastName.trim()) {
+      setError('Enter your first name and last name.')
+      return
+    }
+    const domainError = companyDomainError(companyDomain)
+    if (domainError) {
+      setError(domainError)
+      return
+    }
+    if (!companyName.trim()) {
+      setError('Enter the organization name.')
+      return
+    }
+
+    setSubmitting(true)
+    setError(null)
+    try {
+      await submitSignupRequest({
+        email: email.trim(),
+        firstName,
+        lastName,
+        companyName,
+        companyDomain,
+      })
+      try {
+        await sendRequestReceivedEmail(email.trim())
+      } catch (mailErr) {
+        console.warn('[signup] Request received email failed:', mailErr.message)
+      }
+      setResent(false)
+      setStep('request-received')
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const handleSubmitPassword = async (event) => {
+    event?.preventDefault()
     if (!passwordReady) {
       setError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`)
-      return
-    }
-    if (isSignUp && password !== confirmPassword) {
-      setError('Passwords do not match.')
-      return
-    }
-    if (isSignUp && !policiesAccepted) {
-      setError('Please accept the policies to continue.')
       return
     }
 
@@ -185,8 +217,93 @@ function AuthPage({ onAuthenticated, initialEmail = '', onAuthInProgressChange }
     try {
       const existingSession = await getSession()
       if (existingSession) await signOut()
-      if (isSignUp) await signUpWithPassword(email.trim(), password)
-      else await signInWithPassword(email.trim(), password)
+      await signInWithPassword(email.trim(), password)
+      await completeAfterSession()
+    } catch (err) {
+      if (isEmailNotConfirmedError(err)) {
+        setError('This account is not ready to sign in yet. Check your email for the set-password link.')
+        onAuthInProgressChange?.(false)
+        return
+      }
+      setError(err.message)
+      onAuthInProgressChange?.(false)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const handleResendRequestEmail = async () => {
+    setResending(true)
+    setError(null)
+    try {
+      await sendRequestReceivedEmail(email.trim())
+      setResent(true)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setResending(false)
+    }
+  }
+
+  const handleForgotPassword = async () => {
+    if (!EMAIL_RE.test(email)) {
+      setError('Enter a valid email address.')
+      return
+    }
+    setSubmitting(true)
+    setError(null)
+    try {
+      const access = await lookupUserAccess(email.trim())
+      if (access?.exists && !access.access_enabled) {
+        setError('Your account is not approved yet. You will receive a set-password email after approval.')
+        return
+      }
+      const existingSession = await getSession()
+      if (existingSession) await signOut()
+      await sendPasswordReset(email.trim())
+      setResent(false)
+      setStep('reset-sent')
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const handleUpdatePassword = async (event) => {
+    event?.preventDefault()
+    if (!passwordReady) {
+      setError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`)
+      return
+    }
+    if (password !== confirmPassword) {
+      setError('Passwords do not match.')
+      return
+    }
+    if (needsPolicyAcceptance && !policiesAccepted) {
+      setError('Please accept the policies to continue.')
+      return
+    }
+    setSubmitting(true)
+    setError(null)
+    onAuthInProgressChange?.(true)
+    try {
+      await updatePassword(password)
+      if (needsPolicyAcceptance) {
+        const versions = getPolicyVersions()
+        await acceptUserPolicies({
+          userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : '',
+          ...versions,
+        })
+      }
+      if (needsPolicyAcceptance) {
+        try {
+          await markEmailVerified()
+        } catch (err) {
+          console.warn('[auth] Failed to mark email verified', err)
+        }
+      }
+      clearPendingPasswordSetup()
       await completeAfterSession()
     } catch (err) {
       setError(err.message)
@@ -205,129 +322,336 @@ function AuthPage({ onAuthenticated, initialEmail = '', onAuthInProgressChange }
   }
 
   return (
-    <ConfigProvider
-      theme={{
-        components: {
-          Checkbox: {
-            colorPrimary: brandNavy,
-            colorPrimaryHover: '#1A1766',
-          },
-        },
-      }}
-    >
-      <div
-        style={{
-          minHeight: '100vh',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          background: '#FAFAF8',
-        }}
-      >
-        <div style={authCardStyle}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 32 }}>
-            <img src={iconLogo} alt="Automatisor" style={{ height: 28 }} />
-            <img src={wordmarkLogo} alt="automatisor" style={{ height: 18 }} />
-          </div>
+    <AuthShell>
+      <Card className="gap-4 py-5">
+        {step === 'email' && (
+          <>
+            <CardHeader className="px-5">
+              <CardTitle>Log in or sign up</CardTitle>
+              <CardDescription>Enter your work email to continue.</CardDescription>
+            </CardHeader>
+            <CardContent className="px-5">
+              <form onSubmit={handleContinueEmail}>
+                <FieldGroup className="gap-4">
+                  <Field>
+                    <FieldLabel htmlFor="email">Work email</FieldLabel>
+                    <Input
+                      id="email"
+                      type="email"
+                      placeholder="you@company.com"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      autoFocus
+                      required
+                    />
+                  </Field>
+                  <AuthError message={error} />
+                  <Field>
+                    <Button type="submit" className="w-full" disabled={checkingEmail}>
+                      {checkingEmail ? <Loader2 className="animate-spin" /> : null}
+                      Continue
+                    </Button>
+                  </Field>
+                </FieldGroup>
+              </form>
+            </CardContent>
+          </>
+        )}
 
-          {step === 'email' && (
-            <>
-              <Title level={4} style={authTitleStyle}>
-                Log in
-              </Title>
-              <Text type="secondary" style={authSubtitleStyle}>
-                Enter your work email to continue.
-              </Text>
-              <div style={authFormStyle}>
-                <Input
-                  size="large"
-                  prefix={<MailOutlined style={{ color: 'rgba(0,0,0,0.35)' }} />}
-                  placeholder="you@company.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  onPressEnter={handleContinueEmail}
-                  autoFocus
-                />
-                {error && <Alert type="error" showIcon title={error} />}
-                <Button type="primary" size="large" block loading={checkingEmail} onClick={handleContinueEmail}>
-                  Continue
-                </Button>
-              </div>
-            </>
-          )}
+        {step === 'details' && (
+          <>
+            <CardHeader className="px-5">
+              <CardTitle>Your details</CardTitle>
+              <CardDescription>Sign up as {email}.</CardDescription>
+            </CardHeader>
+            <CardContent className="px-5">
+              <form onSubmit={handleSubmitDetails}>
+                <FieldGroup className="gap-3">
+                  <div className="grid grid-cols-2 gap-4">
+                    <Field>
+                      <FieldLabel htmlFor="first-name">First name</FieldLabel>
+                      <Input
+                        id="first-name"
+                        value={firstName}
+                        onChange={(e) => setFirstName(e.target.value)}
+                        autoFocus
+                        required
+                      />
+                    </Field>
+                    <Field>
+                      <FieldLabel htmlFor="last-name">Last name</FieldLabel>
+                      <Input
+                        id="last-name"
+                        value={lastName}
+                        onChange={(e) => setLastName(e.target.value)}
+                        required
+                      />
+                    </Field>
+                  </div>
+                  <Field>
+                    <FieldLabel htmlFor="company-domain">Company website</FieldLabel>
+                    <Input
+                      id="company-domain"
+                      placeholder="acme.com"
+                      value={companyDomain}
+                      onChange={(e) => setCompanyDomain(e.target.value)}
+                      required
+                    />
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor="company-name">Company name</FieldLabel>
+                    <Input
+                      id="company-name"
+                      placeholder="Acme"
+                      value={companyName}
+                      onChange={(e) => setCompanyName(e.target.value)}
+                      required
+                    />
+                  </Field>
+                  <p className="text-sm leading-relaxed text-muted-foreground">
+                    By proceeding further, you acknowledge our{' '}
+                    <PolicyLink onClick={() => setOpenPolicyId('privacy')}>
+                      Privacy Policy
+                    </PolicyLink>{' '}
+                    governs how we handle this information, and our{' '}
+                    <PolicyLink onClick={() => setOpenPolicyId('cookies')}>
+                      Cookie Policy
+                    </PolicyLink>{' '}
+                    describes how we use cookies.
+                  </p>
+                  <AuthError message={error} />
+                  <Field>
+                    <Button
+                      type="submit"
+                      className="w-full"
+                      disabled={submitting}
+                    >
+                      {submitting ? <Loader2 className="animate-spin" /> : null}
+                      Sign up
+                    </Button>
+                    <Button type="button" variant="ghost" className="w-full" onClick={handleChangeEmail}>
+                      <ArrowLeft />
+                      Use a different email
+                    </Button>
+                  </Field>
+                </FieldGroup>
+              </form>
+            </CardContent>
+          </>
+        )}
 
-          {(step === 'signup' || step === 'signin') && (
-            <>
-              <Title level={4} style={authTitleStyle}>
-                {isSignUp ? 'Create your password' : 'Enter your password'}
-              </Title>
-              <Text type="secondary" style={authSubtitleStyle}>
-                {isSignUp ? (
-                  <>
-                    Create a password for <Text strong>{email}</Text>.
-                  </>
-                ) : (
-                  <>
-                    Sign in as <Text strong>{email}</Text>.
-                  </>
-                )}
-              </Text>
-              <div style={authFormStyle}>
-                <Input.Password
-                  size="large"
-                  prefix={<LockOutlined style={{ color: 'rgba(0,0,0,0.35)' }} />}
-                  placeholder="Password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  onPressEnter={handleSubmitPassword}
-                  autoFocus
-                />
-                {isSignUp && (
-                  <Input.Password
-                    size="large"
-                    prefix={<LockOutlined style={{ color: 'rgba(0,0,0,0.35)' }} />}
-                    placeholder="Confirm password"
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    onPressEnter={handleSubmitPassword}
-                  />
-                )}
-                {isSignUp && (
-                  <PolicyAcceptanceCheckbox
-                    checked={policiesAccepted}
-                    onChange={setPoliciesAccepted}
-                    onOpenPolicy={setOpenPolicyId}
-                  />
-                )}
-                <div style={authActionsStyle}>
-                  {error && <Alert type="error" showIcon title={error} />}
+        {step === 'request-received' && (
+          <>
+            <CardHeader className="px-5">
+              <CardTitle>Request received</CardTitle>
+              <CardDescription>
+                We received your request{email ? ` for ${email}` : ''}. We will email you once your
+                account is approved so you can set a password and sign in.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="px-5">
+              <FieldGroup className="gap-4">
+                {resent ? (
+                  <FieldDescription>Email sent again. Check your inbox and spam folder.</FieldDescription>
+                ) : null}
+                <AuthError message={error} />
+                <Field>
                   <Button
-                    type="primary"
-                    size="large"
-                    block
-                    loading={submitting}
-                    disabled={!canSubmit}
-                    onClick={handleSubmitPassword}
+                    type="button"
+                    className="w-full"
+                    disabled={resending}
+                    onClick={handleResendRequestEmail}
                   >
-                    {isSignUp ? 'Sign up' : 'Sign in'}
+                    {resending ? <Loader2 className="animate-spin" /> : null}
+                    Resend email
                   </Button>
-                  <Button
-                    type="link"
-                    icon={<ArrowLeftOutlined />}
-                    style={{ color: brandNavy, paddingLeft: 0, marginTop: 4 }}
-                    onClick={handleChangeEmail}
-                  >
+                  <Button type="button" variant="ghost" className="w-full" onClick={handleChangeEmail}>
+                    <ArrowLeft />
                     Use a different email
                   </Button>
-                </div>
-              </div>
-            </>
-          )}
+                </Field>
+              </FieldGroup>
+            </CardContent>
+          </>
+        )}
 
-          <PolicyModal policy={openPolicy} open={!!openPolicy} onClose={() => setOpenPolicyId(null)} />
-        </div>
-      </div>
-    </ConfigProvider>
+        {step === 'reset-sent' && (
+          <>
+            <CardHeader className="px-5">
+              <CardTitle>Check your email</CardTitle>
+              <CardDescription>
+                We sent a password reset link to {email}. Open it to choose a new password.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="px-5">
+              <FieldGroup className="gap-4">
+                <AuthError message={error} />
+                <Field>
+                  <Button
+                    type="button"
+                    className="w-full"
+                    disabled={submitting}
+                    onClick={handleForgotPassword}
+                  >
+                    {submitting ? <Loader2 className="animate-spin" /> : null}
+                    Resend reset link
+                  </Button>
+                  <Button type="button" variant="ghost" className="w-full" onClick={handleChangeEmail}>
+                    <ArrowLeft />
+                    Use a different email
+                  </Button>
+                </Field>
+              </FieldGroup>
+            </CardContent>
+          </>
+        )}
+
+        {isNewPassword && (
+          <>
+            <CardHeader className="px-5">
+              <CardTitle>Set a new password</CardTitle>
+              <CardDescription>
+                Choose a new password{email ? ` for ${email}` : ''}.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="px-5">
+              <form onSubmit={handleUpdatePassword}>
+                <FieldGroup className="gap-4">
+                  <Field>
+                    <FieldLabel htmlFor="new-password">New password</FieldLabel>
+                    <Input
+                      id="new-password"
+                      type="password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      autoFocus
+                      required
+                    />
+                    <FieldDescription>Must be at least {MIN_PASSWORD_LENGTH} characters.</FieldDescription>
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor="confirm-new-password">Confirm password</FieldLabel>
+                    <Input
+                      id="confirm-new-password"
+                      type="password"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      required
+                    />
+                  </Field>
+                  {needsPolicyAcceptance ? (
+                    <div className="flex items-start gap-3">
+                      <Checkbox
+                        id="policies-password"
+                        className="mt-0.5"
+                        checked={policiesAccepted}
+                        onCheckedChange={(value) => setPoliciesAccepted(value === true)}
+                      />
+                      <label
+                        htmlFor="policies-password"
+                        className="text-sm leading-relaxed text-muted-foreground cursor-pointer"
+                      >
+                        I agree to the{' '}
+                        <PolicyLink onClick={() => setOpenPolicyId('terms')}>
+                          {LEGAL_POLICIES.terms.title}
+                        </PolicyLink>
+                        ,{' '}
+                        <PolicyLink onClick={() => setOpenPolicyId('privacy')}>
+                          {LEGAL_POLICIES.privacy.title}
+                        </PolicyLink>
+                        , and{' '}
+                        <PolicyLink onClick={() => setOpenPolicyId('cookies')}>
+                          {LEGAL_POLICIES.cookies.title}
+                        </PolicyLink>
+                        .
+                      </label>
+                    </div>
+                  ) : null}
+                  <AuthError message={error} />
+                  <Field>
+                    <Button
+                      type="submit"
+                      className="w-full"
+                      disabled={
+                        !passwordReady ||
+                        password !== confirmPassword ||
+                        (needsPolicyAcceptance && !policiesAccepted) ||
+                        submitting
+                      }
+                    >
+                      {submitting ? <Loader2 className="animate-spin" /> : null}
+                      Save password
+                    </Button>
+                  </Field>
+                </FieldGroup>
+              </form>
+            </CardContent>
+          </>
+        )}
+
+        {step === 'signin' && (
+          <>
+            <CardHeader className="px-5">
+              <CardTitle>Enter your password</CardTitle>
+              <CardDescription>Sign in as {email}.</CardDescription>
+            </CardHeader>
+            <CardContent className="px-5">
+              <form onSubmit={handleSubmitPassword}>
+                <FieldGroup className="gap-4">
+                  <Field>
+                    <FieldLabel htmlFor="password">Password</FieldLabel>
+                    <Input
+                      id="password"
+                      type="password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      autoFocus
+                      required
+                    />
+                  </Field>
+                  <AuthError message={error} />
+                  <Field>
+                    <Button type="submit" className="w-full" disabled={!canSubmitSignIn || submitting}>
+                      {submitting ? <Loader2 className="animate-spin" /> : null}
+                      Sign in
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="w-full"
+                      disabled={submitting}
+                      onClick={handleForgotPassword}
+                    >
+                      Forgot password?
+                    </Button>
+                    <Button type="button" variant="ghost" className="w-full" onClick={handleChangeEmail}>
+                      <ArrowLeft />
+                      Use a different email
+                    </Button>
+                  </Field>
+                </FieldGroup>
+              </form>
+            </CardContent>
+          </>
+        )}
+      </Card>
+
+      <Dialog open={!!openPolicy} onOpenChange={(open) => !open && setOpenPolicyId(null)}>
+        <DialogContent className="sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>{openPolicy?.title}</DialogTitle>
+          </DialogHeader>
+          <div className="max-h-[70vh] overflow-y-auto">
+            <PolicyDocument html={openPolicy?.bodyHtml} />
+          </div>
+          <DialogFooter>
+            <Button type="button" onClick={() => setOpenPolicyId(null)}>
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </AuthShell>
   )
 }
 
