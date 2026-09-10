@@ -25,8 +25,9 @@ export const ICP_SCHEMA = {
       items: {
         type: 'object',
         additionalProperties: false,
-        required: ['name', 'axis', 'criteria', 'why'],
+        required: ['rank', 'name', 'axis', 'criteria', 'why'],
         properties: {
+          rank: { type: 'integer' },
           name: { type: 'string' },
           axis: { type: 'string', enum: ['operation', 'scale', 'trigger', 'vertical', 'workflow'] },
           criteria: { type: 'string' },
@@ -55,14 +56,18 @@ function asBlock(text, fallback = '(none)') {
 }
 
 function normalizeSegments(rows) {
-  return (rows || [])
-    .map((row) => ({
+  const normalized = (rows || [])
+    .map((row, index) => ({
+      rank: Number.isInteger(row.rank) && row.rank > 0 ? row.rank : index + 1,
       name: cleanText(row.name),
       axis: AXES.has(row.axis) ? row.axis : 'operation',
       criteria: cleanText(row.criteria),
       why: cleanText(row.why),
     }))
     .filter((row) => row.name && row.criteria)
+    .sort((a, b) => a.rank - b.rank)
+
+  return normalized.map((row, index) => ({ ...row, rank: index + 1 }))
 }
 
 function axisCounts(segments) {
@@ -76,9 +81,9 @@ export function renderIcpMarkdown(result) {
   if (result.description) {
     lines.push('## Solution', '', result.description, '')
   }
-  lines.push('## Segments', '')
+  lines.push('## Segments (rank 1 = hunt first)', '')
   for (const row of result.segments || []) {
-    lines.push(`### ${row.name} _(${row.axis})_`, '', row.criteria, '')
+    lines.push(`### ${row.rank}. ${row.name} _(${row.axis})_`, '', row.criteria, '')
     if (row.why) lines.push(`_${row.why}_`, '')
   }
   if (!(result.segments || []).length) lines.push('_none_', '')

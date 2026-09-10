@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Local harness server for steps 1, 3, and 4.
+ * Local harness server for steps 1, 3, 4, and 5 (Discover test).
  *
  * Step 2 is parked — the chosen offering card is the description.
  *
@@ -15,6 +15,15 @@ import { researchVendorWithAgent } from '../lib/research.mjs'
 import { findOffering, loadStep1 } from '../lib/catalogue.mjs'
 import { fitOfferingWithAgent, loadStep3, renderFitMarkdown, step3Path } from '../lib/fit.mjs'
 import { loadStep4, recommendIcpSegments, renderIcpMarkdown, step4Path } from '../lib/icp.mjs'
+import {
+  findAnswerConflicts,
+  renderDiscoverMarkdown,
+  runDiscoverRanking,
+  settleConflict,
+  startDiscoverAmbiguity,
+  step5Path,
+} from '../lib/discover.mjs'
+import { loadTestCorpus } from '../lib/testCorpus.mjs'
 import { loadEnvLocal } from '../lib/env.mjs'
 import { hostOf } from '../lib/http.mjs'
 import {
@@ -90,6 +99,16 @@ function persistIcp(result) {
     icpTracePathFor(OUTPUT_DIR, result.domain),
     buildIcpTrace({ vendor: result.vendor, domain: result.domain, result }),
   )
+}
+
+function persistDiscover(domain, result) {
+  const host = hostOf(domain)
+  const dir = resolve(OUTPUT_DIR, host)
+  mkdirSync(dir, { recursive: true })
+  const rank = result.segment?.rank
+  const path = step5Path(OUTPUT_DIR, host, rank)
+  writeFileSync(path, `${JSON.stringify({ ...result, domain: host }, null, 2)}\n`, 'utf8')
+  writeFileSync(path.replace(/\.json$/, '.md'), renderDiscoverMarkdown(result), 'utf8')
 }
 
 async function handleResearch(req, res, url) {
@@ -242,6 +261,92 @@ async function handleSaveFit(req, res) {
   sendJson(res, 200, next)
 }
 
+async function handleDiscoverCorpus(_req, res) {
+  try {
+    const corpus = await loadTestCorpus()
+    sendJson(res, 200, corpus.stats)
+  } catch (err) {
+    sendJson(res, 500, { error: err.message })
+  }
+}
+
+async function handleDiscoverAmbiguity(req, res) {
+  let body
+  try {
+    body = JSON.parse(await readBody(req))
+  } catch {
+    return sendJson(res, 400, { error: 'Expected JSON.' })
+  }
+  const criteria = String(body.criteria || '').trim()
+  if (!criteria) return sendJson(res, 400, { error: 'Missing criteria.' })
+
+  try {
+    const result = await startDiscoverAmbiguity({
+      criteria,
+      segment: body.segment || null,
+    })
+    sendJson(res, 200, result)
+  } catch (err) {
+    sendJson(res, 500, { error: err.message })
+  }
+}
+
+async function handleDiscoverConflicts(req, res) {
+  let body
+  try {
+    body = JSON.parse(await readBody(req))
+  } catch {
+    return sendJson(res, 400, { error: 'Expected JSON.' })
+  }
+  const criteria = String(body.criteria || '').trim()
+  const answers = Array.isArray(body.answers) ? body.answers : []
+  if (!criteria) return sendJson(res, 400, { error: 'Missing criteria.' })
+
+  try {
+    const check = await findAnswerConflicts(criteria, answers)
+    sendJson(res, 200, check)
+  } catch (err) {
+    sendJson(res, 500, { error: err.message })
+  }
+}
+
+async function handleDiscoverRank(req, res) {
+  let body
+  try {
+    body = JSON.parse(await readBody(req))
+  } catch {
+    return sendJson(res, 400, { error: 'Expected JSON.' })
+  }
+
+  const domain = hostOf(body.domain || '')
+  const criteria = String(body.criteria || '').trim()
+  const answers = Array.isArray(body.answers) ? body.answers : []
+  const segment = body.segment || null
+  if (!criteria) return sendJson(res, 400, { error: 'Missing criteria.' })
+
+  try {
+    let finalAnswers = answers
+    if (body.settlement) {
+      finalAnswers = settleConflict(
+        body.originalAnswers || answers,
+        body.settlement,
+        body.collidingIndexes || [],
+      )
+    }
+
+    const result = await runDiscoverRanking({
+      criteria,
+      segment,
+      answers: finalAnswers,
+    })
+    if (domain) persistDiscover(domain, result)
+    await flushTracing()
+    sendJson(res, 200, { ...result, domain })
+  } catch (err) {
+    sendJson(res, 500, { error: err.message })
+  }
+}
+
 async function handleSaveIcp(req, res) {
   let body
   try {
@@ -271,6 +376,10 @@ const server = createServer(async (req, res) => {
   if (url.pathname === '/api/icp' && req.method === 'POST') return handleSaveIcp(req, res)
   if (url.pathname === '/api/icp') return handleIcp(req, res)
   if (url.pathname === '/api/load' && req.method === 'GET') return handleLoad(req, res, url)
+  if (url.pathname === '/api/discover/corpus' && req.method === 'GET') return handleDiscoverCorpus(req, res)
+  if (url.pathname === '/api/discover/ambiguity' && req.method === 'POST') return handleDiscoverAmbiguity(req, res)
+  if (url.pathname === '/api/discover/conflicts' && req.method === 'POST') return handleDiscoverConflicts(req, res)
+  if (url.pathname === '/api/discover/rank' && req.method === 'POST') return handleDiscoverRank(req, res)
 
   if (url.pathname === '/' || url.pathname === '/index.html') {
     try {
@@ -301,7 +410,10 @@ server.on('error', (err) => {
 server.listen(PORT, () => {
   console.log(`Solution Finder  →  http://localhost:${PORT}`)
   console.log(tracingEnabled() ? '  Logfire: on' : '  Logfire: off (set LOGFIRE_TOKEN to enable)')
-  if (!process.env.OPENAI_API_KEY) {
-    console.warn('Warning: OPENAI_API_KEY not found in .env — research calls will fail.')
+  if (!process.env.OPENAI_API_KEY && !process.env.VITE_OPENAI_API_KEY) {
+    console.warn('Warning: OPENAI_API_KEY not found — LLM calls will fail.')
+  }
+  if (!process.env.VITE_SUPABASE_URL) {
+    console.warn('Warning: VITE_SUPABASE_URL not found — Discover corpus load will fail.')
   }
 })

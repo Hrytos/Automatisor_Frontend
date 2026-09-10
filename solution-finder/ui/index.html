@@ -89,6 +89,10 @@
     flex: 1; min-width: 160px; padding: 8px 10px; font: inherit; font-weight: 600;
     border: 1px solid var(--line); border-radius: 6px;
   }
+  .rank-tag {
+    flex-shrink: 0; font-size: 12px; font-weight: 700; color: var(--navy);
+    min-width: 1.5em; text-align: center;
+  }
   .axis-tag {
     font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em;
     padding: 3px 8px; border-radius: 4px; background: #EEF4FF; color: #1A4A8A;
@@ -99,6 +103,25 @@
     resize: vertical;
   }
   .icp-why { color: var(--muted); font-size: 13px; margin: 0; }
+  .discover-btn { margin-top: 8px; font-size: 13px; padding: 8px 14px; }
+  .criteria-box {
+    margin: 0 0 16px; padding: 12px 14px; background: #F9F9FC;
+    border: 1px solid var(--line); border-radius: 8px; white-space: pre-wrap;
+  }
+  .clarify-block { margin-bottom: 22px; }
+  .clarify-q { font-weight: 600; margin-bottom: 8px; }
+  .clarify-ground { color: var(--muted); font-size: 13px; margin-bottom: 10px; }
+  .clarify-opt { display: block; margin: 6px 0; cursor: pointer; }
+  .clarify-opt input { margin-right: 8px; }
+  .clarify-custom { margin: 8px 0 0 24px; width: calc(100% - 24px); max-width: 420px; padding: 8px 10px; font: inherit; border: 1px solid var(--line); border-radius: 6px; }
+  .fit-tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 4px; margin-right: 8px; }
+  .fit-tag.High { background: #E6F7E6; color: #1E5B2E; }
+  .fit-tag.Medium { background: #FFF8E6; color: #7A5A10; }
+  .fit-tag.Low { background: #FDEDE8; color: #8A2C0B; }
+  .fit-tag.Unranked { background: #EEE; color: #666; }
+  .rank-row { padding: 12px 0; border-top: 1px solid var(--line); }
+  .rank-row:first-child { border-top: none; }
+  .rank-evidence { color: var(--muted); font-size: 13px; margin-top: 6px; }
 
   .status { display: none; align-items: center; gap: 10px; padding: 14px 16px; margin-bottom: 24px;
             background: var(--card); border: 1px solid var(--line); border-radius: 8px; color: var(--muted); }
@@ -182,6 +205,7 @@
   let lastOfferings = null
   let lastFit = null
   let lastIcp = null
+  let discoverDraft = null
 
   function reset() {
     errorBox.className = 'error'
@@ -511,8 +535,8 @@
   function renderIcp(result) {
     lastIcp = result
     reset()
-    setStep('Step 4 of 5 — ICP recommendations. Edit criteria; paste into Discover when ready.')
-    sub.textContent = 'Each segment is one criteria sentence for the ABM ICP pipeline — not goodFit lines, not badFit disqualifiers.'
+    setStep('Step 4 of 5 — ICP menu. Rank 1 = hunt first. Run Discover to test against 3 onboarding sites.')
+    sub.textContent = 'Each line runs ambiguity → synthesize → rank against the fixed test corpus (2 accounts, 3 sites).'
 
     const seconds = result.elapsedMs ? (result.elapsedMs / 1000).toFixed(1) + 's' : ''
     meta.textContent = (result.name || 'ICP')
@@ -557,12 +581,16 @@
 
       const head = document.createElement('div')
       head.className = 'icp-head'
+      const rank = document.createElement('span')
+      rank.className = 'rank-tag'
+      rank.textContent = String(segment.rank || '')
       const nameInput = document.createElement('input')
       nameInput.type = 'text'
       nameInput.value = segment.name || ''
       const axis = document.createElement('span')
       axis.className = 'axis-tag'
       axis.textContent = segment.axis || 'operation'
+      head.appendChild(rank)
       head.appendChild(nameInput)
       head.appendChild(axis)
       block.appendChild(head)
@@ -579,7 +607,26 @@
         block.appendChild(why)
       }
 
-      segmentEditors.push({ nameInput, criteria, axis: segment.axis || 'operation', why: segment.why || '' })
+      const runDiscover = document.createElement('button')
+      runDiscover.type = 'button'
+      runDiscover.className = 'discover-btn'
+      runDiscover.textContent = 'Run Discover'
+      runDiscover.addEventListener('click', () => startDiscover({
+        rank: segment.rank || 0,
+        name: nameInput.value.trim() || segment.name,
+        axis: segment.axis || 'operation',
+        criteria: criteria.value.trim(),
+        why: segment.why || '',
+      }))
+      block.appendChild(runDiscover)
+
+      segmentEditors.push({
+        rank: segment.rank || 0,
+        nameInput,
+        criteria,
+        axis: segment.axis || 'operation',
+        why: segment.why || '',
+      })
       card.appendChild(block)
     }
 
@@ -649,12 +696,285 @@
     listen(stream, { onDone: renderIcp })
   }
 
+  function renderCriteriaBox(criteriaText) {
+    const box = document.createElement('div')
+    box.className = 'criteria-box'
+    box.textContent = criteriaText
+    return box
+  }
+
+  function renderClarifyQuestion(question, answerState, onChange) {
+    const block = document.createElement('div')
+    block.className = 'clarify-block'
+    const q = document.createElement('div')
+    q.className = 'clarify-q'
+    q.textContent = question.question
+    block.appendChild(q)
+    if (question.grounding) {
+      const g = document.createElement('div')
+      g.className = 'clarify-ground'
+      g.textContent = question.grounding
+      block.appendChild(g)
+    }
+    const freeTextOpt = question.options.find((opt) => opt.freeText)
+    for (const opt of question.options) {
+      const label = document.createElement('label')
+      label.className = 'clarify-opt'
+      const input = document.createElement('input')
+      input.type = 'radio'
+      input.name = question.id
+      input.value = opt.label
+      input.checked = answerState?.selected === opt.label
+      input.addEventListener('change', () => onChange({ selected: opt.label, customText: answerState?.customText || '' }))
+      label.appendChild(input)
+      label.appendChild(document.createTextNode(opt.label))
+      block.appendChild(label)
+    }
+    if (freeTextOpt) {
+      const custom = document.createElement('input')
+      custom.className = 'clarify-custom'
+      custom.placeholder = 'Type your own answer'
+      custom.value = answerState?.customText || ''
+      custom.disabled = answerState?.selected !== freeTextOpt.label
+      custom.addEventListener('input', () => onChange({ selected: answerState?.selected || '', customText: custom.value }))
+      block.appendChild(custom)
+    }
+    return block
+  }
+
+  function collectDiscoverAnswers(questions, answers) {
+    return questions.map((question) => {
+      const entry = answers[question.id]
+      if (!entry?.selected) return null
+      const chosen = question.options.find((opt) => opt.label === entry.selected)
+      const answer = chosen?.freeText ? String(entry.customText || '').trim() : entry.selected
+      if (!answer) return null
+      return { id: question.id, question: question.question, answer }
+    }).filter(Boolean)
+  }
+
+  function renderDiscoverClarifying() {
+    const d = discoverDraft
+    reset()
+    setStep('Step 5 of 5 — Discover. Clarifying questions.')
+    sub.textContent = d.ambiguity.reading || 'Answer below, then proceed to rank test sites.'
+    meta.textContent = `${d.segment.name} · ${d.corpus.sites} test site(s)`
+    meta.className = 'meta on'
+
+    const back = document.createElement('button')
+    back.type = 'button'
+    back.className = 'back'
+    back.textContent = '← Back to ICP menu'
+    back.addEventListener('click', () => { discoverDraft = null; if (lastIcp) renderIcp(lastIcp) })
+    cards.appendChild(back)
+
+    const card = document.createElement('div')
+    card.className = 'card'
+    card.appendChild(renderCriteriaBox(d.criteria))
+    for (const q of d.ambiguity.questions) {
+      card.appendChild(renderClarifyQuestion(q, d.answers[q.id] || {}, (value) => {
+        d.answers[q.id] = value
+      }))
+    }
+    const actions = document.createElement('div')
+    actions.className = 'fit-actions'
+    const proceed = document.createElement('button')
+    proceed.type = 'button'
+    proceed.textContent = 'Proceed with my choices'
+    proceed.addEventListener('click', () => void proceedDiscover())
+    actions.appendChild(proceed)
+    card.appendChild(actions)
+    cards.appendChild(card)
+  }
+
+  function renderDiscoverConflict() {
+    const d = discoverDraft
+    reset()
+    setStep('Step 5 of 5 — Discover. Resolve conflicting answers.')
+    sub.textContent = d.conflict.why || 'Pick the rule that should win.'
+    meta.className = 'meta on'
+
+    const back = document.createElement('button')
+    back.type = 'button'
+    back.className = 'back'
+    back.textContent = '← Back to questions'
+    back.addEventListener('click', () => { d.phase = 'clarifying'; renderDiscoverClarifying() })
+    cards.appendChild(back)
+
+    const card = document.createElement('div')
+    card.className = 'card'
+    card.appendChild(renderCriteriaBox(d.criteria))
+    const q = d.conflict.questions[0]
+    if (q) {
+      card.appendChild(renderClarifyQuestion(q, d.conflictAnswer || {}, (value) => {
+        d.conflictAnswer = value
+      }))
+    }
+    const actions = document.createElement('div')
+    actions.className = 'fit-actions'
+    const settle = document.createElement('button')
+    settle.type = 'button'
+    settle.textContent = 'Use this rule'
+    settle.addEventListener('click', () => void settleDiscoverConflict())
+    actions.appendChild(settle)
+    card.appendChild(actions)
+    cards.appendChild(card)
+  }
+
+  function renderDiscoverResults(result) {
+    reset()
+    setStep('Step 5 of 5 — Discover results.')
+    sub.textContent = 'Rankings against the onboarding test corpus.'
+    meta.textContent = `${result.segment?.name || 'Segment'} · ${(result.elapsedMs / 1000).toFixed(1)}s`
+    meta.className = 'meta on'
+
+    const back = document.createElement('button')
+    back.type = 'button'
+    back.className = 'back'
+    back.textContent = '← Back to ICP menu'
+    back.addEventListener('click', () => { discoverDraft = null; if (lastIcp) renderIcp(lastIcp) })
+    cards.appendChild(back)
+
+    const card = document.createElement('div')
+    card.className = 'card'
+    const title = document.createElement('h2')
+    title.textContent = result.segment?.name || 'Discover'
+    card.appendChild(title)
+
+    const resolved = document.createElement('div')
+    resolved.className = 'fit-label'
+    resolved.textContent = 'Finalised criteria'
+    card.appendChild(resolved)
+    card.appendChild(renderCriteriaBox(result.resolvedCriteria || result.criteria))
+
+    const stats = document.createElement('p')
+    stats.textContent = `High ${result.stats?.high ?? 0} · Medium ${result.stats?.medium ?? 0} · Low ${result.stats?.low ?? 0}`
+    card.appendChild(stats)
+
+    for (const row of result.rankings || []) {
+      const line = document.createElement('div')
+      line.className = 'rank-row'
+      const tag = document.createElement('span')
+      tag.className = 'fit-tag ' + (row.fitment || 'Unranked')
+      tag.textContent = row.fitment || 'Unranked'
+      line.appendChild(tag)
+      const score = document.createElement('strong')
+      score.textContent = row.score != null ? row.score.toFixed(2) + ' — ' : ''
+      line.appendChild(score)
+      line.appendChild(document.createTextNode(row.address || row.siteId))
+      const evidence = document.createElement('div')
+      evidence.className = 'rank-evidence'
+      evidence.textContent = row.evidence || 'No evidence returned.'
+      line.appendChild(evidence)
+      card.appendChild(line)
+    }
+    cards.appendChild(card)
+  }
+
+  async function startDiscover(segment) {
+    const domain = input.value.trim() || lastIcp?.domain
+    if (!domain || !segment.criteria) return fail('Enter criteria before running Discover.')
+    reset()
+    busy(true, 'Loading test corpus…')
+    discoverDraft = { domain, segment, criteria: segment.criteria, phase: 'ambiguity', answers: {} }
+    try {
+      const res = await fetch('/api/discover/ambiguity', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ criteria: segment.criteria, segment }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Ambiguity check failed')
+      discoverDraft.corpus = data.corpus
+      discoverDraft.ambiguity = data.ambiguity
+      busy(false)
+      if (data.ambiguity.ambiguous) {
+        discoverDraft.phase = 'clarifying'
+        renderDiscoverClarifying()
+        return
+      }
+      await runDiscoverRank([])
+    } catch (err) {
+      busy(false)
+      fail(err.message)
+    }
+  }
+
+  async function proceedDiscover() {
+    const d = discoverDraft
+    const answers = collectDiscoverAnswers(d.ambiguity.questions, d.answers)
+    busy(true, 'Checking answers…')
+    try {
+      const res = await fetch('/api/discover/conflicts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ criteria: d.criteria, answers }),
+      })
+      const check = await res.json()
+      if (!res.ok) throw new Error(check.error || 'Conflict check failed')
+      if (check.conflict) {
+        d.phase = 'conflict'
+        d.conflict = check
+        d.collectedAnswers = answers
+        busy(false)
+        renderDiscoverConflict()
+        return
+      }
+      await runDiscoverRank(answers)
+    } catch (err) {
+      busy(false)
+      fail(err.message)
+    }
+  }
+
+  async function settleDiscoverConflict() {
+    const d = discoverDraft
+    const q = d.conflict.questions[0]
+    const entry = d.conflictAnswer || {}
+    const chosen = q?.options?.find((opt) => opt.label === entry.selected)
+    const answer = chosen?.freeText ? String(entry.customText || '').trim() : entry.selected
+    if (!answer) return fail('Pick a rule before continuing.')
+    const settlement = [{ id: q.id, question: q.question, answer }]
+    await runDiscoverRank(d.collectedAnswers, {
+      settlement,
+      collidingIndexes: d.conflict.collidingIndexes,
+      originalAnswers: d.collectedAnswers,
+    })
+  }
+
+  async function runDiscoverRank(answers, conflictPayload = null) {
+    const d = discoverDraft
+    busy(true, 'Ranking test sites…')
+    try {
+      const res = await fetch('/api/discover/rank', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          domain: d.domain,
+          criteria: d.criteria,
+          segment: d.segment,
+          answers,
+          ...conflictPayload,
+        }),
+      })
+      const result = await res.json()
+      if (!res.ok) throw new Error(result.error || 'Ranking failed')
+      busy(false)
+      discoverDraft = null
+      renderDiscoverResults(result)
+    } catch (err) {
+      busy(false)
+      fail(err.message)
+    }
+  }
+
   async function saveIcp(editors, saveButton) {
     const domain = input.value.trim() || lastIcp?.domain
     if (!domain) return
     saveButton.disabled = true
     saveButton.textContent = 'Saving…'
-    const segments = editors.map((row) => ({
+    const segments = editors.map((row, index) => ({
+      rank: row.rank || index + 1,
       name: row.nameInput.value.trim(),
       axis: row.axis,
       criteria: row.criteria.value.trim(),

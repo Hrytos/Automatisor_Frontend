@@ -1,6 +1,8 @@
 import { supabase, supabaseConfigError } from './supabaseClient.js'
+import { withOpenAiSlot } from './openAiSlot.js'
 
 const OPENAI_CHAT_URL = 'https://api.openai.com/v1/chat/completions'
+const PROXY_RETRY_OPTS = { retries: 5, baseDelayMs: 2000 }
 
 function proxyMode() {
   const mode = String(import.meta.env.VITE_OPENAI_PROXY || '').trim().toLowerCase()
@@ -89,14 +91,25 @@ async function lambdaChatCompletion(body) {
     throw new Error('Missing VITE_OPENAI_LAMBDA_URL. Deploy the Lambda proxy first.')
   }
 
+  const authorization = await authHeader()
+
   try {
-    return await chatCompletionWithRetry(url, {
-      Authorization: await authHeader(),
-      'Content-Type': 'application/json',
-    }, body)
+    return await withOpenAiSlot(() =>
+      chatCompletionWithRetry(
+        url,
+        {
+          Authorization: authorization,
+          'Content-Type': 'application/json',
+        },
+        body,
+        PROXY_RETRY_OPTS,
+      ),
+    )
   } catch (err) {
-    if (err?.status === 503) {
-      throw new Error('OpenAI proxy is busy (503). Wait a moment and try again.')
+    if (err?.status === 503 || err?.status === 429) {
+      throw new Error(
+        'OpenAI is temporarily overloaded. Wait a moment and try again.',
+      )
     }
     throw err
   }
@@ -110,7 +123,9 @@ async function supabaseChatCompletion(body) {
     )
   }
 
-  const { data, error } = await supabase.functions.invoke('openai-chat', { body })
+  const { data, error } = await withOpenAiSlot(() =>
+    supabase.functions.invoke('openai-chat', { body }),
+  )
   if (error) {
     const message =
       typeof error === 'object' && error?.message

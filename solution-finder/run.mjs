@@ -12,6 +12,7 @@
  *   node run.mjs --vendors vendors.txt --only exotec
  *   node run.mjs vecnarobotics.com --offering CaseFlow
  *   node run.mjs vecnarobotics.com --icp
+ *   node run.mjs vecnarobotics.com --discover --rank 1
  *
  * Output:
  *   output/<domain>/01-offerings.json   offerings, citations, proof points
@@ -30,7 +31,13 @@ import { loadEnvLocal } from './lib/env.mjs'
 import { researchVendorWithAgent } from './lib/research.mjs'
 import { findOffering, loadStep1 } from './lib/catalogue.mjs'
 import { fitOfferingWithAgent, loadStep3, renderFitMarkdown, step3Path } from './lib/fit.mjs'
-import { recommendIcpSegments, renderIcpMarkdown, step4Path } from './lib/icp.mjs'
+import { loadStep4, recommendIcpSegments, renderIcpMarkdown, step4Path } from './lib/icp.mjs'
+import {
+  renderDiscoverMarkdown,
+  runDiscoverRanking,
+  startDiscoverAmbiguity,
+  step5Path,
+} from './lib/discover.mjs'
 import {
   buildFitTrace,
   buildIcpTrace,
@@ -49,14 +56,16 @@ const OUTPUT_DIR = resolve(ROOT, 'output')
 const DEFAULT_CONCURRENCY = 3
 
 function parseArgs(argv) {
-  const args = { vendors: [], file: '', concurrency: DEFAULT_CONCURRENCY, only: '', offering: '', icp: false }
+  const args = { vendors: [], file: '', concurrency: DEFAULT_CONCURRENCY, only: '', offering: '', icp: false, discover: false, rank: 1 }
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]
     if ((arg === '--vendors' || arg === '-v') && argv[i + 1]) args.file = argv[++i]
     else if (arg === '--concurrency' && argv[i + 1]) args.concurrency = Math.max(1, Number(argv[++i]) || DEFAULT_CONCURRENCY)
     else if (arg === '--only' && argv[i + 1]) args.only = argv[++i].trim().toLowerCase()
     else if (arg === '--offering' && argv[i + 1]) args.offering = argv[++i].trim()
+    else if (arg === '--rank' && argv[i + 1]) args.rank = Math.max(1, Number(argv[++i]) || 1)
     else if (arg === '--icp') args.icp = true
+    else if (arg === '--discover') args.discover = true
     else if (!arg.startsWith('-')) args.vendors.push(arg)
   }
   return args
@@ -149,6 +158,48 @@ function enrichFitWithProof(fit, step1) {
   return { ...fit, proof_points: offering.proof_points }
 }
 
+async function runDiscover(domain, rank) {
+  const host = hostOf(domain)
+  const step4 = loadStep4(OUTPUT_DIR, host)
+  const segment = (step4?.segments || []).find((row) => row.rank === rank)
+  if (!segment) {
+    const ranks = (step4?.segments || []).map((row) => row.rank).join(', ')
+    console.error(`No ICP segment rank ${rank} for ${host}. Available ranks: ${ranks || 'none'}`)
+    console.error(`Generate first:\n  node run.mjs ${host} --icp`)
+    process.exit(1)
+  }
+
+  console.log(`Solution Finder — step 5 Discover, rank ${rank} on ${host}\n`)
+  console.log(`Criteria: ${segment.criteria}\n`)
+
+  const start = await startDiscoverAmbiguity({ criteria: segment.criteria, segment })
+  if (start.ambiguity.ambiguous) {
+    console.log('Ambiguous — answer in the UI, or re-run after editing criteria.')
+    console.log(`Reading: ${start.ambiguity.reading}`)
+    for (const q of start.ambiguity.questions) {
+      console.log(`\nQ: ${q.question}`)
+      q.options.forEach((opt, i) => console.log(`  ${i + 1}. ${opt.label}`))
+    }
+    process.exit(2)
+  }
+
+  const result = await runDiscoverRanking({
+    criteria: segment.criteria,
+    segment,
+    answers: [],
+  })
+  writeJson(step5Path(OUTPUT_DIR, host, rank), { ...result, domain: host })
+  writeFileSync(step5Path(OUTPUT_DIR, host, rank).replace(/\.json$/, '.md'), renderDiscoverMarkdown(result), 'utf8')
+
+  console.log(`✓ Resolved: ${result.resolvedCriteria}`)
+  console.log(`  ${result.stats.ranked} ranked, ${result.stats.unranked} unranked (${(result.elapsedMs / 1000).toFixed(1)}s)\n`)
+  for (const row of result.rankings) {
+    console.log(`  · ${row.fitment.padEnd(8)} ${row.score ?? '—'}  ${row.address}`)
+  }
+  await flushTracing()
+  console.log(`\n  ${step5Path(OUTPUT_DIR, host, rank)}`)
+}
+
 async function runIcp(domain) {
   const host = hostOf(domain)
   const step1 = loadStep1(OUTPUT_DIR, host)
@@ -181,6 +232,14 @@ async function main() {
   loadEnvLocal(ROOT)
   await initTracing()
   const args = parseArgs(process.argv.slice(2))
+  if (args.discover) {
+    const domain = args.vendors[0]
+    if (!domain) {
+      console.error('Usage: node run.mjs <domain> --discover [--rank 1]')
+      process.exit(1)
+    }
+    return runDiscover(domain, args.rank)
+  }
   if (args.icp) {
     const domain = args.vendors[0]
     if (!domain) {

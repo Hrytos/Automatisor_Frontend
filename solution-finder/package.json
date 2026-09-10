@@ -11,6 +11,9 @@
     "run:vendor": "node run.mjs",
     "run:all": "node run.mjs --vendors vendors.txt"
   },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.110.8"
+  },
   "optionalDependencies": {
     "@pydantic/logfire-api": "^0.9.0",
     "@pydantic/logfire-node": "^0.18.23"

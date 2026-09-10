@@ -28,7 +28,7 @@ import icpPromptTemplate from '../prompts/icp/segment.md?raw'
 
 const MODEL = DEFAULT_OPENAI_MODEL
 /** Cap parallel LLM calls — uncapped Promise.all was overloading the Lambda proxy (503). */
-const ICP_SCORE_CONCURRENCY = 4
+const ICP_SCORE_CONCURRENCY = 2
 /** Model-only verdict: no ICP alignment — site is omitted from match results. */
 const ICP_NO_MATCH = 'None'
 

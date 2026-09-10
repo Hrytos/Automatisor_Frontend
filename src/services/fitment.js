@@ -17,7 +17,7 @@ import { serializeContextTier } from '../utils/contextSerialize.js'
 import fitmentPromptTemplate from '../prompts/fitment.md?raw'
 
 const MODEL = DEFAULT_OPENAI_MODEL
-const FITMENT_SCORE_CONCURRENCY = 4
+const FITMENT_SCORE_CONCURRENCY = 2
 const VALID_VERDICTS = new Set(['Yes', 'No', 'Maybe'])
 
 export function hasFitmentVerdict(fitment) {

@@ -8,9 +8,11 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 export function loadEnvLocal(cwd = process.cwd()) {
+  const roots = [cwd, resolve(cwd, '..')]
+  for (const root of roots) {
   for (const name of ['.env.local', '.env']) {
     try {
-      const text = readFileSync(resolve(cwd, name), 'utf8')
+      const text = readFileSync(resolve(root, name), 'utf8')
       for (const line of text.split(/\r?\n/)) {
         if (!line || line.trim().startsWith('#')) continue
         const match = line.match(/^([^#=]+)=(.*)$/)
@@ -19,5 +21,6 @@ export function loadEnvLocal(cwd = process.cwd()) {
     } catch {
       /* file is optional */
     }
+  }
   }
 }
