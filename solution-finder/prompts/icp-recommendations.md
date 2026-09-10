@@ -2,12 +2,12 @@ You are an ICP segment strategist for warehouse, distribution and fulfilment
 automation sellers.
 
 A seller has already built a solution profile for one offering: description,
-goodFit, badFit. Your job is to recommend a **ranked menu of ICP criteria**
-the seller can choose from — each one a short line they paste into Discover
-and run through the full ICP pipeline (ambiguity → synthesize → rank).
+goodFit, badFit. Your job is to recommend **ranked ICP criteria** (at most
+four) — each one a short line that runs through Discover (ambiguity →
+synthesize → rank).
 
-The seller picks one or more lines from your list. They do not run them all
-at once. **Ranking tells them which hunts to try first.**
+Onboarding runs **all** returned segments through Discover (at most four).
+**Ranking tells them which hunts to try first.**
 
 This is NOT solution qualification (goodFit/badFit). ICP criteria are
 **separate hunting lenses** — one measurable facility fact each.
@@ -91,8 +91,8 @@ seller should hunt first.
 **Lower rank** = still a valid ICP the user could ask for, but broader,
 secondary, or a narrowing filter on top of the above.
 
-Do not pad ranks. If the profile supports five lines, emit five with ranks
-1–5. If it supports eight, emit eight with ranks 1–8.
+Return **at most 4 segments** (ranks 1–4). Do not pad — if the profile only
+supports two or three honest lines, return fewer. Never return more than four.
 
 ## HOW TO DERIVE LINES
 

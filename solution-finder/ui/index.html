@@ -122,6 +122,9 @@
   .rank-row { padding: 12px 0; border-top: 1px solid var(--line); }
   .rank-row:first-child { border-top: none; }
   .rank-evidence { color: var(--muted); font-size: 13px; margin-top: 6px; }
+  .fail-tag { color: #8A2C0B; font-size: 13px; font-weight: 600; }
+  .batch-segment { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
+  .batch-segment:first-child { border-top: none; padding-top: 0; margin-top: 0; }
 
   .status { display: none; align-items: center; gap: 10px; padding: 14px 16px; margin-bottom: 24px;
             background: var(--card); border: 1px solid var(--line); border-radius: 8px; color: var(--muted); }
@@ -205,7 +208,7 @@
   let lastOfferings = null
   let lastFit = null
   let lastIcp = null
-  let discoverDraft = null
+  let batchDraft = null
 
   function reset() {
     errorBox.className = 'error'
@@ -535,8 +538,8 @@
   function renderIcp(result) {
     lastIcp = result
     reset()
-    setStep('Step 4 of 5 — ICP menu. Rank 1 = hunt first. Run Discover to test against 3 onboarding sites.')
-    sub.textContent = 'Each line runs ambiguity → synthesize → rank against the fixed test corpus (2 accounts, 3 sites).'
+    setStep('Step 4 of 5 — Up to 4 ICP segments. Rank 1 = hunt first.')
+    sub.textContent = 'Run Discover on all — Q&A each segment, then rank all against the test corpus (3 sites).'
 
     const seconds = result.elapsedMs ? (result.elapsedMs / 1000).toFixed(1) + 's' : ''
     meta.textContent = (result.name || 'ICP')
@@ -607,19 +610,6 @@
         block.appendChild(why)
       }
 
-      const runDiscover = document.createElement('button')
-      runDiscover.type = 'button'
-      runDiscover.className = 'discover-btn'
-      runDiscover.textContent = 'Run Discover'
-      runDiscover.addEventListener('click', () => startDiscover({
-        rank: segment.rank || 0,
-        name: nameInput.value.trim() || segment.name,
-        axis: segment.axis || 'operation',
-        criteria: criteria.value.trim(),
-        why: segment.why || '',
-      }))
-      block.appendChild(runDiscover)
-
       segmentEditors.push({
         rank: segment.rank || 0,
         nameInput,
@@ -643,9 +633,24 @@
     save.textContent = 'Save edits'
     save.addEventListener('click', () => saveIcp(segmentEditors, save))
     actions.appendChild(save)
+    const runAll = document.createElement('button')
+    runAll.type = 'button'
+    runAll.textContent = 'Run Discover on all'
+    runAll.addEventListener('click', () => startBatchDiscover(segmentEditors))
+    actions.appendChild(runAll)
     card.appendChild(actions)
 
     cards.appendChild(card)
+  }
+
+  function segmentsFromEditors(editors) {
+    return editors.map((row, index) => ({
+      rank: row.rank || index + 1,
+      name: row.nameInput.value.trim(),
+      axis: row.axis,
+      criteria: row.criteria.value.trim(),
+      why: row.why,
+    })).filter((row) => row.name && row.criteria)
   }
 
   function listen(source, { onDone }) {
@@ -703,7 +708,7 @@
     return box
   }
 
-  function renderClarifyQuestion(question, answerState, onChange) {
+  function renderClarifyQuestion(question, answerState, onChange, inputName) {
     const block = document.createElement('div')
     block.className = 'clarify-block'
     const q = document.createElement('div')
@@ -722,7 +727,7 @@
       label.className = 'clarify-opt'
       const input = document.createElement('input')
       input.type = 'radio'
-      input.name = question.id
+      input.name = inputName || question.id
       input.value = opt.label
       input.checked = answerState?.selected === opt.label
       input.addEventListener('change', () => onChange({ selected: opt.label, customText: answerState?.customText || '' }))
@@ -742,9 +747,13 @@
     return block
   }
 
-  function collectDiscoverAnswers(questions, answers) {
+  function answerKey(prefix, question) {
+    return prefix ? `${prefix}:${question.id}` : question.id
+  }
+
+  function collectDiscoverAnswers(questions, answers, prefix = '') {
     return questions.map((question) => {
-      const entry = answers[question.id]
+      const entry = answers[answerKey(prefix, question)]
       if (!entry?.selected) return null
       const chosen = question.options.find((opt) => opt.label === entry.selected)
       const answer = chosen?.freeText ? String(entry.customText || '').trim() : entry.selected
@@ -753,215 +762,388 @@
     }).filter(Boolean)
   }
 
-  function renderDiscoverClarifying() {
-    const d = discoverDraft
+  function renderBatchClarifyingAll() {
+    const b = batchDraft
+    if (!b?.segments?.length) {
+      fail('No segments to clarify — cancel and try again.')
+      return
+    }
     reset()
-    setStep('Step 5 of 5 — Discover. Clarifying questions.')
-    sub.textContent = d.ambiguity.reading || 'Answer below, then proceed to rank test sites.'
-    meta.textContent = `${d.segment.name} · ${d.corpus.sites} test site(s)`
+    const needAnswers = b.segments.filter((row) => row.ambiguity?.ambiguous).length
+    setStep('Step 5 — Clarifying questions')
+    sub.textContent = needAnswers
+      ? `Answer all ${needAnswers} segment(s) below, then rank everything at once.`
+      : 'No clarifications needed — proceed to rank all segments.'
+    meta.textContent = `${b.segments.length} segment(s)`
     meta.className = 'meta on'
 
     const back = document.createElement('button')
     back.type = 'button'
     back.className = 'back'
-    back.textContent = '← Back to ICP menu'
-    back.addEventListener('click', () => { discoverDraft = null; if (lastIcp) renderIcp(lastIcp) })
+    back.textContent = '← Cancel batch'
+    back.addEventListener('click', () => { batchDraft = null; if (lastIcp) renderIcp(lastIcp) })
     cards.appendChild(back)
 
     const card = document.createElement('div')
     card.className = 'card'
-    card.appendChild(renderCriteriaBox(d.criteria))
-    for (const q of d.ambiguity.questions) {
-      card.appendChild(renderClarifyQuestion(q, d.answers[q.id] || {}, (value) => {
-        d.answers[q.id] = value
-      }))
+    for (const row of b.segments) {
+      const block = document.createElement('div')
+      block.className = 'batch-segment'
+      const head = document.createElement('div')
+      head.innerHTML = `<strong>${row.segment.rank}. ${row.segment.name}</strong>`
+      block.appendChild(head)
+      block.appendChild(renderCriteriaBox(row.criteria))
+      if (row.ambiguity?.reading) {
+        const reading = document.createElement('p')
+        reading.className = 'icp-why'
+        reading.textContent = row.ambiguity.reading
+        block.appendChild(reading)
+      }
+      if (row.ambiguity?.ambiguous) {
+        const prefix = String(row.segment.rank)
+        for (const q of row.ambiguity.questions) {
+          const key = answerKey(prefix, q)
+          block.appendChild(renderClarifyQuestion(q, row.answers[key] || {}, (value) => {
+            row.answers[key] = value
+          }, key))
+        }
+      } else {
+        const clear = document.createElement('p')
+        clear.className = 'icp-why'
+        clear.textContent = 'Criteria is clear — no questions for this segment.'
+        block.appendChild(clear)
+      }
+      card.appendChild(block)
     }
     const actions = document.createElement('div')
     actions.className = 'fit-actions'
     const proceed = document.createElement('button')
     proceed.type = 'button'
-    proceed.textContent = 'Proceed with my choices'
-    proceed.addEventListener('click', () => void proceedDiscover())
+    proceed.textContent = 'Proceed — rank all'
+    proceed.addEventListener('click', () => void proceedBatchAll())
     actions.appendChild(proceed)
     card.appendChild(actions)
     cards.appendChild(card)
   }
 
-  function renderDiscoverConflict() {
-    const d = discoverDraft
+  function renderBatchConflictsAll() {
+    const b = batchDraft
+    const conflicted = b.segments.filter((row) => row.conflict?.conflict)
     reset()
-    setStep('Step 5 of 5 — Discover. Resolve conflicting answers.')
-    sub.textContent = d.conflict.why || 'Pick the rule that should win.'
+    setStep('Step 5 — Resolve conflicts')
+    sub.textContent = `${conflicted.length} segment(s) need a tie-break rule before ranking.`
     meta.className = 'meta on'
 
     const back = document.createElement('button')
     back.type = 'button'
     back.className = 'back'
     back.textContent = '← Back to questions'
-    back.addEventListener('click', () => { d.phase = 'clarifying'; renderDiscoverClarifying() })
+    back.addEventListener('click', () => renderBatchClarifyingAll())
     cards.appendChild(back)
 
     const card = document.createElement('div')
     card.className = 'card'
-    card.appendChild(renderCriteriaBox(d.criteria))
-    const q = d.conflict.questions[0]
-    if (q) {
-      card.appendChild(renderClarifyQuestion(q, d.conflictAnswer || {}, (value) => {
-        d.conflictAnswer = value
-      }))
+    for (const row of conflicted) {
+      const block = document.createElement('div')
+      block.className = 'batch-segment'
+      const head = document.createElement('div')
+      head.innerHTML = `<strong>${row.segment.rank}. ${row.segment.name}</strong>`
+      block.appendChild(head)
+      if (row.conflict.why) {
+        const why = document.createElement('p')
+        why.className = 'icp-why'
+        why.textContent = row.conflict.why
+        block.appendChild(why)
+      }
+      block.appendChild(renderCriteriaBox(row.criteria))
+      const q = row.conflict.questions[0]
+      if (q) {
+        const key = `conflict:${row.segment.rank}`
+        block.appendChild(renderClarifyQuestion(q, row.conflictAnswer || {}, (value) => {
+          row.conflictAnswer = value
+        }, key))
+      }
+      card.appendChild(block)
     }
     const actions = document.createElement('div')
     actions.className = 'fit-actions'
     const settle = document.createElement('button')
     settle.type = 'button'
-    settle.textContent = 'Use this rule'
-    settle.addEventListener('click', () => void settleDiscoverConflict())
+    settle.textContent = 'Use these rules — rank all'
+    settle.addEventListener('click', () => void settleBatchConflictsAll())
     actions.appendChild(settle)
     card.appendChild(actions)
     cards.appendChild(card)
   }
 
-  function renderDiscoverResults(result) {
+  function renderBatchResults(batch) {
     reset()
-    setStep('Step 5 of 5 — Discover results.')
-    sub.textContent = 'Rankings against the onboarding test corpus.'
-    meta.textContent = `${result.segment?.name || 'Segment'} · ${(result.elapsedMs / 1000).toFixed(1)}s`
+    setStep('Step 5 of 5 — Discover batch complete.')
+    sub.textContent = batch.summary?.line || 'Batch finished.'
+    meta.textContent = `${(batch.elapsedMs / 1000).toFixed(1)}s total`
     meta.className = 'meta on'
 
     const back = document.createElement('button')
     back.type = 'button'
     back.className = 'back'
     back.textContent = '← Back to ICP menu'
-    back.addEventListener('click', () => { discoverDraft = null; if (lastIcp) renderIcp(lastIcp) })
+    back.addEventListener('click', () => { batchDraft = null; if (lastIcp) renderIcp(lastIcp) })
     cards.appendChild(back)
 
     const card = document.createElement('div')
     card.className = 'card'
     const title = document.createElement('h2')
-    title.textContent = result.segment?.name || 'Discover'
+    title.textContent = 'Discover batch results'
     card.appendChild(title)
 
-    const resolved = document.createElement('div')
-    resolved.className = 'fit-label'
-    resolved.textContent = 'Finalised criteria'
-    card.appendChild(resolved)
-    card.appendChild(renderCriteriaBox(result.resolvedCriteria || result.criteria))
+    if ((batch.preFailures || []).length) {
+      const warn = document.createElement('p')
+      warn.className = 'warn'
+      warn.textContent = `${batch.preFailures.length} segment(s) failed before ranking.`
+      card.appendChild(warn)
+    }
 
-    const stats = document.createElement('p')
-    stats.textContent = `High ${result.stats?.high ?? 0} · Medium ${result.stats?.medium ?? 0} · Low ${result.stats?.low ?? 0}`
-    card.appendChild(stats)
+    for (const pre of batch.preFailures || []) {
+      const block = document.createElement('div')
+      block.className = 'batch-segment'
+      block.innerHTML = `<strong>${pre.segment?.rank}. ${pre.segment?.name}</strong> <span class="fail-tag">Failed (${pre.step})</span>`
+      const err = document.createElement('p')
+      err.className = 'rank-evidence'
+      err.textContent = pre.error || 'Unknown error'
+      block.appendChild(err)
+      card.appendChild(block)
+    }
 
-    for (const row of result.rankings || []) {
-      const line = document.createElement('div')
-      line.className = 'rank-row'
-      const tag = document.createElement('span')
-      tag.className = 'fit-tag ' + (row.fitment || 'Unranked')
-      tag.textContent = row.fitment || 'Unranked'
-      line.appendChild(tag)
-      const score = document.createElement('strong')
-      score.textContent = row.score != null ? row.score.toFixed(2) + ' — ' : ''
-      line.appendChild(score)
-      line.appendChild(document.createTextNode(row.address || row.siteId))
-      const evidence = document.createElement('div')
-      evidence.className = 'rank-evidence'
-      evidence.textContent = row.evidence || 'No evidence returned.'
-      line.appendChild(evidence)
-      card.appendChild(line)
+    for (const row of batch.segments || []) {
+      const block = document.createElement('div')
+      block.className = 'batch-segment'
+      const head = document.createElement('div')
+      head.innerHTML = `<strong>${row.segment?.rank}. ${row.segment?.name || 'Segment'}</strong>`
+      if (!row.ok) {
+        head.innerHTML += ` <span class="fail-tag">Failed</span>`
+        block.appendChild(head)
+        const err = document.createElement('p')
+        err.className = 'rank-evidence'
+        err.textContent = row.error || 'Ranking failed'
+        block.appendChild(err)
+      } else {
+        block.appendChild(head)
+        block.appendChild(renderCriteriaBox(row.resolvedCriteria || row.criteria))
+        const stats = document.createElement('p')
+        stats.textContent = `High ${row.stats?.high ?? 0} · Medium ${row.stats?.medium ?? 0} · Low ${row.stats?.low ?? 0}`
+        block.appendChild(stats)
+        for (const site of row.rankings || []) {
+          const line = document.createElement('div')
+          line.className = 'rank-row'
+          const tag = document.createElement('span')
+          tag.className = 'fit-tag ' + (site.fitment || 'Unranked')
+          tag.textContent = site.fitment || 'Unranked'
+          line.appendChild(tag)
+          const score = document.createElement('strong')
+          score.textContent = site.score != null ? site.score.toFixed(2) + ' — ' : ''
+          line.appendChild(score)
+          line.appendChild(document.createTextNode(site.address || site.siteId))
+          const evidence = document.createElement('div')
+          evidence.className = 'rank-evidence'
+          evidence.textContent = site.evidence || 'No evidence.'
+          line.appendChild(evidence)
+          block.appendChild(line)
+        }
+      }
+      card.appendChild(block)
     }
     cards.appendChild(card)
   }
 
-  async function startDiscover(segment) {
-    const domain = input.value.trim() || lastIcp?.domain
-    if (!domain || !segment.criteria) return fail('Enter criteria before running Discover.')
-    reset()
-    busy(true, 'Loading test corpus…')
-    discoverDraft = { domain, segment, criteria: segment.criteria, phase: 'ambiguity', answers: {} }
-    try {
-      const res = await fetch('/api/discover/ambiguity', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ criteria: segment.criteria, segment }),
-      })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'Ambiguity check failed')
-      discoverDraft.corpus = data.corpus
-      discoverDraft.ambiguity = data.ambiguity
-      busy(false)
-      if (data.ambiguity.ambiguous) {
-        discoverDraft.phase = 'clarifying'
-        renderDiscoverClarifying()
-        return
+  function buildBatchReadyItems() {
+    return batchDraft.segments.map((row) => {
+      const item = {
+        segment: row.segment,
+        criteria: row.criteria,
+        answers: row.collectedAnswers || [],
       }
-      await runDiscoverRank([])
-    } catch (err) {
-      busy(false)
-      fail(err.message)
-    }
-  }
-
-  async function proceedDiscover() {
-    const d = discoverDraft
-    const answers = collectDiscoverAnswers(d.ambiguity.questions, d.answers)
-    busy(true, 'Checking answers…')
-    try {
-      const res = await fetch('/api/discover/conflicts', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ criteria: d.criteria, answers }),
-      })
-      const check = await res.json()
-      if (!res.ok) throw new Error(check.error || 'Conflict check failed')
-      if (check.conflict) {
-        d.phase = 'conflict'
-        d.conflict = check
-        d.collectedAnswers = answers
-        busy(false)
-        renderDiscoverConflict()
-        return
+      if (row.settlement?.length) {
+        item.settlement = row.settlement
+        item.collidingIndexes = row.collidingIndexes
+        item.originalAnswers = row.originalAnswers || row.collectedAnswers || []
       }
-      await runDiscoverRank(answers)
-    } catch (err) {
-      busy(false)
-      fail(err.message)
-    }
-  }
-
-  async function settleDiscoverConflict() {
-    const d = discoverDraft
-    const q = d.conflict.questions[0]
-    const entry = d.conflictAnswer || {}
-    const chosen = q?.options?.find((opt) => opt.label === entry.selected)
-    const answer = chosen?.freeText ? String(entry.customText || '').trim() : entry.selected
-    if (!answer) return fail('Pick a rule before continuing.')
-    const settlement = [{ id: q.id, question: q.question, answer }]
-    await runDiscoverRank(d.collectedAnswers, {
-      settlement,
-      collidingIndexes: d.conflict.collidingIndexes,
-      originalAnswers: d.collectedAnswers,
+      return item
     })
   }
 
-  async function runDiscoverRank(answers, conflictPayload = null) {
-    const d = discoverDraft
-    busy(true, 'Ranking test sites…')
+  async function startBatchDiscover(editors) {
+    const domain = input.value.trim() || lastIcp?.domain
+    const segments = segmentsFromEditors(editors)
+    if (!domain) return fail('Enter a domain first.')
+    if (!segments.length) return fail('No ICP segments with criteria to run.')
+    batchDraft = { domain, segments: [], preFailures: [], corpus: null }
+    busy(true, `Checking ${segments.length} segment(s) for ambiguity…`)
     try {
-      const res = await fetch('/api/discover/rank', {
+      const res = await fetch('/api/discover/batch/ambiguity', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          domain: d.domain,
-          criteria: d.criteria,
-          segment: d.segment,
-          answers,
-          ...conflictPayload,
-        }),
+        body: JSON.stringify({ segments }),
       })
-      const result = await res.json()
-      if (!res.ok) throw new Error(result.error || 'Ranking failed')
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Batch ambiguity check failed')
+      batchDraft.corpus = data.corpus
+      for (const row of data.segments || []) {
+        if (!row.ok) {
+          batchDraft.preFailures.push({
+            segment: row.segment,
+            criteria: row.criteria,
+            step: 'ambiguity',
+            error: row.error || 'Ambiguity check failed',
+          })
+          continue
+        }
+        batchDraft.segments.push({
+          segment: row.segment,
+          criteria: row.criteria,
+          ambiguity: row.ambiguity,
+          answers: {},
+        })
+      }
       busy(false)
-      discoverDraft = null
-      renderDiscoverResults(result)
+      if (!batchDraft.segments.length) {
+        renderBatchResults({
+          summary: { line: '0 segments ranked' },
+          segments: [],
+          preFailures: batchDraft.preFailures,
+          elapsedMs: data.elapsedMs || 0,
+        })
+        batchDraft = null
+        return
+      }
+      renderBatchClarifyingAll()
+    } catch (err) {
+      busy(false)
+      fail(err.message)
+      batchDraft = null
+    }
+  }
+
+  async function proceedBatchAll() {
+    const b = batchDraft
+    if (!b?.segments?.length) return fail('Batch session expired — run Discover on all again.')
+
+    for (const row of b.segments) {
+      if (!row.ambiguity?.ambiguous) {
+        row.collectedAnswers = []
+        continue
+      }
+      const prefix = String(row.segment.rank)
+      const answers = collectDiscoverAnswers(row.ambiguity.questions, row.answers, prefix)
+      if (answers.length < row.ambiguity.questions.length) {
+        return fail(`Answer every question for "${row.segment.name}" before continuing.`)
+      }
+      row.collectedAnswers = answers
+    }
+
+    busy(true, 'Checking answers…')
+    try {
+      const items = b.segments.map((row) => ({
+        segment: row.segment,
+        criteria: row.criteria,
+        answers: row.collectedAnswers || [],
+      }))
+      const res = await fetch('/api/discover/batch/conflicts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ items }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Batch conflict check failed')
+
+      const kept = []
+      for (let i = 0; i < (data.segments || []).length; i++) {
+        const result = data.segments[i]
+        const row = b.segments[i]
+        if (!result.ok) {
+          b.preFailures.push({
+            segment: row.segment,
+            criteria: row.criteria,
+            step: 'conflicts',
+            error: result.error || 'Conflict check failed',
+          })
+          continue
+        }
+        row.conflict = result.conflict
+        row.collectedAnswers = result.answers || row.collectedAnswers
+        kept.push(row)
+      }
+      b.segments = kept
+      busy(false)
+
+      if (!b.segments.length) {
+        renderBatchResults({
+          summary: { line: '0 segments ranked' },
+          segments: [],
+          preFailures: b.preFailures,
+          elapsedMs: 0,
+        })
+        batchDraft = null
+        return
+      }
+
+      if (b.segments.some((row) => row.conflict?.conflict)) {
+        renderBatchConflictsAll()
+        return
+      }
+      await runBatchRank()
+    } catch (err) {
+      busy(false)
+      fail(err.message)
+    }
+  }
+
+  async function settleBatchConflictsAll() {
+    const b = batchDraft
+    const conflicted = b.segments.filter((row) => row.conflict?.conflict)
+    for (const row of conflicted) {
+      const q = row.conflict.questions[0]
+      const entry = row.conflictAnswer || {}
+      const chosen = q?.options?.find((opt) => opt.label === entry.selected)
+      const answer = chosen?.freeText ? String(entry.customText || '').trim() : entry.selected
+      if (!answer) return fail(`Pick a rule for "${row.segment.name}" before continuing.`)
+      row.settlement = [{ id: q.id, question: q.question, answer }]
+      row.collidingIndexes = row.conflict.collidingIndexes
+      row.originalAnswers = row.collectedAnswers
+    }
+    await runBatchRank()
+  }
+
+  async function runBatchRank() {
+    const b = batchDraft
+    const items = buildBatchReadyItems()
+    if (!items.length && !b.preFailures.length) {
+      batchDraft = null
+      return fail('No segments to rank.')
+    }
+    if (!items.length) {
+      busy(false)
+      renderBatchResults({
+        summary: { line: '0 segments ranked' },
+        segments: [],
+        preFailures: b.preFailures,
+        elapsedMs: 0,
+      })
+      batchDraft = null
+      return
+    }
+    busy(true, `Ranking ${items.length} segment(s)…`)
+    try {
+      const res = await fetch('/api/discover/batch/rank', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ domain: b.domain, items }),
+      })
+      const batch = await res.json()
+      if (!res.ok) throw new Error(batch.error || 'Batch ranking failed')
+      batch.preFailures = b.preFailures
+      busy(false)
+      batchDraft = null
+      renderBatchResults(batch)
     } catch (err) {
       busy(false)
       fail(err.message)

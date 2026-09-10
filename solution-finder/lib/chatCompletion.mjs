@@ -48,16 +48,29 @@ export async function createChatCompletion(body, { retries = 2 } = {}) {
   throw lastError
 }
 
-export async function completeJson(prompt, { model = process.env.OPENAI_MODEL || DEFAULT_OPENAI_MODEL } = {}) {
-  const payload = await createChatCompletion({
-    model,
-    response_format: { type: 'json_object' },
-    messages: [{ role: 'user', content: prompt }],
-  })
-  const text = getAssistantContent(payload)
-  try {
-    return { data: JSON.parse(text), usage: payload?.usage || null }
-  } catch {
-    throw new Error(`Model returned non-JSON: ${String(text).slice(0, 200)}`)
+export async function completeJson(prompt, { model = process.env.OPENAI_MODEL || DEFAULT_OPENAI_MODEL, retries = 2 } = {}) {
+  let lastError = null
+  for (let attempt = 0; attempt <= retries; attempt += 1) {
+    try {
+      const payload = await createChatCompletion({
+        model,
+        response_format: { type: 'json_object' },
+        messages: [{ role: 'user', content: prompt }],
+      })
+      const text = getAssistantContent(payload)
+      try {
+        return { data: JSON.parse(text), usage: payload?.usage || null }
+      } catch {
+        const err = new Error(`Model returned non-JSON: ${String(text).slice(0, 200)}`)
+        err.retryable = true
+        throw err
+      }
+    } catch (err) {
+      lastError = err
+      const retryable = err.retryable || RETRYABLE.has(err?.status)
+      if (!retryable || attempt >= retries) throw err
+      await new Promise((done) => setTimeout(done, 1200 * 2 ** attempt))
+    }
   }
+  throw lastError
 }

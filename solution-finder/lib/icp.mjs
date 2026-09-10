@@ -12,6 +12,7 @@ import { loadJson } from './catalogue.mjs'
 import { withSpan } from './observability.mjs'
 
 const AXES = new Set(['operation', 'scale', 'trigger', 'vertical', 'workflow'])
+export const MAX_ICP_SEGMENTS = 4
 
 export const ICP_SCHEMA = {
   type: 'object',
@@ -22,6 +23,7 @@ export const ICP_SCHEMA = {
     name: { type: 'string' },
     segments: {
       type: 'array',
+      maxItems: MAX_ICP_SEGMENTS,
       items: {
         type: 'object',
         additionalProperties: false,
@@ -67,7 +69,7 @@ function normalizeSegments(rows) {
     .filter((row) => row.name && row.criteria)
     .sort((a, b) => a.rank - b.rank)
 
-  return normalized.map((row, index) => ({ ...row, rank: index + 1 }))
+  return normalized.slice(0, MAX_ICP_SEGMENTS).map((row, index) => ({ ...row, rank: index + 1 }))
 }
 
 function axisCounts(segments) {

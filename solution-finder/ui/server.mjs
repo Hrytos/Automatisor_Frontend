@@ -17,13 +17,19 @@ import { fitOfferingWithAgent, loadStep3, renderFitMarkdown, step3Path } from '.
 import { loadStep4, recommendIcpSegments, renderIcpMarkdown, step4Path } from '../lib/icp.mjs'
 import {
   findAnswerConflicts,
+  renderBatchDiscoverMarkdown,
   renderDiscoverMarkdown,
+  runBatchDiscoverAmbiguity,
+  runBatchDiscoverConflicts,
+  runBatchDiscoverRanking,
   runDiscoverRanking,
   settleConflict,
   startDiscoverAmbiguity,
+  step5BatchPath,
   step5Path,
 } from '../lib/discover.mjs'
 import { loadTestCorpus } from '../lib/testCorpus.mjs'
+import { log, logError } from '../lib/log.mjs'
 import { loadEnvLocal } from '../lib/env.mjs'
 import { hostOf } from '../lib/http.mjs'
 import {
@@ -111,6 +117,20 @@ function persistDiscover(domain, result) {
   writeFileSync(path.replace(/\.json$/, '.md'), renderDiscoverMarkdown(result), 'utf8')
 }
 
+function persistDiscoverBatch(domain, batch) {
+  const host = hostOf(domain)
+  const dir = resolve(OUTPUT_DIR, host)
+  mkdirSync(dir, { recursive: true })
+  const path = step5BatchPath(OUTPUT_DIR, host)
+  const payload = { ...batch, domain: host }
+  writeFileSync(path, `${JSON.stringify(payload, null, 2)}\n`, 'utf8')
+  writeFileSync(path.replace(/\.json$/, '.md'), renderBatchDiscoverMarkdown(batch), 'utf8')
+  for (const row of batch.segments || []) {
+    if (!row.ok || row.segment?.rank == null) continue
+    persistDiscover(host, row)
+  }
+}
+
 async function handleResearch(req, res, url) {
   const domain = (url.searchParams.get('domain') || '').trim()
   const name = (url.searchParams.get('name') || '').trim()
@@ -122,6 +142,7 @@ async function handleResearch(req, res, url) {
     return res.end()
   }
 
+  log('api', `GET /research — ${domain}`)
   const startedAt = Date.now()
   try {
     const result = await researchVendorWithAgent(
@@ -174,6 +195,7 @@ async function handleFit(req, res, url) {
     return res.end()
   }
 
+  log('api', `GET /fit — ${domain} / ${offering.name || offeringName}`)
   try {
     const result = await fitOfferingWithAgent(
       {
@@ -210,6 +232,7 @@ async function handleIcp(req, res) {
     return res.end()
   }
 
+  log('api', `GET /icp — ${domain}`)
   try {
     const result = await recommendIcpSegments(fit, {
       onProgress: ({ phase, detail }) => sendSse(res, 'progress', { phase, detail }),
@@ -278,15 +301,16 @@ async function handleDiscoverAmbiguity(req, res) {
     return sendJson(res, 400, { error: 'Expected JSON.' })
   }
   const criteria = String(body.criteria || '').trim()
+  const seg = body.segment || null
   if (!criteria) return sendJson(res, 400, { error: 'Missing criteria.' })
 
+  log('api', `POST /discover/ambiguity — rank ${seg?.rank ?? '?'} ${seg?.name || ''}`)
+
   try {
-    const result = await startDiscoverAmbiguity({
-      criteria,
-      segment: body.segment || null,
-    })
+    const result = await startDiscoverAmbiguity({ criteria, segment: seg })
     sendJson(res, 200, result)
   } catch (err) {
+    logError('api', 'ambiguity failed', err)
     sendJson(res, 500, { error: err.message })
   }
 }
@@ -302,10 +326,82 @@ async function handleDiscoverConflicts(req, res) {
   const answers = Array.isArray(body.answers) ? body.answers : []
   if (!criteria) return sendJson(res, 400, { error: 'Missing criteria.' })
 
+  log('api', `POST /discover/conflicts — ${answers.length} answer(s)`)
+
   try {
     const check = await findAnswerConflicts(criteria, answers)
     sendJson(res, 200, check)
   } catch (err) {
+    logError('api', 'conflicts failed', err)
+    sendJson(res, 500, { error: err.message })
+  }
+}
+
+async function handleDiscoverBatchAmbiguity(req, res) {
+  let body
+  try {
+    body = JSON.parse(await readBody(req))
+  } catch {
+    return sendJson(res, 400, { error: 'Expected JSON.' })
+  }
+
+  const segments = Array.isArray(body.segments) ? body.segments : []
+  if (!segments.length) return sendJson(res, 400, { error: 'No segments to check.' })
+
+  log('api', `POST /discover/batch/ambiguity — ${segments.length} segment(s)`)
+
+  try {
+    const batch = await runBatchDiscoverAmbiguity({ segments })
+    sendJson(res, 200, batch)
+  } catch (err) {
+    logError('api', 'batch ambiguity failed', err)
+    sendJson(res, 500, { error: err.message })
+  }
+}
+
+async function handleDiscoverBatchConflicts(req, res) {
+  let body
+  try {
+    body = JSON.parse(await readBody(req))
+  } catch {
+    return sendJson(res, 400, { error: 'Expected JSON.' })
+  }
+
+  const items = Array.isArray(body.items) ? body.items : []
+  if (!items.length) return sendJson(res, 400, { error: 'No segments to check.' })
+
+  log('api', `POST /discover/batch/conflicts — ${items.length} segment(s)`)
+
+  try {
+    const batch = await runBatchDiscoverConflicts({ items })
+    sendJson(res, 200, batch)
+  } catch (err) {
+    logError('api', 'batch conflicts failed', err)
+    sendJson(res, 500, { error: err.message })
+  }
+}
+
+async function handleDiscoverBatchRank(req, res) {
+  let body
+  try {
+    body = JSON.parse(await readBody(req))
+  } catch {
+    return sendJson(res, 400, { error: 'Expected JSON.' })
+  }
+
+  const domain = hostOf(body.domain || '')
+  const items = Array.isArray(body.items) ? body.items : []
+  if (!items.length) return sendJson(res, 400, { error: 'No segments to rank.' })
+
+  log('api', `POST /discover/batch/rank — ${items.length} segment(s) domain=${domain || '(none)'}`)
+
+  try {
+    const batch = await runBatchDiscoverRanking({ items })
+    if (domain) persistDiscoverBatch(domain, batch)
+    await flushTracing()
+    sendJson(res, 200, { ...batch, domain })
+  } catch (err) {
+    logError('api', 'batch rank failed', err)
     sendJson(res, 500, { error: err.message })
   }
 }
@@ -379,6 +475,9 @@ const server = createServer(async (req, res) => {
   if (url.pathname === '/api/discover/corpus' && req.method === 'GET') return handleDiscoverCorpus(req, res)
   if (url.pathname === '/api/discover/ambiguity' && req.method === 'POST') return handleDiscoverAmbiguity(req, res)
   if (url.pathname === '/api/discover/conflicts' && req.method === 'POST') return handleDiscoverConflicts(req, res)
+  if (url.pathname === '/api/discover/batch/ambiguity' && req.method === 'POST') return handleDiscoverBatchAmbiguity(req, res)
+  if (url.pathname === '/api/discover/batch/conflicts' && req.method === 'POST') return handleDiscoverBatchConflicts(req, res)
+  if (url.pathname === '/api/discover/batch/rank' && req.method === 'POST') return handleDiscoverBatchRank(req, res)
   if (url.pathname === '/api/discover/rank' && req.method === 'POST') return handleDiscoverRank(req, res)
 
   if (url.pathname === '/' || url.pathname === '/index.html') {
@@ -409,6 +508,7 @@ server.on('error', (err) => {
 
 server.listen(PORT, () => {
   console.log(`Solution Finder  →  http://localhost:${PORT}`)
+  console.log('  Logs: stdout (each discover step prints here)')
   console.log(tracingEnabled() ? '  Logfire: on' : '  Logfire: off (set LOGFIRE_TOKEN to enable)')
   if (!process.env.OPENAI_API_KEY && !process.env.VITE_OPENAI_API_KEY) {
     console.warn('Warning: OPENAI_API_KEY not found — LLM calls will fail.')

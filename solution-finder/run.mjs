@@ -13,6 +13,7 @@
  *   node run.mjs vecnarobotics.com --offering CaseFlow
  *   node run.mjs vecnarobotics.com --icp
  *   node run.mjs vecnarobotics.com --discover --rank 1
+ *   node run.mjs vecnarobotics.com --discover-all
  *
  * Output:
  *   output/<domain>/01-offerings.json   offerings, citations, proof points
@@ -33,9 +34,12 @@ import { findOffering, loadStep1 } from './lib/catalogue.mjs'
 import { fitOfferingWithAgent, loadStep3, renderFitMarkdown, step3Path } from './lib/fit.mjs'
 import { loadStep4, recommendIcpSegments, renderIcpMarkdown, step4Path } from './lib/icp.mjs'
 import {
+  renderBatchDiscoverMarkdown,
   renderDiscoverMarkdown,
+  runBatchDiscoverRanking,
   runDiscoverRanking,
   startDiscoverAmbiguity,
+  step5BatchPath,
   step5Path,
 } from './lib/discover.mjs'
 import {
@@ -56,7 +60,7 @@ const OUTPUT_DIR = resolve(ROOT, 'output')
 const DEFAULT_CONCURRENCY = 3
 
 function parseArgs(argv) {
-  const args = { vendors: [], file: '', concurrency: DEFAULT_CONCURRENCY, only: '', offering: '', icp: false, discover: false, rank: 1 }
+  const args = { vendors: [], file: '', concurrency: DEFAULT_CONCURRENCY, only: '', offering: '', icp: false, discover: false, discoverAll: false, rank: 1 }
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]
     if ((arg === '--vendors' || arg === '-v') && argv[i + 1]) args.file = argv[++i]
@@ -66,6 +70,7 @@ function parseArgs(argv) {
     else if (arg === '--rank' && argv[i + 1]) args.rank = Math.max(1, Number(argv[++i]) || 1)
     else if (arg === '--icp') args.icp = true
     else if (arg === '--discover') args.discover = true
+    else if (arg === '--discover-all') args.discoverAll = true
     else if (!arg.startsWith('-')) args.vendors.push(arg)
   }
   return args
@@ -158,6 +163,50 @@ function enrichFitWithProof(fit, step1) {
   return { ...fit, proof_points: offering.proof_points }
 }
 
+async function runDiscoverAll(domain) {
+  const host = hostOf(domain)
+  const step4 = loadStep4(OUTPUT_DIR, host)
+  const segments = (step4?.segments || []).slice(0, 4)
+  if (!segments.length) {
+    console.error(`No ICP segments for ${host}. Run:\n  node run.mjs ${host} --icp`)
+    process.exit(1)
+  }
+
+  console.log(`Solution Finder — step 5 batch Discover, ${segments.length} segment(s) on ${host}\n`)
+  const items = []
+  const preFailures = []
+
+  for (const segment of segments) {
+    try {
+      const start = await startDiscoverAmbiguity({ criteria: segment.criteria, segment })
+      if (start.ambiguity.ambiguous) {
+        console.log(`Segment ${segment.rank} (${segment.name}) — ambiguous, use UI to answer questions.`)
+        preFailures.push({ segment, step: 'ambiguity', error: 'Needs clarifying answers (use UI)' })
+        continue
+      }
+      items.push({ segment, criteria: segment.criteria, answers: [] })
+    } catch (err) {
+      preFailures.push({ segment, step: 'ambiguity', error: err.message })
+    }
+  }
+
+  const batch = await runBatchDiscoverRanking({ items })
+  batch.preFailures = preFailures
+  writeJson(step5BatchPath(OUTPUT_DIR, host), { ...batch, domain: host })
+  writeFileSync(step5BatchPath(OUTPUT_DIR, host).replace(/\.json$/, '.md'), renderBatchDiscoverMarkdown(batch), 'utf8')
+
+  console.log(`\n${batch.summary.line}${preFailures.length ? ` · ${preFailures.length} skipped in Q&A` : ''}`)
+  for (const row of batch.segments) {
+    if (!row.ok) {
+      console.log(`  ✗ ${row.segment?.rank}. ${row.segment?.name} — ${row.error}`)
+      continue
+    }
+    console.log(`  ✓ ${row.segment?.rank}. ${row.segment?.name} — ${row.stats.ranked} site(s) ranked`)
+  }
+  await flushTracing()
+  console.log(`\n  ${step5BatchPath(OUTPUT_DIR, host)}`)
+}
+
 async function runDiscover(domain, rank) {
   const host = hostOf(domain)
   const step4 = loadStep4(OUTPUT_DIR, host)
@@ -232,6 +281,14 @@ async function main() {
   loadEnvLocal(ROOT)
   await initTracing()
   const args = parseArgs(process.argv.slice(2))
+  if (args.discoverAll) {
+    const domain = args.vendors[0]
+    if (!domain) {
+      console.error('Usage: node run.mjs <domain> --discover-all')
+      process.exit(1)
+    }
+    return runDiscoverAll(domain)
+  }
   if (args.discover) {
     const domain = args.vendors[0]
     if (!domain) {

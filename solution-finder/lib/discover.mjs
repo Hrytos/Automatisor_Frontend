@@ -12,6 +12,7 @@ import { completeJson } from './chatCompletion.mjs'
 import { mapWithConcurrency } from './concurrency.mjs'
 import { DEFAULT_OPENAI_MODEL } from './model.mjs'
 import { loadTestCorpus } from './testCorpus.mjs'
+import { log, logError } from './log.mjs'
 
 const PROMPT_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '../../src/prompts/icp')
 
@@ -250,6 +251,7 @@ async function rankChunk(account, sites, resolved) {
 }
 
 export async function findAmbiguity(criteria, data) {
+  log('discover', `ambiguity — ${String(criteria || '').slice(0, 60)}…`)
   const { data: raw } = await completeJson(
     fill(ambiguityPrompt, {
       CRITERIA: String(criteria || '').trim(),
@@ -259,13 +261,15 @@ export async function findAmbiguity(criteria, data) {
     }),
   )
   const questions = normalizeQuestions(raw)
-  return {
+  const out = {
     ambiguous: raw?.ambiguous === true && questions.length > 0,
     reading: String(raw?.reading || '').trim(),
     questions,
     sites: data.sites.length,
     accounts: data.accounts.length,
   }
+  log('discover', `ambiguity done — ambiguous=${out.ambiguous} questions=${out.questions.length}`)
+  return out
 }
 
 export async function findAnswerConflicts(criteria, answers) {
@@ -273,27 +277,26 @@ export async function findAnswerConflicts(criteria, answers) {
     return { conflict: false, why: '', collidingIndexes: [], questions: [] }
   }
 
-  try {
-    const { data: raw } = await completeJson(
-      fill(conflictsPrompt, {
-        CRITERIA: String(criteria || '').trim(),
-        QA: renderClarifications(answers),
-      }),
-    )
-    const questions = normalizeQuestions(raw).slice(0, 1)
-    const claimed = normalizeCollidingIndexes(raw?.colliding_answer_numbers, answers.length)
-    const why = String(raw?.why || '').trim()
-    const collidingIndexes = verifyColliding(claimed, answers, `${why} ${questions[0]?.grounding || ''}`)
-    const conflict = raw?.conflict === true && questions.length > 0 && collidingIndexes.length >= 2
-    return {
-      conflict,
-      why,
-      collidingIndexes: conflict ? collidingIndexes : [],
-      questions: conflict ? questions : [],
-    }
-  } catch (err) {
-    return { conflict: false, why: '', collidingIndexes: [], questions: [], failed: true, error: err.message }
+  log('discover', `conflicts — ${answers.length} answer(s)`)
+  const { data: raw } = await completeJson(
+    fill(conflictsPrompt, {
+      CRITERIA: String(criteria || '').trim(),
+      QA: renderClarifications(answers),
+    }),
+  )
+  const questions = normalizeQuestions(raw).slice(0, 1)
+  const claimed = normalizeCollidingIndexes(raw?.colliding_answer_numbers, answers.length)
+  const why = String(raw?.why || '').trim()
+  const collidingIndexes = verifyColliding(claimed, answers, `${why} ${questions[0]?.grounding || ''}`)
+  const conflict = raw?.conflict === true && questions.length > 0 && collidingIndexes.length >= 2
+  const out = {
+    conflict,
+    why,
+    collidingIndexes: conflict ? collidingIndexes : [],
+    questions: conflict ? questions : [],
   }
+  log('discover', `conflicts done — conflict=${out.conflict}`)
+  return out
 }
 
 export function settleConflict(answers, settlementAnswers, collidingIndexes) {
@@ -310,18 +313,15 @@ export async function synthesizeCriteria(criteria, answers) {
   const text = String(criteria || '').trim()
   if (!answers?.length) return { resolved: text, assumptions: [] }
 
-  try {
-    const { data: raw } = await completeJson(
-      fill(synthesizePrompt, { CRITERIA: text, QA: renderClarifications(answers) }),
-    )
-    return {
-      resolved: String(raw?.resolved || '').trim() || text,
-      assumptions: (Array.isArray(raw?.assumptions) ? raw.assumptions : [])
-        .map((x) => String(x).trim())
-        .filter(Boolean),
-    }
-  } catch (err) {
-    return { resolved: text, assumptions: [], failed: true, error: err.message }
+  log('discover', 'synthesize — folding clarifications')
+  const { data: raw } = await completeJson(
+    fill(synthesizePrompt, { CRITERIA: text, QA: renderClarifications(answers) }),
+  )
+  return {
+    resolved: String(raw?.resolved || '').trim() || text,
+    assumptions: (Array.isArray(raw?.assumptions) ? raw.assumptions : [])
+      .map((x) => String(x).trim())
+      .filter(Boolean),
   }
 }
 
@@ -353,6 +353,10 @@ export async function rankByAccount({ resolved, data, onProgress = () => {} }) {
 export function step5Path(outputDir, domain, rank) {
   const suffix = rank != null ? `-rank-${rank}` : ''
   return resolve(outputDir, domain, `05-discover${suffix}.json`)
+}
+
+export function step5BatchPath(outputDir, domain) {
+  return resolve(outputDir, domain, '05-discover-batch.json')
 }
 
 export function renderDiscoverMarkdown(result) {
@@ -391,9 +395,12 @@ export async function runDiscoverRanking({
 } = {}) {
   const startedAt = Date.now()
   const data = corpus || (await loadTestCorpus())
+  const label = segment?.name || String(criteria || '').slice(0, 50)
+  log('discover', `rank start — ${label} (${answers.length} clarification(s))`)
   onProgress({ phase: 'synthesizing', detail: 'Folding answers into one criteria' })
 
   const synthesis = await synthesizeCriteria(criteria, answers)
+  log('discover', `synthesize done — ${String(synthesis.resolved || '').slice(0, 80)}…`)
   onProgress({ phase: 'ranking', detail: `${data.accounts.length} account(s), ${data.sites.length} site(s)` })
 
   const ranking = await rankByAccount({
@@ -402,19 +409,26 @@ export async function runDiscoverRanking({
     onProgress: (p) => onProgress({ phase: 'ranking', detail: `${p.done}/${p.total} ${p.account}` }),
   })
 
+  const scored = ranking.results.filter((row) => !row.unranked)
+  if (!scored.length && ranking.results.length) {
+    throw new Error(ranking.results[0]?.evidence || 'Rank failed for all test sites')
+  }
+
+  log('discover', `rank done — ${label} H=${ranking.results.filter((r) => r.fitment === 'High').length} M=${ranking.results.filter((r) => r.fitment === 'Medium').length} L=${ranking.results.filter((r) => r.fitment === 'Low').length}`)
+
   return {
     step: 5,
     mode: 'discover',
+    ok: true,
     criteria: String(criteria || '').trim(),
     segment,
     corpus: data.stats,
-    ambiguity: null,
     clarifications: answers,
     resolvedCriteria: synthesis.resolved,
     assumptions: synthesis.assumptions,
     rankings: ranking.results,
     stats: {
-      ranked: ranking.results.filter((row) => !row.unranked).length,
+      ranked: scored.length,
       unranked: ranking.missing,
       high: ranking.results.filter((row) => row.fitment === 'High').length,
       medium: ranking.results.filter((row) => row.fitment === 'Medium').length,
@@ -423,6 +437,90 @@ export async function runDiscoverRanking({
     elapsedMs: Date.now() - startedAt,
     model: process.env.OPENAI_MODEL || DEFAULT_OPENAI_MODEL,
   }
+}
+
+export function renderBatchDiscoverMarkdown(batch) {
+  const lines = ['# Discover batch', '', batch.summary?.line || '', '']
+  for (const row of batch.segments || []) {
+    lines.push(`## ${row.segment?.rank ?? '?'}. ${row.segment?.name || 'Segment'}`, '')
+    if (!row.ok) {
+      lines.push(`**Failed:** ${row.error || 'unknown'}`, '')
+      continue
+    }
+    lines.push(`**Criteria:** ${row.criteria || ''}`, '')
+    if (row.resolvedCriteria && row.resolvedCriteria !== row.criteria) {
+      lines.push(`**Resolved:** ${row.resolvedCriteria}`, '')
+    }
+    for (const site of row.rankings || []) {
+      lines.push(`- **${site.fitment}** (${site.score ?? '—'}) — ${site.address}`)
+    }
+    lines.push('')
+  }
+  return `${lines.join('\n')}\n`
+}
+
+/**
+ * Rank every segment sequentially. Failures on one segment do not stop the rest.
+ */
+export async function runBatchDiscoverRanking({ items = [], corpus = null, onProgress = () => {} } = {}) {
+  const startedAt = Date.now()
+  const data = corpus || (await loadTestCorpus())
+  const results = []
+
+  log('discover', `batch rank — ${items.length} segment(s)`)
+
+  for (const item of items) {
+    const label = item.segment?.name || `rank ${item.segment?.rank ?? '?'}`
+    log('discover', `rank segment ${item.segment?.rank ?? '?'} — ${label}`)
+    onProgress({ phase: 'ranking', detail: label })
+
+    let answers = item.answers || []
+    if (item.settlement?.length) {
+      answers = settleConflict(item.originalAnswers || answers, item.settlement, item.collidingIndexes || [])
+    }
+
+    try {
+      const row = await runDiscoverRanking({
+        criteria: item.criteria,
+        segment: item.segment,
+        answers,
+        corpus: data,
+      })
+      log('discover', `rank ok — ${label} (${row.stats?.ranked ?? 0} sites scored)`)
+      results.push(row)
+    } catch (err) {
+      logError('discover', `rank failed — ${label}`, err)
+      results.push({
+        step: 5,
+        mode: 'discover',
+        ok: false,
+        criteria: String(item.criteria || '').trim(),
+        segment: item.segment,
+        error: err.message,
+        clarifications: answers,
+      })
+    }
+  }
+
+  const ok = results.filter((row) => row.ok).length
+  const failed = results.length - ok
+
+  const batch = {
+    step: 5,
+    mode: 'discover-batch',
+    corpus: data.stats,
+    segments: results,
+    summary: {
+      total: results.length,
+      ok,
+      failed,
+      line: `${ok}/${results.length} segment(s) ranked`,
+    },
+    elapsedMs: Date.now() - startedAt,
+    model: process.env.OPENAI_MODEL || DEFAULT_OPENAI_MODEL,
+  }
+  log('discover', `batch done — ${batch.summary.line}`)
+  return batch
 }
 
 export async function startDiscoverAmbiguity({ criteria, segment = null, corpus = null } = {}) {
@@ -434,6 +532,63 @@ export async function startDiscoverAmbiguity({ criteria, segment = null, corpus 
     corpus: data.stats,
     ambiguity,
   }
+}
+
+/**
+ * Ambiguity check for every segment in parallel (corpus loaded once).
+ */
+export async function runBatchDiscoverAmbiguity({ segments = [], corpus = null } = {}) {
+  const startedAt = Date.now()
+  const data = corpus || (await loadTestCorpus())
+
+  log('discover', `batch ambiguity — ${segments.length} segment(s)`)
+
+  const results = await mapWithConcurrency(segments, RANK_CONCURRENCY, async (seg) => {
+    const criteria = String(seg.criteria || '').trim()
+    const label = seg.name || `rank ${seg.rank ?? '?'}`
+    if (!criteria) {
+      return { ok: false, segment: seg, criteria: '', error: 'Missing criteria.' }
+    }
+    try {
+      const ambiguity = await findAmbiguity(criteria, data)
+      return { ok: true, segment: seg, criteria, ambiguity }
+    } catch (err) {
+      logError('discover', `ambiguity failed — ${label}`, err)
+      return { ok: false, segment: seg, criteria, error: err.message }
+    }
+  })
+
+  const ok = results.filter((row) => row.ok).length
+  log('discover', `batch ambiguity done — ${ok}/${results.length} ok`)
+
+  return {
+    corpus: data.stats,
+    segments: results,
+    summary: { total: results.length, ok, failed: results.length - ok },
+    elapsedMs: Date.now() - startedAt,
+  }
+}
+
+/**
+ * Conflict check for every answered segment in parallel.
+ */
+export async function runBatchDiscoverConflicts({ items = [] } = {}) {
+  log('discover', `batch conflicts — ${items.length} segment(s)`)
+
+  const results = await mapWithConcurrency(items, RANK_CONCURRENCY, async (item) => {
+    const label = item.segment?.name || `rank ${item.segment?.rank ?? '?'}`
+    try {
+      const conflict = await findAnswerConflicts(item.criteria, item.answers || [])
+      return { ...item, ok: true, conflict }
+    } catch (err) {
+      logError('discover', `conflicts failed — ${label}`, err)
+      return { ...item, ok: false, error: err.message }
+    }
+  })
+
+  const conflicts = results.filter((row) => row.conflict?.conflict).length
+  log('discover', `batch conflicts done — ${conflicts} conflict(s)`)
+  return { segments: results }
 }
 
 export { loadTestCorpus }
