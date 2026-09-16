@@ -122,6 +122,20 @@ Prefer workflow, operation, and scale.
 - No copying example lines from this prompt unless this profile supports them
 - No generic triggers without a profile hook
 
+## OUTPUT
+
+Respond with **only valid JSON** — no prose, no markdown fences:
+
+```json
+{
+  "note": "",
+  "name": "offering name",
+  "segments": [
+    { "rank": 1, "name": "...", "axis": "operation", "criteria": "...", "why": "..." }
+  ]
+}
+```
+
 ## FIELDS
 
 - `note` — empty when complete; otherwise what limited the list

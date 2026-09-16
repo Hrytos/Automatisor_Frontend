@@ -1,17 +1,10 @@
-function resolveAllowOrigin(requestOrigin) {
-  const configured = String(process.env.ALLOWED_ORIGIN || '*').trim()
-  if (configured === '*') return '*'
-  const allowed = configured.split(',').map((value) => value.trim()).filter(Boolean)
-  if (!requestOrigin) return allowed[0] || '*'
-  return allowed.includes(requestOrigin) ? requestOrigin : allowed[0] || '*'
-}
+/**
+ * Thin OpenAI proxy. CORS is configured on the Function URL and HttpApi in template.yaml —
+ * do not add Access-Control-* headers here or browsers see duplicates.
+ */
 
-function jsonHeaders(requestOrigin) {
-  return {
-    'Access-Control-Allow-Origin': resolveAllowOrigin(requestOrigin),
-    'Access-Control-Allow-Headers': 'authorization,content-type',
-    'Content-Type': 'application/json',
-  }
+function jsonHeaders() {
+  return { 'Content-Type': 'application/json' }
 }
 
 function parseBody(event) {
@@ -20,6 +13,10 @@ function parseBody(event) {
     return JSON.parse(Buffer.from(raw, 'base64').toString('utf8'))
   }
   return JSON.parse(raw)
+}
+
+function requestPath(event) {
+  return event.rawPath || event.requestContext?.http?.path || ''
 }
 
 async function verifySupabaseUser(authHeader, supabaseUrl, supabaseAnonKey) {
@@ -34,15 +31,31 @@ async function verifySupabaseUser(authHeader, supabaseUrl, supabaseAnonKey) {
   return user?.id ? user : null
 }
 
-exports.handler = async (event) => {
-  const origin = event.headers?.origin || event.headers?.Origin || ''
+async function forwardOpenAi(openaiKey, openAiPath, body) {
+  const openaiRes = await fetch(`https://api.openai.com/v1/${openAiPath}`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${openaiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(body),
+  })
 
+  const text = await openaiRes.text()
+  return {
+    statusCode: openaiRes.status,
+    headers: jsonHeaders(),
+    body: text,
+  }
+}
+
+exports.handler = async (event) => {
   try {
     const authHeader = event.headers?.authorization || event.headers?.Authorization
     if (!authHeader) {
       return {
         statusCode: 401,
-        headers: jsonHeaders(origin),
+        headers: jsonHeaders(),
         body: JSON.stringify({ error: { message: 'Missing Authorization header' } }),
       }
     }
@@ -54,7 +67,7 @@ exports.handler = async (event) => {
     if (!supabaseUrl || !supabaseAnonKey) {
       return {
         statusCode: 500,
-        headers: jsonHeaders(origin),
+        headers: jsonHeaders(),
         body: JSON.stringify({ error: { message: 'Supabase env is not configured on Lambda' } }),
       }
     }
@@ -62,7 +75,7 @@ exports.handler = async (event) => {
     if (!openaiKey) {
       return {
         statusCode: 500,
-        headers: jsonHeaders(origin),
+        headers: jsonHeaders(),
         body: JSON.stringify({ error: { message: 'OPENAI_API_KEY is not configured on Lambda' } }),
       }
     }
@@ -71,34 +84,25 @@ exports.handler = async (event) => {
     if (!user) {
       return {
         statusCode: 401,
-        headers: jsonHeaders(origin),
+        headers: jsonHeaders(),
         body: JSON.stringify({ error: { message: 'Unauthorized' } }),
       }
     }
 
+    const path = requestPath(event)
     const body = parseBody(event)
 
-    const openaiRes = await fetch('https://api.openai.com/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${openaiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(body),
-    })
-
-    const text = await openaiRes.text()
-    return {
-      statusCode: openaiRes.status,
-      headers: jsonHeaders(origin),
-      body: text,
+    if (path.endsWith('/openai/responses')) {
+      return forwardOpenAi(openaiKey, 'responses', body)
     }
+
+    return forwardOpenAi(openaiKey, 'chat/completions', body)
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unexpected proxy error'
     console.error('[openai-chat]', message)
     return {
       statusCode: 500,
-      headers: jsonHeaders(origin),
+      headers: jsonHeaders(),
       body: JSON.stringify({ error: { message } }),
     }
   }

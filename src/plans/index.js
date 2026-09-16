@@ -1,0 +1,34 @@
+export { mergeEntitlements, isWithinLimit, canAddMore } from './mergeEntitlements.js'
+export { PlanLimitError, assertCanSaveSolutionCount } from './assertPlan.js'
+export { getTrialStatus, isTrialExpired } from './trialExpiry.js'
+export {
+  getPeopleDepartmentFilter,
+  filterPeopleByDepartment,
+  filterPeopleForPlan,
+  isAccountPeopleVisible,
+} from './peopleFilter.js'
+export { getSeedPortfolioIdSets, isSeedAccount, isSeedSite } from './seedPortfolio.js'
+export { getTeamPlanUsage } from './usage.js'
+export { getTeamPlanContext, hasIntegration } from './resolveTeamPlan.js'
+export {
+  getTeamProcessingEligibility,
+  isAccountProcessingEligible,
+  isSiteProcessingEligible,
+  canRequestSiteResearch,
+  loadProcessingEligibility,
+  clearProcessingEligibilityCache,
+} from './processingEligibility.js'
+export {
+  buildProcessingEligibilityFromLinks,
+  computeEligibleIds,
+  sortLinksByFifo,
+  countQueued,
+  isAccountEligibleForProcessing,
+  isSiteEligibleForProcessing,
+  isFacilityProcessingEligible,
+  isFacilityPlanQueued,
+  normalizeFacilitySiteId,
+  processingGateFromPlanContext,
+} from './processingSlots.js'
+export { loadTeamPortfolioLinks } from './portfolioLinks.js'
+export { backfillQueuedPortfolioProcessing } from './backfillProcessing.js'

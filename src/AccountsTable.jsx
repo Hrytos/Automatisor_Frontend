@@ -40,7 +40,10 @@ import {
   isDiscoveringFacilitySignals,
   isDiscoveringPeople,
   defaultCampaignPanelState,
+  stageIndex,
 } from './workflow.js'
+import PortfolioMetricCell from './PortfolioMetricCell.jsx'
+import { resolvePortfolioCellState } from './lib/portfolioCellState.js'
 
 const { Title, Text } = Typography
 
@@ -217,9 +220,9 @@ function AccountsTable({ refreshToken, projectId, onOpenFacilityResearch }) {
       let changed = false
       const next = { ...prev }
       for (const row of accounts) {
-        if (next[row.id]) continue
         const inferred = inferWorkflowStage(row)
-        if (inferred !== STAGE.NEW_ACCOUNT) {
+        const current = next[row.id]
+        if (!current || stageIndex(inferred) > stageIndex(current)) {
           next[row.id] = inferred
           changed = true
         }
@@ -380,9 +383,9 @@ function AccountsTable({ refreshToken, projectId, onOpenFacilityResearch }) {
       render: (_, record) => {
         const stage = getStage(record.id)
         if (isDiscoveringFacilities(stage)) {
-          return <LoadingTag label="Discovering Facilities" />
+          return <PortfolioMetricCell state="processing" kind="facilities" label="Discovering" />
         }
-        if (stage === STAGE.NEW_ACCOUNT) {
+        if (stage === STAGE.NEW_ACCOUNT && !record.processing?.accountSignalsProcessing) {
           return (
             <Tag
               style={{ ...primaryTagStyle, cursor: 'pointer' }}
@@ -395,9 +398,9 @@ function AccountsTable({ refreshToken, projectId, onOpenFacilityResearch }) {
             </Tag>
           )
         }
-        if (!canShowFacilities(stage)) return <EmptyCell />
-        if (!record.facilities) return <EmptyCell />
-        return <span>{record.facilities}</span>
+        const state = resolvePortfolioCellState({ kind: 'facilities', row: record, processing: record.processing })
+        if (state === 'ready' && record.facilities) return <span>{record.facilities}</span>
+        return <PortfolioMetricCell state={state} kind="facilities" label="Processing" showEmptyHint />
       },
     },
     {
@@ -415,11 +418,17 @@ function AccountsTable({ refreshToken, projectId, onOpenFacilityResearch }) {
       ),
       render: (_, record) => {
         const stage = getStage(record.id)
-        if (isDiscoveringAccountSignals(stage)) {
-          return <LoadingTag label="Loading" />
+        const processing = record.processing || {}
+        if (isDiscoveringAccountSignals(stage) || processing.accountSignalsProcessing) {
+          return <PortfolioMetricCell state="processing" kind="accountSignals" label="Processing" />
         }
-        if (!canShowAccountSignals(stage)) return <EmptyCell />
-        return <SignalTags tags={record.accountLevelBuyingSignals} />
+        const state = resolvePortfolioCellState({
+          kind: 'accountSignals',
+          row: record,
+          processing,
+        })
+        if (state === 'ready') return <SignalTags tags={record.accountLevelBuyingSignals} />
+        return <PortfolioMetricCell state={state} kind="accountSignals" showEmptyHint />
       },
     },
     {
@@ -440,10 +449,15 @@ function AccountsTable({ refreshToken, projectId, onOpenFacilityResearch }) {
         const hasSites =
           (record.cohortFacilitiesCount ?? record.facilitiesCount ?? 0) > 0 || !!record.facilities
         const hasSignals = (record.facilityLevelBuyingSignals?.length ?? 0) > 0
-        if (isDiscoveringFacilitySignals(stage) || (hasSites && !hasSignals)) {
-          return <LoadingTag label="Loading" />
+        const sitesBusy =
+          (record.siteActivity?.running ?? 0) > 0 || (record.processing?.solutionFitProcessing ?? false)
+        if (isDiscoveringFacilitySignals(stage) || (hasSites && !hasSignals && sitesBusy)) {
+          return <PortfolioMetricCell state="processing" kind="accountSignals" label="Processing" />
         }
-        if (!canShowFacilitySignals(stage)) return <EmptyCell />
+        if (!canShowFacilitySignals(stage) && !hasSignals) {
+          return <PortfolioMetricCell state="empty" kind="accountSignals" showEmptyHint />
+        }
+        if (!hasSignals) return <PortfolioMetricCell state="empty" kind="accountSignals" showEmptyHint />
         return <SignalTags tags={record.facilityLevelBuyingSignals} />
       },
     },
@@ -464,11 +478,13 @@ function AccountsTable({ refreshToken, projectId, onOpenFacilityResearch }) {
       render: (_, record) => {
         const stage = getStage(record.id)
         if (isDiscoveringPeople(stage)) {
-          return <LoadingTag label="Loading" />
+          return <PortfolioMetricCell state="processing" kind="people" label="Processing" />
         }
-        if (!canShowPeople(stage)) return <EmptyCell />
+        const state = resolvePortfolioCellState({ kind: 'people', row: record })
+        if (state !== 'ready') {
+          return <PortfolioMetricCell state={state} kind="people" showEmptyHint />
+        }
         const peopleTotal = record.peopleCount ?? record.people?.length ?? 0
-        if (!peopleTotal) return <EmptyCell />
         const peopleLabel = projectId
           ? `${record.cohortTargetCount ?? 0} of ${peopleTotal}`
           : String(peopleTotal)
@@ -611,6 +627,11 @@ function AccountsTable({ refreshToken, projectId, onOpenFacilityResearch }) {
                 accountId={panel.record.id}
                 projectId={projectId}
                 onCohortChange={handleCohortChange}
+                onPortfolioChange={() => {
+                  fetchAccounts().catch((err) =>
+                    console.error('Failed to refresh cohort accounts after facility work', err),
+                  )
+                }}
                 onOpenResearch={(row) => {
                   onOpenFacilityResearch?.({
                     accountId: panel.record.id,

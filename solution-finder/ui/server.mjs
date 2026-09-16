@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
- * Local harness server for steps 1, 3, 4, and 5 (Discover test).
- *
- * Step 2 is parked — the chosen offering card is the description.
- *
- * Usage:  node ui/server.mjs        →  http://localhost:5178
+ * RETIRED — Local harness server (disabled).
+ * Onboarding runs in the main app: npm run dev → /?setup=1
+ * See ../RETIRED.md
  */
+console.error('\nRETIRED: solution-finder/ui/server.mjs is disabled.\nUse repo root: npm run dev then /?setup=1\nSee solution-finder/RETIRED.md\n')
+process.exit(1)
 
 import { createServer } from 'node:http'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -207,6 +207,57 @@ async function handleFit(req, res, url) {
       { onProgress: ({ phase, detail }) => sendSse(res, 'progress', { phase, detail }) },
     )
     persistFit(result)
+    await flushTracing()
+    sendSse(res, result.error ? 'failed' : 'done', result)
+  } catch (err) {
+    sendSse(res, 'failed', { error: err.message })
+  }
+  res.end()
+}
+
+async function handleIcpGenerate(req, res) {
+  let body
+  try {
+    body = JSON.parse(await readBody(req))
+  } catch {
+    return sendJson(res, 400, { error: 'Expected JSON.' })
+  }
+
+  openSse(res)
+
+  const domain = hostOf(body.domain || '')
+  const name = String(body.name || '').trim()
+  const goodFitText = String(body.goodFitText || '').trim()
+  const badFitText = String(body.badFitText || '').trim()
+
+  if (!domain) {
+    sendSse(res, 'failed', { error: 'Missing domain.' })
+    return res.end()
+  }
+  if (!name) {
+    sendSse(res, 'failed', { error: 'Missing offering name.' })
+    return res.end()
+  }
+  if (!goodFitText || !badFitText) {
+    sendSse(res, 'failed', { error: 'goodFitText and badFitText are required.' })
+    return res.end()
+  }
+
+  const fitProfile = {
+    domain,
+    vendor: String(body.vendor || '').trim(),
+    name,
+    description: String(body.description || '').trim(),
+    goodFitText,
+    badFitText,
+  }
+
+  log('api', `POST /icp/generate — ${domain} / ${name}`)
+  try {
+    const result = await recommendIcpSegments(fitProfile, {
+      onProgress: ({ phase, detail }) => sendSse(res, 'progress', { phase, detail }),
+    })
+    persistIcp(result)
     await flushTracing()
     sendSse(res, result.error ? 'failed' : 'done', result)
   } catch (err) {
@@ -469,6 +520,7 @@ const server = createServer(async (req, res) => {
   if (url.pathname === '/api/research') return handleResearch(req, res, url)
   if (url.pathname === '/api/fit' && req.method === 'POST') return handleSaveFit(req, res)
   if (url.pathname === '/api/fit') return handleFit(req, res, url)
+  if (url.pathname === '/api/icp/generate' && req.method === 'POST') return handleIcpGenerate(req, res)
   if (url.pathname === '/api/icp' && req.method === 'POST') return handleSaveIcp(req, res)
   if (url.pathname === '/api/icp') return handleIcp(req, res)
   if (url.pathname === '/api/load' && req.method === 'GET') return handleLoad(req, res, url)

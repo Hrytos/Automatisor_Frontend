@@ -1,26 +1,22 @@
 {
   "domain": "vecnarobotics.com",
   "vendor": "",
-  "at": "2026-09-08T14:08:21.550Z",
-  "elapsedMs": 18995,
+  "at": "2026-09-11T10:11:01.899Z",
+  "elapsedMs": 22292,
   "model": "gpt-5.6-luna",
   "outcome": {
-    "name": "CaseFlow",
+    "name": "Pivotal",
     "goodFit": [
-      "10+ workers per shift, running multiple shifts",
-      "5+ case-picking operating days per week",
-      ">2M cases moved annually",
-      "80% or more pick-to-ground operations",
-      "Pallet-based case-picking workflow"
+      "Material-handling automation operation",
+      "WMS, MES or ERP available for integration",
+      "Multiple operational inputs available, such as WMS / ERP, tablet UIs, call buttons or PLCs",
+      "High-traffic or unpredictable operating environment"
     ],
     "badFit": [
-      "Pick to totes or bins, not cases to pallets",
-      "Majority of case volume from high racking or multi-level case picking",
-      "Very low distance between pick faces",
-      "No WMS",
-      "Less than 7 pickers per shift",
-      "Only 1 shift",
-      "Operation relies on double or triple pallet jacks"
+      "No autonomous or automated material-handling fleet to supervise",
+      "No WMS, MES, ERP, tablet, call-button, PLC, sensor or comparable operational data source",
+      "Single-task operation with no changing priorities, locations, resource availability, congestion or performance signals",
+      "Material flows do not involve pallet-sized or comparable mobile loads"
     ],
     "citations": 3,
     "citationsOk": 3,
@@ -32,31 +28,31 @@
       "reason": "initial",
       "searches": [],
       "opened": [
-        "https://www.vecnarobotics.com/solutions/caseflow/"
+        "https://www.vecnarobotics.com/the-vecna-system/pivotal-software-suite/"
       ],
       "usage": {
-        "inputTokens": 17028,
-        "outputTokens": 1532,
-        "reasoningTokens": 655,
-        "cachedTokens": 7293,
-        "totalTokens": 18560
+        "inputTokens": 17530,
+        "outputTokens": 2133,
+        "reasoningTokens": 1495,
+        "cachedTokens": 4525,
+        "totalTokens": 19663
       },
       "problems": []
     }
   ],
   "citations": [
     {
-      "url": "https://www.vecnarobotics.com/solutions/caseflow/",
+      "url": "https://www.vecnarobotics.com/the-vecna-system/pivotal-software-suite/",
       "state": "ok",
       "status": 200
     },
     {
-      "url": "https://www.vecnarobotics.com/resources/geodis-vecna-robotics-case-picking-automation/",
+      "url": "https://www.vecnarobotics.com/solutions/",
       "state": "ok",
       "status": 200
     },
     {
-      "url": "https://www.vecnarobotics.com/news/vecna-robotics-to-showcase-caseflow-robotic-case-picking-solution-at-promat-2025/",
+      "url": "https://www.vecnarobotics.com/resources/geodis/",
       "state": "ok",
       "status": 200
     }

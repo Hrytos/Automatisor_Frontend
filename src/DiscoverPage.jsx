@@ -213,20 +213,18 @@ function DiscoverPage({
   const resizableColumns = useResizableColumns(columns)
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, position: 'relative' }}>
-      {activeTab === 'create' ? (
-        createPhase === 'input' && (
-          <div style={{ position: 'absolute', top: 24, right: 0, zIndex: 1 }}>
-            <a
-              onClick={() => setActiveTab('segments')}
-              style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}
-            >
-              <LeftSquareOutlined style={{ fontSize: 20 }} />
-              <span>My ICP Segments</span>
-            </a>
-          </div>
-        )
-      ) : (
+    <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
+      {activeTab === 'create' && createPhase === 'input' ? (
+        <div style={{ display: 'flex', justifyContent: 'flex-end', flexShrink: 0 }}>
+          <a
+            onClick={() => setActiveTab('segments')}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}
+          >
+            <LeftSquareOutlined style={{ fontSize: 20 }} />
+            <span>My ICP Segments</span>
+          </a>
+        </div>
+      ) : activeTab === 'segments' ? (
         <div
           style={{
             display: 'flex',
@@ -234,6 +232,7 @@ function DiscoverPage({
             justifyContent: 'space-between',
             marginTop: 24,
             marginBottom: 4,
+            flexShrink: 0,
           }}
         >
           <Title level={3} style={{ margin: 0 }}>
@@ -243,11 +242,11 @@ function DiscoverPage({
             {icpDraft.matching ? 'Matching in progress…' : 'Create new ICP Segment'}
           </Button>
         </div>
-      )}
+      ) : null}
       {activeTab === 'create' ? (
         <div
           className={isExpandedPhase ? undefined : 'ask-automatisor-page'}
-          style={isExpandedPhase ? undefined : { alignItems: 'flex-start', paddingTop: 180 }}
+          style={isExpandedPhase ? { flex: 1, minHeight: 0 } : undefined}
         >
           <div className={isExpandedPhase ? undefined : 'ask-automatisor-content'}>
             <Title level={1} style={{ marginBottom: 16 }}>
@@ -343,15 +342,9 @@ function DiscoverPage({
             <Space orientation="vertical" size={12} style={{ width: '100%' }}>
               <div>
                 <Text strong style={{ display: 'block', marginBottom: 4 }}>
-                  Segment
-                </Text>
-                <Text>{chatRow.segment}</Text>
-              </div>
-              <div>
-                <Text strong style={{ display: 'block', marginBottom: 4 }}>
                   ICP Criteria
                 </Text>
-                <Text>{chatRow.criteria}</Text>
+                <Text>{chatRow.criteria || chatRow.segment}</Text>
               </div>
               <div>
                 <Text strong style={{ display: 'block', marginBottom: 4 }}>

@@ -1,15 +1,31 @@
-import { listFacilities, updateFacility, listFacilitiesDirectory } from '../api/facilities.js'
+import {
+  listFacilities,
+  listAccountSiteCatalogForPanel,
+  promoteSiteToTeamPortfolio,
+  updateFacility,
+  listFacilitiesDirectory,
+} from '../api/facilities.js'
+import {
+  canRequestSiteResearch,
+  isFacilityPlanQueued,
+  isFacilityProcessingEligible,
+  normalizeFacilitySiteId,
+  processingGateFromPlanContext,
+} from '../plans/index.js'
 import {
   isAddressPreAssessmentReady,
   listTeamResearch,
 } from '../api/teamResearch.js'
 import {
-  processAllPendingAccountPipelines,
+  processPendingAccountPipelines,
   processRunningSitePipelines,
   processSitePipeline,
+  processPendingFitmentSites,
   processPendingIcpSiteMatches,
   reconcileIncompleteDoneSites,
 } from './researchPipeline.js'
+import { isOpenAiPaused } from '../lib/openAiRateLimit.js'
+import { siteNeedsFitmentBackfill } from '../lib/portfolioCellState.js'
 
 /**
  * Shared research flow for Facilities page + Prospect FacilitiesPanel.
@@ -18,13 +34,79 @@ import {
  */
 
 let directoryJobsRunning = false
+const directoryJobCompleteListeners = new Set()
 const accountJobsRunning = new Set()
+const accountJobCompleteListeners = new Map()
+
+function addDirectoryJobCompleteListener(onComplete) {
+  if (typeof onComplete !== 'function') return
+  directoryJobCompleteListeners.add(onComplete)
+}
+
+function removeDirectoryJobCompleteListener(onComplete) {
+  if (typeof onComplete !== 'function') return
+  directoryJobCompleteListeners.delete(onComplete)
+}
+
+function notifyDirectoryJobCompleteListeners() {
+  if (!directoryJobCompleteListeners.size) return
+  const listeners = [...directoryJobCompleteListeners]
+  directoryJobCompleteListeners.clear()
+  for (const listener of listeners) {
+    try {
+      listener()
+    } catch (err) {
+      console.error('[pipeline] Directory job onComplete failed', err)
+    }
+  }
+}
+
+function addAccountJobCompleteListener(accountId, onComplete) {
+  if (typeof onComplete !== 'function') return
+  const lockKey = String(accountId || '')
+  if (!lockKey) return
+  if (!accountJobCompleteListeners.has(lockKey)) {
+    accountJobCompleteListeners.set(lockKey, new Set())
+  }
+  accountJobCompleteListeners.get(lockKey).add(onComplete)
+}
+
+function removeAccountJobCompleteListener(accountId, onComplete) {
+  if (typeof onComplete !== 'function') return
+  accountJobCompleteListeners.get(String(accountId || ''))?.delete(onComplete)
+}
+
+function notifyAccountJobCompleteListeners(accountId) {
+  const lockKey = String(accountId || '')
+  const listeners = accountJobCompleteListeners.get(lockKey)
+  if (!listeners?.size) return
+  const batch = [...listeners]
+  accountJobCompleteListeners.delete(lockKey)
+  for (const listener of batch) {
+    try {
+      listener()
+    } catch (err) {
+      console.error('[pipeline] Account job onComplete failed', err)
+    }
+  }
+}
+
+export function isRowPlanQueued(row, processingGate = null) {
+  if (row?.planQueued != null) return Boolean(row.planQueued)
+  if (!processingGate?.applyLimits || !row) return false
+  const siteId = normalizeFacilitySiteId(row.siteId || row.facilityKey)
+  return isFacilityPlanQueued(row.accountId, siteId, processingGate)
+}
+
+export { siteNeedsFitmentBackfill } from '../lib/portfolioCellState.js'
 
 /** True when this row still needs site pipeline and/or ICP scoring. */
-export function siteNeedsBackgroundProcessing(row, { hasIcpSegments = true } = {}) {
+export function siteNeedsBackgroundProcessing(row, { hasIcpSegments = true, processingGate = null } = {}) {
   if (!row) return false
+  if (isRowPlanQueued(row, processingGate)) return false
   if (row.preAssessmentStatus === 'running' || row.storedPreAssessmentStatus === 'running') return true
   if (row.icpProcessing) return true
+  if (siteNeedsFitmentBackfill(row)) return true
   if (
     hasIcpSegments &&
     row.researchReady &&
@@ -36,13 +118,62 @@ export function siteNeedsBackgroundProcessing(row, { hasIcpSegments = true } = {
   return false
 }
 
-export function isAnySiteProcessing(rows, { hasIcpSegments = true } = {}) {
-  return (rows || []).some((row) => siteNeedsBackgroundProcessing(row, { hasIcpSegments }))
+export function isAnySiteProcessing(rows, { hasIcpSegments = true, processingGate = null } = {}) {
+  return (rows || []).some((row) =>
+    siteNeedsBackgroundProcessing(row, { hasIcpSegments, processingGate }),
+  )
 }
 
-/** Fast directory read — no LLM work. */
+async function reconcilePlanQueuedIcpFlags(rows) {
+  await Promise.all(
+    (rows || []).map(async (row) => {
+      if (!row?.planQueued || !row.icpProcessing) return
+      const siteId = normalizeFacilitySiteId(row.siteId || row.facilityKey)
+      await updateFacility(row.accountId, siteId, { icpProcessing: false }).catch(() => {})
+    }),
+  )
+}
+
+async function loadFacilitiesPlanGate() {
+  const { getCurrentAbmUser } = await import('../lib/abmUser.js')
+  const { getTeamPlanContext } = await import('../plans/resolveTeamPlan.js')
+  const [plan, user] = await Promise.all([getTeamPlanContext(), getCurrentAbmUser()])
+  return processingGateFromPlanContext(plan, {
+    onboardingComplete: Boolean(user?.onboarding_complete),
+  })
+}
+
+/** Attach planQueued; clear stale icpProcessing on queued rows for UI + job gating. */
+export function enrichFacilitiesWithPlanGate(rows, gate) {
+  return (rows || []).map((row) => {
+    const siteId = normalizeFacilitySiteId(row.siteId || row.facilityKey)
+    const planQueued = isFacilityPlanQueued(row.accountId, siteId, gate)
+    if (planQueued && row.icpProcessing) {
+      return { ...row, planQueued, icpProcessing: false }
+    }
+    return { ...row, planQueued }
+  })
+}
+
+async function ensureEnrichedFacilitiesRows(rows) {
+  const batch = rows || []
+  if (!batch.length) return batch
+  if (batch.every((row) => row.planQueued != null)) return batch
+  const gate = await loadFacilitiesPlanGate()
+  return enrichFacilitiesWithPlanGate(batch, gate)
+}
+
+/** Fast directory read — enriches rows with planQueued; no LLM work. */
 export async function fetchFacilitiesDirectory() {
-  return listFacilitiesDirectory()
+  const [rows, gate] = await Promise.all([listFacilitiesDirectory(), loadFacilitiesPlanGate()])
+  const enriched = enrichFacilitiesWithPlanGate(rows, gate)
+  const stuckIcp = (rows || []).filter((row, index) => row.icpProcessing && enriched[index]?.planQueued)
+  if (stuckIcp.length) {
+    void reconcilePlanQueuedIcpFlags(
+      stuckIcp.map((row, index) => ({ ...row, planQueued: enriched[index].planQueued })),
+    )
+  }
+  return enriched
 }
 
 /**
@@ -50,22 +181,32 @@ export async function fetchFacilitiesDirectory() {
  * Calls onComplete when the batch finishes so the UI can refresh rows.
  */
 export function startDirectoryBackgroundJobs(rows, { onComplete } = {}) {
+  addDirectoryJobCompleteListener(onComplete)
+
   if (directoryJobsRunning) return false
+
+  if (isOpenAiPaused()) {
+    removeDirectoryJobCompleteListener(onComplete)
+    return false
+  }
+
   directoryJobsRunning = true
 
   void (async () => {
     try {
-      await processAllPendingAccountPipelines().catch((err) =>
-        console.error('[pipeline] Pending account pipelines failed', err),
-      )
-      await reconcileIncompleteDoneSites(rows)
-      await processRunningSitePipelines(rows)
-      await processPendingIcpSiteMatches(rows)
+      const batch = await ensureEnrichedFacilitiesRows(rows)
+      if (!isAnySiteProcessing(batch, { hasIcpSegments: true })) return
+
+      await reconcilePlanQueuedIcpFlags(batch)
+      await reconcileIncompleteDoneSites(batch)
+      await processRunningSitePipelines(batch)
+      await processPendingFitmentSites(batch)
+      await processPendingIcpSiteMatches(batch)
     } catch (err) {
       console.error('[pipeline] Directory background jobs failed', err)
     } finally {
       directoryJobsRunning = false
-      onComplete?.()
+      notifyDirectoryJobCompleteListeners()
     }
   })()
 
@@ -73,10 +214,13 @@ export function startDirectoryBackgroundJobs(rows, { onComplete } = {}) {
 }
 
 /** Re-kick directory jobs when the first batch was already running or new work appeared. */
-export function kickDirectoryBackgroundJobsIfNeeded(rows, options) {
+export function kickDirectoryBackgroundJobsIfNeeded(
+  rows,
+  { onComplete, hasIcpSegments = true, processingGate = null } = {},
+) {
   if (directoryJobsRunning) return false
-  if (!isAnySiteProcessing(rows, { hasIcpSegments: true })) return false
-  return startDirectoryBackgroundJobs(rows, options)
+  if (!isAnySiteProcessing(rows, { hasIcpSegments, processingGate })) return false
+  return startDirectoryBackgroundJobs(rows, { onComplete })
 }
 
 /**
@@ -122,13 +266,38 @@ export async function promoteRunningFacilities(accountId, facilities) {
 }
 
 /** Mark running and kick site pipeline without blocking on LLM completion. */
-export async function runFacilityResearch(accountId, facilityKey) {
+export async function runFacilityResearch(accountId, facilityKey, { catalogMode = false } = {}) {
   if (!accountId || facilityKey == null || facilityKey === '') {
     throw new Error('accountId and facilityKey are required')
   }
 
-  const facilities = await listFacilities(accountId)
-  const target = facilities.find((f) => String(f.key) === String(facilityKey))
+  const siteId = String(facilityKey)
+  const gate = await canRequestSiteResearch(accountId, siteId, { refresh: true })
+  if (!gate.allowed) {
+    return
+  }
+
+  let target = null
+  if (catalogMode) {
+    const catalog = await listAccountSiteCatalogForPanel(accountId)
+    target = catalog.find((f) => String(f.key) === siteId)
+  } else {
+    const facilities = await listFacilities(accountId)
+    target = facilities.find((f) => String(f.key) === siteId)
+  }
+
+  const platformDone = target?.storedPreAssessmentStatus === 'done'
+  const displayDone = target?.preAssessmentStatus === 'done'
+  const researchReady = !!target?.researchReady
+
+  if (!target?.inPortfolio) {
+    await promoteSiteToTeamPortfolio(accountId, siteId, { siteAddress: target?.address })
+    if (platformDone) {
+      return
+    }
+  } else if (platformDone && (researchReady || displayDone)) {
+    return
+  }
 
   await updateFacility(accountId, facilityKey, { preAssessmentStatus: 'running' })
 
@@ -140,31 +309,47 @@ export async function runFacilityResearch(accountId, facilityKey) {
 /** Kick pipeline for running facilities on one account (Prospect panel poll). */
 export function startAccountBackgroundJobs(accountId, facilities, { onComplete } = {}) {
   const lockKey = String(accountId || '')
-  if (!lockKey || accountJobsRunning.has(lockKey)) return false
+  if (!lockKey) return false
 
-  const running = (facilities || []).filter(
+  addAccountJobCompleteListener(lockKey, onComplete)
+
+  const active = (facilities || []).filter((row) => !isRowPlanQueued(row))
+  const running = active.filter(
     (f) => f.storedPreAssessmentStatus === 'running' || f.preAssessmentStatus === 'running',
   )
-  const icpPending = (facilities || []).filter(
+  const fitmentPending = active.filter((f) => siteNeedsFitmentBackfill(f))
+  const icpPending = active.filter(
     (f) =>
       f.researchReady &&
       f.preAssessmentStatus === 'done' &&
       !f.icpScoredAt &&
       !f.icpProcessing,
   )
-  if (!running.length && !icpPending.length) return false
+  if (!running.length && !fitmentPending.length && !icpPending.length) {
+    removeAccountJobCompleteListener(lockKey, onComplete)
+    return false
+  }
+
+  if (accountJobsRunning.has(lockKey)) return false
 
   accountJobsRunning.add(lockKey)
 
   void (async () => {
     try {
-      await processAllPendingAccountPipelines([accountId]).catch((err) =>
+      await processPendingAccountPipelines([accountId]).catch((err) =>
         console.error('[pipeline] Pending account pipelines failed', err),
       )
       await Promise.all(
         running.map((f) =>
           processSitePipeline(accountId, f.key, { address: f.address }).catch((err) =>
             console.error('[pipeline] Account running facility failed', err),
+          ),
+        ),
+      )
+      await Promise.all(
+        fitmentPending.map((f) =>
+          processSitePipeline(accountId, f.key, { address: f.address }).catch((err) =>
+            console.error('[pipeline] Account pending fitment failed', err),
           ),
         ),
       )
@@ -185,7 +370,7 @@ export function startAccountBackgroundJobs(accountId, facilities, { onComplete }
       console.error('[pipeline] Account background jobs failed', err)
     } finally {
       accountJobsRunning.delete(lockKey)
-      onComplete?.()
+      notifyAccountJobCompleteListeners(lockKey)
     }
   })()
 
@@ -193,10 +378,14 @@ export function startAccountBackgroundJobs(accountId, facilities, { onComplete }
 }
 
 /** Re-kick account jobs when the first batch was already running or new work appeared. */
-export function kickAccountBackgroundJobsIfNeeded(accountId, facilities, options) {
+export function kickAccountBackgroundJobsIfNeeded(
+  accountId,
+  facilities,
+  { onComplete, hasIcpSegments = true, processingGate = null } = {},
+) {
   if (accountJobsRunning.has(String(accountId || ''))) return false
-  if (!isAnySiteProcessing(facilities, { hasIcpSegments: true })) return false
-  return startAccountBackgroundJobs(accountId, facilities, options)
+  if (!isAnySiteProcessing(facilities, { hasIcpSegments, processingGate })) return false
+  return startAccountBackgroundJobs(accountId, facilities, { onComplete })
 }
 
 /** @deprecated Use startAccountBackgroundJobs */

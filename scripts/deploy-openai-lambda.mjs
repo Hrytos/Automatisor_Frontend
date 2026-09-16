@@ -45,6 +45,28 @@ function normalizeOrigin(value) {
   return String(value || '*').trim().replace(/\/+$/, '') || '*'
 }
 
+/** Comma-separated origins for CORS — trim each (spaces break browser CORS matching). */
+function normalizeAllowedOrigins(value) {
+  const raw = normalizeOrigin(value)
+  if (raw === '*') return '*'
+  return raw
+    .split(',')
+    .map((part) => part.trim().replace(/\/+$/, ''))
+    .filter(Boolean)
+    .join(',')
+}
+
+function jwtRole(key) {
+  try {
+    const payload = key.split('.')[1]
+    if (!payload) return null
+    const json = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'))
+    return json.role || null
+  } catch {
+    return null
+  }
+}
+
 function parseArgs() {
   const args = process.argv.slice(2)
   let allowedOrigin = '*'
@@ -93,15 +115,24 @@ function run(sam, args, options = {}) {
 
 function main() {
   loadEnvLocal()
-  const { allowedOrigin } = parseArgs()
+  const { allowedOrigin: rawOrigin } = parseArgs()
+  const allowedOrigin = normalizeAllowedOrigins(rawOrigin)
 
   const supabaseUrl = String(process.env.VITE_SUPABASE_URL || '').trim()
-  const supabaseAnonKey = String(process.env.VITE_SUPABASE_ANON_KEY || '').trim()
+  const supabaseAnonKey = String(
+    process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '',
+  ).trim()
   const openaiKey = String(process.env.VITE_OPENAI_API_KEY || process.env.OPENAI_API_KEY || '').trim()
 
   if (!supabaseUrl || !supabaseAnonKey) {
-    console.error('Missing VITE_SUPABASE_URL or VITE_SUPABASE_ANON_KEY in .env.local')
+    console.error('Missing VITE_SUPABASE_URL and SUPABASE_ANON_KEY (or VITE_SUPABASE_ANON_KEY) in .env.local')
     process.exit(1)
+  }
+  if (jwtRole(supabaseAnonKey) === 'service_role') {
+    console.warn('')
+    console.warn('Warning: Lambda Supabase key looks like service_role.')
+    console.warn('Prefer SUPABASE_ANON_KEY=your-anon-key in .env.local for deploy (JWT validation only).')
+    console.warn('')
   }
   if (!openaiKey) {
     console.error('Missing VITE_OPENAI_API_KEY or OPENAI_API_KEY in .env.local')
@@ -136,33 +167,41 @@ function main() {
 
   console.log('')
   console.log('Fetching API URL…')
-  const describe = spawnSync(
-    'aws',
-    [
-      'cloudformation',
-      'describe-stacks',
-      '--stack-name',
-      stackName,
-      '--query',
-      'Stacks[0].Outputs[?OutputKey==`OpenAIChatUrl`].OutputValue',
-      '--output',
-      'text',
-    ],
-    { encoding: 'utf8', shell: true },
-  )
+  function stackOutput(key) {
+    const describe = spawnSync(
+      'aws',
+      [
+        'cloudformation',
+        'describe-stacks',
+        '--stack-name',
+        stackName,
+        '--query',
+        `Stacks[0].Outputs[?OutputKey==\`${key}\`].OutputValue`,
+        '--output',
+        'text',
+      ],
+      { encoding: 'utf8', shell: true },
+    )
+    return String(describe.stdout || '').trim()
+  }
 
-  const apiUrl = String(describe.stdout || '').trim()
-  if (apiUrl) {
+  const apiUrl = stackOutput('OpenAIChatUrl')
+  const functionUrl = stackOutput('OnboardingLambdaUrl')
+  const lambdaChatUrl = functionUrl
+    ? `${functionUrl.replace(/\/$/, '')}/openai/chat`
+    : apiUrl
+  if (lambdaChatUrl) {
     console.log('')
-    console.log('Add these to Amplify environment variables:')
+    console.log('Add these to Amplify (and .env.local for local Lambda testing):')
     console.log(`  VITE_OPENAI_PROXY=lambda`)
-    console.log(`  VITE_OPENAI_LAMBDA_URL=${apiUrl}`)
+    console.log(`  VITE_OPENAI_LAMBDA_URL=${lambdaChatUrl}`)
+    console.log('')
+    console.log('Onboarding logic runs in the browser; Lambda only proxies /openai/chat and /openai/responses.')
+    if (apiUrl && functionUrl) {
+      console.log(`  (HttpApi chat-only fallback: ${apiUrl} — use Function URL for /openai/responses too)`)
+    }
     console.log('')
     console.log('Remove VITE_OPENAI_API_KEY from Amplify (key lives on Lambda only).')
-    console.log('')
-    console.log('Optional local test in .env.local:')
-    console.log(`  VITE_OPENAI_PROXY=lambda`)
-    console.log(`  VITE_OPENAI_LAMBDA_URL=${apiUrl}`)
   } else {
     console.log('Deploy finished. Check CloudFormation stack outputs for OpenAIChatUrl.')
   }

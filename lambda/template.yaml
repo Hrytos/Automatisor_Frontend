@@ -1,6 +1,6 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
-Description: OpenAI chat proxy for ABM POC (browser -> Lambda -> OpenAI)
+Description: OpenAI chat proxy + onboarding research for ABM POC (browser -> Lambda -> OpenAI)
 
 Parameters:
   SupabaseUrl:
@@ -21,8 +21,8 @@ Parameters:
 
 Globals:
   Function:
-    Timeout: 120
-    MemorySize: 256
+    Timeout: 180
+    MemorySize: 512
     Runtime: nodejs22.x
     Architectures:
       - arm64
@@ -33,8 +33,7 @@ Resources:
     Properties:
       StageName: $default
       CorsConfiguration:
-        AllowOrigins:
-          - !Ref AllowedOrigin
+        AllowOrigins: !Split [',', !Ref AllowedOrigin]
         AllowMethods:
           - POST
           - OPTIONS
@@ -53,7 +52,6 @@ Resources:
           SUPABASE_URL: !Ref SupabaseUrl
           SUPABASE_ANON_KEY: !Ref SupabaseAnonKey
           OPENAI_API_KEY: !Ref OpenAIApiKey
-          ALLOWED_ORIGIN: !Ref AllowedOrigin
       Events:
         ChatPost:
           Type: HttpApi
@@ -62,9 +60,41 @@ Resources:
             Path: /openai/chat
             Method: POST
 
+  OpenAIChatFunctionUrl:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !GetAtt OpenAIChatFunction.Arn
+      AuthType: NONE
+      Cors:
+        AllowOrigins: !Split [',', !Ref AllowedOrigin]
+        AllowMethods:
+          - '*'
+        AllowHeaders:
+          - authorization
+          - content-type
+        MaxAge: 86400
+
+  OpenAIChatFunctionUrlPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref OpenAIChatFunction
+      Action: lambda:InvokeFunctionUrl
+      Principal: '*'
+      FunctionUrlAuthType: NONE
+
+  OpenAIChatFunctionInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref OpenAIChatFunction
+      Action: lambda:InvokeFunction
+      Principal: '*'
+
 Outputs:
   OpenAIChatUrl:
     Description: Set VITE_OPENAI_LAMBDA_URL to this value in Amplify
     Value: !Sub
       - '${ApiEndpoint}/openai/chat'
       - ApiEndpoint: !GetAtt OpenAIChatHttpApi.ApiEndpoint
+  OnboardingLambdaUrl:
+    Description: Function URL base — set VITE_OPENAI_LAMBDA_URL to this + /openai/chat (app also calls /openai/responses)
+    Value: !GetAtt OpenAIChatFunctionUrl.FunctionUrl

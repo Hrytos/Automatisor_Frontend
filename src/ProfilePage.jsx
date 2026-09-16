@@ -7,6 +7,7 @@ import { getTeamId } from './lib/teamId.js'
 import { isSuperAdmin } from './lib/superAdmin.js'
 import { getSelectedWorkspace } from './lib/workspaceContext.js'
 import { supabase } from './lib/supabaseClient.js'
+import { getTeamPlanContext } from './plans/index.js'
 
 const { Title } = Typography
 
@@ -24,9 +25,10 @@ function ProfilePage({ onSwitchOrg, onOpenRequests }) {
         const teamId = await getTeamId()
         const workspace = getSelectedWorkspace()
         const orgId = workspace?.orgId || user.org_id
-        const [{ data: org }, { data: team }] = await Promise.all([
+        const [{ data: org }, { data: team }, plan] = await Promise.all([
           supabase.from('automatisor_org').select('company_name, company_domain').eq('org_id', orgId).maybeSingle(),
           supabase.from('automatisor_team').select('name').eq('team_id', teamId).maybeSingle(),
+          getTeamPlanContext(teamId),
         ])
         if (cancelled) return
         setSuperAdmin(isSuperAdmin(user.user_id))
@@ -35,6 +37,7 @@ function ProfilePage({ onSwitchOrg, onOpenRequests }) {
           email: user.email,
           company: org?.company_name || workspace?.orgName || '—',
           team: team?.name || workspace?.teamName || '—',
+          planName: plan.planName || '—',
         })
       } catch (err) {
         if (!cancelled) setError(err.message || 'Failed to load profile')
@@ -71,6 +74,7 @@ function ProfilePage({ onSwitchOrg, onOpenRequests }) {
           <Descriptions.Item label="Email">{profile.email}</Descriptions.Item>
           <Descriptions.Item label="Company">{profile.company}</Descriptions.Item>
           <Descriptions.Item label="Team">{profile.team}</Descriptions.Item>
+          <Descriptions.Item label="Plan">{profile.planName}</Descriptions.Item>
           {superAdmin && (
             <Descriptions.Item label="Access">
               <Tag color="purple">Super admin</Tag>

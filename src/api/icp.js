@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabaseClient.js'
 import { getTeamId } from '../lib/teamId.js'
+import { filterPeopleForPlan, getTeamPlanContext } from '../plans/index.js'
 
 const ICP_TABLE = 'ABM_poc_icp'
 
@@ -166,11 +167,13 @@ export async function getIcpSegment(icpId) {
  */
 export async function listAccountsForIcpMatching() {
   const { listTeamAccounts, listTeamFacilities, listTeamPeople } = await import('./portfolio.js')
-  const [accounts, facilities, people] = await Promise.all([
+  const [accounts, facilities, people, plan] = await Promise.all([
     listTeamAccounts(),
     listTeamFacilities(),
     listTeamPeople(),
+    getTeamPlanContext(),
   ])
+  const filteredPeople = filterPeopleForPlan(people, plan)
 
   return accounts.map((row) => {
     const accountFacilities = facilities
@@ -180,7 +183,7 @@ export async function listAccountsForIcpMatching() {
         address: f.address,
         inCohort: false,
       }))
-    const accountPeople = people
+    const accountPeople = filteredPeople
       .filter((p) => p.accountId === row.id)
       .map((p) => ({
         key: p.contactId || p.personKey,

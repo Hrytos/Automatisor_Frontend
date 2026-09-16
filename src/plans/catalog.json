@@ -1,0 +1,94 @@
+{
+  "version": 1,
+  "quota_policy": {
+    "seed_portfolio_excluded": true,
+    "seed_portfolio_config": "src/config/defaultApprovalPortfolio.json",
+    "unlimited_adds": ["user_accounts", "user_facilities"],
+    "processing_limits_apply_after_onboarding": ["user_accounts", "user_facilities"],
+    "fifo_processing_by_link_created_at": true
+  },
+  "feature_labels": {
+    "account_sense": "Accounts page — target account research and profiling",
+    "facility_sense": "Facilities page — facility discovery and deep research",
+    "people_sense": "People page — recommended contacts by department and seniority",
+    "discover_geo": "Discover — find warehousing facilities near a location (not implemented)",
+    "qualify_icp": "Discover (ICP) — qualify accounts and facilities against ICP criteria",
+    "prospect": "Prospect page — personalized outreach and ABM campaigns",
+    "solution_portfolio": "Settings — My solutions",
+    "integrations": "Third-party CRM, list building, and automation connections (not implemented)"
+  },
+  "plans": [
+    {
+      "plan_id": "trial",
+      "name": "Free Trial",
+      "description": "14-day trial with core ABM workflows and tight usage caps on accounts, facilities, and solutions.",
+      "active": true,
+      "sort_order": 1,
+      "trial_days": 14,
+      "pricing": null,
+      "entitlements": {
+        "limits": {
+          "user_accounts": 1,
+          "user_facilities": 5,
+          "solutions": 1
+        },
+        "features": {
+          "account_sense": true,
+          "facility_sense": true,
+          "people_sense": true,
+          "discover_geo": true,
+          "qualify_icp": true,
+          "prospect": true,
+          "solution_portfolio": true,
+          "people_departments": ["C-Suite"],
+          "integrations": {
+            "crm": false,
+            "account_list_building": false,
+            "email_automation": false,
+            "linkedin_automation": false,
+            "call_automation": false
+          }
+        },
+        "support": "email_regular"
+      }
+    },
+    {
+      "plan_id": "starter",
+      "name": "Starter",
+      "description": "Individual plan with higher account and facility limits, full People Sense, and list-building and outreach integrations.",
+      "active": true,
+      "sort_order": 2,
+      "trial_days": null,
+      "pricing": {
+        "currency": "usd",
+        "monthly_cents": 7500,
+        "annual_per_month_cents": 6500
+      },
+      "entitlements": {
+        "limits": {
+          "user_accounts": 10,
+          "user_facilities": 100,
+          "solutions": 3
+        },
+        "features": {
+          "account_sense": true,
+          "facility_sense": true,
+          "people_sense": true,
+          "discover_geo": true,
+          "qualify_icp": true,
+          "prospect": true,
+          "solution_portfolio": true,
+          "people_departments": "all",
+          "integrations": {
+            "crm": false,
+            "account_list_building": true,
+            "email_automation": true,
+            "linkedin_automation": true,
+            "call_automation": false
+          }
+        },
+        "support": "priority"
+      }
+    }
+  ]
+}

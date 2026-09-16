@@ -7,7 +7,7 @@ import { accountIdsForSegmentNames, listIcpSegments } from './api/icp.js'
 import AddPeopleModal from './AddPeopleModal.jsx'
 import Drawer from './AppDrawer.jsx'
 import NotesPanel from './NotesPanel.jsx'
-import { FREE_TRIAL_FEATURE_MESSAGE } from './lib/freeTrial.js'
+import { getTeamPlanContext, hasIntegration } from './plans/index.js'
 import { capture } from './lib/analytics.js'
 
 const { Title, Text } = Typography
@@ -54,6 +54,7 @@ function PeoplePage({ filter, onClearFilter }) {
   const [addPeopleOpen, setAddPeopleOpen] = useState(false)
   const [notesAccountId, setNotesAccountId] = useState(null)
   const [segments, setSegments] = useState([])
+  const [planContext, setPlanContext] = useState(null)
 
   const loadPeople = useCallback(async () => {
     const rows = await listPeopleDirectory()
@@ -77,6 +78,12 @@ function PeoplePage({ filter, onClearFilter }) {
       .catch((err) => console.error('Failed to load ICP segments for people filter', err))
   }, [])
 
+  useEffect(() => {
+    getTeamPlanContext()
+      .then(setPlanContext)
+      .catch((err) => console.error('Failed to load team plan', err))
+  }, [])
+
   const updateRow = async (rowKey, patch) => {
     const row = people.find((p) => p.key === rowKey)
     if (!row) return
@@ -91,7 +98,11 @@ function PeoplePage({ filter, onClearFilter }) {
 
   const handlePullFromCrm = () => {
     capture('crm pull clicked', { surface: 'people' })
-    message.info(FREE_TRIAL_FEATURE_MESSAGE)
+    if (!planContext || !hasIntegration(planContext.entitlements, 'crm')) {
+      message.info('CRM integrations are not available on your current plan.')
+      return
+    }
+    message.info('CRM pull is not connected yet.')
   }
 
   let filteredPeople = people
@@ -215,7 +226,7 @@ function PeoplePage({ filter, onClearFilter }) {
       <Title level={3} style={{ marginBottom: 4 }}>
         People
       </Title>
-      <Text type="secondary" style={{ display: 'block', marginBottom: 24, maxWidth: 720 }}>
+      <Text type="secondary" style={{ display: 'block', marginBottom: 16, maxWidth: 720 }}>
         Track and manage all key people or contacts here
       </Text>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12, marginBottom: 12 }}>
@@ -227,14 +238,14 @@ function PeoplePage({ filter, onClearFilter }) {
         </Button>
       </div>
       {filter && (
-        <Space size={8} wrap style={{ marginBottom: 12 }}>
+        <Space size={8} wrap className="filter-tags-row">
           {filter?.accountName && (
-            <Tag color="blue" closable onClose={onClearFilter}>
+            <Tag color="blue" closable className="filter-tag-wrap" onClose={onClearFilter}>
               Account: {filter.accountName}
             </Tag>
           )}
           {filter?.segments?.map((segment) => (
-            <Tag key={segment} color="blue" closable onClose={onClearFilter}>
+            <Tag key={segment} color="blue" closable className="filter-tag-wrap" onClose={onClearFilter}>
               ICP Segment: {segment}
             </Tag>
           ))}

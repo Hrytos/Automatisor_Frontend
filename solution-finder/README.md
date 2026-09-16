@@ -1,5 +1,9 @@
 # Solution Finder
 
+> **RETIRED** — Not used in production. Onboarding runs in the main app (`src/services/onboarding/` + Lambda). See [RETIRED.md](./RETIRED.md). Scripts are disabled.
+
+<!-- Original README below kept for reference. -->
+
 Onboarding test harness for vendor research → fit profile → ICP segments → Discover ranking.
 
 Give it a vendor's domain. It researches what that vendor actually sells and returns, for
@@ -222,9 +226,8 @@ reasoning.
   are reported as `blocked`, never as verified.
 - **Proof points depend on public evidence.** An empty `proof_points` list usually means
   nothing was published, not that the search failed — the trace shows which.
-- **Step 5 is a test harness.** It ranks against a fixed 3-site corpus, not live Discover
-  accounts. Saving segments to `ABM_poc_icp` and redirecting to production Discover is not
-  built yet.
+- **Step 5 is a dev harness.** Production onboarding is documented in `docs/ONBOARDING.md`
+  — logic ports into `src/services/onboarding/` and runs through the main app's AI proxy.
 
 ## Calibration target
 

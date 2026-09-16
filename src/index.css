@@ -327,6 +327,30 @@ strong {
   word-break: break-word;
 }
 
+.filter-tags-row {
+  max-width: 100%;
+  margin-bottom: 12px;
+}
+
+.filter-tag-wrap.ant-tag {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 4px;
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  line-height: 1.45;
+  padding: 6px 8px;
+}
+
+.filter-tag-wrap.ant-tag .anticon-close {
+  margin-inline-start: 4px;
+  margin-top: 3px;
+  flex-shrink: 0;
+}
+
 /* Google Places (New) widget ΓÇö force light theme to match Ant Design inputs */
 .place-autocomplete-mount {
   width: 100%;
@@ -661,4 +685,273 @@ strong {
     opacity: 1;
     transform: translateX(-50%) translateY(0);
   }
+}
+
+/* Setup wizard — see docs/ONBOARDING.md */
+.setup-wizard-steps .ant-steps-item {
+  flex: 1 1 0 !important;
+  min-width: 0;
+  justify-content: flex-start !important;
+  padding-left: 16px;
+}
+
+.setup-wizard-steps .ant-steps-item-title {
+  min-height: 44px;
+}
+
+.setup-wizard-steps .ant-steps-item-process .ant-steps-item-icon,
+.setup-wizard-steps .ant-steps-item-finish .ant-steps-item-icon {
+  background: #F25C19 !important;
+  border-color: #F25C19 !important;
+}
+
+.setup-wizard-steps .ant-steps-item-process .ant-steps-item-icon-number,
+.setup-wizard-steps .ant-steps-item-finish .ant-steps-item-icon .anticon-check {
+  color: #fff !important;
+}
+
+.setup-wizard-steps .ant-steps-item:hover .ant-steps-item-icon {
+  background: #F25C19 !important;
+  border-color: #F25C19 !important;
+}
+
+.setup-wizard-steps .ant-steps-item:hover .ant-steps-item-icon-number,
+.setup-wizard-steps .ant-steps-item:hover .ant-steps-item-icon .anticon-check {
+  color: #fff !important;
+}
+
+.setup-fit-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-bottom: 32px;
+  align-items: stretch;
+}
+
+.setup-fit-card {
+  border-radius: 8px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: 100%;
+  min-height: 0;
+}
+
+.setup-fit-card-title {
+  display: block;
+  margin-bottom: 12px;
+}
+
+.setup-fit-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  flex: 1;
+}
+
+.setup-fit-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 8px;
+  min-width: 0;
+}
+
+.setup-fit-list li::before {
+  content: '•';
+  flex-shrink: 0;
+  line-height: 1.5;
+  color: rgba(0, 0, 0, 0.88);
+}
+
+.setup-fit-add {
+  align-self: flex-start;
+  padding: 4px 0 0;
+  margin-top: auto;
+}
+
+.setup-fit-list li.setup-fit-empty {
+  list-style: none;
+  margin-left: 0;
+}
+
+.setup-fit-line-input.ant-input-borderless,
+.setup-fit-line-input.ant-input {
+  width: 100%;
+  padding: 0 4px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  resize: none;
+  border: 1px solid transparent !important;
+  border-radius: 4px;
+  transition: border-color 0.15s;
+}
+
+.setup-fit-line-input.ant-input-borderless:focus,
+.setup-fit-line-input.ant-input-borderless:focus-within,
+.setup-fit-line-input.ant-input:focus,
+.setup-fit-line-input.ant-input:focus-within {
+  border-color: #d0d0d0 !important;
+  box-shadow: none !important;
+}
+
+.setup-icp-segment-list {
+  width: 100%;
+  margin-bottom: 32px;
+}
+
+.setup-icp-segment-box {
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  border: 1px solid;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #fff;
+  min-height: 0;
+}
+
+.setup-icp-segment-label {
+  width: 148px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 14px 12px;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.setup-icp-segment-content {
+  flex: 1;
+  min-width: 0;
+  padding: 14px 20px;
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.setup-icp-segment-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.setup-icp-segment-status {
+  flex-shrink: 0;
+  margin-top: 2px;
+  font-size: 18px;
+  color: #52c41a;
+}
+
+.setup-icp-segment-content .ant-input-textarea {
+  width: 100%;
+}
+
+.setup-icp-segment-input,
+.setup-icp-segment-input.ant-input {
+  width: 100% !important;
+  padding: 0 !important;
+  margin: 0;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  resize: none;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+
+.setup-icp-segment-input:focus,
+.setup-icp-segment-input:focus-within {
+  border: none !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+
+.setup-icp-segment-readonly {
+  display: block;
+  margin: 0;
+  padding: 0;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.setup-solution-textarea.ant-input-borderless {
+  border: 1px solid transparent !important;
+  border-radius: 6px;
+  transition: border-color 0.15s;
+}
+
+.setup-solution-textarea.ant-input-borderless:focus,
+.setup-solution-textarea.ant-input-borderless:focus-within {
+  border: 1px solid #D0D0D0 !important;
+  box-shadow: none !important;
+}
+
+.setup-solution-radio.ant-radio-wrapper .ant-radio-checked {
+  background-color: #F25C19 !important;
+  border-color: #F25C19 !important;
+}
+
+.setup-solution-radio.ant-radio-wrapper:hover .ant-radio-checked:not(.ant-radio-disabled) {
+  background-color: #F25C19 !important;
+  border-color: #F25C19 !important;
+}
+
+.setup-wizard-scope .ant-btn:not(.ant-btn-primary):not(:disabled):hover {
+  color: #F25C19 !important;
+  border-color: #F25C19 !important;
+}
+
+.add-account-modal .ant-tabs-nav {
+  margin-bottom: 4px;
+}
+
+.add-account-manual {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.add-account-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr 32px;
+  gap: 10px;
+  align-items: center;
+  padding: 12px;
+  background: #fafafa;
+  border: 1px solid #ececec;
+  border-radius: 8px;
+}
+
+.add-account-row--header {
+  background: transparent;
+  border: none;
+  padding: 0 12px 2px;
+}
+
+.add-account-row--header .ant-typography {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+
+.add-account-csv {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.add-account-csv-hint {
+  display: block;
+  font-size: 13px;
+  line-height: 1.5;
 }

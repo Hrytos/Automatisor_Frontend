@@ -1,0 +1,65 @@
+import { supabase } from '../lib/supabaseClient.js'
+import { getTeamId } from '../lib/teamId.js'
+import { mergeEntitlements } from './mergeEntitlements.js'
+import { getPeopleDepartmentFilter } from './peopleFilter.js'
+import { getSeedPortfolioIdSets } from './seedPortfolio.js'
+import { getTeamProcessingEligibility } from './processingEligibility.js'
+import { getTeamPlanUsage } from './usage.js'
+import { getTrialStatus } from './trialExpiry.js'
+
+/**
+ * Load merged plan entitlements + usage for the current (or given) team.
+ * @param {string} [teamId]
+ */
+export async function getTeamPlanContext(teamId) {
+  const tid = teamId || (await getTeamId())
+
+  const { data: team, error: teamErr } = await supabase
+    .from('automatisor_team')
+    .select('team_id, plan_id, plan_overrides, trial_ends_at, solution')
+    .eq('team_id', tid)
+    .single()
+  if (teamErr) throw new Error(`Failed to load team plan: ${teamErr.message}`)
+
+  const { data: plan, error: planErr } = await supabase
+    .from('plans')
+    .select('plan_id, name, entitlements')
+    .eq('plan_id', team.plan_id)
+    .single()
+  if (planErr) throw new Error(`Failed to load plan ${team.plan_id}: ${planErr.message}`)
+
+  const entitlements = mergeEntitlements(plan.entitlements, team.plan_overrides)
+  const seed = getSeedPortfolioIdSets()
+  const baseUsage = await getTeamPlanUsage(tid, { solutionRaw: team.solution })
+  const processing = await getTeamProcessingEligibility(tid, {
+    limits: entitlements.limits || {},
+  })
+  const usage = { ...baseUsage, ...processing.usage }
+
+  return {
+    teamId: tid,
+    planId: plan.plan_id,
+    planName: plan.name,
+    entitlements,
+    limits: entitlements.limits || {},
+    features: entitlements.features || {},
+    support: entitlements.support || null,
+    peopleDepartmentFilter: getPeopleDepartmentFilter(entitlements),
+    usage,
+    seedPortfolio: {
+      accountIds: [...seed.accountIds],
+      siteIds: [...seed.siteIds],
+    },
+    trialEndsAt: team.trial_ends_at || null,
+    trialStatus: getTrialStatus({ planId: plan.plan_id, trialEndsAt: team.trial_ends_at }),
+    processing: {
+      eligibleAccountIds: [...processing.eligibleAccountIds],
+      eligibleSiteIds: [...processing.eligibleSiteIds],
+      applyLimits: processing.applyLimits,
+    },
+  }
+}
+
+export function hasIntegration(entitlements, key) {
+  return !!entitlements?.features?.integrations?.[key]
+}

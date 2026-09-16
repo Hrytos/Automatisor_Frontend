@@ -3,18 +3,97 @@ import { getTeamId } from '../lib/teamId.js'
 import { normalizeDomain } from '../utils/domain.js'
 import { facilitiesAddressMatch } from '../utils/facilityAddress.js'
 import { buildGoogleMapsSearchLink } from '../lib/googleMaps.js'
-import { ensureTeamSiteResearchRow, saveTeamSiteSolutionFit } from './teamResearch.js'
+import {
+  ensureTeamSiteResearchRow,
+  hasFitmentVerdict,
+  saveTeamSiteSolutionFit,
+} from './teamResearch.js'
 import { addAccounts } from './accounts.js'
+import {
+  canRequestSiteResearch,
+  clearProcessingEligibilityCache,
+  isAccountProcessingEligible,
+  isSiteProcessingEligible,
+} from '../plans/processingEligibility.js'
+
+/** Link a platform site into the team portfolio and ensure research shells exist. */
+export async function promoteSiteToTeamPortfolio(accountId, siteId, { siteAddress } = {}) {
+  const teamId = await getTeamId()
+  const aid = String(accountId || '').trim()
+  const sid = String(siteId || '').trim()
+  if (!aid || !sid) throw new Error('accountId and siteId are required')
+
+  const { data: existingLink } = await supabase
+    .from('automatisor_team_site')
+    .select('id')
+    .eq('team_id', teamId)
+    .eq('site_id', sid)
+    .maybeSingle()
+
+  if (!existingLink) {
+    const { error: linkErr } = await supabase.from('automatisor_team_site').insert({
+      team_id: teamId,
+      account_id: aid,
+      site_id: sid,
+    })
+    if (linkErr) throw linkErr
+    clearProcessingEligibilityCache()
+  }
+
+  let address = siteAddress
+  if (!address) {
+    const { data: siteRow } = await supabase
+      .from('account_sites')
+      .select('full_address, street, city, state, zip')
+      .eq('site_id', sid)
+      .maybeSingle()
+    address =
+      siteRow?.full_address ||
+      [siteRow?.street, siteRow?.city, siteRow?.state, siteRow?.zip].filter(Boolean).join(', ')
+  }
+
+  await ensureTeamSiteResearchRow({ accountId: aid, siteId: sid, siteAddress: address })
+
+  const { data: siteRow } = await supabase
+    .from('account_sites')
+    .select('metadata')
+    .eq('site_id', sid)
+    .maybeSingle()
+  const meta = asMeta(siteRow?.metadata)
+  if (hasFitmentVerdict(meta.fitment)) {
+    await saveTeamSiteSolutionFit(aid, sid, { fitment: meta.fitment }, teamId)
+  }
+
+  return { teamId, accountId: aid, siteId: sid }
+}
 
 async function startSitePipeline(accountId, siteId, address) {
-  await updateFacility(accountId, siteId, { preAssessmentStatus: 'running' })
-  const { processAccountPipeline, processSitePipeline } = await import('../services/researchPipeline.js')
-  processAccountPipeline(accountId).catch((err) =>
-    console.error('[facilities] Account pipeline failed after site add', err),
-  )
-  processSitePipeline(accountId, siteId, { address }).catch((err) =>
-    console.error('[facilities] Site pipeline failed after add', err),
-  )
+  const { data: siteRow } = await supabase
+    .from('account_sites')
+    .select('metadata')
+    .eq('site_id', siteId)
+    .maybeSingle()
+  const meta = asMeta(siteRow?.metadata)
+  if (meta.preAssessmentStatus === 'done') return
+
+  const [accountEligible, siteEligible] = await Promise.all([
+    isAccountProcessingEligible(accountId, { refresh: true }),
+    isSiteProcessingEligible(siteId, { refresh: true }),
+  ])
+  if (!siteEligible) return
+
+  if (accountEligible) {
+    await updateFacility(accountId, siteId, { preAssessmentStatus: 'running' })
+    const { processAccountPipeline, processSitePipeline } = await import('../services/researchPipeline.js')
+    processAccountPipeline(accountId).catch((err) =>
+      console.error('[facilities] Account pipeline failed after site add', err),
+    )
+    processSitePipeline(accountId, siteId, { address }).catch((err) =>
+      console.error('[facilities] Site pipeline failed after add', err),
+    )
+  } else {
+    await updateFacility(accountId, siteId, { preAssessmentStatus: '' })
+  }
 }
 
 function asMeta(raw) {
@@ -160,6 +239,27 @@ async function loadIcpScopedSiteIds(projectId, accountId) {
   return ids
 }
 
+/**
+ * Accounts panel — all account_sites with plan-aware Request eligibility.
+ */
+export async function listAccountSiteCatalogForPanel(accountId) {
+  const { listAccountSiteCatalog } = await import('./portfolio.js')
+  const { loadProcessingEligibility } = await import('../plans/processingEligibility.js')
+  const rows = await listAccountSiteCatalog(accountId)
+  await loadProcessingEligibility({ refresh: true })
+  const enriched = await Promise.all(
+    rows.map(async (row) => {
+      const gate = await canRequestSiteResearch(accountId, row.siteId, { refresh: false })
+      return {
+        ...row,
+        canRequestResearch: gate.allowed,
+        requestBlockedReason: gate.allowed ? null : gate.reason,
+      }
+    }),
+  )
+  return enriched
+}
+
 /** Facilities for one platform account (from team portfolio). */
 export async function listFacilities(accountId, { projectId } = {}) {
   const { listTeamFacilities } = await import('./portfolio.js')
@@ -264,28 +364,10 @@ export async function addFacilityForCustomer({
 
   const duplicate = (sites || []).find((s) => facilitiesAddressMatch(s.full_address, trimmedAddress))
   if (duplicate) {
-    const { data: existingLink } = await supabase
-      .from('automatisor_team_site')
-      .select('id')
-      .eq('team_id', teamId)
-      .eq('site_id', duplicate.site_id)
-      .maybeSingle()
-    if (!existingLink) {
-      const { error: linkErr } = await supabase.from('automatisor_team_site').insert({
-        team_id: teamId,
-        account_id: accountId,
-        site_id: duplicate.site_id,
-      })
-      if (linkErr) throw linkErr
-    }
     try {
-      await ensureTeamSiteResearchRow({
-        accountId,
-        siteId: duplicate.site_id,
-        siteAddress: trimmedAddress,
-      })
+      await promoteSiteToTeamPortfolio(accountId, duplicate.site_id, { siteAddress: trimmedAddress })
     } catch (err) {
-      console.warn('[facilities] Failed to ensure research row for existing site', err)
+      console.warn('[facilities] Failed to promote existing site to portfolio', err)
     }
     await startSitePipeline(accountId, duplicate.site_id, trimmedAddress)
     return {
@@ -320,24 +402,10 @@ export async function addFacilityForCustomer({
   }
   if (insertErr) throw insertErr
 
-  let { error: linkErr } = await supabase.from('automatisor_team_site').insert({
-    team_id: teamId,
-    account_id: accountId,
-    site_id: inserted.site_id,
-  })
-  if (linkErr && /duplicate|already exists|23505/i.test(linkErr.message)) {
-    linkErr = null
-  }
-  if (linkErr) throw linkErr
-
   try {
-    await ensureTeamSiteResearchRow({
-      accountId,
-      siteId: inserted.site_id,
-      siteAddress: trimmedAddress,
-    })
+    await promoteSiteToTeamPortfolio(accountId, inserted.site_id, { siteAddress: trimmedAddress })
   } catch (err) {
-    console.warn('[facilities] Failed to create team site research row', err)
+    console.warn('[facilities] Failed to promote new site to portfolio', err)
   }
 
   await startSitePipeline(accountId, inserted.site_id, trimmedAddress)

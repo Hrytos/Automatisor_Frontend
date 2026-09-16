@@ -1,0 +1,189 @@
+/**
+ * Portfolio table cell state — pure logic tests.
+ * Run: node scripts/test-portfolio-cell-state.mjs
+ */
+
+import {
+  CELL_STATE,
+  buildAccountProcessingFlags,
+  resolvePortfolioCellState,
+  siteNeedsFitmentBackfill,
+  summarizeAccountSiteActivity,
+} from '../src/lib/portfolioCellState.js'
+import { resolvePreAssessmentStatus } from '../src/lib/facilityResearchState.js'
+
+let passed = 0
+let failed = 0
+
+function ok(label, condition) {
+  if (condition) {
+    passed += 1
+    console.log(`  ✓ ${label}`)
+  } else {
+    failed += 1
+    console.log(`  ✗ ${label}`)
+  }
+}
+
+console.log('portfolioCellState')
+
+ok(
+  'account signals processing when context exists but no signals',
+  buildAccountProcessingFlags({
+    accountResearchRow: { account_level_context: { summary: 'x' }, account_level_signals: {} },
+    accountSignals: [],
+    facilitiesCount: 0,
+    solutionFitCounts: {},
+    icpFitCounts: {},
+    siteActivity: {},
+    hasIcpSegments: true,
+    planQueued: false,
+  }).accountSignalsProcessing === true,
+)
+
+ok(
+  'solution fit processing when sites are running',
+  buildAccountProcessingFlags({
+    accountResearchRow: null,
+    accountSignals: ['Signal A'],
+    facilitiesCount: 2,
+    solutionFitCounts: {},
+    icpFitCounts: {},
+    siteActivity: { running: 1, pendingFit: 0, pendingIcp: 0, icpProcessing: 0, done: 0 },
+    hasIcpSegments: true,
+    planQueued: false,
+  }).solutionFitProcessing === true,
+)
+
+ok(
+  'plan queued overrides to queued cell state',
+  resolvePortfolioCellState({
+    kind: 'solutionFit',
+    row: { facilitiesCount: 2, solutionFitCounts: {} },
+    processing: { solutionFitProcessing: true },
+    planQueued: true,
+  }) === CELL_STATE.QUEUED,
+)
+
+ok(
+  'solution fit ready when counts exist',
+  resolvePortfolioCellState({
+    kind: 'solutionFit',
+    row: { facilitiesCount: 2, solutionFitCounts: { Yes: 1, Maybe: 0, No: 0 } },
+    processing: {},
+  }) === CELL_STATE.READY,
+)
+
+ok(
+  'solution fit empty when no facilities',
+  resolvePortfolioCellState({
+    kind: 'solutionFit',
+    row: { facilitiesCount: 0, solutionFitCounts: {} },
+    processing: { accountSignalsProcessing: false },
+  }) === CELL_STATE.EMPTY,
+)
+
+ok(
+  'facility solution fit processing while running',
+  resolvePortfolioCellState({
+    kind: 'facilitySolutionFit',
+    row: { preAssessmentStatus: 'running', researchReady: false, fitment: null },
+  }) === CELL_STATE.PROCESSING,
+)
+
+ok(
+  'facility icp processing when icpProcessing flag set',
+  resolvePortfolioCellState({
+    kind: 'facilityIcpFit',
+    row: {
+      icpProcessing: true,
+      researchReady: true,
+      preAssessmentStatus: 'done',
+      icpScoredAt: null,
+      icpFitCounts: {},
+    },
+    hasIcpSegments: true,
+  }) === CELL_STATE.PROCESSING,
+)
+
+ok(
+  'facility icp queued overrides stale icpProcessing flag',
+  resolvePortfolioCellState({
+    kind: 'facilityIcpFit',
+    row: {
+      planQueued: true,
+      icpProcessing: true,
+      researchReady: true,
+      preAssessmentStatus: 'done',
+      icpScoredAt: null,
+      icpFitCounts: {},
+    },
+    hasIcpSegments: true,
+  }) === CELL_STATE.QUEUED,
+)
+
+ok(
+  'summarizeAccountSiteActivity counts running sites',
+  summarizeAccountSiteActivity(
+    ['site-1'],
+    new Map([['site-1', { preAssessmentStatus: 'running' }]]),
+    [],
+  ).running === 1,
+)
+
+ok(
+  'platform done + merged site/account context resolves to done (not running)',
+  resolvePreAssessmentStatus('done', {
+    site_id: 'site-1',
+    site_level_context: { summary: 'site ready' },
+    account_level_context: { summary: 'account ready' },
+  }) === 'done',
+)
+
+ok(
+  'summarizeAccountSiteActivity counts done when platform metadata done and research merged',
+  summarizeAccountSiteActivity(
+    ['site-1'],
+    new Map([['site-1', { preAssessmentStatus: 'done', fitment: 'Yes' }]]),
+    [
+      {
+        site_id: 'site-1',
+        site_level_context: { summary: 'site ready' },
+        account_level_context: { summary: 'account ready' },
+        solution_fit: { fitment: 'Yes' },
+      },
+    ],
+  ).done === 1 && summarizeAccountSiteActivity(
+    ['site-1'],
+    new Map([['site-1', { preAssessmentStatus: 'done', fitment: 'Yes' }]]),
+    [
+      {
+        site_id: 'site-1',
+        site_level_context: { summary: 'site ready' },
+        account_level_context: { summary: 'account ready' },
+        solution_fit: { fitment: 'Yes' },
+      },
+    ],
+  ).running === 0,
+)
+
+ok(
+  'siteNeedsFitmentBackfill when done + researchReady + no verdict',
+  siteNeedsFitmentBackfill({
+    preAssessmentStatus: 'done',
+    researchReady: true,
+    fitment: null,
+  }) === true,
+)
+
+ok(
+  'siteNeedsFitmentBackfill false when fitment verdict exists',
+  siteNeedsFitmentBackfill({
+    preAssessmentStatus: 'done',
+    researchReady: true,
+    fitment: 'Yes',
+  }) === false,
+)
+
+console.log(`\n${passed} passed, ${failed} failed`)
+if (failed > 0) process.exit(1)

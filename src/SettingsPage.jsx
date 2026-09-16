@@ -14,7 +14,7 @@ import { solutionsMaterialSignature } from './lib/solutionChange.js'
 
 import { regenerateTeamPortfolioAfterSolutionChange } from './services/researchPipeline.js'
 
-import { FREE_TRIAL_FEATURE_MESSAGE, FREE_TRIAL_MAX_SOLUTIONS } from './lib/freeTrial.js'
+import { canAddMore, getTeamPlanContext } from './plans/index.js'
 import { capture } from './lib/analytics.js'
 
 
@@ -46,8 +46,7 @@ function SettingsPage() {
   const [progressLabel, setProgressLabel] = useState('')
 
   const [progressPercent, setProgressPercent] = useState(0)
-
-
+  const [planContext, setPlanContext] = useState(null)
 
   const regenConfirmOpen = saveModalPhase === 'regen-confirm'
 
@@ -71,6 +70,12 @@ function SettingsPage() {
   const solutionUsable = useMemo(() => hasUsableSolution(solutions), [solutions])
 
 
+
+  useEffect(() => {
+    getTeamPlanContext()
+      .then(setPlanContext)
+      .catch((err) => console.error('Failed to load team plan', err))
+  }, [])
 
   useEffect(() => {
 
@@ -106,10 +111,15 @@ function SettingsPage() {
 
 
 
+  const solutionLimit = planContext?.limits?.solutions
+  const canAddSolution = solutionLimit == null || canAddMore(solutions.length, 1, solutionLimit)
+
   const addSolution = () => {
-    if (solutions.length >= FREE_TRIAL_MAX_SOLUTIONS) {
-      capture('free trial feature blocked', { feature: 'add_solution' })
-      message.info(FREE_TRIAL_FEATURE_MESSAGE)
+    if (!canAddSolution) {
+      capture('plan limit blocked', { feature: 'solutions', plan_id: planContext?.planId })
+      message.info(
+        `Your ${planContext?.planName || 'plan'} allows ${solutionLimit} solution${solutionLimit === 1 ? '' : 's'}. Upgrade to add more.`,
+      )
       return
     }
     setSolutions((prev) => {
@@ -511,7 +521,7 @@ function SettingsPage() {
 
         closable={!regenRunning}
 
-        maskClosable={!regenRunning}
+        mask={{ closable: !regenRunning }}
 
         onCancel={closeSaveModal}
 

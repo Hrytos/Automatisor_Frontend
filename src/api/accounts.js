@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabaseClient.js'
+import { clearProcessingEligibilityCache, isAccountProcessingEligible } from '../plans/processingEligibility.js'
 
 /** Team portfolio accounts (Accounts page + default list). */
 export async function listAccounts() {
@@ -57,6 +58,12 @@ export async function addAccounts(rows, { projectId } = {}) {
       { team_id: teamId, account_id: accountId },
       { onConflict: 'team_id,account_id' },
     )
+    try {
+      const { linkTeamContactsForAccount } = await import('../lib/seedTeamPortfolio.js')
+      await linkTeamContactsForAccount(teamId, accountId)
+    } catch (err) {
+      console.warn('[accounts] Failed to link contacts for account', accountId, err)
+    }
     if (projectId) {
       await supabase.from('automatisor_project_account').upsert(
         { project_id: projectId, team_id: teamId, account_id: accountId },
@@ -68,11 +75,15 @@ export async function addAccounts(rows, { projectId } = {}) {
 
     const { ensureTeamAccountResearchRow } = await import('./teamResearch.js')
     const { processAccountPipeline } = await import('../services/researchPipeline.js')
+    clearProcessingEligibilityCache()
     try {
       await ensureTeamAccountResearchRow(accountId, teamId)
-      processAccountPipeline(accountId).catch((err) =>
-        console.error('[accounts] Account pipeline failed after add', err),
-      )
+      const eligible = await isAccountProcessingEligible(accountId, { teamId, refresh: true })
+      if (eligible) {
+        processAccountPipeline(accountId).catch((err) =>
+          console.error('[accounts] Account pipeline failed after add', err),
+        )
+      }
     } catch (err) {
       console.warn('[accounts] Failed to start account research pipeline', err)
     }

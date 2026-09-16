@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabaseClient.js'
 import { getTeamId } from '../lib/teamId.js'
+import { assertCanSaveSolutionCount } from '../plans/assertPlan.js'
 
 const DEFAULT_SOLUTIONS = [{ key: 1, name: '', description: '', goodFit: '', badFit: '' }]
 
@@ -115,5 +116,7 @@ export async function updateSolution(solution) {
 }
 
 export async function saveTeamSolutions(solutions) {
-  return updateSolution({ solutions })
+  const rows = Array.isArray(solutions) ? solutions : []
+  await assertCanSaveSolutionCount(rows.length || 1)
+  return updateSolution({ solutions: rows.length ? rows : DEFAULT_SOLUTIONS })
 }

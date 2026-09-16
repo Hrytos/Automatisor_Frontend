@@ -1,5 +1,7 @@
-/** Shared cap on in-flight OpenAI proxy requests (avoids 503 overload). */
-const MAX_IN_FLIGHT = 2
+import { waitForOpenAiIfPaused } from './openAiRateLimit.js'
+
+/** Shared cap on in-flight OpenAI proxy requests (avoids 503/429 overload). */
+const MAX_IN_FLIGHT = 3
 
 let active = 0
 const waitQueue = []
@@ -26,8 +28,10 @@ function acquireSlot() {
 
 /** Run one OpenAI request; queues when the global cap is reached. */
 export async function withOpenAiSlot(fn) {
+  await waitForOpenAiIfPaused()
   const release = await acquireSlot()
   try {
+    await waitForOpenAiIfPaused()
     return await fn()
   } finally {
     release()

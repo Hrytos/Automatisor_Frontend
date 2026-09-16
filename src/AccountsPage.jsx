@@ -18,18 +18,45 @@ import AccountLevelSignalsPanel from './AccountLevelSignalsPanel.jsx'
 import NotesPanel from './NotesPanel.jsx'
 import AccountIcpFitPanel from './AccountIcpFitPanel.jsx'
 import PeopleCountCell from './PeopleCountCell.jsx'
-import { FitCell, FitCountBars, hasFitCounts, ICP_FIT_BANDS, SOLUTION_FIT_BANDS } from './FitCountBars.jsx'
-import { FREE_TRIAL_FEATURE_MESSAGE } from './lib/freeTrial.js'
+import { FitCell, FitCountBars, ICP_FIT_BANDS, SOLUTION_FIT_BANDS } from './FitCountBars.jsx'
+import PortfolioMetricCell from './PortfolioMetricCell.jsx'
+import { getCurrentAbmUser } from './lib/abmUser.js'
+import { buildAccountProcessingFlags, resolvePortfolioCellState } from './lib/portfolioCellState.js'
+import { getTeamPlanContext, hasIntegration, isSeedAccount } from './plans/index.js'
 import { capture } from './lib/analytics.js'
+import { isOpenAiCreditsExhausted, isOpenAiPaused } from './lib/openAiRateLimit.js'
 
 const { Title, Text } = Typography
 
-function EmptyCell() {
-  return <span>-</span>
+function hasBandCounts(counts, bands) {
+  return bands.some(({ key }) => (counts?.[key] || 0) > 0)
 }
 
-function SignalTags({ tags }) {
-  if (!tags?.length) return <EmptyCell />
+/** Keep polling when rollups may have updated server-side but local row is stale. */
+function accountNeedsPolling(row, segments) {
+  if (
+    row.processing?.accountSignalsProcessing ||
+    row.processing?.solutionFitProcessing ||
+    row.processing?.icpFitProcessing
+  ) {
+    return true
+  }
+  if (row.processing?.planQueued) return false
+  const facilitiesCount = row.facilitiesCount ?? 0
+  if (facilitiesCount === 0) return false
+  if (!(row.accountLevelBuyingSignals || []).length) return true
+  if (!hasBandCounts(row.solutionFitCounts || {}, SOLUTION_FIT_BANDS)) return true
+  if (segments.length > 0 && !hasBandCounts(row.icpFitCounts || {}, ICP_FIT_BANDS)) return true
+  return false
+}
+
+function SignalTags({ tags, processingState }) {
+  if (processingState === 'processing') {
+    return <PortfolioMetricCell state="processing" kind="accountSignals" label="Processing" />
+  }
+  if (!tags?.length) {
+    return <PortfolioMetricCell state="empty" kind="accountSignals" showEmptyHint />
+  }
   const visible = tags.slice(0, 2)
   const overflow = tags.length - visible.length
   return (
@@ -54,13 +81,19 @@ function SignalTags({ tags }) {
   )
 }
 
-function FacilitiesCell({ row, onOpen }) {
-  const count = row.facilitiesCount ?? 0
-  if (count <= 0) return <EmptyCell />
+function FacilitiesCell({ row, onOpen, planQueued }) {
+  const state = resolvePortfolioCellState({
+    kind: 'facilities',
+    row,
+    processing: row.processing,
+    planQueued,
+  })
   return (
-    <span style={{ cursor: 'pointer' }} onClick={onOpen}>
-      {count} found
-    </span>
+    <PortfolioMetricCell state={state} kind="facilities" showEmptyHint>
+      <span style={{ cursor: 'pointer' }} onClick={onOpen}>
+        {row.facilitiesCount ?? 0}
+      </span>
+    </PortfolioMetricCell>
   )
 }
 
@@ -96,7 +129,14 @@ function AccountActions({ onNotes }) {
   )
 }
 
-function AccountsPage({ onOpenFacilities, onOpenPeople, onOpenFacilityResearch, filter, onClearFilter }) {
+function AccountsPage({
+  isActive = true,
+  onOpenFacilities,
+  onOpenPeople,
+  onOpenFacilityResearch,
+  filter,
+  onClearFilter,
+}) {
   const [accounts, setAccounts] = useState([])
   const [segments, setSegments] = useState([])
   const [loading, setLoading] = useState(true)
@@ -105,29 +145,97 @@ function AccountsPage({ onOpenFacilities, onOpenPeople, onOpenFacilityResearch, 
   const [panel, setPanel] = useState(null)
   const [solutionFitSortDir, setSolutionFitSortDir] = useState(null)
   const [icpFitSortDir, setIcpFitSortDir] = useState(null)
+  const [planContext, setPlanContext] = useState(null)
+  const [onboardingComplete, setOnboardingComplete] = useState(false)
   const accountsRef = useRef([])
+  const planContextRef = useRef(null)
+  const onboardingRef = useRef(false)
+  const segmentsRef = useRef([])
   accountsRef.current = accounts
+  planContextRef.current = planContext
+  onboardingRef.current = onboardingComplete
+  segmentsRef.current = segments
 
-  const loadAccounts = useCallback(async () => {
-    const { processAllPendingAccountPipelines } = await import('./services/researchPipeline.js')
-    await processAllPendingAccountPipelines().catch((err) =>
+  const enrichAccountRow = useCallback((row, segs, plan, onboarding) => {
+    const icpFitCounts = computeAccountIcpFitCounts(row.id, segs, row.icpIds)
+    const eligibleAccountIds = new Set(plan?.processing?.eligibleAccountIds || [])
+    const planQueued = Boolean(
+      onboarding && plan && !isSeedAccount(row.id) && !eligibleAccountIds.has(String(row.id)),
+    )
+    const processing = buildAccountProcessingFlags({
+      accountResearchRow: row.accountResearchRow || null,
+      accountSignals: row.accountLevelBuyingSignals || [],
+      facilitiesCount: row.facilitiesCount ?? 0,
+      solutionFitCounts: row.solutionFitCounts || {},
+      icpFitCounts,
+      siteActivity: row.siteActivity || {},
+      hasIcpSegments: segs.length > 0,
+      planQueued,
+    })
+    return {
+      ...row,
+      icpFit: computeAccountIcpFitPercent(row.id, segs, row.icpIds),
+      icpFitCounts,
+      processing,
+    }
+  }, [])
+
+  const fetchAccounts = useCallback(async () => {
+    const [rows, segs, plan, user] = await Promise.all([
+      listAccounts(),
+      listIcpSegments(),
+      getTeamPlanContext(),
+      getCurrentAbmUser(),
+    ])
+    const onboarding = Boolean(user?.onboarding_complete)
+    setSegments(segs)
+    setPlanContext(plan)
+    setOnboardingComplete(onboarding)
+    planContextRef.current = plan
+    onboardingRef.current = onboarding
+    const enriched = rows.map((row) => enrichAccountRow(row, segs, plan, onboarding))
+    setAccounts(enriched)
+    return enriched
+  }, [enrichAccountRow])
+
+  const kickMissingAccountPipelines = useCallback(async (rows, { fullScan = false } = {}) => {
+    if (isOpenAiPaused()) return
+    const { processAllPendingAccountPipelines, processPendingAccountPipelines } = await import(
+      './services/researchPipeline.js',
+    )
+    if (fullScan) {
+      await processAllPendingAccountPipelines().catch((err) =>
+        console.error('[pipeline] Pending account pipelines failed', err),
+      )
+      return
+    }
+    const pendingIds = (rows || [])
+      .filter(
+        (row) =>
+          row.processing?.accountSignalsProcessing ||
+          row.processing?.solutionFitProcessing ||
+          row.processing?.icpFitProcessing,
+      )
+      .map((row) => row.id)
+      .filter(Boolean)
+    if (!pendingIds.length) return
+    await processPendingAccountPipelines(pendingIds).catch((err) =>
       console.error('[pipeline] Pending account pipelines failed', err),
     )
-    const [rows, segs] = await Promise.all([listAccounts(), listIcpSegments()])
-    setSegments(segs)
-    setAccounts(
-      rows.map((row) => ({
-        ...row,
-        icpFit: computeAccountIcpFitPercent(row.id, segs, row.icpIds),
-        icpFitCounts: computeAccountIcpFitCounts(row.id, segs, row.icpIds),
-      })),
-    )
   }, [])
+
+  const loadAccounts = useCallback(
+    async ({ fullScan = false } = {}) => {
+      const rows = await fetchAccounts()
+      await kickMissingAccountPipelines(rows, { fullScan })
+    },
+    [fetchAccounts, kickMissingAccountPipelines],
+  )
 
   useEffect(() => {
     setLoading(true)
     setError(null)
-    loadAccounts()
+    loadAccounts({ fullScan: false })
       .catch((err) => {
         console.error('Failed to load accounts', err)
         setError(err.message || 'Failed to load accounts')
@@ -135,22 +243,48 @@ function AccountsPage({ onOpenFacilities, onOpenPeople, onOpenFacilityResearch, 
       .finally(() => setLoading(false))
   }, [loadAccounts])
 
-  // Poll while any account is still missing extracted account signals.
+  // Poll while any account is processing or rollups may have landed server-side.
   useEffect(() => {
+    if (!isActive) return undefined
     const id = setInterval(() => {
-      if (!accountsRef.current.some((row) => !row.accountLevelBuyingSignals?.length)) return
-      loadAccounts().catch((err) => console.error('Failed to refresh account signals', err))
-    }, 4000)
+      if (!accountsRef.current.some((row) => accountNeedsPolling(row, segmentsRef.current))) {
+        return
+      }
+      loadAccounts({ fullScan: false }).catch((err) =>
+        console.error('Failed to refresh account signals', err),
+      )
+    }, 12000)
     return () => clearInterval(id)
-  }, [loadAccounts])
+  }, [isActive, loadAccounts])
+
+  const eligibleAccountIds = new Set(planContext?.processing?.eligibleAccountIds || [])
+
+  const isAccountProcessed = (accountId) =>
+    isSeedAccount(accountId) || eligibleAccountIds.has(String(accountId))
+
+  const isPlanQueued = (accountId) =>
+    Boolean(onboardingComplete && planContext && !isAccountProcessed(accountId))
+
+  const aiPaused = isOpenAiCreditsExhausted()
 
   const handlePullFromCrm = () => {
     capture('crm pull clicked', { surface: 'accounts' })
-    message.info(FREE_TRIAL_FEATURE_MESSAGE)
+    if (!planContext || !hasIntegration(planContext.entitlements, 'crm')) {
+      message.info('CRM integrations are not available on your current plan.')
+      return
+    }
+    message.info('CRM pull is not connected yet.')
   }
 
   const openPanel = (type, row) => setPanel({ type, row })
-  const closePanel = () => setPanel(null)
+  const closePanel = () => {
+    if (panel?.type === 'facilities') {
+      loadAccounts({ fullScan: false }).catch((err) =>
+        console.error('Failed to refresh accounts after facilities panel', err),
+      )
+    }
+    setPanel(null)
+  }
 
   const toggleIcpFitSort = () => {
     setSolutionFitSortDir(null)
@@ -207,23 +341,45 @@ function AccountsPage({ onOpenFacilities, onOpenPeople, onOpenFacilityResearch, 
             </Avatar>
           )}
           <span>{name}</span>
+          {onboardingComplete && planContext && !isAccountProcessed(row.id) ? (
+            <Tag color="default">Queued</Tag>
+          ) : null}
         </Space>
       ),
     },
     {
       title: 'Facilities',
       key: 'facilities',
-      render: (_, row) => <FacilitiesCell row={row} onOpen={() => openPanel('facilities', row)} />,
+      render: (_, row) => (
+        <FacilitiesCell row={row} planQueued={isPlanQueued(row.id)} onOpen={() => openPanel('facilities', row)} />
+      ),
     },
     {
       title: 'Account level Signals',
       dataIndex: 'accountLevelBuyingSignals',
       key: 'accountLevelSignals',
-      render: (tags, row) => (
-        <div style={{ cursor: tags?.length ? 'pointer' : 'default' }} onClick={() => tags?.length && openPanel('signals', row)}>
-          <SignalTags tags={tags} />
-        </div>
-      ),
+      render: (tags, row) => {
+        const state = aiPaused
+          ? 'error'
+          : resolvePortfolioCellState({
+              kind: 'accountSignals',
+              row,
+              processing: row.processing,
+              planQueued: isPlanQueued(row.id),
+            })
+        return (
+          <div
+            style={{ cursor: tags?.length ? 'pointer' : 'default' }}
+            onClick={() => tags?.length && openPanel('signals', row)}
+          >
+            {state === 'ready' ? (
+              <SignalTags tags={tags} />
+            ) : (
+              <PortfolioMetricCell state={state} kind="accountSignals" label="Processing" showEmptyHint />
+            )}
+          </div>
+        )
+      },
     },
     {
       title: (
@@ -238,11 +394,26 @@ function AccountsPage({ onOpenFacilities, onOpenPeople, onOpenFacilityResearch, 
       onCell: () => ({ style: { textAlign: 'center' } }),
       render: (_, row) => {
         const counts = row.solutionFitCounts || {}
-        if (!hasFitCounts(counts, SOLUTION_FIT_BANDS)) return <EmptyCell />
+        const state = aiPaused
+          ? 'error'
+          : resolvePortfolioCellState({
+              kind: 'solutionFit',
+              row,
+              processing: row.processing,
+              planQueued: isPlanQueued(row.id),
+            })
         return (
-          <FitCell onClick={() => onOpenFacilities?.(row.name)}>
-            <FitCountBars counts={counts} bands={SOLUTION_FIT_BANDS} />
-          </FitCell>
+          <PortfolioMetricCell
+            state={state}
+            kind="solutionFit"
+            label="Processing"
+            showEmptyHint
+            onClick={state === 'ready' ? () => onOpenFacilities?.(row.name) : undefined}
+          >
+            <FitCell onClick={() => onOpenFacilities?.(row.name)}>
+              <FitCountBars counts={counts} bands={SOLUTION_FIT_BANDS} />
+            </FitCell>
+          </PortfolioMetricCell>
         )
       },
     },
@@ -259,11 +430,27 @@ function AccountsPage({ onOpenFacilities, onOpenPeople, onOpenFacilityResearch, 
       onCell: () => ({ style: { textAlign: 'center' } }),
       render: (_, row) => {
         const counts = row.icpFitCounts || {}
-        if (!hasFitCounts(counts, ICP_FIT_BANDS)) return <EmptyCell />
+        const state = aiPaused
+          ? 'error'
+          : resolvePortfolioCellState({
+              kind: 'icpFit',
+              row,
+              processing: row.processing,
+              hasIcpSegments: segments.length > 0,
+              planQueued: isPlanQueued(row.id),
+            })
         return (
-          <FitCell onClick={() => openPanel('icpFit', row)}>
-            <FitCountBars counts={counts} bands={ICP_FIT_BANDS} />
-          </FitCell>
+          <PortfolioMetricCell
+            state={state}
+            kind="icpFit"
+            label="Processing"
+            showEmptyHint
+            onClick={state === 'ready' ? () => openPanel('icpFit', row) : undefined}
+          >
+            <FitCell onClick={() => openPanel('icpFit', row)}>
+              <FitCountBars counts={counts} bands={ICP_FIT_BANDS} />
+            </FitCell>
+          </PortfolioMetricCell>
         )
       },
     },
@@ -272,11 +459,18 @@ function AccountsPage({ onOpenFacilities, onOpenPeople, onOpenFacilityResearch, 
       key: 'people',
       render: (_, row) => {
         const count = row.peopleCount ?? row.people?.length ?? 0
-        if (count <= 0) return <EmptyCell />
+        const state = resolvePortfolioCellState({
+          kind: 'people',
+          row,
+          processing: row.processing,
+          planQueued: isPlanQueued(row.id),
+        })
         return (
-          <PeopleCountCell onClick={() => onOpenPeople?.(row.name, matchingSegmentIds(row))}>
-            {count}
-          </PeopleCountCell>
+          <PortfolioMetricCell state={state} kind="people" showEmptyHint>
+            <PeopleCountCell onClick={() => onOpenPeople?.(row.name, matchingSegmentIds(row))}>
+              {count}
+            </PeopleCountCell>
+          </PortfolioMetricCell>
         )
       },
     },
@@ -309,7 +503,7 @@ function AccountsPage({ onOpenFacilities, onOpenPeople, onOpenFacilityResearch, 
       <Title level={3} style={{ marginBottom: 4 }}>
         Accounts
       </Title>
-      <Text type="secondary" style={{ display: 'block', marginBottom: 24, maxWidth: 720 }}>
+      <Text type="secondary" style={{ display: 'block', marginBottom: 16, maxWidth: 720 }}>
         Manage and track target accounts. Evaluate solution fit and plan actions on them.
       </Text>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12, marginBottom: 12 }}>
@@ -321,9 +515,11 @@ function AccountsPage({ onOpenFacilities, onOpenPeople, onOpenFacilityResearch, 
         </Button>
       </div>
       {filter?.segment && (
-        <Tag color="blue" closable onClose={onClearFilter} style={{ marginBottom: 12 }}>
-          ICP Segment: {filter.segment}
-        </Tag>
+        <div className="filter-tags-row">
+          <Tag color="blue" closable className="filter-tag-wrap" onClose={onClearFilter}>
+            ICP Segment: {filter.segment}
+          </Tag>
+        </div>
       )}
       {loading ? (
         <Spin />
@@ -366,6 +562,11 @@ function AccountsPage({ onOpenFacilities, onOpenPeople, onOpenFacilityResearch, 
         {panel?.type === 'facilities' && (
           <FacilitiesPanel
             accountId={panel.row.id}
+            onPortfolioChange={() => {
+              loadAccounts({ fullScan: false }).catch((err) =>
+                console.error('Failed to refresh accounts after facility work', err),
+              )
+            }}
             onOpenResearch={(row) => {
               onOpenFacilityResearch?.({
                 accountId: panel.row.id,

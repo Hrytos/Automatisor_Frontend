@@ -3,13 +3,13 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Given a vendor's domain, research what they sell: named offerings, mechanism-level descriptions, customer proof points, and verified citations.",
+  "description": "RETIRED — dev harness only. Use main app (npm run dev ?setup=1). See RETIRED.md.",
   "engines": { "node": ">=18" },
   "scripts": {
-    "start": "node ui/server.mjs",
-    "ui": "node ui/server.mjs",
-    "run:vendor": "node run.mjs",
-    "run:all": "node run.mjs --vendors vendors.txt"
+    "start": "node -e \"console.error('\\nRETIRED: solution-finder is disabled. Use repo root: npm run dev then /?setup=1\\nSee solution-finder/RETIRED.md\\n'); process.exit(1)\"",
+    "ui": "npm run start",
+    "run:vendor": "npm run start",
+    "run:all": "npm run start"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.110.8"

@@ -23,6 +23,9 @@
  *   output/offerings.json + offerings.md
  */
 
+console.error('\nRETIRED: solution-finder/run.mjs is disabled.\nUse repo root: npm run dev then /?setup=1\nSee solution-finder/RETIRED.md\n')
+process.exit(1)
+
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'

@@ -5,7 +5,7 @@ let cachedUser = null
 let inflight = null
 
 export const USER_SELECT =
-  'user_id, org_id, email, full_name, first_name, last_name, user_verified, access_enabled, email_verified, email_verified_at, created_at'
+  'user_id, org_id, email, full_name, first_name, last_name, user_verified, access_enabled, email_verified, email_verified_at, onboarding_complete, created_at'
 
 export function cacheAbmUser(user) {
   cachedUser = user || null
@@ -210,6 +210,25 @@ export async function markEmailVerified() {
     .single()
 
   if (error) throw new Error(`Failed to save email confirmation: ${error.message}`)
+  cachedUser = data
+  return data
+}
+
+/** Mark first-login setup wizard complete for the signed-in user. */
+export async function markOnboardingComplete() {
+  const user = await getCurrentAbmUser()
+  if (!user) throw new Error('No Automatisor user for this login.')
+  if (user.onboarding_complete === true) return user
+
+  const now = new Date().toISOString()
+  const { data, error } = await supabase
+    .from('automatisor_user')
+    .update({ onboarding_complete: true, updated_at: now })
+    .eq('user_id', user.user_id)
+    .select(USER_SELECT)
+    .single()
+
+  if (error) throw new Error(`Failed to save onboarding completion: ${error.message}`)
   cachedUser = data
   return data
 }

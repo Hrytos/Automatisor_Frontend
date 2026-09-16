@@ -1,19 +1,21 @@
 import { supabase } from '../lib/supabaseClient.js'
 import { getTeamId } from '../lib/teamId.js'
+import { filterPeopleForPlan, getTeamPlanContext } from '../plans/index.js'
 import { listTeamPeople, updateTeamPersonFields, updateTeamPersonMetadata } from './portfolio.js'
 
 const DEFAULT_DEPARTMENT = 'Others'
 const DEFAULT_SENIORITY = 'Execution'
 
-/** People landing page — team_contact → contacts. */
+/** People landing page — team_contact → contacts (plan-filtered by department). */
 export async function listPeopleDirectory() {
-  return listTeamPeople()
+  const [rows, plan] = await Promise.all([listTeamPeople(), getTeamPlanContext()])
+  return filterPeopleForPlan(rows, plan)
 }
 
 /** People for one platform account (team portfolio panels). */
 export async function listPeople(accountId) {
-  const rows = await listTeamPeople()
-  return rows
+  const [rows, plan] = await Promise.all([listTeamPeople(), getTeamPlanContext()])
+  return filterPeopleForPlan(rows, plan)
     .filter((r) => r.accountId === accountId)
     .map((r) => ({
       key: r.contactId || r.personKey,
@@ -34,7 +36,7 @@ export async function listPeople(accountId) {
  */
 export async function listProjectPeople(projectId, accountId) {
   if (!projectId || !accountId) return []
-  const tid = await getTeamId()
+  const [tid, plan] = await Promise.all([getTeamId(), getTeamPlanContext()])
 
   const { data: links, error } = await supabase
     .from('automatisor_project_contact')
@@ -65,7 +67,7 @@ export async function listProjectPeople(projectId, accountId) {
   const contactById = new Map((contacts || []).map((c) => [c.id, c]))
   const teamById = new Map((teamLinks || []).map((t) => [t.id, t]))
 
-  return links
+  const rows = links
     .map((link) => {
       const team = teamById.get(link.team_contact_id)
       if (!team) return null
@@ -85,6 +87,8 @@ export async function listProjectPeople(projectId, accountId) {
       }
     })
     .filter(Boolean)
+
+  return filterPeopleForPlan(rows, plan)
 }
 
 /**

@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Modal, Tabs, Input, Button, Upload, Space, message, Table, Avatar, Alert, Spin } from 'antd'
-import { PlusOutlined, InboxOutlined } from '@ant-design/icons'
+import { Modal, Tabs, Input, Button, Upload, Space, message, Table, Avatar, Alert, Spin, Typography } from 'antd'
+import { PlusOutlined, InboxOutlined, DeleteOutlined } from '@ant-design/icons'
 import PeopleCountCell from './PeopleCountCell.jsx'
 import { addAccounts, addAccountsToProject, listAccounts, listAccountsForProject } from './api/accounts.js'
 import { capture, useCaptureOpen } from './lib/analytics.js'
+
+const { Text } = Typography
 
 const emptyRow = () => ({ companyName: '', companyDomain: '' })
 
@@ -29,7 +31,7 @@ const cohortAccountColumns = [
     title: 'Facilities',
     key: 'facilities',
     width: 110,
-    render: (_, row) => ((row.facilitiesCount ?? 0) > 0 ? `${row.facilitiesCount} found` : '—'),
+    render: (_, row) => ((row.facilitiesCount ?? 0) > 0 ? String(row.facilitiesCount) : '—'),
   },
   {
     title: 'People',
@@ -91,6 +93,10 @@ function AddAccountModal({ open, onClose, onAdded, projectId }) {
   }
 
   const addRow = () => setRows((prev) => [...prev, emptyRow()])
+
+  const removeRow = (index) => {
+    setRows((prev) => (prev.length <= 1 ? prev : prev.filter((_, i) => i !== index)))
+  }
 
   const reset = () => {
     setRows([emptyRow()])
@@ -167,57 +173,81 @@ function AddAccountModal({ open, onClose, onAdded, projectId }) {
       key: 'manual',
       label: 'Manually',
       children: (
-        <Space orientation="vertical" size={12} style={{ width: '100%' }}>
+        <div className="add-account-manual">
+          <div className="add-account-row add-account-row--header">
+            <Text type="secondary">Company name</Text>
+            <Text type="secondary">Company domain</Text>
+            <span aria-hidden />
+          </div>
           {rows.map((row, i) => (
-            <Space key={i} size={8}>
+            <div key={i} className="add-account-row">
               <Input
-                placeholder="Company name"
+                placeholder="e.g. Acme Corp"
                 value={row.companyName}
                 onChange={(e) => updateRow(i, 'companyName', e.target.value)}
               />
               <Input
-                placeholder="Company domain"
+                placeholder="e.g. acme.com"
                 value={row.companyDomain}
                 onChange={(e) => updateRow(i, 'companyDomain', e.target.value)}
               />
-            </Space>
+              <Button
+                type="text"
+                icon={<DeleteOutlined />}
+                aria-label="Remove account row"
+                disabled={rows.length === 1}
+                onClick={() => removeRow(i)}
+              />
+            </div>
           ))}
-          <Button icon={<PlusOutlined />} onClick={addRow}>
-            Add more
+          <Button type="dashed" block icon={<PlusOutlined />} onClick={addRow}>
+            Add another account
           </Button>
-        </Space>
+        </div>
       ),
     },
     {
       key: 'csv',
       label: 'Upload CSV',
       children: (
-        <Upload.Dragger
-          accept=".csv"
-          maxCount={1}
-          fileList={file ? [file] : []}
-          beforeUpload={(newFile) => {
-            setFile(newFile)
-            return false
-          }}
-          onRemove={() => setFile(null)}
-        >
-          <p className="ant-upload-drag-icon">
-            <InboxOutlined />
-          </p>
-          <p>Click or drag a CSV file to this area to upload</p>
-        </Upload.Dragger>
+        <div className="add-account-csv">
+          <Text type="secondary" className="add-account-csv-hint">
+            First column: company name. Second column: domain (optional). Header row is fine.
+          </Text>
+          <Upload.Dragger
+            accept=".csv"
+            maxCount={1}
+            fileList={file ? [file] : []}
+            beforeUpload={(newFile) => {
+              setFile(newFile)
+              return false
+            }}
+            onRemove={() => setFile(null)}
+          >
+            <p className="ant-upload-drag-icon">
+              <InboxOutlined />
+            </p>
+            <p className="ant-upload-text">Drop your CSV here, or click to browse</p>
+            <p className="ant-upload-hint">One row per company</p>
+          </Upload.Dragger>
+        </div>
       ),
     },
   ]
 
   return (
     <Modal
+      className="add-account-modal"
       title={isCohortMode ? 'Add Account to Cohort' : 'Add Account'}
       open={open}
       onCancel={handleCancel}
-      width={isCohortMode ? 720 : undefined}
+      width={isCohortMode ? 720 : 560}
+      destroyOnHidden
+      styles={{ body: { paddingTop: 8 } }}
       footer={[
+        <Button key="cancel" onClick={handleCancel}>
+          Cancel
+        </Button>,
         <Button
           key="submit"
           type="primary"
@@ -231,12 +261,9 @@ function AddAccountModal({ open, onClose, onAdded, projectId }) {
     >
       {isCohortMode ? (
         <>
-          <Alert
-            type="info"
-            showIcon
-            title="Select accounts from your team portfolio to add to this cohort."
-            style={{ marginBottom: 16 }}
-          />
+          <Text type="secondary" style={{ display: 'block', marginBottom: 16 }}>
+            Select accounts from your team portfolio to add to this cohort.
+          </Text>
           {loadingAccounts ? (
             <div style={{ display: 'flex', justifyContent: 'center', padding: 32 }}>
               <Spin />
@@ -259,7 +286,12 @@ function AddAccountModal({ open, onClose, onAdded, projectId }) {
           )}
         </>
       ) : (
-        <Tabs activeKey={activeTab} onChange={setActiveTab} items={portfolioItems} />
+        <>
+          <Text type="secondary" style={{ display: 'block', marginBottom: 16 }}>
+            Add companies to your portfolio for research and ICP matching.
+          </Text>
+          <Tabs activeKey={activeTab} onChange={setActiveTab} items={portfolioItems} />
+        </>
       )}
     </Modal>
   )

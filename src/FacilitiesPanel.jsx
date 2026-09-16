@@ -12,12 +12,11 @@ import { pillTagStyle, brandOrange } from './tagStyles.js'
 import { SOLUTION_FIT_FILTERS, SOLUTION_FIT_TAG } from './FitCountBars.jsx'
 import AskTag from './AskTag.jsx'
 import AskAutomatisorPanel from './AskAutomatisorPanel.jsx'
-import { listFacilities, updateFacility } from './api/facilities.js'
+import { listAccountSiteCatalogForPanel, listFacilities, updateFacility } from './api/facilities.js'
 import AppSpin from './AppSpin.jsx'
 import { hasFitmentVerdict } from './services/fitment.js'
 import {
   isAnySiteProcessing,
-  kickAccountBackgroundJobsIfNeeded,
   runFacilityResearch,
   startAccountBackgroundJobs,
 } from './services/facilityResearch.js'
@@ -92,7 +91,34 @@ function FitmentDecision({ fitment, onChange }) {
  * (signals on team_site_data; context on site_research).
  * Running persists across refresh until that data appears (account_sites.metadata.preAssessmentStatus).
  */
-function FacilitiesPanel({ accountId, projectId, onCohortChange, onOpenResearch }) {
+function rowsNeedingPoll(rows) {
+  if (isAnySiteProcessing(rows, { hasIcpSegments: true })) return true
+  return (rows || []).some(
+    (row) =>
+      row.preAssessmentStatus === 'running' ||
+      row.storedPreAssessmentStatus === 'running' ||
+      row.icpProcessing,
+  )
+}
+
+/** Catalog Request promotes into portfolio — include running rows even before refresh. */
+function jobCandidateRows(rows, catalogMode) {
+  const list = rows || []
+  if (!catalogMode) return list
+  const seen = new Set()
+  const out = []
+  for (const row of list) {
+    if (!row?.key || seen.has(row.key)) continue
+    if (row.inPortfolio || row.preAssessmentStatus === 'running' || row.storedPreAssessmentStatus === 'running') {
+      seen.add(row.key)
+      out.push(row)
+    }
+  }
+  return out
+}
+
+function FacilitiesPanel({ accountId, projectId, onCohortChange, onOpenResearch, onPortfolioChange }) {
+  const catalogMode = !projectId
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -124,28 +150,29 @@ function FacilitiesPanel({ accountId, projectId, onCohortChange, onOpenResearch 
   )
 
   const refreshFacilities = useCallback(async () => {
-    const facilities = await listFacilities(accountId, { projectId })
+    const facilities = catalogMode
+      ? await listAccountSiteCatalogForPanel(accountId)
+      : await listFacilities(accountId, { projectId })
     const normalized = normalizeRows(facilities)
     setRows(normalized)
     return normalized
-  }, [accountId, projectId, normalizeRows])
+  }, [accountId, catalogMode, projectId, normalizeRows])
 
   const kickBackgroundJobs = useCallback(
     (currentRows) => {
+      const activeRows = jobCandidateRows(currentRows ?? rowsRef.current, catalogMode)
       const handleComplete = () => {
         refreshFacilities()
-          .then((freshRows) => {
-            kickAccountBackgroundJobsIfNeeded(accountId, freshRows, { onComplete: handleComplete })
-          })
+          .then(() => onPortfolioChange?.())
           .catch((err) =>
             console.error('Failed to refresh facilities after background jobs', err),
           )
       }
-      startAccountBackgroundJobs(accountId, currentRows ?? rowsRef.current, {
+      startAccountBackgroundJobs(accountId, activeRows, {
         onComplete: handleComplete,
       })
     },
-    [accountId, refreshFacilities],
+    [accountId, catalogMode, refreshFacilities, onPortfolioChange],
   )
 
   useEffect(() => {
@@ -157,14 +184,14 @@ function FacilitiesPanel({ accountId, projectId, onCohortChange, onOpenResearch 
       .finally(() => setLoading(false))
   }, [refreshFacilities, kickBackgroundJobs])
 
-  // Poll while any facility needs pipeline or ICP work.
+  // Poll while any facility needs pipeline or ICP work (including catalog rows mid-Request).
   useEffect(() => {
     const id = setInterval(() => {
-      if (!isAnySiteProcessing(rowsRef.current, { hasIcpSegments: true })) return
+      if (!rowsNeedingPoll(rowsRef.current)) return
       refreshFacilities()
         .then((normalized) => kickBackgroundJobs(normalized))
         .catch((err) => console.error('Failed to refresh research status', err))
-    }, 4000)
+    }, 15000)
 
     return () => clearInterval(id)
   }, [refreshFacilities, kickBackgroundJobs])
@@ -186,16 +213,25 @@ function FacilitiesPanel({ accountId, projectId, onCohortChange, onOpenResearch 
 
   const startResearch = async (row) => {
     if (row.preAssessmentStatus === 'running' || row.preAssessmentStatus === 'done') return
+    if (catalogMode && row.canRequestResearch === false) return
 
-    // Shared DB state with Facilities page (account_sites.metadata.preAssessmentStatus).
     setRows((prev) =>
-      prev.map((f) => (f.key === row.key ? { ...f, preAssessmentStatus: 'running' } : f)),
+      prev.map((f) =>
+        f.key === row.key
+          ? {
+              ...f,
+              preAssessmentStatus: 'running',
+              storedPreAssessmentStatus: 'running',
+              ...(catalogMode ? { inPortfolio: true } : {}),
+            }
+          : f,
+      ),
     )
     try {
-      await runFacilityResearch(accountId, row.key)
-      kickBackgroundJobs(
-        rowsRef.current.map((f) => (f.key === row.key ? { ...f, preAssessmentStatus: 'running' } : f)),
-      )
+      await runFacilityResearch(accountId, row.key, { catalogMode })
+      const normalized = await refreshFacilities()
+      kickBackgroundJobs(normalized)
+      onPortfolioChange?.()
     } catch (err) {
       console.error('[research] Research failed', err)
       await refreshFacilities()
@@ -278,6 +314,21 @@ function FacilitiesPanel({ accountId, projectId, onCohortChange, onOpenResearch 
               <LoadingOutlined spin />
               Running
             </Tag>
+          )
+        }
+        if (catalogMode && row.canRequestResearch === false) {
+          return (
+            <Tooltip
+              title={
+                row.requestBlockedReason === 'account_queued'
+                  ? 'Account is queued on your plan'
+                  : 'Site limit reached on your plan'
+              }
+            >
+              <Tag style={{ ...preAssessmentTagStyle, cursor: 'default', opacity: 0.72 }}>
+                Queued
+              </Tag>
+            </Tooltip>
           )
         }
         return (

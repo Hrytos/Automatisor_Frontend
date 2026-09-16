@@ -2,10 +2,30 @@ import { supabase } from '../lib/supabaseClient.js'
 import { getTeamId } from '../lib/teamId.js'
 import { addressesMatch } from '../utils/addresses.js'
 import {
+  buildTeamSiteResearchBySiteId,
+  flattenAccountResearchNested,
+  hasAccountContext,
+  hasFitmentVerdict,
+  hasSiteContext,
+  isFacilityPipelineComplete,
+  mergeTeamSiteResearchRow,
+  parseSolutionFit,
+  resolvePreAssessmentStatus,
+} from '../lib/facilityResearchState.js'
+import {
   flattenSolutionKeyedList,
   normalizeSolutionKeyedList,
   solutionKeyedListHasItems,
 } from '../lib/solutionKeyedData.js'
+
+export {
+  buildTeamSiteResearchBySiteId,
+  flattenAccountResearchNested,
+  hasFitmentVerdict,
+  mergeTeamSiteResearchRow,
+  parseSolutionFit,
+  resolvePreAssessmentStatus,
+}
 
 export const ACCOUNT_RESEARCH_TABLE = 'automatisor_account_research'
 export const SITE_RESEARCH_TABLE = 'automatisor_site_research'
@@ -33,30 +53,6 @@ const SITE_DATA_SELECT =
   'id, team_id, site_id, account_id, site_research_id, facility_level_signals, facility_level_insights, solution_fit, notes, updated_at'
 
 const SOLUTION_FIT_LABELS = new Set(['Yes', 'No', 'Maybe'])
-
-/** Normalize the JSON stored in automatisor_team_site_data.solution_fit. */
-export function parseSolutionFit(raw) {
-  let value = raw
-  if (typeof value === 'string') {
-    const trimmed = value.trim()
-    if (SOLUTION_FIT_LABELS.has(trimmed)) return { fitment: trimmed, score: null }
-    try {
-      value = JSON.parse(trimmed)
-    } catch {
-      return { fitment: null, score: null }
-    }
-  }
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    return { fitment: null, score: null }
-  }
-  const fitment = SOLUTION_FIT_LABELS.has(value.fitment) ? value.fitment : null
-  const rawScore = typeof value.score === 'string' ? Number(value.score) : value.score
-  const score =
-    typeof rawScore === 'number' && Number.isFinite(rawScore) && rawScore >= 0 && rawScore <= 1
-      ? rawScore
-      : null
-  return { fitment, score }
-}
 
 const ACCOUNT_DATA_JOIN = `
   ${ACCOUNT_DATA_SELECT},
@@ -482,9 +478,7 @@ export function getSiteReportFromRows(rows, address, siteId) {
   return getFacilityReportMetadata(rows, address, siteId)
 }
 
-export function hasAccountContext(researchRow) {
-  return isNonEmptyObject(researchRow?.account_level_context)
-}
+export { hasAccountContext, hasSiteContext, isFacilityPipelineComplete }
 
 export function hasAccountSignals(researchRow) {
   return isNonEmptyList(researchRow?.account_level_signals)
@@ -492,11 +486,6 @@ export function hasAccountSignals(researchRow) {
 
 export function hasAccountInsights(researchRow) {
   return isNonEmptyList(researchRow?.account_level_insights)
-}
-
-export function hasSiteContext(researchRow) {
-  if (!researchRow?.site_id) return false
-  return isNonEmptyObject(researchRow.site_level_context)
 }
 
 export function hasSiteSignals(researchRow) {
@@ -535,13 +524,6 @@ export function hasFacilitySignalCoverage(researchRow) {
 /** @deprecated Use isIcpEligible */
 export function isIcpSiteEligible(researchRow) {
   return isIcpEligible(researchRow)
-}
-
-/** Research landed for the site — site + account context.
- * Signals, insights and Solution Fit need a complete My Solution, so they are not part of this. */
-export function isFacilityPipelineComplete(researchRow) {
-  if (!researchRow?.site_id) return false
-  return hasSiteContext(researchRow) && hasAccountContext(researchRow)
 }
 
 export function isFacilityResearchReady(researchRow) {

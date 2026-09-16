@@ -1,5 +1,5 @@
 import { supabase } from './supabaseClient.js'
-import defaultPortfolio from '../config/defaultApprovalPortfolio.json'
+import defaultPortfolio from '../config/defaultApprovalPortfolio.json' with { type: 'json' }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const DEFAULT_DEPARTMENT = 'Others'
@@ -61,7 +61,7 @@ async function ensureTeamAccount(teamId, accountId) {
 }
 
 /** Link platform contacts for an account to the team People portfolio. */
-async function ensureTeamContactsForAccount(teamId, accountId) {
+export async function linkTeamContactsForAccount(teamId, accountId) {
   const { data: contacts, error: cErr } = await supabase
     .from('contacts')
     .select('id, account_id, department, seniority, metadata')
@@ -217,7 +217,7 @@ export async function seedTeamPortfolio(teamId, portfolio = getDefaultApprovalPo
     if (!account) throw new Error(`Platform account not found: ${accountId}`)
 
     await ensureTeamAccount(tid, accountId)
-    await ensureTeamContactsForAccount(tid, accountId)
+    await linkTeamContactsForAccount(tid, accountId)
 
     const { data: sites, error: siteErr } = await supabase
       .from('account_sites')

@@ -2,6 +2,17 @@ import { supabase } from '../lib/supabaseClient.js'
 import { normalizeCompanyDomain } from '../lib/companyDomain.js'
 import { USER_SELECT, cacheAbmUser, findUsersByEmail } from '../lib/abmUser.js'
 import { rollbackNewTeam, seedTeamPortfolio } from '../lib/seedTeamPortfolio.js'
+import catalog from '../plans/catalog.json' with { type: 'json' }
+
+const DEFAULT_PLAN_ID = 'trial'
+const TRIAL_DAYS =
+  catalog.plans.find((row) => row.plan_id === DEFAULT_PLAN_ID)?.trial_days ?? 14
+
+function defaultTrialEndsAt() {
+  const ends = new Date()
+  ends.setUTCDate(ends.getUTCDate() + TRIAL_DAYS)
+  return ends.toISOString()
+}
 
 const DEFAULT_SOLUTION = {
   solutions: [{ key: 1, description: '', goodFit: '', badFit: '' }],
@@ -51,6 +62,9 @@ async function createTeamForUser(org, user) {
       solution: DEFAULT_SOLUTION,
       note: [],
       note_comments: [],
+      plan_id: DEFAULT_PLAN_ID,
+      plan_overrides: {},
+      trial_ends_at: defaultTrialEndsAt(),
     })
     .select('team_id, name')
     .single()
@@ -107,6 +121,13 @@ export async function submitSignupRequest({
     p_company_domain: domain,
   })
   if (!rpcError && rpcData?.user_id) {
+    // Live DB may still default onboarding_complete=true until migrate_onboarding_signup_fix.sql is run.
+    const { error: onboardingFixErr } = await supabase.rpc('ensure_signup_onboarding_pending', {
+      p_email: normalizedEmail,
+    })
+    if (onboardingFixErr) {
+      console.warn('[signup] ensure_signup_onboarding_pending failed:', onboardingFixErr.message)
+    }
     const rows = await findUsersByEmail(normalizedEmail).catch(() => [])
     if (rows.length) cacheAbmUser(rows[0])
     return { user: rows[0] || null, org: null, joinedExistingOrg: Boolean(rpcData.joined_existing_org) }
@@ -144,6 +165,7 @@ export async function submitSignupRequest({
       user_verified: false,
       access_enabled: false,
       email_verified: false,
+      onboarding_complete: false,
     })
     .select(USER_SELECT)
     .single()
@@ -231,7 +253,11 @@ export async function approveSignupRequest(userId) {
 
   const { data: updated, error: updateErr } = await supabase
     .from('automatisor_user')
-    .update({ access_enabled: true, updated_at: new Date().toISOString() })
+    .update({
+      access_enabled: true,
+      onboarding_complete: false,
+      updated_at: new Date().toISOString(),
+    })
     .eq('user_id', userId)
     .select(USER_SELECT)
     .single()

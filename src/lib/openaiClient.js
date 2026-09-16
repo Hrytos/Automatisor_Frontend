@@ -1,8 +1,16 @@
 import { supabase, supabaseConfigError } from './supabaseClient.js'
 import { withOpenAiSlot } from './openAiSlot.js'
+import { getLambdaChatUrl, getLambdaResponsesUrl } from './lambdaApi.js'
+import {
+  isOpenAiCreditsExhausted,
+  isOpenAiPaused,
+  noteOpenAiError,
+  waitForOpenAiIfPaused,
+} from './openAiRateLimit.js'
 
 const OPENAI_CHAT_URL = 'https://api.openai.com/v1/chat/completions'
-const PROXY_RETRY_OPTS = { retries: 5, baseDelayMs: 2000 }
+const OPENAI_RESPONSES_URL = 'https://api.openai.com/v1/responses'
+const PROXY_RETRY_OPTS = { retries: 1, baseDelayMs: 4000 }
 
 function proxyMode() {
   const mode = String(import.meta.env.VITE_OPENAI_PROXY || '').trim().toLowerCase()
@@ -38,10 +46,32 @@ async function directChatCompletion(body) {
     throw new Error('Missing VITE_OPENAI_API_KEY in .env.local (dev direct mode only)')
   }
 
-  return chatCompletionWithRetry(OPENAI_CHAT_URL, {
-    Authorization: `Bearer ${key}`,
-    'Content-Type': 'application/json',
-  }, body)
+  return openAiWithRetry(
+    OPENAI_CHAT_URL,
+    {
+      Authorization: `Bearer ${key}`,
+      'Content-Type': 'application/json',
+    },
+    body,
+    { label: 'OpenAI chat' },
+  )
+}
+
+async function directResponse(body) {
+  const key = import.meta.env.VITE_OPENAI_API_KEY
+  if (!key) {
+    throw new Error('Missing VITE_OPENAI_API_KEY in .env.local (dev direct mode only)')
+  }
+
+  return openAiWithRetry(
+    OPENAI_RESPONSES_URL,
+    {
+      Authorization: `Bearer ${key}`,
+      'Content-Type': 'application/json',
+    },
+    body,
+    { label: 'OpenAI responses' },
+  )
 }
 
 function isRetryableOpenAiError(status, message) {
@@ -53,7 +83,7 @@ async function sleep(ms) {
   await new Promise((resolve) => setTimeout(resolve, ms))
 }
 
-async function requestChatCompletion(url, headers, body) {
+async function requestOpenAiJson(url, headers, body, label = 'OpenAI') {
   const res = await fetch(url, {
     method: 'POST',
     headers,
@@ -62,22 +92,30 @@ async function requestChatCompletion(url, headers, body) {
 
   const payload = await res.json().catch(() => ({}))
   if (!res.ok) {
-    const message = payload?.error?.message || `OpenAI request failed (${res.status})`
+    const message = payload?.error?.message || `${label} request failed (${res.status})`
     const err = new Error(message)
     err.status = res.status
-    err.retryable = isRetryableOpenAiError(res.status, message)
+    err.code = payload?.error?.code || payload?.error?.type || null
+    if (err.code === 'insufficient_quota') {
+      err.status = 402
+    }
+    err.retryable = isRetryableOpenAiError(res.status, message) && err.status !== 402
     throw err
   }
   return payload
 }
 
-async function chatCompletionWithRetry(url, headers, body, { retries = 3, baseDelayMs = 1200 } = {}) {
+async function openAiWithRetry(url, headers, body, { retries = 3, baseDelayMs = 1200, label = 'OpenAI' } = {}) {
+  await waitForOpenAiIfPaused()
   let lastErr = null
   for (let attempt = 0; attempt <= retries; attempt += 1) {
     try {
-      return await requestChatCompletion(url, headers, body)
+      return await requestOpenAiJson(url, headers, body, label)
     } catch (err) {
       lastErr = err
+      if (noteOpenAiError(err)) {
+        throw err
+      }
       if (!err?.retryable || attempt >= retries) throw err
       await sleep(baseDelayMs * 2 ** attempt)
     }
@@ -86,7 +124,7 @@ async function chatCompletionWithRetry(url, headers, body, { retries = 3, baseDe
 }
 
 async function lambdaChatCompletion(body) {
-  const url = String(import.meta.env.VITE_OPENAI_LAMBDA_URL || '').trim()
+  const url = getLambdaChatUrl()
   if (!url) {
     throw new Error('Missing VITE_OPENAI_LAMBDA_URL. Deploy the Lambda proxy first.')
   }
@@ -95,21 +133,29 @@ async function lambdaChatCompletion(body) {
 
   try {
     return await withOpenAiSlot(() =>
-      chatCompletionWithRetry(
+      openAiWithRetry(
         url,
         {
           Authorization: authorization,
           'Content-Type': 'application/json',
         },
         body,
-        PROXY_RETRY_OPTS,
+        { ...PROXY_RETRY_OPTS, label: 'OpenAI chat' },
       ),
     )
   } catch (err) {
+    noteOpenAiError(err)
+    if (isOpenAiCreditsExhausted()) {
+      const wrapped = new Error('OpenAI credits are exhausted. Add billing credits to resume AI processing.')
+      wrapped.status = 402
+      throw wrapped
+    }
     if (err?.status === 503 || err?.status === 429) {
-      throw new Error(
+      const wrapped = new Error(
         'OpenAI is temporarily overloaded. Wait a moment and try again.',
       )
+      wrapped.status = err.status
+      throw wrapped
     }
     throw err
   }
@@ -141,12 +187,54 @@ async function supabaseChatCompletion(body) {
   return data
 }
 
+async function lambdaResponse(body) {
+  const url = getLambdaResponsesUrl()
+  if (!url) {
+    throw new Error('Missing VITE_OPENAI_LAMBDA_URL. Deploy the Lambda proxy first.')
+  }
+
+  const authorization = await authHeader()
+
+  return withOpenAiSlot(() =>
+    openAiWithRetry(
+      url,
+      {
+        Authorization: authorization,
+        'Content-Type': 'application/json',
+      },
+      body,
+      { ...PROXY_RETRY_OPTS, label: 'OpenAI responses' },
+    ),
+  )
+}
+
 /** Forward a chat/completions body to OpenAI (direct in dev, Lambda or Supabase in prod). */
 export async function createChatCompletion(body) {
+  if (isOpenAiCreditsExhausted()) {
+    const err = new Error('OpenAI credits are exhausted. Add billing credits to resume AI processing.')
+    err.status = 402
+    throw err
+  }
+  if (isOpenAiPaused()) {
+    const err = new Error('OpenAI rate limit — backing off before retrying.')
+    err.status = 429
+    err.retryable = true
+    throw err
+  }
   const mode = proxyMode()
   if (mode === 'lambda') return lambdaChatCompletion(body)
   if (mode === 'supabase') return supabaseChatCompletion(body)
   return directChatCompletion(body)
+}
+
+/** Forward a /v1/responses body (web_search onboarding steps 1–2). */
+export async function createResponse(body) {
+  const mode = proxyMode()
+  if (mode === 'lambda') return lambdaResponse(body)
+  if (mode === 'supabase') {
+    throw new Error('Responses API is not available via Supabase proxy. Use VITE_OPENAI_PROXY=lambda or direct.')
+  }
+  return directResponse(body)
 }
 
 export function getAssistantContent(payload) {

@@ -1,0 +1,243 @@
+import {
+  hasFitmentVerdict,
+  parseSolutionFit,
+  resolvePreAssessmentStatus,
+} from './facilityResearchState.js'
+
+function isNonEmptyObject(value) {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length > 0
+}
+
+function isNonEmptyList(value) {
+  if (!value) return false
+  if (Array.isArray(value)) return value.length > 0
+  if (typeof value === 'object') return Object.keys(value).length > 0
+  return false
+}
+
+function hasAccountContext(researchRow) {
+  return isNonEmptyObject(researchRow?.account_level_context)
+}
+
+function hasAccountSignals(researchRow) {
+  return isNonEmptyList(researchRow?.account_level_signals)
+}
+
+function needsAccountSignalExtraction(researchRow) {
+  return hasAccountContext(researchRow) && !hasAccountSignals(researchRow)
+}
+
+function isFacilityPipelineComplete(researchRow) {
+  if (!researchRow?.site_id) return false
+  return isNonEmptyObject(researchRow.site_level_context) && hasAccountContext(researchRow)
+}
+
+function isFacilityResearchReady(researchRow) {
+  return isFacilityPipelineComplete(researchRow)
+}
+
+const ICP_FIT_BANDS = [
+  { key: 'High' },
+  { key: 'Medium' },
+  { key: 'Low' },
+]
+
+const SOLUTION_FIT_BANDS = [
+  { key: 'Yes' },
+  { key: 'Maybe' },
+  { key: 'No' },
+]
+
+function hasBandCounts(counts, bands) {
+  return bands.some(({ key }) => (counts?.[key] || 0) > 0)
+}
+
+export const CELL_STATE = {
+  EMPTY: 'empty',
+  QUEUED: 'queued',
+  PROCESSING: 'processing',
+  READY: 'ready',
+  ERROR: 'error',
+}
+
+/** Per-account rollup from team site links + metadata + site research rows. */
+export function summarizeAccountSiteActivity(siteIds, siteMetaById, siteResearchRows) {
+  const researchBySiteId = new Map((siteResearchRows || []).map((row) => [row.site_id, row]))
+  const summary = {
+    running: 0,
+    pendingFit: 0,
+    pendingIcp: 0,
+    icpProcessing: 0,
+    done: 0,
+  }
+
+  for (const siteId of siteIds || []) {
+    const meta = siteMetaById?.get(siteId) || {}
+    const researchRow = researchBySiteId.get(siteId)
+    const status = resolvePreAssessmentStatus(meta.preAssessmentStatus, researchRow, {
+      platformFitment: meta.fitment,
+    })
+
+    if (status === 'running') {
+      summary.running += 1
+      continue
+    }
+
+    if (status === 'done') {
+      summary.done += 1
+      const fitment =
+        parseSolutionFit(researchRow?.solution_fit).fitment ||
+        (hasFitmentVerdict(meta.fitment) ? meta.fitment : null)
+      if (!hasFitmentVerdict(fitment)) {
+        summary.pendingFit += 1
+      }
+      if (meta.icpProcessing) {
+        summary.icpProcessing += 1
+      } else if (!meta.icpScoredAt) {
+        summary.pendingIcp += 1
+      }
+    }
+  }
+
+  return summary
+}
+
+/** Research done but Solution Fit verdict never written (matches facilitySolutionFit PROCESSING cell). */
+export function siteNeedsFitmentBackfill(row) {
+  if (!row) return false
+  const status = row.storedPreAssessmentStatus || row.preAssessmentStatus || ''
+  if (status !== 'done') return false
+  if (!row.researchReady) return false
+  return !hasFitmentVerdict(row.fitment)
+}
+
+export function buildAccountProcessingFlags({
+  accountResearchRow,
+  accountSignals = [],
+  facilitiesCount = 0,
+  solutionFitCounts = {},
+  icpFitCounts = {},
+  siteActivity = {},
+  hasIcpSegments = true,
+  planQueued = false,
+}) {
+  const mergedAccountRow = accountResearchRow || {}
+  const accountSignalsProcessing =
+    !planQueued &&
+    !accountSignals.length &&
+    (needsAccountSignalExtraction(mergedAccountRow) ||
+      (hasAccountContext(mergedAccountRow) && !hasAccountSignals(mergedAccountRow)))
+
+  const hasSolutionFit = hasBandCounts(solutionFitCounts, SOLUTION_FIT_BANDS)
+  const hasIcpFit = hasBandCounts(icpFitCounts, ICP_FIT_BANDS)
+  const sitesBusy =
+    siteActivity.running > 0 || siteActivity.pendingFit > 0 || siteActivity.icpProcessing > 0
+
+  const solutionFitProcessing =
+    !planQueued && facilitiesCount > 0 && !hasSolutionFit && (sitesBusy || siteActivity.done > 0)
+
+  const icpFitProcessing =
+    !planQueued &&
+    facilitiesCount > 0 &&
+    hasIcpSegments &&
+    !hasIcpFit &&
+    (siteActivity.pendingIcp > 0 || siteActivity.icpProcessing > 0 || siteActivity.running > 0)
+
+  return {
+    accountSignalsProcessing,
+    solutionFitProcessing,
+    icpFitProcessing,
+    planQueued,
+  }
+}
+
+export function resolvePortfolioCellState({
+  kind,
+  row = {},
+  processing = {},
+  hasIcpSegments = true,
+  planQueued = false,
+}) {
+  const flags = processing.accountSignalsProcessing != null
+    ? processing
+    : row.processing || {}
+
+  const queued = planQueued || flags.planQueued
+
+  switch (kind) {
+    case 'accountSignals': {
+      if (queued) return CELL_STATE.QUEUED
+      if ((row.accountLevelBuyingSignals || []).length) return CELL_STATE.READY
+      if (flags.accountSignalsProcessing) return CELL_STATE.PROCESSING
+      return CELL_STATE.EMPTY
+    }
+    case 'facilities': {
+      if (queued) return CELL_STATE.QUEUED
+      const count = row.facilitiesCount ?? 0
+      if (count > 0) return CELL_STATE.READY
+      if (flags.accountSignalsProcessing) return CELL_STATE.PROCESSING
+      return CELL_STATE.EMPTY
+    }
+    case 'solutionFit': {
+      if (queued) return CELL_STATE.QUEUED
+      if (hasBandCounts(row.solutionFitCounts || {}, SOLUTION_FIT_BANDS)) return CELL_STATE.READY
+      if (flags.solutionFitProcessing || flags.accountSignalsProcessing) return CELL_STATE.PROCESSING
+      if ((row.portfolioFacilitiesCount ?? row.facilitiesCount ?? 0) === 0) return CELL_STATE.EMPTY
+      return CELL_STATE.PROCESSING
+    }
+    case 'icpFit': {
+      if (queued) return CELL_STATE.QUEUED
+      if (hasBandCounts(row.icpFitCounts || {}, ICP_FIT_BANDS)) return CELL_STATE.READY
+      if (!hasIcpSegments) return CELL_STATE.EMPTY
+      if (flags.icpFitProcessing || flags.solutionFitProcessing) return CELL_STATE.PROCESSING
+      if ((row.portfolioFacilitiesCount ?? row.facilitiesCount ?? 0) === 0) return CELL_STATE.EMPTY
+      return CELL_STATE.PROCESSING
+    }
+    case 'people': {
+      const queued = planQueued || flags.planQueued
+      if (queued) return CELL_STATE.QUEUED
+      const count = row.peopleCount ?? row.people?.length ?? 0
+      if (count > 0) return CELL_STATE.READY
+      return CELL_STATE.EMPTY
+    }
+    case 'facilitySolutionFit': {
+      if (row.planQueued) return CELL_STATE.QUEUED
+      if (row.preAssessmentStatus === 'running') return CELL_STATE.PROCESSING
+      if (row.preAssessmentStatus === 'done' && hasFitmentVerdict(row.fitment)) return CELL_STATE.READY
+      if (row.researchReady && row.preAssessmentStatus === 'done') return CELL_STATE.PROCESSING
+      if (row.preAssessmentStatus === 'running') return CELL_STATE.PROCESSING
+      return CELL_STATE.EMPTY
+    }
+    case 'facilityIcpFit': {
+      if (row.planQueued) return CELL_STATE.QUEUED
+      if (row.icpProcessing) return CELL_STATE.PROCESSING
+      if (
+        hasIcpSegments &&
+        row.researchReady &&
+        row.preAssessmentStatus === 'done' &&
+        !row.icpScoredAt
+      ) {
+        return CELL_STATE.PROCESSING
+      }
+      if (hasBandCounts(row.icpFitCounts || {}, ICP_FIT_BANDS)) return CELL_STATE.READY
+      return CELL_STATE.EMPTY
+    }
+    default:
+      return CELL_STATE.EMPTY
+  }
+}
+
+export function emptyHintForKind(kind) {
+  switch (kind) {
+    case 'facilities':
+      return 'No facilities yet'
+    case 'solutionFit':
+      return 'Add facilities to compute fit'
+    case 'icpFit':
+      return 'ICP fit appears after facility research'
+    case 'people':
+      return 'No people yet'
+    default:
+      return null
+  }
+}

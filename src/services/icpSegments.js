@@ -220,8 +220,16 @@ export async function matchSiteAgainstExistingIcpSegments(accountId, siteId, { a
   if (!account) return { updated: [], skipped: 'account_not_found' }
 
   const researchRow = findResearchRow(researchRows, { siteId: normalizedSiteId, address })
+  if (!isIcpEligible(researchRow)) {
+    return { updated: [], skipped: 'waiting_for_research' }
+  }
+  const accountContext = unpackIcpContextColumn(researchRow.account_level_context)
+  const siteContext = unpackIcpContextColumn(researchRow.site_level_context)
+  if (!hasIcpScoringEvidence({ accountContext, siteContext })) {
+    return { updated: [], skipped: 'insufficient_evidence' }
+  }
   const candidate = buildIcpCandidate(researchRow, account, normalizedSiteId)
-  if (!candidate) return { updated: [], skipped: 'not_icp_eligible' }
+  if (!candidate) return { updated: [], skipped: 'insufficient_evidence' }
 
   const updated = []
 
@@ -345,6 +353,29 @@ export async function saveIcpSegment({ segmentName, criteria, matches }) {
   })
 
   return segment
+}
+
+/** Update matches when criteria already exists — avoids duplicate segment rows. */
+export async function saveOrUpdateIcpSegmentByCriteria({ segmentName, criteria, matches }) {
+  const finalCriteria = String(criteria || '').trim()
+  const finalName = String(segmentName || finalCriteria).trim()
+  if (!finalCriteria) throw new Error('ICP criteria is required')
+
+  const matchRows = (matches || []).map((m) => toStoredIcpMatch(m))
+  const fitment = aggregateFitment(matchRows)
+  const existing = await listIcpSegments()
+  const prior = existing.find((row) => row.criteria.trim().toLowerCase() === finalCriteria.toLowerCase())
+
+  if (prior) {
+    return updateIcpSegmentMatches(prior.icpId, { matches: matchRows, fitment })
+  }
+
+  return createIcpSegment({
+    segmentName: finalName,
+    criteria: finalCriteria,
+    fitment,
+    matches: matchRows,
+  })
 }
 
 export { listIcpSegments, aggregateFitment }

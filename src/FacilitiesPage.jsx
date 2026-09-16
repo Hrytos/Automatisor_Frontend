@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { Typography, Table, Tag, Tooltip, Space, Avatar, Button, Spin, Alert, Breadcrumb } from 'antd'
 
@@ -48,6 +48,9 @@ import { updateFacility } from './api/facilities.js'
 
 import { listIcpSegments, computeSiteIcpFitCounts, computeSiteIcpFitPercent, segmentMatchedSiteIds } from './api/icp.js'
 import { FitCell, FitCountBars, hasFitCounts, ICP_FIT_BANDS, SOLUTION_FIT_FILTERS, SOLUTION_FIT_TAG } from './FitCountBars.jsx'
+import PortfolioMetricCell from './PortfolioMetricCell.jsx'
+import { resolvePortfolioCellState } from './lib/portfolioCellState.js'
+import { isOpenAiCreditsExhausted } from './lib/openAiRateLimit.js'
 
 import { hasFitmentVerdict } from './services/fitment.js'
 
@@ -57,14 +60,18 @@ import {
 
   isAnySiteProcessing,
 
-  kickDirectoryBackgroundJobsIfNeeded,
-
   runFacilityResearch,
 
   startDirectoryBackgroundJobs,
 
 } from './services/facilityResearch.js'
 
+import { getCurrentAbmUser } from './lib/abmUser.js'
+import {
+  getTeamPlanContext,
+  isFacilityPlanQueued,
+  processingGateFromPlanContext,
+} from './plans/index.js'
 import { facilityAddressToScope } from './utils/contextSerialize.js'
 import { CHAT_TOPIC } from './services/askAutomatisorChat.js'
 
@@ -312,7 +319,7 @@ function RowActions({ accountId }) {
 
 
 
-function FacilitiesPage({ onOpenFacility, filter, onClearFilter }) {
+function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter }) {
 
   const [facilities, setFacilities] = useState([])
 
@@ -334,113 +341,145 @@ function FacilitiesPage({ onOpenFacility, filter, onClearFilter }) {
 
   const [icpFitPanelRow, setIcpFitPanelRow] = useState(null)
 
+  const [planContext, setPlanContext] = useState(null)
+
+  const [onboardingComplete, setOnboardingComplete] = useState(false)
+
   const facilitiesRef = useRef([])
 
   const icpSegmentsRef = useRef([])
+  const wasProcessingRef = useRef(false)
 
   facilitiesRef.current = facilities
 
   icpSegmentsRef.current = icpSegments
 
+  const processingGate = useMemo(
+    () => processingGateFromPlanContext(planContext, { onboardingComplete }),
+    [planContext, onboardingComplete],
+  )
 
+  const isFacilityQueued = useCallback(
+    (row) => {
+      const siteId = row?.siteId || row?.facilityKey
+      return Boolean(siteId && isFacilityPlanQueued(row.accountId, siteId, processingGate))
+    },
+    [processingGate],
+  )
 
   const refreshFacilities = useCallback(async () => {
-
-    const rows = await fetchFacilitiesDirectory()
-
+    const [rows, segments] = await Promise.all([fetchFacilitiesDirectory(), listIcpSegments()])
     setFacilities(rows)
-
+    setIcpSegments(segments)
     return rows
-
   }, [])
 
 
 
   const kickBackgroundJobs = useCallback(
-
     (rows) => {
-
       const handleComplete = () => {
-
-        refreshFacilities()
-
-          .then((freshRows) => {
-
-            kickDirectoryBackgroundJobsIfNeeded(freshRows, { onComplete: handleComplete })
-
-          })
-
-          .catch((err) =>
-
-            console.error('Failed to refresh facilities after background jobs', err),
-
-          )
-
+        refreshFacilities().catch((err) =>
+          console.error('Failed to refresh facilities after background jobs', err),
+        )
       }
-
       startDirectoryBackgroundJobs(rows ?? facilitiesRef.current, { onComplete: handleComplete })
-
     },
-
     [refreshFacilities],
-
   )
 
 
 
   useEffect(() => {
 
+    if (!isActive) return undefined
+
     setLoading(true)
 
     setError(null)
 
     refreshFacilities()
-
-      .then((rows) => kickBackgroundJobs(rows))
-
-      .catch((err) => {
-
-        console.error('Failed to load facilities directory', err)
-
-        setError(err.message || 'Failed to load facilities')
-
+      .then((rows) => {
+        if (
+          isAnySiteProcessing(rows, {
+            hasIcpSegments: icpSegmentsRef.current.length > 0,
+            processingGate,
+          })
+        ) {
+          kickBackgroundJobs(rows)
+        }
       })
-
+      .catch((err) => {
+        console.error('Failed to load facilities directory', err)
+        setError(err.message || 'Failed to load facilities')
+      })
       .finally(() => setLoading(false))
 
-  }, [refreshFacilities, kickBackgroundJobs])
+  }, [isActive, refreshFacilities, kickBackgroundJobs, processingGate])
 
 
 
   useEffect(() => {
 
-    listIcpSegments()
+    Promise.all([getTeamPlanContext(), getCurrentAbmUser()])
 
-      .then(setIcpSegments)
+      .then(([plan, user]) => {
 
-      .catch((err) => console.error('Failed to load ICP segments', err))
+        setPlanContext(plan)
+
+        setOnboardingComplete(Boolean(user?.onboarding_complete))
+
+      })
+
+      .catch((err) => console.error('Failed to load team plan', err))
 
   }, [])
 
 
 
   useEffect(() => {
+    if (!isActive) return undefined
 
-    if (!icpSegments.length) return
+    const hasSegments = icpSegmentsRef.current.length > 0
+    const processing = isAnySiteProcessing(facilitiesRef.current, {
+      hasIcpSegments: hasSegments,
+      processingGate,
+    })
 
+    if (wasProcessingRef.current && !processing) {
+      refreshFacilities().catch((err) =>
+        console.error('Failed to refresh facilities after processing finished', err),
+      )
+    }
+    wasProcessingRef.current = processing
+  }, [facilities, isActive, processingGate, refreshFacilities])
+
+  useEffect(() => {
+
+    if (!isActive || !icpSegments.length) return undefined
+    if (!isAnySiteProcessing(facilitiesRef.current, { hasIcpSegments: true, processingGate })) return
     kickBackgroundJobs(facilitiesRef.current)
 
-  }, [icpSegments, kickBackgroundJobs])
+  }, [isActive, icpSegments, kickBackgroundJobs, processingGate])
 
 
 
   useEffect(() => {
 
+    if (!isActive) return undefined
+
     const id = setInterval(() => {
 
       const hasSegments = icpSegmentsRef.current.length > 0
 
-      if (!isAnySiteProcessing(facilitiesRef.current, { hasIcpSegments: hasSegments })) return
+      if (
+        !isAnySiteProcessing(facilitiesRef.current, {
+          hasIcpSegments: hasSegments,
+          processingGate,
+        })
+      ) {
+        return
+      }
 
       refreshFacilities()
 
@@ -448,11 +487,11 @@ function FacilitiesPage({ onOpenFacility, filter, onClearFilter }) {
 
         .catch((err) => console.error('Failed to refresh research status', err))
 
-    }, 4000)
+    }, 15000)
 
     return () => clearInterval(id)
 
-  }, [refreshFacilities, kickBackgroundJobs])
+  }, [isActive, refreshFacilities, kickBackgroundJobs, processingGate])
 
 
 
@@ -482,7 +521,15 @@ function FacilitiesPage({ onOpenFacility, filter, onClearFilter }) {
 
   const startResearch = async (row) => {
 
-    if (!row?.accountId || row.preAssessmentStatus === 'running' || row.preAssessmentStatus === 'done') return
+    const siteId = row?.siteId || row?.facilityKey
+    if (
+      !row?.accountId ||
+      row.preAssessmentStatus === 'running' ||
+      row.preAssessmentStatus === 'done' ||
+      isFacilityQueued(row)
+    ) {
+      return
+    }
 
 
 
@@ -604,8 +651,6 @@ function FacilitiesPage({ onOpenFacility, filter, onClearFilter }) {
 
     : undefined
 
-
-
   const columns = [
 
     {
@@ -716,19 +761,18 @@ function FacilitiesPage({ onOpenFacility, filter, onClearFilter }) {
 
       width: 160,
 
-      render: (status, row) => (
-
-        <ResearchTag
-
-          status={status}
-
-          onOpenResearch={() => onOpenFacility?.(row)}
-
-          onRequest={() => startResearch(row)}
-
-        />
-
-      ),
+      render: (status, row) => {
+        if (row.planQueued ?? isFacilityQueued(row)) {
+          return <Tag style={preAssessmentTagStyle}>Queued</Tag>
+        }
+        return (
+          <ResearchTag
+            status={status}
+            onOpenResearch={() => onOpenFacility?.(row)}
+            onRequest={() => startResearch(row)}
+          />
+        )
+      },
 
     },
 
@@ -755,25 +799,22 @@ function FacilitiesPage({ onOpenFacility, filter, onClearFilter }) {
       ),
 
       render: (fitment, row) => {
-
-        if (row.preAssessmentStatus === 'running') return <RowSpinner />
-
-        if (!row.researchReady) return <Text>-</Text>
-
-        if (row.preAssessmentStatus !== 'done' || !hasFitmentVerdict(fitment)) return <Text>-</Text>
+        const planQueued = row.planQueued ?? isFacilityQueued(row)
+        const state = isOpenAiCreditsExhausted()
+          ? 'error'
+          : resolvePortfolioCellState({
+              kind: 'facilitySolutionFit',
+              row: { ...row, fitment, planQueued },
+            })
 
         return (
-
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-
-            <Tag color={SOLUTION_FIT_TAG[fitment]}>{fitment}</Tag>
-
-            <AskTag onClick={() => setChatKey(row.key)} />
-
-          </div>
-
+          <PortfolioMetricCell state={state} kind="solutionFit" label="Processing" showEmptyHint>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+              <Tag color={SOLUTION_FIT_TAG[fitment]}>{fitment}</Tag>
+              <AskTag onClick={() => setChatKey(row.key)} />
+            </div>
+          </PortfolioMetricCell>
         )
-
       },
 
     },
@@ -803,23 +844,32 @@ function FacilitiesPage({ onOpenFacility, filter, onClearFilter }) {
       onCell: () => ({ style: { textAlign: 'center' } }),
 
       render: (_, row) => {
-
-        if (row.icpProcessing || siteIcpPending(row, icpSegments)) return <RowSpinner />
-
         const counts = computeSiteIcpFitCounts(row.accountId, row.siteId || row.facilityKey, icpSegments)
-
-        if (!hasFitCounts(counts, ICP_FIT_BANDS)) return <Text>-</Text>
+        const state = isOpenAiCreditsExhausted()
+          ? 'error'
+          : resolvePortfolioCellState({
+              kind: 'facilityIcpFit',
+              row: {
+                ...row,
+                icpFitCounts: counts,
+                planQueued: row.planQueued ?? isFacilityQueued(row),
+              },
+              hasIcpSegments: icpSegments.length > 0,
+            })
 
         return (
-
-          <FitCell onClick={() => setIcpFitPanelRow(row)}>
-
-            <FitCountBars counts={counts} bands={ICP_FIT_BANDS} />
-
-          </FitCell>
-
+          <PortfolioMetricCell
+            state={state}
+            kind="icpFit"
+            label="Processing"
+            showEmptyHint
+            onClick={state === 'ready' ? () => setIcpFitPanelRow(row) : undefined}
+          >
+            <FitCell onClick={() => setIcpFitPanelRow(row)}>
+              <FitCountBars counts={counts} bands={ICP_FIT_BANDS} />
+            </FitCell>
+          </PortfolioMetricCell>
         )
-
       },
 
     },
@@ -838,8 +888,6 @@ function FacilitiesPage({ onOpenFacility, filter, onClearFilter }) {
 
   ]
 
-
-
   return (
 
     <div>
@@ -850,7 +898,7 @@ function FacilitiesPage({ onOpenFacility, filter, onClearFilter }) {
 
       </Title>
 
-      <Text type="secondary" style={{ display: 'block', marginBottom: 24, maxWidth: 720 }}>
+      <Text type="secondary" style={{ display: 'block', marginBottom: 16, maxWidth: 720 }}>
 
         Find all facilities you target at one place. You can research, evaluate solution fit for the solutions you offer
 
@@ -870,11 +918,11 @@ function FacilitiesPage({ onOpenFacility, filter, onClearFilter }) {
 
       {filter && (
 
-        <Space size={8} wrap style={{ marginBottom: 12 }}>
+        <Space size={8} wrap className="filter-tags-row">
 
           {filter?.accountName && (
 
-            <Tag color="blue" closable onClose={onClearFilter}>
+            <Tag color="blue" closable className="filter-tag-wrap" onClose={onClearFilter}>
 
               Account: {filter.accountName}
 
@@ -884,7 +932,7 @@ function FacilitiesPage({ onOpenFacility, filter, onClearFilter }) {
 
           {filter?.segment && (
 
-            <Tag color="blue" closable onClose={onClearFilter}>
+            <Tag color="blue" closable className="filter-tag-wrap" onClose={onClearFilter}>
 
               ICP Segment: {filter.segment}
 
