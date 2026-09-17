@@ -126,6 +126,9 @@ function FacilitiesPanel({ accountId, projectId, onCohortChange, onOpenResearch,
   const [researchSortDir, setResearchSortDir] = useState(null)
   const rowsRef = useRef([])
   rowsRef.current = rows
+  const refreshInFlightRef = useRef(null)
+  const onPortfolioChangeRef = useRef(onPortfolioChange)
+  onPortfolioChangeRef.current = onPortfolioChange
 
   const toggleSort = (setDir) => setDir((prev) => (prev === 'desc' ? 'asc' : 'desc'))
 
@@ -150,12 +153,25 @@ function FacilitiesPanel({ accountId, projectId, onCohortChange, onOpenResearch,
   )
 
   const refreshFacilities = useCallback(async () => {
-    const facilities = catalogMode
-      ? await listAccountSiteCatalogForPanel(accountId)
-      : await listFacilities(accountId, { projectId })
-    const normalized = normalizeRows(facilities)
-    setRows(normalized)
-    return normalized
+    if (refreshInFlightRef.current) return refreshInFlightRef.current
+
+    const load = (async () => {
+      const facilities = catalogMode
+        ? await listAccountSiteCatalogForPanel(accountId)
+        : await listFacilities(accountId, { projectId })
+      const normalized = normalizeRows(facilities)
+      setRows(normalized)
+      return normalized
+    })()
+
+    refreshInFlightRef.current = load
+    try {
+      return await load
+    } finally {
+      if (refreshInFlightRef.current === load) {
+        refreshInFlightRef.current = null
+      }
+    }
   }, [accountId, catalogMode, projectId, normalizeRows])
 
   const kickBackgroundJobs = useCallback(
@@ -163,7 +179,7 @@ function FacilitiesPanel({ accountId, projectId, onCohortChange, onOpenResearch,
       const activeRows = jobCandidateRows(currentRows ?? rowsRef.current, catalogMode)
       const handleComplete = () => {
         refreshFacilities()
-          .then(() => onPortfolioChange?.())
+          .then(() => onPortfolioChangeRef.current?.())
           .catch((err) =>
             console.error('Failed to refresh facilities after background jobs', err),
           )
@@ -172,29 +188,36 @@ function FacilitiesPanel({ accountId, projectId, onCohortChange, onOpenResearch,
         onComplete: handleComplete,
       })
     },
-    [accountId, catalogMode, refreshFacilities, onPortfolioChange],
+    [accountId, catalogMode, refreshFacilities],
   )
+
+  const refreshFacilitiesRef = useRef(refreshFacilities)
+  refreshFacilitiesRef.current = refreshFacilities
+  const kickBackgroundJobsRef = useRef(kickBackgroundJobs)
+  kickBackgroundJobsRef.current = kickBackgroundJobs
 
   useEffect(() => {
     setLoading(true)
     setError(null)
-    refreshFacilities()
-      .then((normalized) => kickBackgroundJobs(normalized))
+    refreshFacilitiesRef
+      .current()
+      .then((normalized) => kickBackgroundJobsRef.current(normalized))
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false))
-  }, [refreshFacilities, kickBackgroundJobs])
+  }, [accountId, projectId, catalogMode])
 
   // Poll while any facility needs pipeline or ICP work (including catalog rows mid-Request).
   useEffect(() => {
     const id = setInterval(() => {
       if (!rowsNeedingPoll(rowsRef.current)) return
-      refreshFacilities()
-        .then((normalized) => kickBackgroundJobs(normalized))
+      refreshFacilitiesRef
+        .current()
+        .then((normalized) => kickBackgroundJobsRef.current(normalized))
         .catch((err) => console.error('Failed to refresh research status', err))
     }, 15000)
 
     return () => clearInterval(id)
-  }, [refreshFacilities, kickBackgroundJobs])
+  }, [accountId])
 
   const updateRow = async (key, patch) => {
     const previousSelected = rows.filter((row) => row.inCohort).length
@@ -231,7 +254,7 @@ function FacilitiesPanel({ accountId, projectId, onCohortChange, onOpenResearch,
       await runFacilityResearch(accountId, row.key, { catalogMode })
       const normalized = await refreshFacilities()
       kickBackgroundJobs(normalized)
-      onPortfolioChange?.()
+      onPortfolioChangeRef.current?.()
     } catch (err) {
       console.error('[research] Research failed', err)
       await refreshFacilities()

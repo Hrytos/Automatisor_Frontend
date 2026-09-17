@@ -188,7 +188,7 @@ function SetupStep1Solutions({
       message.info(
         fitResearchBusy
           ? 'Fit research is still running. Wait for it to finish before switching solutions.'
-          : 'ICP research is still running. Wait for it to finish before switching solutions.',
+          : 'ICP setup is still running. Wait for Steps 3 or 4 to finish before switching solutions.',
       )
       return
     }
@@ -268,11 +268,17 @@ function SetupStep1Solutions({
           type="info"
           showIcon
           style={{ marginBottom: 16 }}
-          title={fitResearchBusy ? 'Fit research in progress' : 'ICP research in progress'}
+          title={
+            fitResearchBusy
+              ? 'Fit research in progress'
+              : icpBusy
+                ? 'ICP setup in progress'
+                : 'Setup in progress'
+          }
           description={
             fitResearchBusy
               ? 'Wait for Step 2 fit research to finish before switching solutions. You can still edit the selected solution text below, or click Proceed to view progress on Step 2.'
-              : 'Finish Step 3 or 4 before switching solutions. You can still edit the selected solution text below.'
+              : 'Wait for Step 3 or 4 to finish before switching solutions. You can still edit the selected solution text below, or return to that step to view progress.'
           }
         />
       ) : null}

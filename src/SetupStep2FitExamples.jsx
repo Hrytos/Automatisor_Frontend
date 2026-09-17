@@ -16,7 +16,6 @@ import { borderGray } from './tagStyles.js'
 import { setWizardStepBusy } from './lib/wizardBusy.js'
 
 const { Title, Text } = Typography
-const { TextArea } = Input
 
 function fitLinesFromText(text) {
   return String(text ?? '')
@@ -29,6 +28,9 @@ function parseFitEditorLines(text) {
   const raw = String(text ?? '')
   if (!raw) return ['']
   const parts = raw.split('\n')
+  while (parts.length > 1 && parts[parts.length - 1] === '' && parts[parts.length - 2] === '') {
+    parts.pop()
+  }
   return parts.length ? parts : ['']
 }
 
@@ -38,6 +40,34 @@ function serializeFitEditorLines(lines) {
 
 function normalizeFitText(text) {
   return fitLinesFromText(text).filter(Boolean).join('\n')
+}
+
+/** Turn pasted clipboard text (newlines, bullets, numbered lists) into separate points. */
+function splitPastedFitLines(text) {
+  const normalized = String(text ?? '')
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '\n')
+    .replace(/\u2022/g, '•')
+
+  const stripBulletPrefix = (line) =>
+    String(line ?? '')
+      .replace(/^\s*[-•*·]\s+/, '')
+      .replace(/^\s*\d+[.)]\s+/, '')
+      .trimEnd()
+
+  const nonEmpty = (rows) => rows.map(stripBulletPrefix).filter((line) => line.trim().length > 0)
+
+  if (normalized.includes('\n')) {
+    return nonEmpty(normalized.split('\n'))
+  }
+
+  // Same-line bullet lists, e.g. "• a • b" or "- a - b"
+  if (/[-•*·]/.test(normalized)) {
+    const parts = nonEmpty(normalized.split(/\s*(?:[-•*·])\s+/))
+    if (parts.length > 1) return parts
+  }
+
+  return nonEmpty([normalized])
 }
 
 function FitCard({ title, value, onChange }) {
@@ -72,6 +102,17 @@ function FitCard({ title, value, onChange }) {
     focusLine(index + 1)
   }
 
+  const removeLine = (index) => {
+    if (lines.length <= 1) {
+      commitLines([''])
+      focusLine(0)
+      return
+    }
+    const next = lines.filter((_, i) => i !== index)
+    commitLines(next.length ? next : [''])
+    focusLine(Math.max(0, index - 1))
+  }
+
   const addLine = () => {
     insertLineAfter(lines.length - 1)
   }
@@ -79,6 +120,37 @@ function FitCard({ title, value, onChange }) {
   const handleLineEnter = (index, event) => {
     event.preventDefault()
     insertLineAfter(index)
+  }
+
+  const handleLineKeyDown = (index, event) => {
+    if (event.key !== 'Backspace' || event.nativeEvent.isComposing) return
+    if (String(lines[index] ?? '').length > 0) return
+    if (lines.length <= 1) return
+    event.preventDefault()
+    removeLine(index)
+  }
+
+  const handleLinePaste = (index, event) => {
+    const pasted = event.clipboardData?.getData('text') ?? ''
+    if (!pasted || (!pasted.includes('\n') && !pasted.includes('\r'))) return
+
+    const parts = splitPastedFitLines(pasted)
+    if (!parts.length) return
+
+    event.preventDefault()
+
+    const next = [...lines]
+    if (parts.length === 1) {
+      next[index] = parts[0]
+      commitLines(next)
+      focusLine(index)
+      return
+    }
+
+    next[index] = parts[0]
+    next.splice(index + 1, 0, ...parts.slice(1))
+    commitLines(next)
+    focusLine(index + parts.length - 1)
   }
 
   return (
@@ -89,16 +161,17 @@ function FitCard({ title, value, onChange }) {
       <ul className="setup-fit-list">
         {lines.map((line, index) => (
           <li key={index}>
-            <TextArea
+            <Input
               ref={(node) => {
-                lineRefs.current[index] = node?.resizableTextArea?.textArea ?? node
+                lineRefs.current[index] = node?.input ?? node
               }}
               className="setup-fit-line-input"
               variant="borderless"
               value={line}
-              autoSize={{ minRows: 1 }}
               onChange={(e) => updateLine(index, e.target.value)}
+              onPaste={(e) => handleLinePaste(index, e)}
               onPressEnter={(e) => handleLineEnter(index, e)}
+              onKeyDown={(e) => handleLineKeyDown(index, e)}
               placeholder={index === lines.length - 1 && !line ? 'Type a criterion…' : undefined}
             />
           </li>
@@ -147,12 +220,13 @@ function SetupStep2FitExamples({ active, vendorDomain, companyName, offering, so
     return () => setWizardStepBusy(2, false)
   }, [phase, saving])
 
+  // Re-sync from draft only when the selected offering changes — not on every fit field edit.
   useEffect(() => {
     if (!fitMatchesOffering || !fit) return
     setGoodFit(fitSideTextFromDraft(fit, 'good'))
     setBadFit(fitSideTextFromDraft(fit, 'bad'))
     setPhase('ready')
-  }, [fitMatchesOffering, fit?.offeringKey, fit?.goodFitText, fit?.badFitText, fit?.goodFit, fit?.badFit])
+  }, [fitMatchesOffering, fit?.offeringKey])
 
   useEffect(() => {
     if (fitMatchesOffering) return

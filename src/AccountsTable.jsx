@@ -254,6 +254,12 @@ function AccountsTable({ refreshToken, projectId, onOpenFacilityResearch }) {
     fetchAccounts()
   }
 
+  const handlePortfolioChange = useCallback(() => {
+    fetchAccounts().catch((err) =>
+      console.error('Failed to refresh cohort accounts after facility work', err),
+    )
+  }, [fetchAccounts])
+
   const openCampaignBuilder = (record) => {
     if (!canOpenCampaignBuilder(getStage(record.id))) return
     openPanel('Edit', record)
@@ -637,11 +643,7 @@ function AccountsTable({ refreshToken, projectId, onOpenFacilityResearch }) {
                 accountId={panel.record.id}
                 projectId={projectId}
                 onCohortChange={handleCohortChange}
-                onPortfolioChange={() => {
-                  fetchAccounts().catch((err) =>
-                    console.error('Failed to refresh cohort accounts after facility work', err),
-                  )
-                }}
+                onPortfolioChange={handlePortfolioChange}
                 onOpenResearch={(row) => {
                   onOpenFacilityResearch?.({
                     accountId: panel.record.id,

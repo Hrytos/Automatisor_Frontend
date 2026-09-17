@@ -102,6 +102,14 @@ export function summarizeAccountSiteActivity(siteIds, siteMetaById, siteResearch
   return summary
 }
 
+/** Accounts table — research-complete portfolio sites vs full catalog size. */
+export function formatAccountFacilitiesLabel(row) {
+  const total = row?.facilitiesCount ?? 0
+  const processed = row?.siteActivity?.done ?? 0
+  if (total <= 0) return '0'
+  return `${processed} from ${total}`
+}
+
 /** Research done but Solution Fit verdict never written (matches facilitySolutionFit PROCESSING cell). */
 export function siteNeedsFitmentBackfill(row) {
   if (!row) return false

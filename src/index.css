@@ -781,10 +781,6 @@ strong {
   width: 100%;
   padding: 0 4px;
   line-height: 1.5;
-  white-space: pre-wrap;
-  word-break: break-word;
-  overflow-wrap: anywhere;
-  resize: none;
   border: 1px solid transparent !important;
   border-radius: 4px;
   transition: border-color 0.15s;

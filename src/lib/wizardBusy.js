@@ -59,7 +59,7 @@ export function usePipelineBusy() {
   return useSyncExternalStore(subscribeWizardBusy, () => isPipelineBusy(), () => false)
 }
 
-/** Lock Step 1 solution switching only while Step 3/4 AI runs — not Step 2 fit entry/research. */
+/** Step 3/4 AI or save in flight — Step 1 also checks Step 2 via useWizardStepBusy(2). */
 export function isUpstreamSolutionLocked() {
   return isWizardStepBusy(3) || isWizardStepBusy(4)
 }

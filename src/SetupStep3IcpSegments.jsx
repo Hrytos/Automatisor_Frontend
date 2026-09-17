@@ -29,16 +29,18 @@ function SetupStep3IcpSegments({ active, vendorDomain, companyName, offering, fi
   const fetchGenRef = useRef(0)
   const retryBusyRef = useRef(false)
   const generatedForFetchKeyRef = useRef(null)
+  const initialFetchKickedRef = useRef(false)
   const onSegmentsRef = useRef(onSegments)
 
   useEffect(() => {
     onSegmentsRef.current = onSegments
   }, [onSegments])
 
+  // Report busy even when Step 3 is hidden so Step 1 can lock solution switching.
   useEffect(() => {
-    setWizardStepBusy(3, active && (phase === 'loading' || proceeding))
+    setWizardStepBusy(3, phase === 'loading' || proceeding)
     return () => setWizardStepBusy(3, false)
-  }, [active, phase, proceeding])
+  }, [phase, proceeding])
 
   useEffect(() => {
     if (segmentsReady) {
@@ -60,15 +62,23 @@ function SetupStep3IcpSegments({ active, vendorDomain, companyName, offering, fi
     }
     if (generatedForFetchKeyRef.current === fetchKey) return undefined
     generatedForFetchKeyRef.current = null
+    initialFetchKickedRef.current = false
     onSegmentsRef.current([])
     setLocalSegments([])
     return undefined
   }, [fetchKey, fitReady, segments?.length])
 
-  // Start ICP research only when Step 3 is the visible step.
+  useEffect(() => {
+    if (segmentsReady) return undefined
+    initialFetchKickedRef.current = false
+  }, [fetchKey, segmentsReady])
+
+  // Start ICP research once when Step 3 is first opened — not again on return visits.
   useEffect(() => {
     if (!active) return undefined
     if (segmentsReady || !fitReady) return undefined
+    if (initialFetchKickedRef.current) return undefined
+    initialFetchKickedRef.current = true
     setFetchKick((k) => k + 1)
     return undefined
   }, [active, segmentsReady, fitReady, fetchKey])
@@ -124,7 +134,6 @@ function SetupStep3IcpSegments({ active, vendorDomain, companyName, offering, fi
     return () => {
       cancelled = true
       fetchGenRef.current += 1
-      setPhase((p) => (p === 'loading' ? 'pending' : p))
     }
   }, [fetchKick, vendorDomain, companyName, offeringKey, fitReady, segmentsReady, fetchKey, retryToken])
 
@@ -169,11 +178,16 @@ function SetupStep3IcpSegments({ active, vendorDomain, companyName, offering, fi
     }
   }
 
-  if (phase === 'loading' && active) {
+  if (phase === 'loading' && (active || !segmentsReady)) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, padding: '60px 0' }}>
         <LoadingOutlined spin style={{ fontSize: 28 }} />
         <Text type="secondary">{status}</Text>
+        {!active ? (
+          <Text type="secondary" style={{ fontSize: 12 }}>
+            Still running in the background — return here to view progress.
+          </Text>
+        ) : null}
       </div>
     )
   }

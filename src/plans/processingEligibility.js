@@ -81,11 +81,9 @@ export {
 } from './processingSlots.js'
 
 /**
- * Whether the team may request research for a platform site (panel Request action).
- * Promotes into automatisor_team_site when allowed — checks account + site FIFO caps.
+ * Pure gate for catalog Request — pass linkedSiteIds when batch-loading the panel.
  */
-export async function canRequestSiteResearch(accountId, siteId, options = {}) {
-  const ctx = await loadProcessingEligibility(options)
+export function siteResearchRequestGate(accountId, siteId, ctx, { linkedSiteIds = null } = {}) {
   if (!ctx.applyLimits) return { allowed: true }
 
   const aid = String(accountId || '').trim()
@@ -109,15 +107,7 @@ export async function canRequestSiteResearch(accountId, siteId, options = {}) {
     return { allowed: true }
   }
 
-  const tid = ctx.teamId || options.teamId || (await getTeamId())
-  const { data: existingLink } = await supabase
-    .from('automatisor_team_site')
-    .select('id')
-    .eq('team_id', tid)
-    .eq('site_id', sid)
-    .maybeSingle()
-
-  if (existingLink) {
+  if (linkedSiteIds?.has(sid)) {
     return { allowed: false, reason: 'site_queued' }
   }
 
@@ -127,4 +117,37 @@ export async function canRequestSiteResearch(accountId, siteId, options = {}) {
   }
 
   return { allowed: true }
+}
+
+/**
+ * Whether the team may request research for a platform site (panel Request action).
+ * Promotes into automatisor_team_site when allowed — checks account + site FIFO caps.
+ */
+export async function canRequestSiteResearch(accountId, siteId, options = {}) {
+  const ctx = await loadProcessingEligibility(options)
+  const preGate = siteResearchRequestGate(accountId, siteId, ctx)
+  if (
+    preGate.allowed ||
+    preGate.reason === 'account_queued' ||
+    preGate.reason === 'invalid'
+  ) {
+    return preGate
+  }
+
+  const siteLimit = ctx.limits?.user_facilities
+  if (siteLimit == null || !Number.isFinite(Number(siteLimit))) {
+    return preGate
+  }
+
+  const sid = String(siteId || '').trim()
+  const tid = ctx.teamId || options.teamId || (await getTeamId())
+  const { data: existingLink } = await supabase
+    .from('automatisor_team_site')
+    .select('id')
+    .eq('team_id', tid)
+    .eq('site_id', sid)
+    .maybeSingle()
+
+  const linkedSiteIds = existingLink ? new Set([sid]) : new Set()
+  return siteResearchRequestGate(accountId, siteId, ctx, { linkedSiteIds })
 }

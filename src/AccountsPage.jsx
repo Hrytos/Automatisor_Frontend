@@ -21,7 +21,11 @@ import PeopleCountCell from './PeopleCountCell.jsx'
 import { FitCell, FitCountBars, ICP_FIT_BANDS, SOLUTION_FIT_BANDS } from './FitCountBars.jsx'
 import PortfolioMetricCell from './PortfolioMetricCell.jsx'
 import { getCurrentAbmUser } from './lib/abmUser.js'
-import { buildAccountProcessingFlags, resolvePortfolioCellState } from './lib/portfolioCellState.js'
+import {
+  buildAccountProcessingFlags,
+  formatAccountFacilitiesLabel,
+  resolvePortfolioCellState,
+} from './lib/portfolioCellState.js'
 import { getTeamPlanContext, hasIntegration, isSeedAccount } from './plans/index.js'
 import { capture } from './lib/analytics.js'
 import { isOpenAiCreditsExhausted, isOpenAiPaused } from './lib/openAiRateLimit.js'
@@ -91,7 +95,7 @@ function FacilitiesCell({ row, onOpen, planQueued }) {
   return (
     <PortfolioMetricCell state={state} kind="facilities" showEmptyHint>
       <span style={{ cursor: 'pointer' }} onClick={onOpen}>
-        {row.facilitiesCount ?? 0}
+        {formatAccountFacilitiesLabel(row)}
       </span>
     </PortfolioMetricCell>
   )
@@ -285,6 +289,12 @@ function AccountsPage({
     }
     setPanel(null)
   }
+
+  const handlePortfolioChange = useCallback(() => {
+    loadAccounts({ fullScan: false }).catch((err) =>
+      console.error('Failed to refresh accounts after facility work', err),
+    )
+  }, [loadAccounts])
 
   const toggleIcpFitSort = () => {
     setSolutionFitSortDir(null)
@@ -562,11 +572,7 @@ function AccountsPage({
         {panel?.type === 'facilities' && (
           <FacilitiesPanel
             accountId={panel.row.id}
-            onPortfolioChange={() => {
-              loadAccounts({ fullScan: false }).catch((err) =>
-                console.error('Failed to refresh accounts after facility work', err),
-              )
-            }}
+            onPortfolioChange={handlePortfolioChange}
             onOpenResearch={(row) => {
               onOpenFacilityResearch?.({
                 accountId: panel.row.id,

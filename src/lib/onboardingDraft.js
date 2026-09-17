@@ -130,8 +130,8 @@ export function fitSideTextFromResult(result, side) {
 export function fitSideTextFromDraft(fit, side) {
   const textKey = side === 'good' ? 'goodFitText' : 'badFitText'
   const rowsKey = side === 'good' ? 'goodFit' : 'badFit'
-  const text = String(fit?.[textKey] || '').trim()
-  if (text) return text
+  const text = fit?.[textKey]
+  if (text != null && String(text) !== '') return String(text)
   return (fit?.[rowsKey] || [])
     .map((row) => String(row?.line || row || '').trim())
     .filter(Boolean)

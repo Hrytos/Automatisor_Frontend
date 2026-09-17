@@ -349,6 +349,8 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
 
   const icpSegmentsRef = useRef([])
   const wasProcessingRef = useRef(false)
+  const refreshInFlightRef = useRef(null)
+  const icpSegmentsKickRef = useRef(false)
 
   facilitiesRef.current = facilities
 
@@ -359,6 +361,9 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
     [planContext, onboardingComplete],
   )
 
+  const processingGateRef = useRef(processingGate)
+  processingGateRef.current = processingGate
+
   const isFacilityQueued = useCallback(
     (row) => {
       const siteId = row?.siteId || row?.facilityKey
@@ -368,13 +373,24 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
   )
 
   const refreshFacilities = useCallback(async () => {
-    const [rows, segments] = await Promise.all([fetchFacilitiesDirectory(), listIcpSegments()])
-    setFacilities(rows)
-    setIcpSegments(segments)
-    return rows
+    if (refreshInFlightRef.current) return refreshInFlightRef.current
+
+    const load = (async () => {
+      const [rows, segments] = await Promise.all([fetchFacilitiesDirectory(), listIcpSegments()])
+      setFacilities(rows)
+      setIcpSegments(segments)
+      return rows
+    })()
+
+    refreshInFlightRef.current = load
+    try {
+      return await load
+    } finally {
+      if (refreshInFlightRef.current === load) {
+        refreshInFlightRef.current = null
+      }
+    }
   }, [])
-
-
 
   const kickBackgroundJobs = useCallback(
     (rows) => {
@@ -388,25 +404,27 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
     [refreshFacilities],
   )
 
-
+  const refreshFacilitiesRef = useRef(refreshFacilities)
+  refreshFacilitiesRef.current = refreshFacilities
+  const kickBackgroundJobsRef = useRef(kickBackgroundJobs)
+  kickBackgroundJobsRef.current = kickBackgroundJobs
 
   useEffect(() => {
-
     if (!isActive) return undefined
 
     setLoading(true)
-
     setError(null)
 
-    refreshFacilities()
+    refreshFacilitiesRef
+      .current()
       .then((rows) => {
         if (
           isAnySiteProcessing(rows, {
             hasIcpSegments: icpSegmentsRef.current.length > 0,
-            processingGate,
+            processingGate: processingGateRef.current,
           })
         ) {
-          kickBackgroundJobs(rows)
+          kickBackgroundJobsRef.current(rows)
         }
       })
       .catch((err) => {
@@ -414,8 +432,7 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
         setError(err.message || 'Failed to load facilities')
       })
       .finally(() => setLoading(false))
-
-  }, [isActive, refreshFacilities, kickBackgroundJobs, processingGate])
+  }, [isActive, planContext, onboardingComplete])
 
 
 
@@ -455,43 +472,42 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
   }, [facilities, isActive, processingGate, refreshFacilities])
 
   useEffect(() => {
-
-    if (!isActive || !icpSegments.length) return undefined
-    if (!isAnySiteProcessing(facilitiesRef.current, { hasIcpSegments: true, processingGate })) return
-    kickBackgroundJobs(facilitiesRef.current)
-
-  }, [isActive, icpSegments, kickBackgroundJobs, processingGate])
-
-
+    if (!isActive || !icpSegments.length || icpSegmentsKickRef.current) return undefined
+    if (
+      !isAnySiteProcessing(facilitiesRef.current, {
+        hasIcpSegments: true,
+        processingGate: processingGateRef.current,
+      })
+    ) {
+      return undefined
+    }
+    icpSegmentsKickRef.current = true
+    kickBackgroundJobsRef.current(facilitiesRef.current)
+  }, [isActive, icpSegments.length])
 
   useEffect(() => {
-
     if (!isActive) return undefined
 
     const id = setInterval(() => {
-
       const hasSegments = icpSegmentsRef.current.length > 0
 
       if (
         !isAnySiteProcessing(facilitiesRef.current, {
           hasIcpSegments: hasSegments,
-          processingGate,
+          processingGate: processingGateRef.current,
         })
       ) {
         return
       }
 
-      refreshFacilities()
-
-        .then((rows) => kickBackgroundJobs(rows))
-
+      refreshFacilitiesRef
+        .current()
+        .then((rows) => kickBackgroundJobsRef.current(rows))
         .catch((err) => console.error('Failed to refresh research status', err))
-
     }, 15000)
 
     return () => clearInterval(id)
-
-  }, [isActive, refreshFacilities, kickBackgroundJobs, processingGate])
+  }, [isActive])
 
 
 

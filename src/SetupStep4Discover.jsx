@@ -102,6 +102,7 @@ function SetupStep4Discover({ active, segments, discover, onDiscoverChange, onCo
   const finishingRef = useRef(false)
   const fetchGenRef = useRef(0)
   const processBusyRef = useRef(false)
+  const initialBatchKickedRef = useRef(false)
   const onDiscoverChangeRef = useRef(onDiscoverChange)
 
   const runProcess = async (fn) => {
@@ -116,10 +117,11 @@ function SetupStep4Discover({ active, segments, discover, onDiscoverChange, onCo
     }
   }
 
+  // Report busy even when Step 4 is hidden so Step 1 can lock solution switching.
   useEffect(() => {
-    setWizardStepBusy(4, active && (phase === 'loading' || finishing || processing))
+    setWizardStepBusy(4, phase === 'loading' || finishing || processing)
     return () => setWizardStepBusy(4, false)
-  }, [active, phase, finishing, processing])
+  }, [phase, finishing, processing])
 
   useEffect(() => {
     onDiscoverChangeRef.current = onDiscoverChange
@@ -156,11 +158,16 @@ function SetupStep4Discover({ active, segments, discover, onDiscoverChange, onCo
 
   const segmentsKey = useMemo(() => segmentsKeyFromList(segments), [segments])
 
+  useEffect(() => {
+    initialBatchKickedRef.current = false
+  }, [segmentsKey])
+
   // Parent cleared discover (step 3 committed new criteria) — reset local progress.
   useEffect(() => {
     if (discover !== null) return undefined
     if (rows.length === 0 && !corpus) return undefined
 
+    initialBatchKickedRef.current = false
     fetchGenRef.current += 1
     processBusyRef.current = false
     finishingRef.current = false
@@ -180,11 +187,13 @@ function SetupStep4Discover({ active, segments, discover, onDiscoverChange, onCo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [discover])
 
-  // Start discover batch only when Step 4 is the visible step.
+  // Start discover batch once when Step 4 is first opened — not again on return visits.
   useEffect(() => {
     if (!active) return undefined
     if (rows.length > 0 || corpus) return undefined
     if (!(segments?.length > 0)) return undefined
+    if (initialBatchKickedRef.current) return undefined
+    initialBatchKickedRef.current = true
     setFetchKick((k) => k + 1)
     return undefined
   }, [active, rows.length, corpus, segments?.length, segmentsKey])
@@ -250,7 +259,6 @@ function SetupStep4Discover({ active, segments, discover, onDiscoverChange, onCo
       clearInterval(tick)
       fetchGenRef.current += 1
       processBusyRef.current = false
-      setPhase((p) => (p === 'loading' ? 'pending' : p))
     }
   }, [fetchKick, segments, segmentsKey, rows.length, corpus, retryToken])
 
@@ -447,11 +455,17 @@ function SetupStep4Discover({ active, segments, discover, onDiscoverChange, onCo
     }
   }
 
-  if (phase === 'loading' && active) {
+  const showInitialBatchLoading = phase === 'loading' && !rows.length && !corpus
+  if (phase === 'loading' && (active || showInitialBatchLoading)) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, padding: '60px 0' }}>
         <LoadingOutlined spin style={{ fontSize: 28 }} />
         <Text type="secondary">{status}</Text>
+        {!active && showInitialBatchLoading ? (
+          <Text type="secondary" style={{ fontSize: 12 }}>
+            Still running in the background — return here to view progress.
+          </Text>
+        ) : null}
       </div>
     )
   }

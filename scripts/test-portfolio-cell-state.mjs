@@ -6,6 +6,7 @@
 import {
   CELL_STATE,
   buildAccountProcessingFlags,
+  formatAccountFacilitiesLabel,
   resolvePortfolioCellState,
   siteNeedsFitmentBackfill,
   summarizeAccountSiteActivity,
@@ -183,6 +184,19 @@ ok(
     researchReady: true,
     fitment: 'Yes',
   }) === false,
+)
+
+ok(
+  'formatAccountFacilitiesLabel shows processed from catalog total',
+  formatAccountFacilitiesLabel({
+    facilitiesCount: 47,
+    siteActivity: { done: 3 },
+  }) === '3 from 47',
+)
+
+ok(
+  'formatAccountFacilitiesLabel zero total',
+  formatAccountFacilitiesLabel({ facilitiesCount: 0, siteActivity: { done: 0 } }) === '0',
 )
 
 console.log(`\n${passed} passed, ${failed} failed`)

@@ -10,7 +10,6 @@ import {
 } from './teamResearch.js'
 import { addAccounts } from './accounts.js'
 import {
-  canRequestSiteResearch,
   clearProcessingEligibilityCache,
   isAccountProcessingEligible,
   isSiteProcessingEligible,
@@ -244,20 +243,67 @@ async function loadIcpScopedSiteIds(projectId, accountId) {
  */
 export async function listAccountSiteCatalogForPanel(accountId) {
   const { listAccountSiteCatalog } = await import('./portfolio.js')
-  const { loadProcessingEligibility } = await import('../plans/processingEligibility.js')
-  const rows = await listAccountSiteCatalog(accountId)
-  await loadProcessingEligibility({ refresh: true })
-  const enriched = await Promise.all(
-    rows.map(async (row) => {
-      const gate = await canRequestSiteResearch(accountId, row.siteId, { refresh: false })
-      return {
-        ...row,
-        canRequestResearch: gate.allowed,
-        requestBlockedReason: gate.allowed ? null : gate.reason,
-      }
-    }),
-  )
-  return enriched
+  const {
+    loadProcessingEligibility,
+    siteResearchRequestGate,
+    isAccountEligibleForProcessing,
+    isSiteEligibleForProcessing,
+  } = await import('../plans/processingEligibility.js')
+  const { isSeedSite } = await import('../plans/seedPortfolio.js')
+
+  const [rows, ctx] = await Promise.all([
+    listAccountSiteCatalog(accountId),
+    loadProcessingEligibility({ refresh: false }),
+  ])
+
+  if (!ctx.applyLimits) {
+    return rows.map((row) => ({
+      ...row,
+      canRequestResearch: true,
+      requestBlockedReason: null,
+    }))
+  }
+
+  const aid = String(accountId || '').trim()
+  const siteLimit = ctx.limits?.user_facilities
+  const needsLinkLookup =
+    aid &&
+    isAccountEligibleForProcessing(aid, ctx) &&
+    siteLimit != null &&
+    Number.isFinite(Number(siteLimit))
+
+  let linkedSiteIds = new Set()
+  if (needsLinkLookup && rows.length) {
+    const candidates = [
+      ...new Set(
+        rows
+          .map((row) => String(row.siteId || '').trim())
+          .filter(
+            (siteId) =>
+              siteId && !isSeedSite(siteId, ctx.seed) && !isSiteEligibleForProcessing(siteId, ctx),
+          ),
+      ),
+    ]
+    if (candidates.length) {
+      const teamId = ctx.teamId || (await getTeamId())
+      const { data, error } = await supabase
+        .from('automatisor_team_site')
+        .select('site_id')
+        .eq('team_id', teamId)
+        .in('site_id', candidates)
+      if (error) throw error
+      linkedSiteIds = new Set((data || []).map((row) => String(row.site_id)))
+    }
+  }
+
+  return rows.map((row) => {
+    const gate = siteResearchRequestGate(accountId, row.siteId, ctx, { linkedSiteIds })
+    return {
+      ...row,
+      canRequestResearch: gate.allowed,
+      requestBlockedReason: gate.allowed ? null : gate.reason,
+    }
+  })
 }
 
 /** Facilities for one platform account (from team portfolio). */
