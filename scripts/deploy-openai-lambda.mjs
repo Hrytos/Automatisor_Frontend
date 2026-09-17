@@ -67,12 +67,27 @@ function jwtRole(key) {
   }
 }
 
+function resolveAwsRegion(explicit) {
+  return (
+    String(explicit || '').trim() ||
+    String(process.env.AWS_DEFAULT_REGION || '').trim() ||
+    String(process.env.AWS_REGION || '').trim() ||
+    'us-east-1'
+  )
+}
+
 function parseArgs() {
   const args = process.argv.slice(2)
   let allowedOrigin = '*'
+  let region = ''
   for (let i = 0; i < args.length; i += 1) {
     if (args[i] === '--allowed-origin' && args[i + 1]) {
       allowedOrigin = normalizeOrigin(args[i + 1])
+      i += 1
+      continue
+    }
+    if (args[i] === '--region' && args[i + 1]) {
+      region = String(args[i + 1]).trim()
       i += 1
       continue
     }
@@ -81,7 +96,7 @@ function parseArgs() {
       allowedOrigin = normalizeOrigin(args[i])
     }
   }
-  return { allowedOrigin }
+  return { allowedOrigin, region: resolveAwsRegion(region) }
 }
 
 function ensureSamCli() {
@@ -115,7 +130,7 @@ function run(sam, args, options = {}) {
 
 function main() {
   loadEnvLocal()
-  const { allowedOrigin: rawOrigin } = parseArgs()
+  const { allowedOrigin: rawOrigin, region } = parseArgs()
   const allowedOrigin = normalizeAllowedOrigins(rawOrigin)
 
   const supabaseUrl = String(process.env.VITE_SUPABASE_URL || '').trim()
@@ -143,6 +158,7 @@ function main() {
   const stackName = 'abm-openai-chat'
 
   console.log(`Allowed origin: ${allowedOrigin}`)
+  console.log(`AWS region: ${region}`)
   const sam = ensureSamCli()
 
   console.log('Building Lambda (SAM)…')
@@ -151,6 +167,8 @@ function main() {
   console.log('Deploying stack…')
   run(sam, [
     'deploy',
+    '--region',
+    region,
     '--stack-name',
     stackName,
     '--resolve-s3',
@@ -173,6 +191,8 @@ function main() {
       [
         'cloudformation',
         'describe-stacks',
+        '--region',
+        region,
         '--stack-name',
         stackName,
         '--query',
@@ -187,9 +207,10 @@ function main() {
 
   const apiUrl = stackOutput('OpenAIChatUrl')
   const functionUrl = stackOutput('OnboardingLambdaUrl')
-  const lambdaChatUrl = functionUrl
-    ? `${functionUrl.replace(/\/$/, '')}/openai/chat`
-    : apiUrl
+  const viteUrl = stackOutput('ViteOpenAiLambdaUrl')
+  const lambdaChatUrl =
+    viteUrl ||
+    (functionUrl ? `${functionUrl.replace(/\/$/, '')}/openai/chat` : apiUrl)
   if (lambdaChatUrl) {
     console.log('')
     console.log('Add these to Amplify (and .env.local for local Lambda testing):')
@@ -197,8 +218,11 @@ function main() {
     console.log(`  VITE_OPENAI_LAMBDA_URL=${lambdaChatUrl}`)
     console.log('')
     console.log('Onboarding logic runs in the browser; Lambda only proxies /openai/chat and /openai/responses.')
-    if (apiUrl && functionUrl) {
-      console.log(`  (HttpApi chat-only fallback: ${apiUrl} — use Function URL for /openai/responses too)`)
+    if (apiUrl && functionUrl && apiUrl.includes('execute-api')) {
+      console.log('')
+      console.warn('Do NOT use the execute-api URL for VITE_OPENAI_LAMBDA_URL unless you redeployed with /openai/responses on HttpApi.')
+      console.warn(`  HttpApi (legacy): ${apiUrl}`)
+      console.warn(`  Function URL (preferred): ${lambdaChatUrl}`)
     }
     console.log('')
     console.log('Remove VITE_OPENAI_API_KEY from Amplify (key lives on Lambda only).')

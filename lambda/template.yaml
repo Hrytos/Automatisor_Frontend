@@ -59,6 +59,12 @@ Resources:
             ApiId: !Ref OpenAIChatHttpApi
             Path: /openai/chat
             Method: POST
+        ResponsesPost:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref OpenAIChatHttpApi
+            Path: /openai/responses
+            Method: POST
 
   OpenAIChatFunctionUrl:
     Type: AWS::Lambda::Url
@@ -91,10 +97,15 @@ Resources:
 
 Outputs:
   OpenAIChatUrl:
-    Description: Set VITE_OPENAI_LAMBDA_URL to this value in Amplify
+    Description: HttpApi chat endpoint (legacy — prefer OnboardingLambdaUrl for /openai/responses)
     Value: !Sub
       - '${ApiEndpoint}/openai/chat'
       - ApiEndpoint: !GetAtt OpenAIChatHttpApi.ApiEndpoint
   OnboardingLambdaUrl:
-    Description: Function URL base — set VITE_OPENAI_LAMBDA_URL to this + /openai/chat (app also calls /openai/responses)
+    Description: Preferred — set VITE_OPENAI_LAMBDA_URL to FunctionUrl + openai/chat
     Value: !GetAtt OpenAIChatFunctionUrl.FunctionUrl
+  ViteOpenAiLambdaUrl:
+    Description: Copy this into Amplify as VITE_OPENAI_LAMBDA_URL
+    Value: !Sub
+      - '${FnUrl}openai/chat'
+      - FnUrl: !GetAtt OpenAIChatFunctionUrl.FunctionUrl

@@ -357,11 +357,15 @@ export async function listProjectAccounts(projectId) {
     const cohortSiteIds = cohortSiteIdsByAccount.get(row.id) || new Set()
     const research = researchByAccount.get(row.id) || { account: null, sites: [] }
     const cohortSiteRows = (research.sites || []).filter((site) => cohortSiteIds.has(site.site_id))
+    const cohortFacilitiesCount = cohortSiteIds.size
     return {
       ...row,
       peopleCount,
       cohortTargetCount,
-      cohortFacilitiesCount: cohortSiteIds.size,
+      cohortFacilitiesCount,
+      // Prospect cohort table: show sites in this project, not full account catalog.
+      facilitiesCount: cohortFacilitiesCount,
+      facilities: cohortFacilitiesCount ? String(cohortFacilitiesCount) : null,
       facilityLevelBuyingSignals: signalTitles(cohortSiteRows, 'facility_level_signals'),
       people: Array.from({ length: Math.min(peopleCount, 5) }, (_, i) => ({
         label: '?',

@@ -110,12 +110,18 @@ function SignalTags({ tags }) {
   )
 }
 
-function inferWorkflowStage(row) {
+function facilitiesCountForRow(row, projectId) {
+  if (projectId != null) {
+    return row.cohortFacilitiesCount ?? row.facilitiesCount ?? 0
+  }
+  return row.portfolioFacilitiesCount ?? row.facilitiesCount ?? 0
+}
+
+function inferWorkflowStage(row, projectId) {
   const hasPeople = (row.peopleCount ?? 0) > 0
   const hasFacilitySignals = (row.facilityLevelBuyingSignals?.length ?? 0) > 0
   const hasAccountSignals = (row.accountLevelBuyingSignals?.length ?? 0) > 0
-  const hasFacilities =
-    (row.cohortFacilitiesCount ?? row.facilitiesCount ?? 0) > 0 || !!row.facilities
+  const hasFacilities = facilitiesCountForRow(row, projectId) > 0
 
   if (hasPeople && hasFacilitySignals) return STAGE.PEOPLE_READY
   if (hasFacilitySignals) return STAGE.FACILITY_SIGNALS_READY
@@ -220,7 +226,7 @@ function AccountsTable({ refreshToken, projectId, onOpenFacilityResearch }) {
       let changed = false
       const next = { ...prev }
       for (const row of accounts) {
-        const inferred = inferWorkflowStage(row)
+        const inferred = inferWorkflowStage(row, projectId)
         const current = next[row.id]
         if (!current || stageIndex(inferred) > stageIndex(current)) {
           next[row.id] = inferred
@@ -398,8 +404,13 @@ function AccountsTable({ refreshToken, projectId, onOpenFacilityResearch }) {
             </Tag>
           )
         }
-        const state = resolvePortfolioCellState({ kind: 'facilities', row: record, processing: record.processing })
-        if (state === 'ready' && record.facilities) return <span>{record.facilities}</span>
+        const facilityCount = facilitiesCountForRow(record, projectId)
+        const state = resolvePortfolioCellState({
+          kind: 'facilities',
+          row: { ...record, facilitiesCount: facilityCount },
+          processing: record.processing,
+        })
+        if (state === 'ready' && facilityCount > 0) return <span>{facilityCount}</span>
         return <PortfolioMetricCell state={state} kind="facilities" label="Processing" showEmptyHint />
       },
     },
@@ -446,8 +457,7 @@ function AccountsTable({ refreshToken, projectId, onOpenFacilityResearch }) {
       ),
       render: (_, record) => {
         const stage = getStage(record.id)
-        const hasSites =
-          (record.cohortFacilitiesCount ?? record.facilitiesCount ?? 0) > 0 || !!record.facilities
+        const hasSites = facilitiesCountForRow(record, projectId) > 0
         const hasSignals = (record.facilityLevelBuyingSignals?.length ?? 0) > 0
         const sitesBusy =
           (record.siteActivity?.running ?? 0) > 0 || (record.processing?.solutionFitProcessing ?? false)

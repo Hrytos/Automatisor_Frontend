@@ -19,19 +19,21 @@ const { Title, Text } = Typography
 const { TextArea } = Input
 
 function fitLinesFromText(text) {
-  const raw = String(text ?? '')
-  if (!raw) return []
-  const parts = raw.split('\n').map((line) => line.trim())
-  if (raw.endsWith('\n')) return [...parts.filter(Boolean), '']
-  return parts.filter(Boolean)
+  return String(text ?? '')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
 }
 
-function fitTextFromLines(lines) {
-  const trimmed = lines.map((line) => line.trim())
-  const content = trimmed.filter(Boolean)
-  const hasDraft = trimmed.length > 0 && !trimmed[trimmed.length - 1]
-  if (hasDraft) return `${content.join('\n')}\n`
-  return content.join('\n')
+function parseFitEditorLines(text) {
+  const raw = String(text ?? '')
+  if (!raw) return ['']
+  const parts = raw.split('\n')
+  return parts.length ? parts : ['']
+}
+
+function serializeFitEditorLines(lines) {
+  return lines.join('\n')
 }
 
 function normalizeFitText(text) {
@@ -39,32 +41,44 @@ function normalizeFitText(text) {
 }
 
 function FitCard({ title, value, onChange }) {
-  const lines = useMemo(() => {
-    const parsed = fitLinesFromText(value)
-    return parsed.length ? parsed : ['']
-  }, [value])
+  const lineRefs = useRef([])
+
+  const lines = useMemo(() => parseFitEditorLines(value), [value])
+
+  const focusLine = (index) => {
+    requestAnimationFrame(() => {
+      const el = lineRefs.current[index]
+      if (!el) return
+      el.focus()
+      const len = el.value?.length ?? 0
+      el.setSelectionRange(len, len)
+    })
+  }
+
+  const commitLines = (nextLines) => {
+    onChange(serializeFitEditorLines(nextLines))
+  }
 
   const updateLine = (index, text) => {
     const next = [...lines]
     next[index] = text
-    onChange(fitTextFromLines(next))
+    commitLines(next)
+  }
+
+  const insertLineAfter = (index) => {
+    const next = [...lines]
+    next.splice(index + 1, 0, '')
+    commitLines(next)
+    focusLine(index + 1)
   }
 
   const addLine = () => {
-    if (String(value).endsWith('\n')) return
-    onChange(value ? `${value}\n` : '\n')
+    insertLineAfter(lines.length - 1)
   }
 
-  const handleLineKeyDown = (index, event) => {
-    if (event.key !== 'Enter' || event.shiftKey) return
+  const handleLineEnter = (index, event) => {
     event.preventDefault()
-    if (index === lines.length - 1) {
-      addLine()
-      return
-    }
-    const next = [...lines]
-    next.splice(index + 1, 0, '')
-    onChange(fitTextFromLines(next))
+    insertLineAfter(index)
   }
 
   return (
@@ -76,12 +90,15 @@ function FitCard({ title, value, onChange }) {
         {lines.map((line, index) => (
           <li key={index}>
             <TextArea
+              ref={(node) => {
+                lineRefs.current[index] = node?.resizableTextArea?.textArea ?? node
+              }}
               className="setup-fit-line-input"
               variant="borderless"
               value={line}
               autoSize={{ minRows: 1 }}
               onChange={(e) => updateLine(index, e.target.value)}
-              onKeyDown={(e) => handleLineKeyDown(index, e)}
+              onPressEnter={(e) => handleLineEnter(index, e)}
               placeholder={index === lines.length - 1 && !line ? 'Type a criterion…' : undefined}
             />
           </li>
