@@ -1,9 +1,15 @@
-import { useState } from 'react'
-import { Input, Button, Typography, Space, Alert } from 'antd'
+import { useEffect, useState } from 'react'
+import { Input, Button, Typography, Space, Alert, message } from 'antd'
 import Drawer from './AppDrawer.jsx'
 import GoogleAddressPicker from './GoogleAddressPicker.jsx'
 import { addFacilityForCustomer } from './api/facilities.js'
 import { capture } from './lib/analytics.js'
+import {
+  formatAddFacilitySuccess,
+  formatCapacityHint,
+  getTeamPlanContext,
+  refreshTeamPlanContext,
+} from './plans/index.js'
 
 const { Text } = Typography
 
@@ -14,6 +20,25 @@ function AddFacilityPanel({ open, onClose, onAdded }) {
   const [resolved, setResolved] = useState(null)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState(null)
+  const [capacityHint, setCapacityHint] = useState(null)
+
+  useEffect(() => {
+    if (!open) {
+      setCapacityHint(null)
+      return undefined
+    }
+    let cancelled = false
+    getTeamPlanContext()
+      .then((plan) => {
+        if (!cancelled) setCapacityHint(formatCapacityHint(plan, 'facilities'))
+      })
+      .catch(() => {
+        if (!cancelled) setCapacityHint(null)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [open])
 
   const reset = () => {
     setAccountName('')
@@ -45,8 +70,15 @@ function AddFacilityPanel({ open, onClose, onAdded }) {
         placeId: resolved?.place_id || null,
         googleMapUrl: resolved?.google_map_url || null,
       })
-      await onAdded?.(result)
+      const plan = await refreshTeamPlanContext()
+      const successMessage = formatAddFacilitySuccess(plan, {
+        accountId: result?.accountId,
+        siteId: result?.facilityKey,
+        status: result?.status,
+      })
       capture('facility added')
+      message.success(successMessage, 8)
+      await onAdded?.(plan, result)
       handleClose()
     } catch (err) {
       console.error('Failed to add facility', err)
@@ -95,6 +127,8 @@ function AddFacilityPanel({ open, onClose, onAdded }) {
             Pick a suggestion (or drag the pin) so the address is saved cleanly.
           </Text>
         </div>
+
+        {capacityHint ? <Alert type="info" showIcon title={capacityHint} /> : null}
 
         {error && <Alert type="error" showIcon title={error} />}
 

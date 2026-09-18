@@ -490,14 +490,16 @@ export async function rankByAccount({ resolved, data, onProgress = () => {} }) {
   const units = batches(data.accounts)
   let done = 0
   const perBatch = await mapWithConcurrency(units, RANK_CONCURRENCY, async (unit) => {
-    const rows = await rankChunk(unit.account, unit.sites, resolved)
-    done += 1
+    const primarySite = unit.sites[0]
     onProgress({
       done,
       total: units.length,
       account: unit.account.name,
+      address: primarySite?.address || '',
       sites: unit.sites.length,
     })
+    const rows = await rankChunk(unit.account, unit.sites, resolved)
+    done += 1
     return rows
   })
 
@@ -514,7 +516,7 @@ export async function rankByAccount({ resolved, data, onProgress = () => {} }) {
 export function toUiMatchRow(row) {
   const account = row.account || {}
   const peopleTotal = account.peopleTotal || 0
-  const peopleActive = account.peopleActive || peopleTotal
+  const peopleActive = account.peopleActive || 0
   const fitment = row.confidence === 'Unranked' ? 'Unranked' : row.confidence
   return {
     key: `${account.id || row.accountId || 'acct'}:${row.siteId}`,

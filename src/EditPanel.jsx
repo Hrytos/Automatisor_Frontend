@@ -17,18 +17,32 @@ import {
   message,
   Tag,
 } from 'antd'
-import { ReloadOutlined, EditOutlined, LikeOutlined, DislikeOutlined } from '@ant-design/icons'
+import {
+  ReloadOutlined,
+  EditOutlined,
+  LikeOutlined,
+  DislikeOutlined,
+  ExclamationCircleOutlined,
+} from '@ant-design/icons'
 import { avatarMaxStyle, pillTagStyle, brandNavy, brandOrange, accentTint, accentTintBorder, borderGray } from './tagStyles.js'
 import AskTag from './AskTag.jsx'
 import AskAutomatisorPanel from './AskAutomatisorPanel.jsx'
 import SequenceTimeline from './SequenceTimeline.jsx'
 import { listProjectPeople } from './api/people.js'
-import { getMessagingContent, setMessagingContent as persistMessagingContent } from './api/messaging.js'
+import { setMessagingContent as persistMessagingContent } from './api/messaging.js'
 import { listCampaignSequence, updateSequenceDays } from './api/sequence.js'
-import { patchCampaignForProject } from './api/campaigns.js'
-import { formulateMessaging, createAllCampaigns } from './services/openaiGenerate.js'
+import { ensureCampaignForProjectAccount, patchCampaignForProjectAccount } from './api/campaigns.js'
 import { DEPARTMENTS, SENIORITIES } from './constants/campaign.js'
-import { EDIT_STEP, STAGE, resolveCampaignPanelState } from './workflow.js'
+import { EDIT_STEP } from './workflow.js'
+import { hasCompleteMessaging, resolveCampaignPanelFromCampaign } from './lib/campaignBuilderState.js'
+import {
+  patchCampaignBuilderTab,
+  saveCampaignPreferences,
+  startCreateCampaigns,
+  startFormulateMessaging,
+  startLaunchCampaign,
+} from './services/campaignBuilder.js'
+import { useCampaignBuilder } from './lib/useCampaignBuilder.js'
 import { capture } from './lib/analytics.js'
 import { CHAT_TOPIC } from './services/askAutomatisorChat.js'
 
@@ -251,42 +265,40 @@ function DepartmentAvatars({ people }) {
   )
 }
 
-function hasCompleteMessaging(content) {
-  return DEPARTMENTS.every(
-    (d) => content?.[d]?.strategy && Array.isArray(content?.[d]?.relevantSignals) && content[d].relevantSignals.length > 0,
-  )
+function collectPreferences(channel, outreachStrategy, riskHighOnly, confidenceHighOnly) {
+  return { channel, outreachStrategy, riskHighOnly, confidenceHighOnly }
 }
 
 /**
  * @param {object} props
  * @param {object} props.record
  * @param {string} [props.projectId] — cohort campaign row (goal/messaging/sequence)
- * @param {(accountId: string, stage: string) => void} [props.onWorkflowChange]
- * @param {string} [props.tableStage]
- * @param {object} [props.panelState] — persisted funnel state from AccountsTable
- * @param {(accountId: string, patch: object) => void} [props.onPanelStateChange]
+ * @param {object} [props.campaign] — initial cohort campaign row
+ * @param {(campaign: object) => void} [props.onCampaignChange]
  */
-function EditPanel({ record, projectId, onWorkflowChange, tableStage, panelState, onPanelStateChange }) {
-  const resolved = resolveCampaignPanelState(panelState, tableStage)
+function EditPanel({ record, projectId, campaign: campaignProp, onCampaignChange }) {
   const accountId = record.id
+  const liveCampaign = useCampaignBuilder(projectId, accountId)
+  const campaign = liveCampaign || campaignProp
+  const resolved = resolveCampaignPanelFromCampaign(campaign)
 
-  const panelStateChangeRef = useRef(onPanelStateChange)
-  const workflowChangeRef = useRef(onWorkflowChange)
-  panelStateChangeRef.current = onPanelStateChange
-  workflowChangeRef.current = onWorkflowChange
+  const onCampaignChangeRef = useRef(onCampaignChange)
+  onCampaignChangeRef.current = onCampaignChange
+  const campaignRowKeyRef = useRef(null)
+  const goalDirtyRef = useRef(false)
 
   const [activeTab, setActiveTab] = useState(resolved.activeTab)
   const [editStep, setEditStep] = useState(resolved.editStep)
-  const [goal, setGoal] = useState(record.goal ?? '')
+  const [goal, setGoal] = useState(campaign?.goal ?? record.goal ?? '')
   const [goalAtFormulate, setGoalAtFormulate] = useState(resolved.goalAtFormulate)
-  const [channel, setChannel] = useState('email')
-  const [outreachStrategy, setOutreachStrategy] = useState('single')
+  const [channel, setChannel] = useState(resolved.preferences.channel)
+  const [outreachStrategy, setOutreachStrategy] = useState(resolved.preferences.outreachStrategy)
   const [pace, setPace] = useState([
-    record.sequenceSelection?.min ?? resolved.sequenceSelection?.min ?? 3,
-    record.sequenceSelection?.max ?? resolved.sequenceSelection?.max ?? 5,
+    campaign?.sequenceSelection?.min ?? resolved.sequenceSelection?.min ?? 3,
+    campaign?.sequenceSelection?.max ?? resolved.sequenceSelection?.max ?? 5,
   ])
-  const [riskHighOnly, setRiskHighOnly] = useState(false)
-  const [confidenceHighOnly, setConfidenceHighOnly] = useState(false)
+  const [riskHighOnly, setRiskHighOnly] = useState(resolved.preferences.riskHighOnly)
+  const [confidenceHighOnly, setConfidenceHighOnly] = useState(resolved.preferences.confidenceHighOnly)
   const [departmentFilter, setDepartmentFilter] = useState('All')
   const [campaignDepartment, setCampaignDepartment] = useState(DEPARTMENTS[0])
   const [campaignSeniority, setCampaignSeniority] = useState(SENIORITIES[1])
@@ -299,59 +311,73 @@ function EditPanel({ record, projectId, onWorkflowChange, tableStage, panelState
   const [formulating, setFormulating] = useState(resolved.status === 'formulating')
   const [creating, setCreating] = useState(resolved.status === 'creating')
   const [launching, setLaunching] = useState(false)
-  const [actionError, setActionError] = useState(null)
+  const [actionError, setActionError] = useState(resolved.error)
   // Messaging Ask drawer: { department, kind: 'signals'|'strategy', signals, strategy }
   const [messagingAsk, setMessagingAsk] = useState(null)
-
-  const persistPanel = (patch) => {
-    panelStateChangeRef.current?.(accountId, patch)
-  }
-
-  const setTableStage = (stage) => {
-    workflowChangeRef.current?.(accountId, stage)
-  }
-
-  const setFunnel = (nextStep, nextTab, extra = {}) => {
-    setEditStep(nextStep)
-    if (nextTab) setActiveTab(nextTab)
-    persistPanel({
-      editStep: nextStep,
-      activeTab: nextTab || nextStep,
-      ...extra,
-    })
-  }
 
   const messagingReady =
     editStep === EDIT_STEP.MESSAGING || editStep === EDIT_STEP.CAMPAIGN || editStep === EDIT_STEP.LAUNCHED
   const campaignReady = editStep === EDIT_STEP.CAMPAIGN || editStep === EDIT_STEP.LAUNCHED
   const launched = editStep === EDIT_STEP.LAUNCHED
 
-  // Keep local funnel in sync when parent panel state advances (e.g. job finished while drawer closed)
+  // Load goal from DB only when switching campaign rows — not on every poll/snapshot refresh.
   useEffect(() => {
-    const next = resolveCampaignPanelState(panelState, tableStage)
+    const rowKey = campaign?.campaignId ? String(campaign.campaignId) : `draft:${projectId}:${accountId}`
+    if (campaignRowKeyRef.current === rowKey) return
+    campaignRowKeyRef.current = rowKey
+    if (!goalDirtyRef.current) {
+      setGoal(campaign?.goal ?? record.goal ?? '')
+    }
+    setGoalAtFormulate(resolveCampaignPanelFromCampaign(campaign).goalAtFormulate)
+  }, [campaign, projectId, accountId, record.goal])
+
+  useEffect(() => {
+    if (!campaign) return
+    const next = resolveCampaignPanelFromCampaign(campaign)
     setEditStep(next.editStep)
     setActiveTab(next.activeTab)
-    setGoalAtFormulate(next.goalAtFormulate)
+    setMessagingContent(
+      campaign.messagingContent && typeof campaign.messagingContent === 'object' ? campaign.messagingContent : {},
+    )
+    setFormulating(next.status === 'formulating')
+    setCreating(next.status === 'creating')
+    setActionError(next.error || null)
     if (next.sequenceSelection?.min != null && next.sequenceSelection?.max != null) {
       setPace([next.sequenceSelection.min, next.sequenceSelection.max])
     }
-    if (next.status === 'formulating') setFormulating(true)
-    if (next.status === 'creating') setCreating(true)
-    if (next.status === 'ready_messaging' || next.status === 'ready_campaign' || next.status === 'launched' || next.status === 'idle') {
-      if (next.status !== 'formulating') setFormulating(false)
-      if (next.status !== 'creating') setCreating(false)
-    }
-  }, [panelState, tableStage])
+    setChannel(next.preferences.channel)
+    setOutreachStrategy(next.preferences.outreachStrategy)
+    setRiskHighOnly(next.preferences.riskHighOnly)
+    setConfidenceHighOnly(next.preferences.confidenceHighOnly)
+    if (next.goalAtFormulate != null) setGoalAtFormulate(next.goalAtFormulate)
+  }, [campaign])
+
+  useEffect(() => {
+    if (!projectId || !accountId) return
+    ensureCampaignForProjectAccount(projectId, accountId)
+      .then((created) => {
+        const rowKey = created?.campaignId ? String(created.campaignId) : null
+        if (rowKey && campaignRowKeyRef.current !== rowKey) {
+          campaignRowKeyRef.current = rowKey
+          if (!goalDirtyRef.current) {
+            setGoal(created.goal ?? '')
+          }
+          setGoalAtFormulate(resolveCampaignPanelFromCampaign(created).goalAtFormulate)
+        }
+        onCampaignChangeRef.current?.(created)
+      })
+      .catch((err) => console.error('Failed to ensure account campaign', err))
+  }, [projectId, accountId])
 
   useEffect(() => {
     let cancelled = false
     setLoading(true)
-    Promise.all([listProjectPeople(projectId, accountId), getMessagingContent(projectId)])
-      .then(([fetchedPeople, fetchedMessaging]) => {
+    ;(async () => {
+      return listProjectPeople(projectId, accountId)
+    })()
+      .then((fetchedPeople) => {
         if (cancelled) return
-        const messaging = fetchedMessaging && typeof fetchedMessaging === 'object' ? fetchedMessaging : {}
         setPeople(Array.isArray(fetchedPeople) ? fetchedPeople : [])
-        setMessagingContent(messaging)
         setError(null)
       })
       .catch((err) => {
@@ -363,7 +389,6 @@ function EditPanel({ record, projectId, onWorkflowChange, tableStage, panelState
     return () => {
       cancelled = true
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- hydrate once per account/cohort open
   }, [accountId, projectId])
 
   // Keep Campaign selectors on a pair that actually has recipients
@@ -386,7 +411,7 @@ function EditPanel({ record, projectId, onWorkflowChange, tableStage, panelState
   useEffect(() => {
     if (!campaignReady) return
     let cancelled = false
-    listCampaignSequence(projectId, { department: campaignDepartment, seniority: campaignSeniority })
+    listCampaignSequence(projectId, accountId, { department: campaignDepartment, seniority: campaignSeniority })
       .then((fetchedSequence) => {
         if (!cancelled) setSequence(Array.isArray(fetchedSequence) ? fetchedSequence : [])
       })
@@ -399,7 +424,7 @@ function EditPanel({ record, projectId, onWorkflowChange, tableStage, panelState
   const handleWaitChange = async (key, days) => {
     setSequence((prev) => prev.map((node) => (node.key === key ? { ...node, days } : node)))
     try {
-      await updateSequenceDays(projectId, key, days, {
+      await updateSequenceDays(projectId, accountId, key, days, {
         department: campaignDepartment,
         seniority: campaignSeniority,
       })
@@ -409,17 +434,24 @@ function EditPanel({ record, projectId, onWorkflowChange, tableStage, panelState
   }
 
   const handleGoalChange = (value) => {
+    goalDirtyRef.current = true
     setGoal(value)
     setActionError(null)
-    if (goalAtFormulate != null && value.trim() !== goalAtFormulate) {
-      setGoalAtFormulate(null)
-      setFunnel(EDIT_STEP.GOALS, 'goals', { goalAtFormulate: null, status: 'idle' })
-    }
   }
 
   const handleGoalBlur = async () => {
+    const trimmed = goal.trim()
+    if (!trimmed) {
+      goalDirtyRef.current = false
+      return
+    }
     try {
-      await patchCampaignForProject(projectId, { goal })
+      const updated = await patchCampaignForProjectAccount(projectId, accountId, {
+        goal: trimmed,
+        metadata: { builder: { contextAccountId: accountId } },
+      })
+      goalDirtyRef.current = false
+      onCampaignChangeRef.current?.(updated)
     } catch (err) {
       console.error('Failed to save goal', err)
     }
@@ -433,11 +465,11 @@ function EditPanel({ record, projectId, onWorkflowChange, tableStage, panelState
         strategy,
       },
     }
-    await persistMessagingContent(projectId, next)
+    await persistMessagingContent(projectId, accountId, next)
     setMessagingContent(next)
   }
 
-  const handleFormulate = async () => {
+  const handleFormulate = () => {
     const trimmed = goal.trim()
     if (!trimmed) {
       setActionError('Add a campaign goal before formulating messaging')
@@ -445,34 +477,21 @@ function EditPanel({ record, projectId, onWorkflowChange, tableStage, panelState
     }
     setActionError(null)
     setFormulating(true)
-    // Persist immediately so close/reopen does not reset the funnel
-    setGoalAtFormulate(trimmed)
-    persistPanel({
-      editStep: EDIT_STEP.GOALS,
-      activeTab: 'goals',
-      goalAtFormulate: trimmed,
-      status: 'formulating',
-    })
-    setTableStage(STAGE.CREATING_CAMPAIGN)
-    try {
-      await patchCampaignForProject(projectId, { goal: trimmed })
-      const messaging = await formulateMessaging(accountId, { projectId })
-      setMessagingContent(messaging)
-      setGoalAtFormulate(trimmed)
-      setFunnel(EDIT_STEP.MESSAGING, 'messaging', { goalAtFormulate: trimmed, status: 'ready_messaging' })
-      setTableStage(STAGE.PEOPLE_READY)
-      capture('campaign messaging formulated', { project_id: projectId, account_id: accountId })
-      message.success('Messaging formulated for all departments')
-    } catch (err) {
-      setActionError(err.message)
-      persistPanel({ status: 'idle', editStep: EDIT_STEP.GOALS, activeTab: 'goals', goalAtFormulate: trimmed })
-      setTableStage(STAGE.PEOPLE_READY)
-    } finally {
-      setFormulating(false)
-    }
+    const preferences = collectPreferences(channel, outreachStrategy, riskHighOnly, confidenceHighOnly)
+    startFormulateMessaging(projectId, accountId, { goal: trimmed, preferences })
+      .then(() => {
+        capture('campaign messaging formulated', { project_id: projectId, account_id: accountId })
+        message.success('Messaging formulated for all departments')
+      })
+      .catch((err) => {
+        setActionError(err.message)
+      })
+      .finally(() => {
+        setFormulating(false)
+      })
   }
 
-  const handleCreateCampaigns = async () => {
+  const handleCreateCampaigns = () => {
     if (!messagingReady || !hasCompleteMessaging(messagingContent)) {
       setActionError('Formulate messaging before creating campaigns')
       return
@@ -483,38 +502,19 @@ function EditPanel({ record, projectId, onWorkflowChange, tableStage, panelState
     }
     setActionError(null)
     setCreating(true)
-    persistPanel({
-      editStep: EDIT_STEP.MESSAGING,
-      activeTab: 'messaging',
-      goalAtFormulate,
-      sequenceSelection: { min: pace[0], max: pace[1] },
-      status: 'creating',
-    })
-    setTableStage(STAGE.CREATING_CAMPAIGN)
-    try {
-      const sequenceSelection = { min: pace[0], max: pace[1] }
-      await patchCampaignForProject(projectId, { sequence_selection: sequenceSelection })
-      await createAllCampaigns(accountId, { sequenceSelection, projectId })
-      setFunnel(EDIT_STEP.CAMPAIGN, 'campaign', {
-        goalAtFormulate,
-        sequenceSelection,
-        status: 'ready_campaign',
+    const sequenceSelection = { min: pace[0], max: pace[1] }
+    const preferences = collectPreferences(channel, outreachStrategy, riskHighOnly, confidenceHighOnly)
+    startCreateCampaigns(projectId, accountId, { sequenceSelection, preferences })
+      .then(() => {
+        capture('campaign sequences created', { project_id: projectId, account_id: accountId })
+        message.success('Campaigns created for all departments and seniorities')
       })
-      setTableStage(STAGE.LAUNCH_CAMPAIGN)
-      capture('campaign sequences created', { project_id: projectId, account_id: accountId })
-      message.success('Campaigns created for all departments and seniorities')
-    } catch (err) {
-      setActionError(err.message)
-      persistPanel({
-        editStep: EDIT_STEP.MESSAGING,
-        activeTab: 'messaging',
-        goalAtFormulate,
-        status: 'ready_messaging',
+      .catch((err) => {
+        setActionError(err.message)
       })
-      setTableStage(STAGE.PEOPLE_READY)
-    } finally {
-      setCreating(false)
-    }
+      .finally(() => {
+        setCreating(false)
+      })
   }
 
   const handleLaunch = async () => {
@@ -522,8 +522,7 @@ function EditPanel({ record, projectId, onWorkflowChange, tableStage, panelState
     setLaunching(true)
     setActionError(null)
     try {
-      setFunnel(EDIT_STEP.LAUNCHED, 'campaign', { goalAtFormulate, status: 'launched' })
-      setTableStage(STAGE.CAMPAIGN_IN_PROGRESS)
+      await startLaunchCampaign(projectId, accountId)
       capture('campaign launched', { project_id: projectId, account_id: accountId })
       message.success('Campaign launched')
     } catch (err) {
@@ -537,7 +536,15 @@ function EditPanel({ record, projectId, onWorkflowChange, tableStage, panelState
     if (key === 'messaging' && !messagingReady) return
     if (key === 'campaign' && !campaignReady) return
     setActiveTab(key)
-    persistPanel({ activeTab: key })
+    patchCampaignBuilderTab(projectId, accountId, key).catch((err) =>
+      console.error('Failed to save campaign tab', err),
+    )
+  }
+
+  const persistPreferences = (nextPrefs, sequenceSelection) => {
+    saveCampaignPreferences(projectId, accountId, nextPrefs, { sequenceSelection }).catch((err) =>
+      console.error('Failed to save campaign preferences', err),
+    )
   }
 
   const departments = departmentFilter === 'All' ? DEPARTMENTS : [departmentFilter]
@@ -559,7 +566,6 @@ function EditPanel({ record, projectId, onWorkflowChange, tableStage, panelState
 
   if (loading) return <Spin />
   if (error) return <Alert type="error" title={error} />
-
   const items = [
     {
       key: 'goals',
@@ -591,13 +597,26 @@ function EditPanel({ record, projectId, onWorkflowChange, tableStage, panelState
             </div>
             <div style={{ marginTop: 24 }}>
               <Text style={{ display: 'block', marginBottom: 8, ...sectionTitleStyle }}>Channel</Text>
-              <Select value={channel} onChange={setChannel} style={{ width: 280 }} options={channelOptions} />
+              <Select
+                value={channel}
+                onChange={(value) => {
+                  setChannel(value)
+                  persistPreferences(
+                    collectPreferences(value, outreachStrategy, riskHighOnly, confidenceHighOnly),
+                  )
+                }}
+                style={{ width: 280 }}
+                options={channelOptions}
+              />
             </div>
             <div style={{ marginTop: 24 }}>
               <Text style={{ display: 'block', marginBottom: 8, ...sectionTitleStyle }}>Outreach Strategy</Text>
               <Select
                 value={outreachStrategy}
-                onChange={setOutreachStrategy}
+                onChange={(value) => {
+                  setOutreachStrategy(value)
+                  persistPreferences(collectPreferences(channel, value, riskHighOnly, confidenceHighOnly))
+                }}
                 style={{ width: 280 }}
                 options={outreachStrategyOptions}
               />
@@ -619,9 +638,9 @@ function EditPanel({ record, projectId, onWorkflowChange, tableStage, panelState
                 onChange={(value) => {
                   setPace(value)
                   const sequenceSelection = { min: value[0], max: value[1] }
-                  persistPanel({ sequenceSelection })
-                  patchCampaignForProject(projectId, { sequence_selection: sequenceSelection }).catch((err) =>
-                    console.error('Failed to save sequence selection', err),
+                  persistPreferences(
+                    collectPreferences(channel, outreachStrategy, riskHighOnly, confidenceHighOnly),
+                    sequenceSelection,
                   )
                 }}
                 style={{ maxWidth: 420 }}
@@ -638,7 +657,12 @@ function EditPanel({ record, projectId, onWorkflowChange, tableStage, panelState
                     checkedChildren="High"
                     unCheckedChildren="All"
                     checked={riskHighOnly}
-                    onChange={setRiskHighOnly}
+                    onChange={(checked) => {
+                      setRiskHighOnly(checked)
+                      persistPreferences(
+                        collectPreferences(channel, outreachStrategy, checked, confidenceHighOnly),
+                      )
+                    }}
                   />
                 </Space>
                 <Space size={8} align="center">
@@ -647,7 +671,12 @@ function EditPanel({ record, projectId, onWorkflowChange, tableStage, panelState
                     checkedChildren="High"
                     unCheckedChildren="All"
                     checked={confidenceHighOnly}
-                    onChange={setConfidenceHighOnly}
+                    onChange={(checked) => {
+                      setConfidenceHighOnly(checked)
+                      persistPreferences(
+                        collectPreferences(channel, outreachStrategy, riskHighOnly, checked),
+                      )
+                    }}
                   />
                 </Space>
               </Space>
@@ -736,8 +765,14 @@ function EditPanel({ record, projectId, onWorkflowChange, tableStage, panelState
       children: (
         <Space orientation="vertical" size={24} style={{ width: '100%' }}>
           <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-            <Button type="primary" loading={launching} disabled={launched || !campaignReady} onClick={handleLaunch}>
-              {launched ? 'Launched' : 'Launch Campaign'}
+            <Button type="primary" disabled>
+              {launched ? (
+                'Launched'
+              ) : (
+                <span>
+                  Launch Campaign <Text style={{ color: brandOrange }}>(Coming Soon)</Text>
+                </span>
+              )}
             </Button>
           </div>
 
@@ -839,7 +874,22 @@ function EditPanel({ record, projectId, onWorkflowChange, tableStage, panelState
 
   return (
     <Space orientation="vertical" size={12} style={{ width: '100%' }}>
-      {actionError && <Alert type="error" showIcon title={actionError} />}
+      {actionError ? (
+        <div
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 8,
+            color: '#cf1322',
+            fontWeight: 600,
+            fontSize: 14,
+            lineHeight: 1.4,
+          }}
+        >
+          <ExclamationCircleOutlined style={{ fontSize: 15 }} />
+          <span>{actionError}</span>
+        </div>
+      ) : null}
       <Tabs activeKey={activeTab} onChange={handleTabChange} items={items} />
       <AskAutomatisorPanel
         key={messagingAskKey}

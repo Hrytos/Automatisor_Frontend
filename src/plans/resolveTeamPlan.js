@@ -3,7 +3,7 @@ import { getTeamId } from '../lib/teamId.js'
 import { mergeEntitlements } from './mergeEntitlements.js'
 import { getPeopleDepartmentFilter } from './peopleFilter.js'
 import { getSeedPortfolioIdSets } from './seedPortfolio.js'
-import { getTeamProcessingEligibility } from './processingEligibility.js'
+import { clearProcessingEligibilityCache, getTeamProcessingEligibility } from './processingEligibility.js'
 import { getTeamPlanUsage } from './usage.js'
 import { getTrialStatus } from './trialExpiry.js'
 
@@ -58,6 +58,12 @@ export async function getTeamPlanContext(teamId) {
       applyLimits: processing.applyLimits,
     },
   }
+}
+
+/** Force-fresh plan + FIFO usage (clears session eligibility cache first). */
+export async function refreshTeamPlanContext(teamId) {
+  clearProcessingEligibilityCache()
+  return getTeamPlanContext(teamId)
 }
 
 export function hasIntegration(entitlements, key) {

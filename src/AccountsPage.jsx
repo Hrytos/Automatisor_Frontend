@@ -26,7 +26,12 @@ import {
   formatAccountFacilitiesLabel,
   resolvePortfolioCellState,
 } from './lib/portfolioCellState.js'
-import { getTeamPlanContext, hasIntegration, isSeedAccount } from './plans/index.js'
+import {
+  getTeamPlanContext,
+  hasIntegration,
+  isSeedAccount,
+  refreshTeamPlanContext,
+} from './plans/index.js'
 import { capture } from './lib/analytics.js'
 import { isOpenAiCreditsExhausted, isOpenAiPaused } from './lib/openAiRateLimit.js'
 
@@ -184,11 +189,12 @@ function AccountsPage({
     }
   }, [])
 
-  const fetchAccounts = useCallback(async () => {
+  const fetchAccounts = useCallback(async ({ refreshPlan = false } = {}) => {
+    const loadPlan = refreshPlan ? refreshTeamPlanContext : getTeamPlanContext
     const [rows, segs, plan, user] = await Promise.all([
       listAccounts(),
       listIcpSegments(),
-      getTeamPlanContext(),
+      loadPlan(),
       getCurrentAbmUser(),
     ])
     const onboarding = Boolean(user?.onboarding_complete)
@@ -229,8 +235,8 @@ function AccountsPage({
   }, [])
 
   const loadAccounts = useCallback(
-    async ({ fullScan = false } = {}) => {
-      const rows = await fetchAccounts()
+    async ({ fullScan = false, refreshPlan = false } = {}) => {
+      const rows = await fetchAccounts({ refreshPlan })
       await kickMissingAccountPipelines(rows, { fullScan })
     },
     [fetchAccounts, kickMissingAccountPipelines],
@@ -291,7 +297,7 @@ function AccountsPage({
   }
 
   const handlePortfolioChange = useCallback(() => {
-    loadAccounts({ fullScan: false }).catch((err) =>
+    loadAccounts({ fullScan: false, refreshPlan: true }).catch((err) =>
       console.error('Failed to refresh accounts after facility work', err),
     )
   }, [loadAccounts])
@@ -549,8 +555,14 @@ function AccountsPage({
       <AddAccountModal
         open={addAccountOpen}
         onClose={() => setAddAccountOpen(false)}
-        onAdded={() => {
-          loadAccounts().catch((err) => console.error('Failed to refresh accounts', err))
+        onAdded={async (plan) => {
+          if (plan) {
+            setPlanContext(plan)
+            planContextRef.current = plan
+          }
+          await loadAccounts({ refreshPlan: !plan }).catch((err) =>
+            console.error('Failed to refresh accounts', err),
+          )
         }}
       />
       <Drawer

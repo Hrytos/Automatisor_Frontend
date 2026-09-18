@@ -133,8 +133,7 @@ export function buildAccountProcessingFlags({
   const accountSignalsProcessing =
     !planQueued &&
     !accountSignals.length &&
-    (needsAccountSignalExtraction(mergedAccountRow) ||
-      (hasAccountContext(mergedAccountRow) && !hasAccountSignals(mergedAccountRow)))
+    (!hasAccountContext(mergedAccountRow) || needsAccountSignalExtraction(mergedAccountRow))
 
   const hasSolutionFit = hasBandCounts(solutionFitCounts, SOLUTION_FIT_BANDS)
   const hasIcpFit = hasBandCounts(icpFitCounts, ICP_FIT_BANDS)
@@ -181,9 +180,9 @@ export function resolvePortfolioCellState({
     }
     case 'facilities': {
       if (queued) return CELL_STATE.QUEUED
+      if (flags.accountSignalsProcessing) return CELL_STATE.PROCESSING
       const count = row.facilitiesCount ?? 0
       if (count > 0) return CELL_STATE.READY
-      if (flags.accountSignalsProcessing) return CELL_STATE.PROCESSING
       return CELL_STATE.EMPTY
     }
     case 'solutionFit': {
@@ -204,6 +203,7 @@ export function resolvePortfolioCellState({
     case 'people': {
       const queued = planQueued || flags.planQueued
       if (queued) return CELL_STATE.QUEUED
+      if (flags.accountSignalsProcessing) return CELL_STATE.PROCESSING
       const count = row.peopleCount ?? row.people?.length ?? 0
       if (count > 0) return CELL_STATE.READY
       return CELL_STATE.EMPTY

@@ -21,6 +21,7 @@ export async function addAccounts(rows, { projectId } = {}) {
   const { getTeamId } = await import('../lib/teamId.js')
   const teamId = await getTeamId()
   const created = []
+  const linkedAccountIds = []
 
   for (const r of rows || []) {
     const name = String(r.name || '').trim()
@@ -69,7 +70,7 @@ export async function addAccounts(rows, { projectId } = {}) {
         { project_id: projectId, team_id: teamId, account_id: accountId },
         { onConflict: 'project_id,account_id' },
       )
-      await linkTargetedPeopleToProject(teamId, projectId, accountId)
+      linkedAccountIds.push(accountId)
     }
     created.push({ id: accountId, account_name: name, account_domain: domain })
 
@@ -88,6 +89,12 @@ export async function addAccounts(rows, { projectId } = {}) {
       console.warn('[accounts] Failed to start account research pipeline', err)
     }
   }
+
+  if (projectId && linkedAccountIds.length) {
+    const { addPeopleToProject } = await import('./people.js')
+    await addPeopleToProject(projectId, linkedAccountIds)
+  }
+
   return created
 }
 
@@ -96,6 +103,7 @@ export async function addAccountsToProject(projectId, accountIds) {
   if (!projectId || !accountIds?.length) return
   const { getTeamId } = await import('../lib/teamId.js')
   const teamId = await getTeamId()
+  const linkedIds = []
   for (const accountId of accountIds) {
     const id = String(accountId || '').trim()
     if (!id) continue
@@ -103,40 +111,11 @@ export async function addAccountsToProject(projectId, accountIds) {
       { project_id: projectId, team_id: teamId, account_id: id },
       { onConflict: 'project_id,account_id' },
     )
-    await linkTargetedPeopleToProject(teamId, projectId, id)
+    linkedIds.push(id)
   }
-}
-
-async function linkTargetedPeopleToProject(teamId, projectId, accountId) {
-  const { data: teamPeople, error } = await supabase
-    .from('automatisor_team_contact')
-    .select('id, metadata')
-    .eq('team_id', teamId)
-    .eq('account_id', accountId)
-  if (error) throw new Error(`Failed to load team contacts: ${error.message}`)
-
-  const targeted = (teamPeople || []).filter((row) => {
-    const meta = row.metadata && typeof row.metadata === 'object' ? row.metadata : {}
-    return !!meta.isTarget
-  })
-
-  for (const person of targeted) {
-    const { data: exists, error: findErr } = await supabase
-      .from('automatisor_project_contact')
-      .select('id')
-      .eq('project_id', projectId)
-      .eq('team_contact_id', person.id)
-      .maybeSingle()
-    if (findErr) throw new Error(`Failed to look up project contact: ${findErr.message}`)
-    if (exists) continue
-
-    const { error: insErr } = await supabase.from('automatisor_project_contact').insert({
-      project_id: projectId,
-      team_id: teamId,
-      account_id: accountId,
-      team_contact_id: person.id,
-    })
-    if (insErr) throw new Error(`Failed to add project contact: ${insErr.message}`)
+  if (linkedIds.length) {
+    const { addPeopleToProject } = await import('./people.js')
+    await addPeopleToProject(projectId, linkedIds)
   }
 }
 

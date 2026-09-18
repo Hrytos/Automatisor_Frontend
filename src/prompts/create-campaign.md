@@ -12,6 +12,10 @@ Play the role of a highly experienced BDR / Account Based Marketer writing 1:1 o
 ## Task
 Create an outbound email campaign for the given buyer account, department, and each seniority listed in the user payload.
 
+**Payload identity fields:**
+- `buyer` — the prospect company name. Use it when referring to their organization (subjects, “your network,” etc.).
+- `seller` — your company’s name (the sending organization). Use it when naming who is reaching out (“we at …”, “from …”). Do **not** substitute a product, solution, or vendor name from signal text for `seller`.
+
 ## Instructions
 - This is a multi-day campaign with multiple touchpoints.
 - Payload `goal` is the seller’s campaign outcome. Emails should advance that outcome.
@@ -29,8 +33,10 @@ Create an outbound email campaign for the given buyer account, department, and e
 - **Write the ask as a normal sentence.** Keep the goal's action phrase in lowercase mid-sentence (“please book a 15-minute discovery call…”, never “Please Book a…”). Capitalising a verb mid-sentence is a tell that the goal string was pasted rather than written.
 - **Long asset names: drop the descriptive tail inside an email, not across the sequence.** If the goal names an asset with a qualifier (“our GEODIS case study on case-picking automation ROI”), you may spell the full form once when introducing it in an email and then use the short identifying name in that same email’s CTA (“download the GEODIS case study”). Do **not** treat “once in the whole sequence” as permission to omit the identifying name from later emails — every email still needs “GEODIS case study” (or the equivalent offer name), not just “the case study” / “it.”
 - Use only these assets from the user payload as sources:
+  - Prospect account (`buyer`) and sending organization (`seller`)
   - Campaign goal (`goal`)
   - sequence_selection (`min` / `max` email touchpoints)
+  - Department (`department`)
   - Messaging Strategy
   - Relevant Signals (`relevantSignals`)
   - Seniority / role context (recipientCount, sample designations — for **tone only**)

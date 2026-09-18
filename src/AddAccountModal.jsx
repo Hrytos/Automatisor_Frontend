@@ -4,6 +4,12 @@ import { PlusOutlined, InboxOutlined, DeleteOutlined } from '@ant-design/icons'
 import PeopleCountCell from './PeopleCountCell.jsx'
 import { addAccounts, addAccountsToProject, listAccounts, listAccountsForProject } from './api/accounts.js'
 import { capture, useCaptureOpen } from './lib/analytics.js'
+import {
+  formatAddAccountSuccess,
+  formatCapacityHint,
+  getTeamPlanContext,
+  refreshTeamPlanContext,
+} from './plans/index.js'
 
 const { Text } = Typography
 
@@ -64,6 +70,25 @@ function AddAccountModal({ open, onClose, onAdded, projectId }) {
   const [selectedKeys, setSelectedKeys] = useState([])
   const [loadingAccounts, setLoadingAccounts] = useState(false)
   const [accountsError, setAccountsError] = useState(null)
+  const [capacityHint, setCapacityHint] = useState(null)
+
+  useEffect(() => {
+    if (!open || isCohortMode) {
+      setCapacityHint(null)
+      return undefined
+    }
+    let cancelled = false
+    getTeamPlanContext()
+      .then((plan) => {
+        if (!cancelled) setCapacityHint(formatCapacityHint(plan, 'accounts'))
+      })
+      .catch(() => {
+        if (!cancelled) setCapacityHint(null)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [open, isCohortMode])
 
   useEffect(() => {
     if (!open || !isCohortMode) return undefined
@@ -155,12 +180,16 @@ function AddAccountModal({ open, onClose, onAdded, projectId }) {
 
     setSubmitting(true)
     try {
-      await addAccounts(toInsert.map((r) => ({ name: r.companyName, domain: r.companyDomain || undefined })))
+      const created = await addAccounts(
+        toInsert.map((r) => ({ name: r.companyName, domain: r.companyDomain || undefined })),
+      )
       capture('account added', { source: activeTab === 'csv' ? 'csv' : 'manual', count: toInsert.length })
-      message.success(`Added ${toInsert.length} account${toInsert.length > 1 ? 's' : ''}`)
+      const plan = await refreshTeamPlanContext()
+      const addedIds = (created || []).map((row) => row.id).filter(Boolean)
+      message.success(formatAddAccountSuccess(plan, { addedIds }), 8)
+      await onAdded?.(plan)
       onClose()
       reset()
-      onAdded?.()
     } catch (err) {
       message.error(`Failed to add accounts: ${err.message}`)
     } finally {
@@ -290,6 +319,9 @@ function AddAccountModal({ open, onClose, onAdded, projectId }) {
           <Text type="secondary" style={{ display: 'block', marginBottom: 16 }}>
             Add companies to your portfolio for research and ICP matching.
           </Text>
+          {capacityHint ? (
+            <Alert type="info" showIcon title={capacityHint} style={{ marginBottom: 16 }} />
+          ) : null}
           <Tabs activeKey={activeTab} onChange={setActiveTab} items={portfolioItems} />
         </>
       )}

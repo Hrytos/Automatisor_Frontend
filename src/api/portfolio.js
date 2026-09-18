@@ -2,7 +2,7 @@ import { supabase } from '../lib/supabaseClient.js'
 import { getTeamId } from '../lib/teamId.js'
 import { logoUrlForDomain, resolveAccountLogo } from '../utils/logo.js'
 import { buildGoogleMapsSearchLink } from '../lib/googleMaps.js'
-import { getCampaignForProject } from './campaigns.js'
+import { listCampaignsForProject, indexCampaignsByAccountId } from './campaigns.js'
 import {
   buildTeamSiteResearchBySiteId,
   flattenAccountResearchNested,
@@ -328,18 +328,40 @@ export async function listProjectAccounts(projectId) {
   const rows = teamRows.filter((row) => wanted.has(row.id))
 
   const teamId = await getTeamId()
-  const [{ data: peopleLinks, error: peopleErr }, { data: projectSites, error: siteErr }, researchByAccount] =
-    await Promise.all([
-      supabase.from('automatisor_project_contact').select('account_id').eq('project_id', projectId),
-      supabase.from('automatisor_project_site').select('account_id, site_id').eq('project_id', projectId),
-      loadResearchByPlatformAccountIds(accountIds, teamId),
-    ])
+  const [
+    { data: peopleLinks, error: peopleErr },
+    { data: projectSites, error: siteErr },
+    { data: teamContacts, error: teamContactErr },
+    researchByAccount,
+    plan,
+  ] = await Promise.all([
+    supabase.from('automatisor_project_contact').select('account_id').eq('project_id', projectId),
+    supabase.from('automatisor_project_site').select('account_id, site_id').eq('project_id', projectId),
+    supabase
+      .from('automatisor_team_contact')
+      .select('account_id, department, metadata')
+      .eq('team_id', teamId)
+      .in('account_id', accountIds),
+    loadResearchByPlatformAccountIds(accountIds, teamId),
+    getTeamPlanContext(teamId),
+  ])
   if (peopleErr) throw new Error(`Failed to load project contacts: ${peopleErr.message}`)
   if (siteErr) throw new Error(`Failed to load project sites: ${siteErr.message}`)
+  if (teamContactErr) throw new Error(`Failed to load team contacts: ${teamContactErr.message}`)
 
   const peopleByAccount = new Map()
   for (const row of peopleLinks || []) {
     peopleByAccount.set(row.account_id, (peopleByAccount.get(row.account_id) || 0) + 1)
+  }
+
+  const teamPeopleByAccount = new Map()
+  for (const row of teamContacts || []) {
+    if (!isAccountPeopleVisible(row.account_id, plan)) continue
+    const meta = row.metadata && typeof row.metadata === 'object' ? row.metadata : {}
+    const department = row.department || meta.department || 'Others'
+    const visible = filterPeopleByDepartment([{ department }], plan.peopleDepartmentFilter)
+    if (!visible.length) continue
+    teamPeopleByAccount.set(row.account_id, (teamPeopleByAccount.get(row.account_id) || 0) + 1)
   }
 
   const cohortSiteIdsByAccount = new Map()
@@ -352,36 +374,40 @@ export async function listProjectAccounts(projectId) {
   }
 
   const withCohortPeople = rows.map((row) => {
-    const cohortTargetCount = peopleByAccount.get(row.id) || 0
-    const peopleCount = row.peopleCount || cohortTargetCount
+    const teamPeopleCount = teamPeopleByAccount.get(row.id) ?? row.peopleCount ?? 0
+    const cohortLinkedCount = peopleByAccount.get(row.id) || 0
+    const peopleDenominator = teamPeopleCount
     const cohortSiteIds = cohortSiteIdsByAccount.get(row.id) || new Set()
     const research = researchByAccount.get(row.id) || { account: null, sites: [] }
     const cohortSiteRows = (research.sites || []).filter((site) => cohortSiteIds.has(site.site_id))
     const cohortFacilitiesCount = cohortSiteIds.size
     return {
       ...row,
-      peopleCount,
-      cohortTargetCount,
+      peopleCount: teamPeopleCount,
+      cohortTargetCount: cohortLinkedCount,
+      teamPeopleCount,
+      teamTargetCount: cohortLinkedCount,
+      peopleDenominator,
+      cohortLinkedCount,
       cohortFacilitiesCount,
       // Prospect cohort table: show sites in this project, not full account catalog.
       facilitiesCount: cohortFacilitiesCount,
       facilities: cohortFacilitiesCount ? String(cohortFacilitiesCount) : null,
       facilityLevelBuyingSignals: signalTitles(cohortSiteRows, 'facility_level_signals'),
-      people: Array.from({ length: Math.min(peopleCount, 5) }, (_, i) => ({
-        label: '?',
-        background: AVATAR_COLORS[i % AVATAR_COLORS.length],
-        color: '#fff',
-      })),
     }
   })
 
   try {
-    const campaign = await getCampaignForProject(projectId)
-    return withCohortPeople.map((row) => ({
-      ...row,
-      goal: campaign.goal || '',
-      sequenceSelection: campaign.sequenceSelection || { min: 3, max: 5 },
-    }))
+    const campaigns = await listCampaignsForProject(projectId)
+    const byAccount = indexCampaignsByAccountId(campaigns)
+    return withCohortPeople.map((row) => {
+      const campaign = byAccount[String(row.id)] || null
+      return {
+        ...row,
+        goal: campaign?.goal || '',
+        sequenceSelection: campaign?.sequenceSelection || { min: 3, max: 5 },
+      }
+    })
   } catch {
     return withCohortPeople
   }

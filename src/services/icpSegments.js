@@ -117,7 +117,7 @@ function buildIcpCandidate(researchRow, account, siteId) {
 
 function toStoredMatchRow({ account, siteId, address, label, fitment, score }) {
   const peopleTotal = account.peopleTotal || 0
-  const peopleActive = account.peopleActive || peopleTotal
+  const peopleActive = account.peopleActive || 0
 
   return {
     account_id: account.id,
@@ -135,7 +135,7 @@ function toStoredMatchRow({ account, siteId, address, label, fitment, score }) {
 
 function toUiMatchRow({ account, siteId, address, label, fitment, score }) {
   const peopleTotal = account.peopleTotal || 0
-  const peopleActive = account.peopleActive || peopleTotal
+  const peopleActive = account.peopleActive || 0
 
   return {
     key: `${account.id}:${siteId}`,

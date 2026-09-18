@@ -6,7 +6,7 @@ import {
   listFacilitiesDirectory,
 } from '../api/facilities.js'
 import {
-  canRequestSiteResearch,
+  loadCanProcessSiteResearch,
   isFacilityPlanQueued,
   isFacilityProcessingEligible,
   normalizeFacilitySiteId,
@@ -272,10 +272,6 @@ export async function runFacilityResearch(accountId, facilityKey, { catalogMode 
   }
 
   const siteId = String(facilityKey)
-  const gate = await canRequestSiteResearch(accountId, siteId, { refresh: true })
-  if (!gate.allowed) {
-    return
-  }
 
   let target = null
   if (catalogMode) {
@@ -289,14 +285,21 @@ export async function runFacilityResearch(accountId, facilityKey, { catalogMode 
   const platformDone = target?.storedPreAssessmentStatus === 'done'
   const displayDone = target?.preAssessmentStatus === 'done'
   const researchReady = !!target?.researchReady
+  let promoted = false
 
   if (!target?.inPortfolio) {
     await promoteSiteToTeamPortfolio(accountId, siteId, { siteAddress: target?.address })
+    promoted = true
     if (platformDone) {
-      return
+      return { promoted: true, started: false }
     }
   } else if (platformDone && (researchReady || displayDone)) {
-    return
+    return { promoted: false, started: false }
+  }
+
+  const processGate = await loadCanProcessSiteResearch(accountId, siteId, { refresh: true })
+  if (!processGate.allowed) {
+    return { promoted, started: false }
   }
 
   await updateFacility(accountId, facilityKey, { preAssessmentStatus: 'running' })
@@ -304,6 +307,7 @@ export async function runFacilityResearch(accountId, facilityKey, { catalogMode 
   void processSitePipeline(accountId, facilityKey, { address: target?.address }).catch((err) => {
     console.error('[research] Site pipeline failed (status stays running):', err)
   })
+  return { promoted, started: true }
 }
 
 /** Kick pipeline for running facilities on one account (Prospect panel poll). */

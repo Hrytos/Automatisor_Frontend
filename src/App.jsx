@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Breadcrumb, Spin } from 'antd'
+import { ExclamationCircleOutlined, LoadingOutlined } from '@ant-design/icons'
+import { brandNavy } from './tagStyles.js'
 import AccountsTable from './AccountsTable.jsx'
 import CampaignCard from './CampaignCard.jsx'
 import NavigationPanel from './NavigationPanel.jsx'
@@ -20,7 +22,23 @@ import SignupRequestsPage from './SignupRequestsPage.jsx'
 import SetupWizardScreen from './SetupWizardScreen.jsx'
 import { getSession, onAuthStateChange } from './api/auth.js'
 import { getProject } from './api/projects.js'
-import { ensureCampaignForProject } from './api/campaigns.js'
+import {
+  getCohortHeaderContext,
+  indexCampaignsByAccountId,
+  listCampaignsForProject,
+  summarizeCohortCampaigns,
+} from './api/campaigns.js'
+import {
+  hasAnyFailedCampaign,
+  isAnyCampaignJobBusy,
+  mergeCampaignMetadata,
+} from './lib/campaignBuilderState.js'
+import {
+  getCampaignBuilderSnapshot,
+  reconcileAllCampaignBuilderStates,
+  setCampaignBuilderSnapshot,
+  subscribeCampaignBuilder,
+} from './services/campaignBuilder.js'
 import { POST_LOGIN_NAV_ID } from './authConfig.js'
 import { markOnboardingComplete, refreshCurrentAbmUser } from './lib/abmUser.js'
 import { isSetupPreview, needsOnboarding } from './lib/onboarding.js'
@@ -93,10 +111,14 @@ function NavKeepAlive({ active, children }) {
 
 function App() {
   const [accountsRefreshToken, setAccountsRefreshToken] = useState(0)
+  const [prospectRefreshToken, setProspectRefreshToken] = useState(0)
   const [activeNavId, setActiveNavId] = useState('prospect')
+  const [discoverInitialTab, setDiscoverInitialTab] = useState('create')
   const [selectedCohortId, setSelectedCohortId] = useState(null)
   const [selectedCohort, setSelectedCohort] = useState(null)
   const [selectedCampaign, setSelectedCampaign] = useState(null)
+  const [cohortHeaderContext, setCohortHeaderContext] = useState(null)
+  const [campaignsByAccountId, setCampaignsByAccountId] = useState({})
   const [cohortLoading, setCohortLoading] = useState(false)
   const [selectedFacility, setSelectedFacility] = useState(null)
   const [facilitiesFilter, setFacilitiesFilter] = useState(null)
@@ -155,21 +177,38 @@ function App() {
     if (!selectedCohortId) {
       setSelectedCohort(null)
       setSelectedCampaign(null)
+      setCohortHeaderContext(null)
+      setCampaignsByAccountId({})
       return
     }
     let cancelled = false
     setCohortLoading(true)
-    Promise.all([getProject(selectedCohortId), ensureCampaignForProject(selectedCohortId)])
-      .then(([project, campaign]) => {
+    Promise.all([getProject(selectedCohortId), getCohortHeaderContext(selectedCohortId)])
+      .then(async ([project, headerContext]) => {
         if (cancelled) return
         setSelectedCohort(project)
-        setSelectedCampaign(campaign)
+        setCohortHeaderContext(headerContext)
+        await reconcileAllCampaignBuilderStates(selectedCohortId)
+        const campaigns = await listCampaignsForProject(selectedCohortId)
+        if (cancelled) return
+        for (const row of campaigns) {
+          const accountId = mergeCampaignMetadata(row.metadata, {}).builder.contextAccountId
+          if (accountId) setCampaignBuilderSnapshot(selectedCohortId, accountId, row, { silent: true })
+        }
+        setCampaignsByAccountId(indexCampaignsByAccountId(campaigns))
+        setSelectedCampaign(
+          summarizeCohortCampaigns(campaigns, {
+            projectName: project?.name,
+            cohortContext: headerContext,
+          }),
+        )
       })
       .catch((err) => {
         console.error('Failed to load cohort', err)
         if (!cancelled) {
           setSelectedCohort(null)
           setSelectedCampaign(null)
+          setCampaignsByAccountId({})
         }
       })
       .finally(() => {
@@ -179,6 +218,77 @@ function App() {
       cancelled = true
     }
   }, [selectedCohortId])
+
+  // Mirror in-memory builder snapshots into React state (no network).
+  useEffect(() => {
+    if (!selectedCohortId) return undefined
+
+    const unsub = subscribeCampaignBuilder(() => {
+      setCampaignsByAccountId((prev) => {
+        const next = { ...prev }
+        let changed = false
+        for (const id of Object.keys(prev)) {
+          const snap = getCampaignBuilderSnapshot(selectedCohortId, id)
+          if (snap && snap !== prev[id]) {
+            next[id] = snap
+            changed = true
+          }
+        }
+        if (changed) {
+          setSelectedCampaign(
+            summarizeCohortCampaigns(Object.values(next), {
+              projectName: selectedCohort?.name,
+              cohortContext: cohortHeaderContext,
+            }),
+          )
+        }
+        return changed ? next : prev
+      })
+    })
+
+    return unsub
+  }, [selectedCohortId, selectedCohort?.name, cohortHeaderContext])
+
+  // Poll server only while a campaign job is running (3s interval).
+  const anyCampaignBusy = isAnyCampaignJobBusy(Object.values(campaignsByAccountId))
+  useEffect(() => {
+    if (!selectedCohortId || !anyCampaignBusy) return undefined
+
+    let cancelled = false
+    const refreshFromServer = async () => {
+      const campaigns = await listCampaignsForProject(selectedCohortId)
+      if (cancelled) return campaigns
+      const byAccount = indexCampaignsByAccountId(campaigns)
+      setCampaignsByAccountId(byAccount)
+      setSelectedCampaign(
+        summarizeCohortCampaigns(campaigns, {
+          projectName: selectedCohort?.name,
+          cohortContext: cohortHeaderContext,
+        }),
+      )
+      for (const [accountId, row] of Object.entries(byAccount)) {
+        setCampaignBuilderSnapshot(selectedCohortId, accountId, row, { silent: true })
+      }
+      return campaigns
+    }
+
+    refreshFromServer().catch((err) => console.error('Failed to poll campaign builder', err))
+
+    const intervalId = window.setInterval(() => {
+      refreshFromServer()
+        .then((campaigns) => {
+          if (!cancelled && !isAnyCampaignJobBusy(campaigns)) {
+            setAccountsRefreshToken((t) => t + 1)
+          }
+        })
+        .catch((err) => console.error('Failed to poll campaign builder', err))
+    }, 3000)
+
+    return () => {
+      cancelled = true
+      window.clearInterval(intervalId)
+    }
+  }, [selectedCohortId, selectedCohort?.name, anyCampaignBusy, cohortHeaderContext])
 
   useEffect(() => {
     if (!session) {
@@ -351,6 +461,7 @@ function App() {
       clearOnboardingDraft(abmUser?.user_id)
       const user = await refreshCurrentAbmUser()
       setAbmUser(user)
+      setDiscoverInitialTab('segments')
       setActiveNavId(POST_LOGIN_NAV_ID)
       capture('onboarding complete')
       backfillQueuedPortfolioProcessing().catch((err) =>
@@ -414,7 +525,43 @@ function App() {
   const handleOpenCohort = (projectId) => {
     setActiveNavId('prospect')
     setSelectedCohortId(projectId)
+    setAccountsRefreshToken((t) => t + 1)
+    setProspectRefreshToken((t) => t + 1)
     capture('cohort opened', { project_id: projectId })
+  }
+
+  const handleCohortUpdated = ({ name, latestUpdate }) => {
+    if (name) {
+      setSelectedCohort((prev) => (prev ? { ...prev, name } : prev))
+      setCohortHeaderContext((prev) =>
+        prev
+          ? {
+              ...prev,
+              projectName: name,
+              latestUpdate: latestUpdate || prev.latestUpdate,
+            }
+          : prev,
+      )
+      setSelectedCampaign((prev) =>
+        prev ? { ...prev, name, latestUpdate: latestUpdate || prev.latestUpdate } : prev,
+      )
+      setProspectRefreshToken((t) => t + 1)
+    }
+  }
+
+  const handleCampaignAccountChange = (accountId, campaign) => {
+    if (!selectedCohortId || !accountId || !campaign) return
+    setCampaignBuilderSnapshot(selectedCohortId, accountId, campaign)
+    setCampaignsByAccountId((prev) => {
+      const next = { ...prev, [String(accountId)]: campaign }
+      setSelectedCampaign(
+        summarizeCohortCampaigns(Object.values(next), {
+          projectName: selectedCohort?.name,
+          cohortContext: cohortHeaderContext,
+        }),
+      )
+      return next
+    })
   }
 
   const showCohortList = activeNavId === 'prospect' && !selectedCohortId
@@ -526,10 +673,48 @@ function App() {
       />
       <div className="app-shell">
         <TrialPlanBanner />
+        {selectedCohortId && isAnyCampaignJobBusy(Object.values(campaignsByAccountId)) ? (
+          <div
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 8,
+              marginBottom: 12,
+              color: brandNavy,
+              fontWeight: 600,
+              fontSize: 14,
+              lineHeight: 1.4,
+            }}
+          >
+            <LoadingOutlined spin style={{ fontSize: 15, color: brandNavy }} />
+            <span>Campaign creation in progress — messaging or sequences are being generated.</span>
+          </div>
+        ) : null}
+        {selectedCohortId && hasAnyFailedCampaign(Object.values(campaignsByAccountId)) ? (
+          <div
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 8,
+              marginBottom: 12,
+              color: '#cf1322',
+              fontWeight: 600,
+              fontSize: 14,
+              lineHeight: 1.4,
+            }}
+          >
+            <ExclamationCircleOutlined style={{ fontSize: 15 }} />
+            <span>
+              {mergeCampaignMetadata(selectedCampaign?.metadata, {}).builder.error ||
+                'Campaign needs attention — open Create on that account row to retry.'}
+            </span>
+          </div>
+        ) : null}
         {/* Ask Automatisor page disabled until feature-ready:
             activeNavId === 'ask' ? <AskAutomatisorPage /> : ... */}
         <NavKeepAlive active={activeNavId === 'discover'}>
           <DiscoverPage
+            initialActiveTab={discoverInitialTab}
             onOpenAccountsForSegment={handleOpenAccountsForSegment}
             onOpenFacilitiesForSegment={handleOpenFacilitiesForSegmentOnly}
             onOpenPeopleForSegment={handleOpenPeopleForSegmentOnly}
@@ -559,7 +744,11 @@ function App() {
           <SettingsPage />
         </NavKeepAlive>
         <NavKeepAlive active={showCohortList}>
-          <ProspectPage onOpenCohort={handleOpenCohort} />
+          <ProspectPage
+            onOpenCohort={handleOpenCohort}
+            isActive={showCohortList}
+            refreshToken={prospectRefreshToken}
+          />
         </NavKeepAlive>
         <NavKeepAlive active={activeNavId === 'facilities' && !selectedFacility}>
           <FacilitiesPage
@@ -600,13 +789,18 @@ function App() {
               )}
               <CampaignCard
                 campaign={selectedCampaign}
+                projectId={selectedCohortId}
                 syncedToIcp={Boolean(selectedCohort?.icpId)}
                 onAccountAdded={() => setAccountsRefreshToken((t) => t + 1)}
+                onCohortUpdated={handleCohortUpdated}
               />
               <AccountsTable
                 refreshToken={accountsRefreshToken}
                 projectId={selectedCohortId}
+                campaignsByAccountId={campaignsByAccountId}
+                onCampaignChange={handleCampaignAccountChange}
                 onOpenFacilityResearch={handleOpenFacilityResearch}
+                isActive={activeNavId === 'prospect' && Boolean(selectedCohortId)}
               />
             </>
           )}

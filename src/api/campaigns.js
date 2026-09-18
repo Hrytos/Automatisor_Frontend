@@ -1,4 +1,18 @@
 import { supabase } from '../lib/supabaseClient.js'
+import { isSuperAdmin } from '../lib/superAdmin.js'
+import {
+  CAMPAIGN_STATUS,
+  getCampaignContextAccountId,
+  indexCampaignsByAccountId,
+  mergeCampaignMetadata,
+  summarizeCohortCampaigns,
+} from '../lib/campaignBuilderState.js'
+
+export { indexCampaignsByAccountId, summarizeCohortCampaigns }
+
+export async function getTeamMembersForTeam(teamId) {
+  return loadTeamMembers(teamId)
+}
 
 const TEAM_AVATAR_COLORS = ['#fa8c16', '#4C6FFF', '#13c2c2', '#eb2f96', '#722ed1', '#52c41a']
 
@@ -50,9 +64,11 @@ async function loadTeamMembers(teamId) {
     .select('user_id, full_name, first_name, last_name, email')
     .in('user_id', userIds)
 
-  const team = (users || []).map((user, i) => {
+  const visibleUsers = (users || []).filter((user) => !isSuperAdmin(user.user_id))
+  const team = visibleUsers.map((user, i) => {
     const name = displayName(user)
     return {
+      userId: user.user_id,
       name,
       label: name.charAt(0).toUpperCase(),
       background: TEAM_AVATAR_COLORS[i % TEAM_AVATAR_COLORS.length],
@@ -60,7 +76,11 @@ async function loadTeamMembers(teamId) {
     }
   })
 
-  return { teamName: teamRow?.name || '', team }
+  let teamName = teamRow?.name || ''
+  if (!String(teamName).trim() && team.length) {
+    teamName = team.map((member) => member.name).filter(Boolean).join(', ')
+  }
+  return { teamName, team }
 }
 
 function campaignDisplayName(campaignName, projectName) {
@@ -76,7 +96,7 @@ function mapCampaignRow(data, projectId, { teamName = '', team = [], projectName
       campaignId: null,
       projectId,
       name: campaignDisplayName('', projectName),
-      status: 'Active',
+      status: CAMPAIGN_STATUS.ACTIVE,
       tags: [],
       teamName,
       team,
@@ -87,6 +107,7 @@ function mapCampaignRow(data, projectId, { teamName = '', team = [], projectName
       campaignSequence: [],
       sequenceSelection: null,
       engagementHeatmap: null,
+      metadata: {},
     }
   }
 
@@ -95,7 +116,7 @@ function mapCampaignRow(data, projectId, { teamName = '', team = [], projectName
     projectId: data.project_id,
     teamId: data.team_id,
     name: campaignDisplayName(data.name, projectName),
-    status: data.status || 'Active',
+    status: data.status || CAMPAIGN_STATUS.ACTIVE,
     tags: asTags(data.tags),
     teamName,
     team,
@@ -106,90 +127,151 @@ function mapCampaignRow(data, projectId, { teamName = '', team = [], projectName
     campaignSequence: Array.isArray(data.campaign_sequence) ? data.campaign_sequence : data.campaign_sequence || [],
     sequenceSelection: data.sequence_selection,
     engagementHeatmap: data.engagement_heatmap,
+    metadata: data.metadata && typeof data.metadata === 'object' ? data.metadata : {},
   }
 }
 
 const CAMPAIGN_SELECT =
-  'campaign_id, project_id, team_id, name, status, goal, messaging_content, campaign_sequence, sequence_selection, engagement_heatmap, tags, started_on, latest_update'
+  'campaign_id, project_id, team_id, name, status, goal, messaging_content, campaign_sequence, sequence_selection, engagement_heatmap, tags, started_on, latest_update, metadata'
 
-/**
- * Campaign card payload for a project (goal/messaging/sequence live here).
- */
-export async function getCampaignForProject(projectId) {
-  if (!projectId) return mapCampaignRow(null, projectId)
+async function loadProjectContext(projectId) {
+  const { data: project } = await supabase
+    .from('automatisor_project')
+    .select('name, created_at, team_id, owner_name')
+    .eq('project_id', projectId)
+    .maybeSingle()
+  const projectName = project?.name || ''
+  const teamId = project?.team_id
+  let { teamName, team } = await loadTeamMembers(teamId)
+  if (!String(teamName).trim()) {
+    const owner = String(project?.owner_name || '').trim()
+    if (owner && owner !== '—') teamName = owner
+  }
+  const startedOn = project?.created_at ? String(project.created_at).slice(0, 10) : null
+  const latestUpdate = projectName ? `Cohort "${projectName}" created` : 'Cohort created'
+  return { projectId, projectName, teamId, teamName, team, startedOn, latestUpdate }
+}
 
+/** Cohort card header fields (team, dates) independent of campaign rows. */
+export async function getCohortHeaderContext(projectId) {
+  if (!projectId) {
+    return {
+      projectId: null,
+      projectName: '',
+      teamId: null,
+      teamName: '',
+      team: [],
+      startedOn: null,
+      latestUpdate: '',
+    }
+  }
+  return loadProjectContext(projectId)
+}
+
+function applyProjectDefaults(mapped, { startedOn, latestUpdate } = {}) {
+  if (!mapped.startedOn && startedOn) mapped.startedOn = startedOn
+  if (!mapped.latestUpdate && latestUpdate) mapped.latestUpdate = latestUpdate
+  return mapped
+}
+
+async function fetchCampaignRows(projectId) {
   const { data, error } = await supabase
     .from('automatisor_campaign')
     .select(CAMPAIGN_SELECT)
     .eq('project_id', projectId)
     .order('created_at', { ascending: true })
-    .limit(1)
-    .maybeSingle()
 
-  if (error) throw new Error(`Failed to load campaign: ${error.message}`)
-
-  const { data: project } = await supabase
-    .from('automatisor_project')
-    .select('name, created_at, team_id')
-    .eq('project_id', projectId)
-    .maybeSingle()
-  const projectName = project?.name || ''
-  const teamId = data?.team_id || project?.team_id
-  const { teamName, team } = await loadTeamMembers(teamId)
-
-  let startedOn = data?.started_on || null
-  if (!startedOn && project?.created_at) {
-    startedOn = String(project.created_at).slice(0, 10)
-  }
-  let latestUpdate = data?.latest_update || ''
-  if (!latestUpdate) {
-    latestUpdate = projectName ? `Cohort "${projectName}" created` : 'Cohort created'
-  }
-
-  const mapped = mapCampaignRow(
-    data ? { ...data, started_on: startedOn, latest_update: latestUpdate } : null,
-    projectId,
-    { teamName, team, projectName },
-  )
-  if (!data) {
-    mapped.startedOn = startedOn
-    mapped.latestUpdate = latestUpdate
-  }
-  return mapped
+  if (error) throw new Error(`Failed to load campaigns: ${error.message}`)
+  return data || []
 }
 
-export async function ensureCampaignForProject(projectId, { cohortName } = {}) {
-  if (!projectId) throw new Error('Open a cohort to use campaign fields')
+function mapCampaignRows(rows, projectId, context) {
+  return rows.map((row) =>
+    applyProjectDefaults(mapCampaignRow(row, projectId, context), context),
+  )
+}
 
-  const existing = await getCampaignForProject(projectId)
-  if (existing.campaignId) return existing
+/** All campaign rows for a cohort (one per account once started). */
+export async function listCampaignsForProject(projectId) {
+  if (!projectId) return []
+  const context = await loadProjectContext(projectId)
+  const rows = await fetchCampaignRows(projectId)
+  return mapCampaignRows(rows, projectId, context)
+}
+
+/**
+ * Campaign row for a specific account in a cohort.
+ * Returns an empty shell when no row exists yet.
+ */
+export async function getCampaignForProjectAccount(projectId, accountId) {
+  if (!projectId || !accountId) return mapCampaignRow(null, projectId)
+
+  const context = await loadProjectContext(projectId)
+  const rows = await fetchCampaignRows(projectId)
+  const mapped = mapCampaignRows(rows, projectId, context)
+  const match = mapped.find((c) => String(getCampaignContextAccountId(c) || '') === String(accountId))
+  if (match) return match
+
+  // Legacy: single cohort row without contextAccountId — assign to this account on read.
+  const legacy = mapped.find((c) => !getCampaignContextAccountId(c))
+  if (legacy && mapped.length === 1) {
+    return {
+      ...legacy,
+      metadata: mergeCampaignMetadata(legacy.metadata, {
+        builder: { contextAccountId: accountId },
+      }),
+    }
+  }
+
+  return applyProjectDefaults(mapCampaignRow(null, projectId, context), context)
+}
+
+/** @deprecated Use getCampaignForProjectAccount or summarizeCohortCampaigns. */
+export async function getCampaignForProject(projectId) {
+  if (!projectId) return mapCampaignRow(null, projectId)
+  const context = await loadProjectContext(projectId)
+  const campaigns = await listCampaignsForProject(projectId)
+  if (!campaigns.length) {
+    return applyProjectDefaults(mapCampaignRow(null, projectId, context), context)
+  }
+  return summarizeCohortCampaigns(campaigns, { projectName: context.projectName })
+}
+
+export async function ensureCampaignForProjectAccount(projectId, accountId, { cohortName } = {}) {
+  if (!projectId) throw new Error('Open a cohort to use campaign fields')
+  if (!accountId) throw new Error('Select an account to start a campaign')
+
+  const existing = await getCampaignForProjectAccount(projectId, accountId)
+  if (existing.campaignId) {
+    const contextId = getCampaignContextAccountId(existing)
+    if (!contextId) {
+      return patchCampaignForProjectAccount(projectId, accountId, {
+        metadata: { builder: { contextAccountId: accountId } },
+      })
+    }
+    return existing
+  }
 
   const { getTeamId } = await import('../lib/teamId.js')
   const teamId = await getTeamId()
+  const context = await loadProjectContext(projectId)
   const today = new Date().toISOString().slice(0, 10)
 
-  let name = String(cohortName || '').trim()
-  if (!name) {
-    const { data: project } = await supabase
-      .from('automatisor_project')
-      .select('name')
-      .eq('project_id', projectId)
-      .maybeSingle()
-    name = String(project?.name || '').trim()
-  }
-  const latestUpdate = name ? `Cohort "${name}" created` : 'Cohort created'
+  let name = String(cohortName || context.projectName || '').trim()
+  const latestUpdate = name ? `Campaign started for cohort "${name}"` : 'Campaign started'
 
   const { data, error } = await supabase
     .from('automatisor_campaign')
     .insert({
       project_id: projectId,
       team_id: teamId,
-      name: name || 'Cohort',
-      status: 'Active',
+      name: name || 'Campaign',
+      status: CAMPAIGN_STATUS.ACTIVE,
       goal: '',
       messaging_content: {},
       campaign_sequence: [],
       sequence_selection: { min: 3, max: 5 },
+      metadata: { builder: { contextAccountId: accountId } },
       started_on: today,
       latest_update: latestUpdate,
     })
@@ -198,19 +280,45 @@ export async function ensureCampaignForProject(projectId, { cohortName } = {}) {
 
   if (error) throw new Error(`Failed to create campaign: ${error.message}`)
 
-  const { teamName, team } = await loadTeamMembers(teamId)
-  return mapCampaignRow(data, projectId, { teamName, team, projectName: name })
+  return applyProjectDefaults(mapCampaignRow(data, projectId, context), context)
 }
 
-export async function patchCampaignForProject(projectId, patch) {
-  const campaign = await ensureCampaignForProject(projectId)
+/** Ensures at least one campaign shell exists (legacy cohort create). Prefer per-account rows. */
+export async function ensureCampaignForProject(projectId, { cohortName } = {}) {
+  if (!projectId) throw new Error('Open a cohort to use campaign fields')
+  const campaigns = await listCampaignsForProject(projectId)
+  const context = await loadProjectContext(projectId)
+  if (campaigns.length) {
+    return summarizeCohortCampaigns(campaigns, {
+      projectName: cohortName || context.projectName,
+      cohortContext: context,
+    })
+  }
+  return applyProjectDefaults(mapCampaignRow(null, projectId, context), context)
+}
+
+export async function patchCampaignForProjectAccount(projectId, accountId, patch) {
+  const campaign = await ensureCampaignForProjectAccount(projectId, accountId)
   const mapped = {}
   if (patch.goal !== undefined) mapped.goal = String(patch.goal || '')
   if (patch.messaging_content !== undefined) mapped.messaging_content = patch.messaging_content
   if (patch.campaign_sequence !== undefined) mapped.campaign_sequence = patch.campaign_sequence
   if (patch.sequence_selection !== undefined) mapped.sequence_selection = patch.sequence_selection
   if (patch.status !== undefined) mapped.status = patch.status
-  mapped.latest_update = formatCampaignTimestamp()
+  if (patch.started_on !== undefined) mapped.started_on = patch.started_on
+  if (patch.metadata !== undefined) {
+    mapped.metadata = mergeCampaignMetadata(campaign.metadata, patch.metadata)
+    if (!getCampaignContextAccountId({ metadata: mapped.metadata })) {
+      mapped.metadata = mergeCampaignMetadata(mapped.metadata, {
+        builder: { contextAccountId: accountId },
+      })
+    }
+  }
+  if (patch.latest_update !== undefined) {
+    mapped.latest_update = patch.latest_update
+  } else {
+    mapped.latest_update = formatCampaignTimestamp()
+  }
 
   const { error } = await supabase
     .from('automatisor_campaign')
@@ -227,6 +335,23 @@ export async function patchCampaignForProject(projectId, patch) {
     sequenceSelection:
       mapped.sequence_selection !== undefined ? mapped.sequence_selection : campaign.sequenceSelection,
     status: mapped.status !== undefined ? mapped.status : campaign.status,
+    startedOn: mapped.started_on !== undefined ? mapped.started_on : campaign.startedOn,
+    metadata: mapped.metadata !== undefined ? mapped.metadata : campaign.metadata,
     latestUpdate: mapped.latest_update,
   }
+}
+
+/** @deprecated Use patchCampaignForProjectAccount. */
+export async function patchCampaignForProject(projectId, patch) {
+  const accountId = patch.metadata?.builder?.contextAccountId
+  if (accountId) return patchCampaignForProjectAccount(projectId, accountId, patch)
+
+  const campaigns = await listCampaignsForProject(projectId)
+  const first = campaigns[0]
+  if (first) {
+    const aid = getCampaignContextAccountId(first)
+    if (aid) return patchCampaignForProjectAccount(projectId, aid, patch)
+  }
+
+  throw new Error('Specify an account to update this cohort campaign')
 }

@@ -1,7 +1,6 @@
 import { getCurrentAbmUser } from '../lib/abmUser.js'
 import { getTeamId } from '../lib/teamId.js'
 import { loadTeamPortfolioLinks } from './portfolioLinks.js'
-import { supabase } from '../lib/supabaseClient.js'
 import {
   buildProcessingEligibilityFromLinks,
   isAccountEligibleForProcessing,
@@ -81,73 +80,72 @@ export {
 } from './processingSlots.js'
 
 /**
- * Pure gate for catalog Request — pass linkedSiteIds when batch-loading the panel.
+ * Catalog panel UI — whether Request is shown.
+ * Portfolio adds are unlimited; block Request only when the site is already linked
+ * and waiting on a processing slot.
  */
-export function siteResearchRequestGate(accountId, siteId, ctx, { linkedSiteIds = null } = {}) {
-  if (!ctx.applyLimits) return { allowed: true }
-
+export function siteCatalogRequestGate(accountId, siteId, ctx, { inPortfolio = false } = {}) {
   const aid = String(accountId || '').trim()
   const sid = String(siteId || '').trim()
   if (!aid || !sid) return { allowed: false, reason: 'invalid' }
 
-  if (!isAccountEligibleForProcessing(aid, ctx)) {
-    return { allowed: false, reason: 'account_queued' }
+  if (!ctx.applyLimits) return { allowed: true }
+
+  if (!inPortfolio) {
+    return { allowed: true }
   }
 
   if (isSeedSite(sid, ctx.seed)) {
     return { allowed: true }
   }
 
+  if (!isAccountEligibleForProcessing(aid, ctx)) {
+    return { allowed: false, reason: 'account_queued' }
+  }
+
   if (isSiteEligibleForProcessing(sid, ctx)) {
     return { allowed: true }
   }
 
-  const siteLimit = ctx.limits?.user_facilities
-  if (siteLimit == null || !Number.isFinite(Number(siteLimit))) {
+  return { allowed: false, reason: 'site_queued' }
+}
+
+/** Whether FIFO plan slots allow starting research for a linked site. */
+export function canProcessSiteResearch(accountId, siteId, ctx) {
+  if (!ctx?.applyLimits) return { allowed: true }
+
+  const aid = String(accountId || '').trim()
+  const sid = String(siteId || '').trim()
+  if (!aid || !sid) return { allowed: false, reason: 'invalid' }
+
+  if (isSeedSite(sid, ctx.seed)) {
     return { allowed: true }
   }
 
-  if (linkedSiteIds?.has(sid)) {
-    return { allowed: false, reason: 'site_queued' }
+  if (!isAccountEligibleForProcessing(aid, ctx)) {
+    return { allowed: false, reason: 'account_queued' }
   }
 
-  const userSiteCount = ctx.usage?.user_facilities ?? 0
-  if (userSiteCount >= Number(siteLimit)) {
-    return { allowed: false, reason: 'site_cap' }
+  if (!isSiteEligibleForProcessing(sid, ctx)) {
+    return { allowed: false, reason: 'site_queued' }
   }
 
   return { allowed: true }
 }
 
-/**
- * Whether the team may request research for a platform site (panel Request action).
- * Promotes into automatisor_team_site when allowed — checks account + site FIFO caps.
- */
-export async function canRequestSiteResearch(accountId, siteId, options = {}) {
+export async function loadCanProcessSiteResearch(accountId, siteId, options = {}) {
   const ctx = await loadProcessingEligibility(options)
-  const preGate = siteResearchRequestGate(accountId, siteId, ctx)
-  if (
-    preGate.allowed ||
-    preGate.reason === 'account_queued' ||
-    preGate.reason === 'invalid'
-  ) {
-    return preGate
-  }
+  return canProcessSiteResearch(accountId, siteId, ctx)
+}
 
-  const siteLimit = ctx.limits?.user_facilities
-  if (siteLimit == null || !Number.isFinite(Number(siteLimit))) {
-    return preGate
-  }
-
+/** @deprecated Use siteCatalogRequestGate or canProcessSiteResearch */
+export function siteResearchRequestGate(accountId, siteId, ctx, { linkedSiteIds = null, inPortfolio } = {}) {
   const sid = String(siteId || '').trim()
-  const tid = ctx.teamId || options.teamId || (await getTeamId())
-  const { data: existingLink } = await supabase
-    .from('automatisor_team_site')
-    .select('id')
-    .eq('team_id', tid)
-    .eq('site_id', sid)
-    .maybeSingle()
+  const linked = inPortfolio ?? linkedSiteIds?.has(sid) ?? false
+  return siteCatalogRequestGate(accountId, siteId, ctx, { inPortfolio: linked })
+}
 
-  const linkedSiteIds = existingLink ? new Set([sid]) : new Set()
-  return siteResearchRequestGate(accountId, siteId, ctx, { linkedSiteIds })
+/** @deprecated Use loadCanProcessSiteResearch */
+export async function canRequestSiteResearch(accountId, siteId, options = {}) {
+  return loadCanProcessSiteResearch(accountId, siteId, options)
 }

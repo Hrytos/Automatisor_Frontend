@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { App, Typography, Radio, Input, Button, Space, Alert } from 'antd'
 import { LoadingOutlined } from '@ant-design/icons'
 import SetupIcpSegmentBox from './SetupIcpSegmentBox.jsx'
@@ -12,9 +12,25 @@ import {
 import { saveOnboardingIcpSegments } from './services/onboarding/persist.js'
 import { kickPortfolioResearchPipelineInBackground } from './services/onboarding/researchKick.js'
 import { segmentsKeyFromList } from './lib/onboardingDraft.js'
+import {
+  formatRankProgressMessage,
+  ONBOARDING_SEED_ACCOUNTS_HEADLINE,
+} from './lib/icpProgressMessage.js'
 import { setWizardStepBusy } from './lib/wizardBusy.js'
 
 const { Title, Text } = Typography
+
+function displayCorpusSites(corpusOrSites) {
+  const sites = Array.isArray(corpusOrSites) ? corpusOrSites : corpusOrSites?.sites
+  const list = sites || []
+  const seen = new Set()
+  return list.filter((site) => {
+    const id = site?.siteId || `${site?.accountName}|${site?.address}`
+    if (seen.has(id)) return false
+    seen.add(id)
+    return Boolean(site?.address || site?.accountName)
+  })
+}
 
 function applyCollectedAnswers(rows, answers) {
   return rows.map((row) => {
@@ -91,7 +107,8 @@ function SetupStep4Discover({ active, segments, discover, onDiscoverChange, onCo
   const [conflictRows, setConflictRows] = useState(() => discover?.conflictRows || [])
   const [rankResults, setRankResults] = useState(() => discover?.rankResults || [])
   const [error, setError] = useState(() => discover?.error ?? null)
-  const [status, setStatus] = useState(() => discover?.status || 'Checking criteria…')
+  const [status, setStatus] = useState(() => discover?.status || '')
+  const [loadingSites, setLoadingSites] = useState(() => displayCorpusSites(discover?.corpus))
   const [finishing, setFinishing] = useState(false)
   const [processing, setProcessing] = useState(false)
   const [ambiguitySegmentsKey, setAmbiguitySegmentsKey] = useState(
@@ -174,6 +191,7 @@ function SetupStep4Discover({ active, segments, discover, onDiscoverChange, onCo
     setFinishing(false)
     setRows([])
     setCorpus(null)
+    setLoadingSites([])
     setAnswers({})
     setSegmentIndex(0)
     setConflictRows([])
@@ -181,7 +199,7 @@ function SetupStep4Discover({ active, segments, discover, onDiscoverChange, onCo
     setAmbiguitySegmentsKey('')
     setError(null)
     setPhase('pending')
-    setStatus('Checking criteria…')
+    setStatus('')
     setFetchKick(0)
     return undefined
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -205,26 +223,17 @@ function SetupStep4Discover({ active, segments, discover, onDiscoverChange, onCo
 
     const generation = ++fetchGenRef.current
     processBusyRef.current = true
-    const startedAt = Date.now()
-    let statusBase = 'Loading facility research…'
-    const elapsedHint = '(can take a few min per segment)'
-    const tick = setInterval(() => {
-      if (generation !== fetchGenRef.current) return
-      const secs = Math.floor((Date.now() - startedAt) / 1000)
-      setStatus(`${statusBase} · ${secs}s ${elapsedHint}`)
-    }, 1000)
 
     ;(async () => {
       try {
         setPhase('loading')
         setError(null)
-        setStatus(`${statusBase} · 0s ${elapsedHint}`)
+        setStatus('')
+        setLoadingSites([])
         const batch = await batchAmbiguity(segments, null, {
-          onProgress: (detail) => {
+          onCorpusLoaded: (data) => {
             if (generation !== fetchGenRef.current) return
-            statusBase = detail
-            const secs = Math.floor((Date.now() - startedAt) / 1000)
-            setStatus(`${detail} · ${secs}s ${elapsedHint}`)
+            setLoadingSites(displayCorpusSites(data))
           },
         })
         if (generation !== fetchGenRef.current) return
@@ -248,7 +257,6 @@ function SetupStep4Discover({ active, segments, discover, onDiscoverChange, onCo
           setPhase('error')
         }
       } finally {
-        clearInterval(tick)
         if (generation === fetchGenRef.current) {
           processBusyRef.current = false
         }
@@ -256,7 +264,6 @@ function SetupStep4Discover({ active, segments, discover, onDiscoverChange, onCo
     })()
 
     return () => {
-      clearInterval(tick)
       fetchGenRef.current += 1
       processBusyRef.current = false
     }
@@ -422,6 +429,7 @@ function SetupStep4Discover({ active, segments, discover, onDiscoverChange, onCo
     setFinishing(false)
     setRows([])
     setCorpus(null)
+    setLoadingSites([])
     setAnswers({})
     setSegmentIndex(0)
     setConflictRows([])
@@ -429,14 +437,14 @@ function SetupStep4Discover({ active, segments, discover, onDiscoverChange, onCo
     setAmbiguitySegmentsKey('')
     setError(null)
     setPhase('loading')
-    setStatus('Checking criteria…')
+    setStatus('')
     setRetryToken((n) => n + 1)
   }
 
   const runRank = async (readyRows, data = corpus) => {
     try {
       setPhase('loading')
-      setStatus(`Ranking ${readyRows.length} segment(s)…`)
+      setStatus('Preparing to score facilities…')
       const items = readyRows.map((row) => ({
         segment: row.segment,
         criteria: row.criteria,
@@ -446,7 +454,10 @@ function SetupStep4Discover({ active, segments, discover, onDiscoverChange, onCo
         collidingIndexes: row.collidingIndexes,
         originalAnswers: row.originalAnswers,
       }))
-      const batch = await batchRank(items, data)
+      const batch = await batchRank(items, data, {
+        onProgress: (detail) => setStatus(detail),
+        onRankProgress: (p) => setStatus(formatRankProgressMessage(p)),
+      })
       setRankResults(batch.segments)
       await finishOnboarding(batch.segments)
     } catch (err) {
@@ -456,16 +467,65 @@ function SetupStep4Discover({ active, segments, discover, onDiscoverChange, onCo
   }
 
   const showInitialBatchLoading = phase === 'loading' && !rows.length && !corpus
-  if (phase === 'loading' && (active || showInitialBatchLoading)) {
+  if (showInitialBatchLoading) {
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, padding: '60px 0' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16, padding: '60px 0' }}>
         <LoadingOutlined spin style={{ fontSize: 28 }} />
-        <Text type="secondary">{status}</Text>
-        {!active && showInitialBatchLoading ? (
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: 12,
+            width: '100%',
+            maxWidth: 480,
+            padding: '0 16px',
+            boxSizing: 'border-box',
+          }}
+        >
+          <Text type="secondary" style={{ textAlign: 'center', width: '100%' }}>
+            {ONBOARDING_SEED_ACCOUNTS_HEADLINE}
+          </Text>
+          {loadingSites.length ? (
+            <div
+              style={{
+                display: 'inline-grid',
+                gridTemplateColumns: 'max-content auto max-content',
+                columnGap: 8,
+                rowGap: 10,
+                alignItems: 'baseline',
+                maxWidth: '100%',
+              }}
+            >
+              {loadingSites.map((site) => {
+                const name = site.accountName || 'Account'
+                const address = site.address || '—'
+                const key = site.siteId || `${name}-${address}`
+                return (
+                  <Fragment key={key}>
+                    <Text type="secondary">{name}</Text>
+                    <Text type="secondary">-</Text>
+                    <Text type="secondary">{address}</Text>
+                  </Fragment>
+                )
+              })}
+            </div>
+          ) : null}
+        </div>
+        {!active ? (
           <Text type="secondary" style={{ fontSize: 12 }}>
             Still running in the background — return here to view progress.
           </Text>
         ) : null}
+      </div>
+    )
+  }
+
+  if (phase === 'loading' && active) {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, padding: '60px 0' }}>
+        <LoadingOutlined spin style={{ fontSize: 28 }} />
+        <Text type="secondary">{status || 'Working…'}</Text>
       </div>
     )
   }

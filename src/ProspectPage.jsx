@@ -46,7 +46,7 @@ function CohortActions() {
   )
 }
 
-function ProspectPage({ onOpenCohort }) {
+function ProspectPage({ onOpenCohort, isActive = true, refreshToken = 0 }) {
   const [projects, setProjects] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -74,8 +74,9 @@ function ProspectPage({ onOpenCohort }) {
   }
 
   useEffect(() => {
+    if (!isActive) return undefined
     return loadProjects()
-  }, [])
+  }, [isActive, refreshToken])
 
   const handleCreateCohort = async ({ name, accounts }) => {
     setCreatingCohort(true)

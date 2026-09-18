@@ -17,7 +17,7 @@ import { icpSegmentContextScope } from './api/icpAskContext.js'
 import { useIcpDraftSession } from './lib/icpDraftSession.js'
 import { CHAT_TOPIC, ICP_ASK_INITIAL_QUESTION } from './services/askAutomatisorChat.js'
 import { listIcpSegments } from './services/icpSegments.js'
-import { accountIdsFromIcpMatches, filterIcpMatchesByFitment } from './api/icp.js'
+import { accountIdsFromIcpMatches, filterIcpMatchesByFitment, segmentIcpId } from './api/icp.js'
 import { createProject, listIcpLinkedProjectIds } from './api/projects.js'
 import SyncedCohortModal from './SyncedCohortModal.jsx'
 import { resizableTableComponents, useResizableColumns } from './lib/resizableColumns.jsx'
@@ -53,6 +53,7 @@ function SegmentActions({ projectId, onCreateCohort, onOpenCohort }) {
 }
 
 function DiscoverPage({
+  initialActiveTab = 'create',
   onOpenAccountsForSegment,
   onOpenFacilitiesForSegment,
   onOpenPeopleForSegment,
@@ -61,7 +62,7 @@ function DiscoverPage({
   const [segments, setSegments] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
-  const [activeTab, setActiveTab] = useState('create')
+  const [activeTab, setActiveTab] = useState(initialActiveTab)
   const [createPhase, setCreatePhase] = useState('input')
   const [chatKey, setChatKey] = useState(null)
   const [icpProjects, setIcpProjects] = useState({})
@@ -85,6 +86,11 @@ function DiscoverPage({
 
   const handleCreateSyncedCohort = async (fitments) => {
     if (!syncSegment) return
+    const linkedIcpId = segmentIcpId(syncSegment)
+    if (!linkedIcpId) {
+      message.error('This ICP segment is missing an id — refresh the page and try again.')
+      return
+    }
     const scoped = filterIcpMatchesByFitment(syncSegment.matches, fitments)
     const accountIds = accountIdsFromIcpMatches(scoped)
     if (!accountIds.length) {
@@ -96,18 +102,18 @@ function DiscoverPage({
       const row = await createProject({
         name: syncSegment.segment,
         accountIds,
-        icpId: syncSegment.icpId,
+        icpId: linkedIcpId,
         icpFitments: fitments,
         sites: scoped.map((match) => ({
           accountId: match.account_id,
           siteId: match.site_id,
         })),
       })
-      setIcpProjects((prev) => ({ ...prev, [syncSegment.icpId]: row.id }))
+      setIcpProjects((prev) => ({ ...prev, [linkedIcpId]: row.id }))
       setSyncSegment(null)
       capture('cohort created', {
         source: 'icp',
-        icp_id: syncSegment.icpId,
+        icp_id: linkedIcpId,
         account_count: accountIds.length,
         fitments,
       })
@@ -202,7 +208,7 @@ function DiscoverPage({
       width: 110,
       render: (_, row) => (
         <SegmentActions
-          projectId={icpProjects[row.icpId]}
+          projectId={icpProjects[segmentIcpId(row)]}
           onCreateCohort={() => setSyncSegment(row)}
           onOpenCohort={onOpenCohort}
         />

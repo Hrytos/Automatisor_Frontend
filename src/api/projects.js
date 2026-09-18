@@ -1,5 +1,7 @@
 import { supabase } from '../lib/supabaseClient.js'
 import { getTeamId } from '../lib/teamId.js'
+import { filterPeopleByDepartment, getTeamPlanContext, isAccountPeopleVisible } from '../plans/index.js'
+import { normalizeIcpSegmentId } from './icp.js'
 import { ensureCampaignForProject } from './campaigns.js'
 
 function displayUserName(user) {
@@ -31,6 +33,28 @@ function isMissingIcpColumn(error) {
   return /icp_id|icp_fitments/i.test(error?.message || '')
 }
 
+async function ensureProjectIcpLink(projectId, icpId, fitments) {
+  const linkedIcpId = normalizeIcpSegmentId(icpId)
+  if (!projectId || !linkedIcpId) return
+
+  const { data, error } = await supabase
+    .from('automatisor_project')
+    .update({
+      icp_id: linkedIcpId,
+      icp_fitments: fitments,
+    })
+    .eq('project_id', projectId)
+    .select('project_id, icp_id, icp_fitments')
+    .maybeSingle()
+
+  if (error) {
+    throw new Error(`Failed to link cohort to ICP segment: ${error.message}`)
+  }
+  if (data?.icp_id !== linkedIcpId) {
+    throw new Error('Cohort was created but could not be linked to the ICP segment (icp_id was not saved).')
+  }
+}
+
 /**
  * Prospect cohorts = projects for the active team, with membership counts.
  */
@@ -56,10 +80,11 @@ export async function listProjects(teamId) {
 
   const ids = rows.map((p) => p.project_id)
 
-  const [accounts, sites, contacts] = await Promise.all([
-    supabase.from('automatisor_project_account').select('project_id').in('project_id', ids),
+  const [accounts, sites, contacts, plan] = await Promise.all([
+    supabase.from('automatisor_project_account').select('project_id, account_id').in('project_id', ids),
     supabase.from('automatisor_project_site').select('project_id').in('project_id', ids),
     supabase.from('automatisor_project_contact').select('project_id').in('project_id', ids),
+    getTeamPlanContext(tid),
   ])
 
   if (accounts.error) throw new Error(accounts.error.message)
@@ -78,21 +103,65 @@ export async function listProjects(teamId) {
   const siteCounts = countBy(sites.data)
   const contactCounts = countBy(contacts.data)
 
-  // Team portfolio totals (denominator for "N of M")
-  const [{ count: teamSites }, { count: teamContacts }] = await Promise.all([
-    supabase
-      .from('automatisor_team_site')
-      .select('*', { count: 'exact', head: true })
-      .eq('team_id', tid),
-    supabase
-      .from('automatisor_team_contact')
-      .select('*', { count: 'exact', head: true })
-      .eq('team_id', tid),
-  ])
+  const accountIdsByProject = new Map()
+  const cohortAccountIds = new Set()
+  for (const row of accounts.data || []) {
+    if (!row.project_id || !row.account_id) continue
+    cohortAccountIds.add(row.account_id)
+    if (!accountIdsByProject.has(row.project_id)) accountIdsByProject.set(row.project_id, new Set())
+    accountIdsByProject.get(row.project_id).add(row.account_id)
+  }
+
+  const teamPeopleByAccount = new Map()
+  const teamSitesByAccount = new Map()
+  if (cohortAccountIds.size) {
+    const [{ data: teamContacts, error: teamContactErr }, { data: teamSites, error: teamSiteErr }] =
+      await Promise.all([
+        supabase
+          .from('automatisor_team_contact')
+          .select('account_id, department, metadata')
+          .eq('team_id', tid)
+          .in('account_id', [...cohortAccountIds]),
+        supabase
+          .from('automatisor_team_site')
+          .select('account_id')
+          .eq('team_id', tid)
+          .in('account_id', [...cohortAccountIds]),
+      ])
+    if (teamContactErr) throw new Error(teamContactErr.message)
+    if (teamSiteErr) throw new Error(teamSiteErr.message)
+    for (const row of teamContacts || []) {
+      if (!isAccountPeopleVisible(row.account_id, plan)) continue
+      const meta = row.metadata && typeof row.metadata === 'object' ? row.metadata : {}
+      const department = row.department || meta.department || 'Others'
+      const visible = filterPeopleByDepartment([{ department }], plan.peopleDepartmentFilter)
+      if (!visible.length) continue
+      teamPeopleByAccount.set(row.account_id, (teamPeopleByAccount.get(row.account_id) || 0) + 1)
+    }
+    for (const row of teamSites || []) {
+      teamSitesByAccount.set(row.account_id, (teamSitesByAccount.get(row.account_id) || 0) + 1)
+    }
+  }
+
+  const sumForProject = (accountIdSet, countByAccount) => {
+    let total = 0
+    for (const accountId of accountIdSet) {
+      total += countByAccount.get(accountId) || 0
+    }
+    return total
+  }
+
+  const peopleTotalByProject = new Map()
+  const facilitiesTotalByProject = new Map()
+  for (const [projectId, accountIdSet] of accountIdsByProject) {
+    peopleTotalByProject.set(projectId, sumForProject(accountIdSet, teamPeopleByAccount))
+    facilitiesTotalByProject.set(projectId, sumForProject(accountIdSet, teamSitesByAccount))
+  }
 
   return rows.map((p) => {
     const facilitiesActive = siteCounts.get(p.project_id) || 0
     const peopleActive = contactCounts.get(p.project_id) || 0
+    const peopleTotal = peopleTotalByProject.get(p.project_id) ?? peopleActive
     return {
       id: p.project_id,
       projectId: p.project_id,
@@ -100,15 +169,46 @@ export async function listProjects(teamId) {
       status: p.status || 'Active',
       accounts: acctCounts.get(p.project_id) || 0,
       facilitiesActive,
-      facilitiesTotal: teamSites ?? facilitiesActive,
+      facilitiesTotal: Math.max(facilitiesActive, facilitiesTotalByProject.get(p.project_id) || facilitiesActive),
       peopleActive,
-      peopleTotal: teamContacts ?? peopleActive,
+      peopleTotal: Math.max(peopleActive, peopleTotal),
       owner: p.owner_name || '—',
       description: p.description || '',
       icpId: p.icp_id || null,
       icpFitments: Array.isArray(p.icp_fitments) ? p.icp_fitments : [],
     }
   })
+}
+
+function formatProjectTimestamp(date = new Date()) {
+  return date.toLocaleString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  })
+}
+
+export async function updateCohortName(projectId, name) {
+  const trimmed = String(name || '').trim()
+  if (!projectId) throw new Error('Missing cohort id')
+  if (!trimmed) throw new Error('Cohort name is required')
+
+  const latestUpdate = formatProjectTimestamp()
+  const { error: projectErr } = await supabase
+    .from('automatisor_project')
+    .update({ name: trimmed })
+    .eq('project_id', projectId)
+  if (projectErr) throw new Error(`Failed to update cohort name: ${projectErr.message}`)
+
+  const { error: campaignErr } = await supabase
+    .from('automatisor_campaign')
+    .update({ name: trimmed, latest_update: latestUpdate })
+    .eq('project_id', projectId)
+  if (campaignErr) throw new Error(`Failed to update campaign name: ${campaignErr.message}`)
+
+  return { name: trimmed, latestUpdate }
 }
 
 export async function getProject(projectId) {
@@ -170,13 +270,24 @@ export async function getProjectByIcpId(icpId, teamId) {
  * Create a prospect cohort (project) and link selected accounts.
  * rows: [{ name, accounts: [{ id }] }] from NewCohortModal
  */
-export async function createProject({ name, accountIds = [], ownerName, icpId, icpFitments, sites = [] } = {}) {
+export async function createProject({
+  name,
+  accountIds = [],
+  ownerName,
+  icpId,
+  icp_id,
+  icpFitments,
+  sites = [],
+} = {}) {
   const trimmedName = String(name || '').trim()
   if (!trimmedName) throw new Error('Cohort name is required.')
 
   const tid = await getTeamId()
-  const linkedIcpId = String(icpId || '').trim() || null
+  const linkedIcpId = normalizeIcpSegmentId(icpId ?? icp_id)
   const fitments = [...new Set((icpFitments || []).map((value) => String(value || '').trim()).filter(Boolean))]
+  if (fitments.length && !linkedIcpId) {
+    throw new Error('ICP segment id is required to create a synced cohort.')
+  }
   const ids = [...new Set((accountIds || []).map((id) => String(id || '').trim()).filter(Boolean))]
 
   // Linking is idempotent, so an ICP cohort left incomplete by an earlier failure is filled in here.
@@ -195,8 +306,10 @@ export async function createProject({ name, accountIds = [], ownerName, icpId, i
   if (linkedIcpId) {
     const existing = await getProjectByIcpId(linkedIcpId, tid)
     if (existing) {
+      await ensureProjectIcpLink(existing.id, linkedIcpId, fitments)
       await linkCohortContents(existing.id)
-      return existing
+      const rows = await listProjects(tid)
+      return rows.find((p) => p.id === existing.id) || existing
     }
   }
 
@@ -213,20 +326,37 @@ export async function createProject({ name, accountIds = [], ownerName, icpId, i
     payload.icp_fitments = fitments
   }
 
-  const { data: project, error } = await supabase.from('automatisor_project').insert(payload).select('project_id').single()
+  let { data: project, error } = await supabase.from('automatisor_project').insert(payload).select('project_id').single()
+
+  if (error && linkedIcpId && /icp_id|foreign key|23503/i.test(error.message || '')) {
+    const fallbackPayload = { ...payload }
+    delete fallbackPayload.icp_id
+    delete fallbackPayload.icp_fitments
+    ;({ data: project, error } = await supabase
+      .from('automatisor_project')
+      .insert(fallbackPayload)
+      .select('project_id')
+      .single())
+  }
 
   if (error) {
     if (linkedIcpId && /duplicate|unique|23505/i.test(error.message)) {
       const existing = await getProjectByIcpId(linkedIcpId, tid)
       if (existing) {
+        await ensureProjectIcpLink(existing.id, linkedIcpId, fitments)
         await linkCohortContents(existing.id)
-        return existing
+        const rows = await listProjects(tid)
+        return rows.find((p) => p.id === existing.id) || existing
       }
     }
     throw new Error(`Failed to create cohort: ${error.message}`)
   }
 
   const projectId = project.project_id
+
+  if (linkedIcpId) {
+    await ensureProjectIcpLink(projectId, linkedIcpId, fitments)
+  }
 
   await linkCohortContents(projectId)
 

@@ -1,4 +1,4 @@
-import { getCampaignForProject, patchCampaignForProject } from './campaigns.js'
+import { getCampaignForProjectAccount, patchCampaignForProjectAccount } from './campaigns.js'
 
 /**
  * DB may store campaign_sequence as:
@@ -56,24 +56,30 @@ function wrapSequence(unwrapped, list, campaignKey) {
   return list
 }
 
-export async function listCampaignSequence(projectId, { department, seniority } = {}) {
-  if (!projectId) return []
-  const campaign = await getCampaignForProject(projectId)
+export async function listCampaignSequence(projectId, accountId, { department, seniority } = {}) {
+  if (!projectId || !accountId) return []
+  const campaign = await getCampaignForProjectAccount(projectId, accountId)
   const unwrapped = unwrapSequence(campaign.campaignSequence)
   return pickSequence(unwrapped, department, seniority).list
 }
 
-export async function updateSequenceDays(projectId, sequenceKey, days, { department, seniority } = {}) {
-  const campaign = await getCampaignForProject(projectId)
+export async function updateSequenceDays(
+  projectId,
+  accountId,
+  sequenceKey,
+  days,
+  { department, seniority } = {},
+) {
+  const campaign = await getCampaignForProjectAccount(projectId, accountId)
   const unwrapped = unwrapSequence(campaign.campaignSequence)
   const { list, campaignKey } = pickSequence(unwrapped, department, seniority)
   const updated = list.map((n) => (n.key === sequenceKey ? { ...n, days } : n))
-  await patchCampaignForProject(projectId, {
+  await patchCampaignForProjectAccount(projectId, accountId, {
     campaign_sequence: wrapSequence(unwrapped, updated, campaignKey),
   })
 }
 
 /** Replace campaign_sequence with a { default, campaigns[] } bundle. */
-export async function setCampaignSequenceBundle(projectId, bundle) {
-  await patchCampaignForProject(projectId, { campaign_sequence: bundle })
+export async function setCampaignSequenceBundle(projectId, accountId, bundle) {
+  await patchCampaignForProjectAccount(projectId, accountId, { campaign_sequence: bundle })
 }

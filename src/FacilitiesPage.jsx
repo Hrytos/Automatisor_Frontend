@@ -71,6 +71,7 @@ import {
   getTeamPlanContext,
   isFacilityPlanQueued,
   processingGateFromPlanContext,
+  refreshTeamPlanContext,
 } from './plans/index.js'
 import { facilityAddressToScope } from './utils/contextSerialize.js'
 import { CHAT_TOPIC } from './services/askAutomatisorChat.js'
@@ -372,6 +373,17 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
     [processingGate],
   )
 
+  const refreshPlanContext = useCallback(async () => {
+    try {
+      const plan = await refreshTeamPlanContext()
+      setPlanContext(plan)
+      return plan
+    } catch (err) {
+      console.error('Failed to refresh plan context', err)
+      return null
+    }
+  }, [])
+
   const refreshFacilities = useCallback(async () => {
     if (refreshInFlightRef.current) return refreshInFlightRef.current
 
@@ -560,6 +572,8 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
     try {
 
       await runFacilityResearch(row.accountId, row.facilityKey)
+
+      await refreshPlanContext()
 
       kickBackgroundJobs(
 
@@ -998,11 +1012,15 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
 
         onClose={() => setAddFacilityOpen(false)}
 
-        onAdded={async () => {
+        onAdded={async (plan) => {
+
+          if (plan) setPlanContext(plan)
 
           const rows = await refreshFacilities()
 
           kickBackgroundJobs(rows)
+
+          if (!plan) await refreshPlanContext()
 
         }}
 

@@ -3,6 +3,7 @@
  * Uses production icpPipeline (browser + authenticated OpenAI proxy).
  */
 
+import { startAmbiguityProgressTicker } from '../../lib/icpProgressMessage.js'
 import { mapWithConcurrency } from '../../lib/mapWithConcurrency.js'
 import {
   collectAnswers,
@@ -21,45 +22,31 @@ function ambiguityConcurrency(segmentCount) {
   return Math.max(1, Math.min(CONCURRENCY, segmentCount || 1))
 }
 
-export async function batchAmbiguity(segments, corpus = null, { onProgress } = {}) {
-  onProgress?.('Loading facility research…')
+export async function batchAmbiguity(segments, corpus = null, { onProgress, onCorpusLoaded } = {}) {
   const data = corpus || (await loadTeamCorpus())
   if (!data.sites.length) {
     throw new Error('No sites with research are ready to score yet.')
   }
+  onCorpusLoaded?.(data)
 
   const total = segments.length
   const parallel = ambiguityConcurrency(total)
-  let finished = 0
-
-  if (parallel > 1) {
-    onProgress?.(`Checking ${total} segment(s) in parallel (up to ${parallel} at a time)…`)
-  }
 
   const results = await mapWithConcurrency(segments, parallel, async (segment, index) => {
     const label = segment.name || `Segment ${segment.rank ?? index + 1}`
-    if (parallel === 1) {
-      onProgress?.(`Checking ${index + 1} of ${total}: ${label}…`)
-    }
     const criteria = String(segment.criteria || '').trim()
     if (!criteria) return { ok: false, segment, error: 'Missing criteria.' }
+    const stopTicker = startAmbiguityProgressTicker(data.sites, {
+      segmentLabel: label,
+      onTick: (message) => onProgress?.(message),
+    })
     try {
       const ambiguity = await findAmbiguity(criteria, data)
-      finished += 1
-      onProgress?.(
-        parallel > 1
-          ? `Checked ${finished} of ${total} segment(s) (${label})…`
-          : `Checked ${finished} of ${total} segment(s)…`,
-      )
       return { ok: true, segment, criteria, ambiguity }
     } catch (err) {
-      finished += 1
-      onProgress?.(
-        parallel > 1
-          ? `Checked ${finished} of ${total} segment(s) (${label} — skipped)…`
-          : `Checked ${finished} of ${total} segment(s)…`,
-      )
       return { ok: false, segment, criteria, error: err.message }
+    } finally {
+      stopTicker()
     }
   })
 
@@ -126,10 +113,11 @@ export async function rankSegment({
   collidingIndexes,
   originalAnswers,
   resolvedCriteria: preResolved,
+  onProgress,
 }) {
   const finalAnswers = resolveAnswers({ answers, settlement, collidingIndexes, originalAnswers })
   const resolved = preResolved || (await synthesizeCriteria(criteria, finalAnswers)).resolved
-  const ranking = await rankByAccount({ resolved, data: corpus })
+  const ranking = await rankByAccount({ resolved, data: corpus, onProgress })
   const scored = ranking.results.filter((row) => !row.unranked).map((row) => {
     const ui = toUiMatchRow(row)
     return { ...ui, fitment: ui.fitment === 'Unranked' ? 'Low' : ui.fitment }
@@ -155,17 +143,20 @@ export async function rankSegment({
   }
 }
 
-export async function batchRank(items, corpus = null) {
+export async function batchRank(items, corpus = null, { onProgress, onRankProgress } = {}) {
   const data = corpus || (await loadTeamCorpus())
   const results = []
 
   for (const item of items) {
     try {
+      const segmentLabel = item.segment?.name || item.segment?.rank || 'segment'
+      onProgress?.(`Scoring ${segmentLabel}…`)
       results.push(
         await rankSegment({
           ...item,
           corpus: data,
           resolvedCriteria: item.resolvedCriteria,
+          onProgress: onRankProgress,
         }),
       )
     } catch (err) {

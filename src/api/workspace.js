@@ -1,4 +1,7 @@
 import { supabase } from '../lib/supabaseClient.js'
+import { getCurrentAbmUser } from '../lib/abmUser.js'
+import { getTeamId } from '../lib/teamId.js'
+import { getSelectedWorkspace } from '../lib/workspaceContext.js'
 
 export async function listOrgsForSuperAdmin() {
   const { data, error } = await supabase
@@ -21,4 +24,45 @@ export async function resolveDefaultTeamForOrg(orgId) {
     throw new Error('No team found for this organization.')
   }
   return data.find((row) => row.name === 'Sales') || data[0]
+}
+
+const SELLER_FALLBACK = 'Your company'
+
+async function loadOrgCompanyName(orgId) {
+  const id = String(orgId || '').trim()
+  if (!id) return ''
+  const { data, error } = await supabase
+    .from('automatisor_org')
+    .select('company_name')
+    .eq('org_id', id)
+    .maybeSingle()
+  if (error) throw new Error(`Failed to load organization: ${error.message}`)
+  return String(data?.company_name || '').trim()
+}
+
+/**
+ * Seller display name for campaigns and messaging — org behind the active team,
+ * not solution product names.
+ */
+export async function getOrgCompanyNameForActiveTeam() {
+  const teamId = await getTeamId()
+  const { data: teamRow, error: teamErr } = await supabase
+    .from('automatisor_team')
+    .select('org_id')
+    .eq('team_id', teamId)
+    .maybeSingle()
+  if (teamErr) throw new Error(`Failed to load team: ${teamErr.message}`)
+
+  const fromTeamOrg = await loadOrgCompanyName(teamRow?.org_id)
+  if (fromTeamOrg) return fromTeamOrg
+
+  const workspace = getSelectedWorkspace()
+  const fromWorkspace = String(workspace?.orgName || '').trim()
+  if (fromWorkspace) return fromWorkspace
+
+  const user = await getCurrentAbmUser()
+  const fromUserOrg = await loadOrgCompanyName(user?.org_id)
+  if (fromUserOrg) return fromUserOrg
+
+  return SELLER_FALLBACK
 }

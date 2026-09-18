@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Table, Tag, Button, Switch, Input, Tooltip, Typography, Alert } from 'antd'
+import { Table, Tag, Button, Switch, Input, Tooltip, Typography, Alert, message } from 'antd'
 import {
   LoadingOutlined,
   CaretRightFilled,
@@ -22,6 +22,7 @@ import {
 } from './services/facilityResearch.js'
 import { facilityAddressToScope } from './utils/contextSerialize.js'
 import { CHAT_TOPIC } from './services/askAutomatisorChat.js'
+import { formatRequestSiteSuccess, refreshTeamPlanContext } from './plans/index.js'
 
 function displayFitment(fitment) {
   return hasFitmentVerdict(fitment) ? fitment : null
@@ -40,6 +41,12 @@ const preAssessmentTagStyle = {
   gap: 6,
 }
 const fitmentOptions = ['Yes', 'No', 'Maybe']
+
+/** Plan FIFO waiting — not actively processing (metadata may still say "running"). */
+function isResearchPlanQueued(row, catalogMode) {
+  if (row.planQueued) return true
+  return catalogMode && row.inPortfolio && row.canRequestResearch === false
+}
 
 function researchRank(status) {
   if (status === 'done') return 0
@@ -238,22 +245,44 @@ function FacilitiesPanel({ accountId, projectId, onCohortChange, onOpenResearch,
     if (row.preAssessmentStatus === 'running' || row.preAssessmentStatus === 'done') return
     if (catalogMode && row.canRequestResearch === false) return
 
-    setRows((prev) =>
-      prev.map((f) =>
-        f.key === row.key
-          ? {
-              ...f,
-              preAssessmentStatus: 'running',
-              storedPreAssessmentStatus: 'running',
-              ...(catalogMode ? { inPortfolio: true } : {}),
-            }
-          : f,
-      ),
-    )
+    if (!catalogMode) {
+      setRows((prev) =>
+        prev.map((f) =>
+          f.key === row.key
+            ? { ...f, preAssessmentStatus: 'running', storedPreAssessmentStatus: 'running' }
+            : f,
+        ),
+      )
+    }
     try {
-      await runFacilityResearch(accountId, row.key, { catalogMode })
+      const result = await runFacilityResearch(accountId, row.key, { catalogMode })
+      if (catalogMode && result?.started) {
+        setRows((prev) =>
+          prev.map((f) =>
+            f.key === row.key
+              ? { ...f, inPortfolio: true, preAssessmentStatus: 'running', storedPreAssessmentStatus: 'running' }
+              : f,
+          ),
+        )
+      }
       const normalized = await refreshFacilities()
       kickBackgroundJobs(normalized)
+      if (catalogMode) {
+        try {
+          const plan = await refreshTeamPlanContext()
+          message.success(
+            formatRequestSiteSuccess(plan, {
+              accountId,
+              siteId: row.key,
+              promoted: Boolean(result?.promoted),
+              started: Boolean(result?.started),
+            }),
+            8,
+          )
+        } catch (err) {
+          console.warn('[FacilitiesPanel] Failed to load plan for Request toast', err)
+        }
+      }
       onPortfolioChangeRef.current?.()
     } catch (err) {
       console.error('[research] Research failed', err)
@@ -331,27 +360,27 @@ function FacilitiesPanel({ accountId, projectId, onCohortChange, onOpenResearch,
             </Tooltip>
           )
         }
-        if (status === 'running') {
-          return (
-            <Tag style={{ ...preAssessmentTagStyle, cursor: 'default' }}>
-              <LoadingOutlined spin />
-              Running
-            </Tag>
-          )
-        }
-        if (catalogMode && row.canRequestResearch === false) {
+        if (isResearchPlanQueued(row, catalogMode)) {
           return (
             <Tooltip
               title={
                 row.requestBlockedReason === 'account_queued'
                   ? 'Account is queued on your plan'
-                  : 'Site limit reached on your plan'
+                  : 'Waiting for a processing slot on your plan'
               }
             >
               <Tag style={{ ...preAssessmentTagStyle, cursor: 'default', opacity: 0.72 }}>
                 Queued
               </Tag>
             </Tooltip>
+          )
+        }
+        if (status === 'running') {
+          return (
+            <Tag style={{ ...preAssessmentTagStyle, cursor: 'default' }}>
+              <LoadingOutlined spin />
+              Running
+            </Tag>
           )
         }
         return (
@@ -374,7 +403,7 @@ function FacilitiesPanel({ accountId, projectId, onCohortChange, onOpenResearch,
         <ArrowDownOutlined style={{ color: filtered ? brandOrange : undefined }} />
       ),
       render: (fitment, row) => {
-        if (row.preAssessmentStatus === 'running') {
+        if (row.preAssessmentStatus === 'running' && !isResearchPlanQueued(row, catalogMode)) {
           return <LoadingOutlined spin style={{ color: brandOrange }} />
         }
         if (!row.researchReady || row.preAssessmentStatus !== 'done' || !hasFitmentVerdict(fitment)) {

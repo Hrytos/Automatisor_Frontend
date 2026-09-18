@@ -1,8 +1,9 @@
 import { supabase } from '../lib/supabaseClient.js'
 import { listAccountLevelSignals, listFacilityLevelSignals } from '../api/signals.js'
+import { getOrgCompanyNameForActiveTeam } from '../api/workspace.js'
 import { setMessagingContent } from '../api/messaging.js'
 import { setCampaignSequenceBundle } from '../api/sequence.js'
-import { getCampaignForProject } from '../api/campaigns.js'
+import { getCampaignForProjectAccount } from '../api/campaigns.js'
 import { listProjectPeople } from '../api/people.js'
 import { DEPARTMENTS, SENIORITIES, allDepartmentSeniorityPairs } from '../constants/campaign.js'
 import { createChatCompletion, getAssistantContent } from '../lib/openaiClient.js'
@@ -255,6 +256,7 @@ function findCampaignForSeniority(list, seniority, sequenceSelection = null) {
 
 async function generateSequencesForDepartment({
   accountName,
+  sellerName,
   goal,
   department,
   messaging,
@@ -282,7 +284,7 @@ async function generateSequencesForDepartment({
     createCampaignPrompt,
     JSON.stringify({
       buyer: accountName,
-      seller: 'Cyngn',
+      seller: String(sellerName || '').trim() || 'Your company',
       goal,
       sequence_selection: selection,
       department,
@@ -302,6 +304,7 @@ async function generateSequencesForDepartment({
 
 async function ensureInRangeSequencesForDepartment({
   accountName,
+  sellerName,
   goal,
   department,
   messaging,
@@ -316,6 +319,7 @@ async function ensureInRangeSequencesForDepartment({
 
   let list = await generateSequencesForDepartment({
     accountName,
+    sellerName,
     goal,
     department,
     messaging,
@@ -334,6 +338,7 @@ async function ensureInRangeSequencesForDepartment({
     for (const seniority of missing) {
       const retryList = await generateSequencesForDepartment({
         accountName,
+        sellerName,
         goal,
         department,
         messaging,
@@ -366,7 +371,7 @@ async function loadAccountCampaignContext(accountId, projectId) {
   if (!projectId) throw new Error('Open a cohort to formulate campaign messaging')
   const [{ data: account, error }, campaign] = await Promise.all([
     supabase.from('accounts').select('account_id, company_name').eq('account_id', accountId).single(),
-    getCampaignForProject(projectId),
+    getCampaignForProjectAccount(projectId, accountId),
   ])
   if (error) throw error
   return {
@@ -388,7 +393,7 @@ export async function formulateMessaging(accountId, { projectId } = {}) {
 
   const [accountSignals, facilityGroups] = await Promise.all([
     listAccountLevelSignals(accountId),
-    listFacilityLevelSignals(accountId, { inCohortOnly: true }),
+    listFacilityLevelSignals(accountId, { inCohortOnly: true, projectId }),
   ])
   const facilitySignals = facilityGroups.flatMap((g) => g.rows || [])
 
@@ -406,7 +411,7 @@ export async function formulateMessaging(accountId, { projectId } = {}) {
   )
 
   const messaging = normalizeMessaging(parsed)
-  await setMessagingContent(projectId, messaging)
+  await setMessagingContent(projectId, accountId, messaging)
   return messaging
 }
 
@@ -430,6 +435,7 @@ export async function createAllCampaigns(accountId, { sequenceSelection, project
   if (!people.length && projectId) {
     throw new Error('Add targeted people to this cohort before creating campaigns')
   }
+  const sellerName = await getOrgCompanyNameForActiveTeam()
   const campaigns = []
 
   for (const department of DEPARTMENTS) {
@@ -442,6 +448,7 @@ export async function createAllCampaigns(accountId, { sequenceSelection, project
 
     const sequencesBySeniority = await ensureInRangeSequencesForDepartment({
       accountName: row.account_name,
+      sellerName,
       goal: row.goal,
       department,
       messaging: messaging[department],
@@ -486,6 +493,6 @@ export async function createAllCampaigns(accountId, { sequenceSelection, project
     default: defaultSequence,
     campaigns,
   }
-  await setCampaignSequenceBundle(projectId, bundle)
+  await setCampaignSequenceBundle(projectId, accountId, bundle)
   return { campaigns, pairs: allDepartmentSeniorityPairs().length }
 }

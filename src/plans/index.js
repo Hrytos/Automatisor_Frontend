@@ -9,12 +9,15 @@ export {
 } from './peopleFilter.js'
 export { getSeedPortfolioIdSets, isSeedAccount, isSeedSite } from './seedPortfolio.js'
 export { getTeamPlanUsage } from './usage.js'
-export { getTeamPlanContext, hasIntegration } from './resolveTeamPlan.js'
+export { getTeamPlanContext, refreshTeamPlanContext, hasIntegration } from './resolveTeamPlan.js'
 export {
   getTeamProcessingEligibility,
   isAccountProcessingEligible,
   isSiteProcessingEligible,
   canRequestSiteResearch,
+  siteCatalogRequestGate,
+  canProcessSiteResearch,
+  loadCanProcessSiteResearch,
   loadProcessingEligibility,
   clearProcessingEligibilityCache,
 } from './processingEligibility.js'
@@ -32,3 +35,12 @@ export {
 } from './processingSlots.js'
 export { loadTeamPortfolioLinks } from './portfolioLinks.js'
 export { backfillQueuedPortfolioProcessing } from './backfillProcessing.js'
+export {
+  planLimitsActive,
+  getResourceCapacity,
+  formatCapacityHint,
+  formatAddAccountSuccess,
+  formatAddFacilitySuccess,
+  formatRequestSiteSuccess,
+  isResourceEligible,
+} from './planUserMessages.js'

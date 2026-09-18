@@ -8,6 +8,7 @@ import {
   InboxOutlined,
 } from '@ant-design/icons'
 import { primaryTagStyle, brandOrange, syncedIcpTagStyle } from './tagStyles.js'
+import { CAMPAIGN_STATUS } from './lib/campaignBuilderState.js'
 import AddAccountModal from './AddAccountModal.jsx'
 import EditCohortPanel from './EditCohortPanel.jsx'
 
@@ -52,7 +53,7 @@ function Field({ label, children, style }) {
   )
 }
 
-function CampaignCard({ campaign, syncedToIcp = false, onAccountAdded }) {
+function CampaignCard({ campaign, projectId, syncedToIcp = false, onAccountAdded, onCohortUpdated }) {
   const [addAccountOpen, setAddAccountOpen] = useState(false)
   const [editCohortOpen, setEditCohortOpen] = useState(false)
   const [starred, setStarred] = useState(false)
@@ -139,7 +140,9 @@ function CampaignCard({ campaign, syncedToIcp = false, onAccountAdded }) {
             <Text>{data.teamName || '—'}</Text>
           </Field>
           <Field label="Status">
-            <Text>{data.status}</Text>
+            <Text style={data.status === CAMPAIGN_STATUS.FAILED ? { color: '#cf1322' } : undefined}>
+              {data.status}
+            </Text>
           </Field>
           <Field label="Started on">
             <Text>{startedOn}</Text>
@@ -167,7 +170,13 @@ function CampaignCard({ campaign, syncedToIcp = false, onAccountAdded }) {
           projectId={data.projectId}
         />
       )}
-      <EditCohortPanel open={editCohortOpen} onClose={() => setEditCohortOpen(false)} campaign={data} />
+      <EditCohortPanel
+        open={editCohortOpen}
+        onClose={() => setEditCohortOpen(false)}
+        campaign={data}
+        projectId={projectId ?? data.projectId}
+        onSaved={(updated) => onCohortUpdated?.(updated)}
+      />
     </Card>
   )
 }

@@ -31,19 +31,16 @@ import {
   canShowPeople,
   canStartPostSelectionDiscovery,
   canOpenCampaignBuilder,
-  canShowCampaignCreate,
-  isCreatingCampaign,
-  canShowCampaignLaunch,
-  canShowCampaignProgress,
   isDiscoveringFacilities,
   isDiscoveringAccountSignals,
   isDiscoveringFacilitySignals,
   isDiscoveringPeople,
-  defaultCampaignPanelState,
   stageIndex,
 } from './workflow.js'
 import PortfolioMetricCell from './PortfolioMetricCell.jsx'
 import { resolvePortfolioCellState } from './lib/portfolioCellState.js'
+import { CAMPAIGN_STATUS, inferCampaignTableAction } from './lib/campaignBuilderState.js'
+import { ensureCampaignForProjectAccount } from './api/campaigns.js'
 
 const { Title, Text } = Typography
 
@@ -130,15 +127,20 @@ function inferWorkflowStage(row, projectId) {
   return STAGE.NEW_ACCOUNT
 }
 
-function AccountsTable({ refreshToken, projectId, onOpenFacilityResearch }) {
+function AccountsTable({
+  refreshToken,
+  projectId,
+  campaignsByAccountId = {},
+  onCampaignChange,
+  onOpenFacilityResearch,
+  isActive = true,
+}) {
   const [accounts, setAccounts] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [panel, setPanel] = useState(null)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [stages, setStages] = useState({})
-  // Persists Edit funnel (goals → messaging → campaign) across drawer close
-  const [campaignPanels, setCampaignPanels] = useState({})
   const timersRef = useRef({})
   const stagesRef = useRef(stages)
   stagesRef.current = stages
@@ -147,17 +149,6 @@ function AccountsTable({ refreshToken, projectId, onOpenFacilityResearch }) {
 
   const setStage = useCallback((accountId, stage) => {
     setStages((prev) => ({ ...prev, [accountId]: stage }))
-  }, [])
-
-  const updateCampaignPanel = useCallback((accountId, patch) => {
-    setCampaignPanels((prev) => ({
-      ...prev,
-      [accountId]: {
-        ...defaultCampaignPanelState(),
-        ...prev[accountId],
-        ...patch,
-      },
-    }))
   }, [])
 
   const clearAccountTimers = useCallback((accountId) => {
@@ -242,6 +233,11 @@ function AccountsTable({ refreshToken, projectId, onOpenFacilityResearch }) {
     fetchAccounts()
   }, [fetchAccounts, refreshToken])
 
+  useEffect(() => {
+    if (!isActive) return
+    fetchAccounts()
+  }, [isActive, fetchAccounts])
+
   const openPanel = (title, record) => {
     const fresh = accounts.find((a) => a.id === record.id) || record
     setPanel({ title, record: fresh })
@@ -260,17 +256,21 @@ function AccountsTable({ refreshToken, projectId, onOpenFacilityResearch }) {
     )
   }, [fetchAccounts])
 
-  const openCampaignBuilder = (record) => {
+  const campaignForRow = (recordId) => campaignsByAccountId[String(recordId)] || null
+
+  const openCampaignBuilder = async (record) => {
     if (!canOpenCampaignBuilder(getStage(record.id))) return
+    if (projectId) {
+      try {
+        const ensured = await ensureCampaignForProjectAccount(projectId, record.id)
+        onCampaignChange?.(record.id, ensured)
+      } catch (err) {
+        console.error('Failed to ensure account campaign', err)
+        return
+      }
+    }
     openPanel('Edit', record)
   }
-
-  const handleCampaignWorkflowChange = useCallback(
-    (accountId, stage) => {
-      setStage(accountId, stage)
-    },
-    [setStage],
-  )
 
   const startDiscoverFacilities = (record) => {
     const accountId = record.id
@@ -483,7 +483,7 @@ function AccountsTable({ refreshToken, projectId, onOpenFacilityResearch }) {
       width: 90,
       onCell: (record) => {
         const stage = getStage(record.id)
-        if (canShowPeople(stage) && (record.peopleCount > 0 || record.people?.length > 0)) {
+        if (canShowPeople(stage) && (record.teamPeopleCount ?? record.peopleCount ?? 0) > 0) {
           return {
             onClick: () => openPanel('People', record),
             style: { cursor: 'pointer' },
@@ -500,10 +500,12 @@ function AccountsTable({ refreshToken, projectId, onOpenFacilityResearch }) {
         if (state !== 'ready') {
           return <PortfolioMetricCell state={state} kind="people" showEmptyHint />
         }
-        const peopleTotal = record.peopleCount ?? record.people?.length ?? 0
+        const inCohort = record.cohortTargetCount ?? 0
+        const peopleTotal =
+          record.peopleDenominator ?? record.teamPeopleCount ?? record.peopleCount ?? 0
         const peopleLabel = projectId
-          ? `${record.cohortTargetCount ?? 0} of ${peopleTotal}`
-          : String(peopleTotal)
+          ? `${inCohort} of ${peopleTotal}`
+          : String(record.teamPeopleCount ?? record.peopleCount ?? 0)
         return <PeopleCountCell>{peopleLabel}</PeopleCountCell>
       },
     },
@@ -512,8 +514,9 @@ function AccountsTable({ refreshToken, projectId, onOpenFacilityResearch }) {
       key: 'campaign',
       width: 140,
       onCell: (record) => {
-        const stage = getStage(record.id)
-        if (canShowCampaignProgress(stage) && (record.engagement != null || record.engagement_heatmap != null)) {
+        const rowCampaign = campaignForRow(record.id)
+        const launched = String(rowCampaign?.status || '') === CAMPAIGN_STATUS.LAUNCHED
+        if (launched && (record.engagement != null || record.engagement_heatmap != null || rowCampaign?.engagementHeatmap)) {
           return {
             onClick: () => openPanel('Campaign', record),
             style: { cursor: 'pointer' },
@@ -523,28 +526,19 @@ function AccountsTable({ refreshToken, projectId, onOpenFacilityResearch }) {
       },
       render: (_, record) => {
         const stage = getStage(record.id)
-        if (isCreatingCampaign(stage)) {
+        if (!canOpenCampaignBuilder(stage)) return <EmptyCell />
+
+        const rowCampaign = campaignForRow(record.id)
+        const action = projectId ? inferCampaignTableAction(rowCampaign || {}, record.id) : 'create'
+        if (action === 'none') return <EmptyCell />
+        if (action === 'creating') {
           return (
             <Button size="small" loading style={campaignButtonStyle}>
               <span style={buttonTextStyle}>Creating</span>
             </Button>
           )
         }
-        if (canShowCampaignCreate(stage)) {
-          return (
-            <Button
-              size="small"
-              style={campaignButtonStyle}
-              onClick={(e) => {
-                e.stopPropagation()
-                openCampaignBuilder(record)
-              }}
-            >
-              <span style={buttonTextStyle}>Create</span>
-            </Button>
-          )
-        }
-        if (canShowCampaignLaunch(stage)) {
+        if (action === 'launch') {
           return (
             <Button
               size="small"
@@ -558,11 +552,33 @@ function AccountsTable({ refreshToken, projectId, onOpenFacilityResearch }) {
             </Button>
           )
         }
-        if (canShowCampaignProgress(stage)) {
-          if (!record.engagement) return <EmptyCell />
-          return <EngagementProgress engagement={record.engagement} />
+        if (action === 'in_progress') {
+          if (record.engagement) return <EngagementProgress engagement={record.engagement} />
+          return (
+            <Button
+              size="small"
+              style={campaignButtonStyle}
+              onClick={(e) => {
+                e.stopPropagation()
+                openCampaignBuilder(record)
+              }}
+            >
+              <span style={buttonTextStyle}>In progress</span>
+            </Button>
+          )
         }
-        return <EmptyCell />
+        return (
+          <Button
+            size="small"
+            style={campaignButtonStyle}
+            onClick={(e) => {
+              e.stopPropagation()
+              openCampaignBuilder(record)
+            }}
+          >
+            <span style={buttonTextStyle}>Create</span>
+          </Button>
+        )
       },
     },
     {
@@ -659,20 +675,22 @@ function AccountsTable({ refreshToken, projectId, onOpenFacilityResearch }) {
             ) : panel.title === 'Facility level buying signals' ? (
               <FacilityLevelSignalsPanel accountId={panel.record.id} projectId={projectId} />
             ) : panel.title === 'People' ? (
-              <PeoplePanel accountId={panel.record.id} />
+              <PeoplePanel
+                accountId={panel.record.id}
+                projectId={projectId}
+                onChanged={handlePortfolioChange}
+              />
             ) : panel.title === 'Campaign' ? (
               <EngagementPanel heatmap={panel.record.engagement_heatmap} />
             ) : panel.title === 'Notes' ? (
               <NotesPanel accountId={panel.record.id} />
             ) : panel.title === 'Edit' ? (
               <EditPanel
-                key={panel.record.id}
+                key={`${panel.record.id}-${projectId}`}
                 record={panel.record}
                 projectId={projectId}
-                tableStage={getStage(panel.record.id)}
-                panelState={campaignPanels[panel.record.id]}
-                onPanelStateChange={updateCampaignPanel}
-                onWorkflowChange={handleCampaignWorkflowChange}
+                campaign={campaignForRow(panel.record.id)}
+                onCampaignChange={(updated) => onCampaignChange?.(panel.record.id, updated)}
               />
             ) : (
               <Title level={5} style={{ margin: 0 }}>

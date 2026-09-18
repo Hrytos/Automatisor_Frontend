@@ -133,7 +133,7 @@ export function toDiscoverRow(row) {
     facilitiesActive,
     facilitiesTotal: uniqueFacilitiesTotal || facilitiesTotal || facilitiesActive,
     peopleActive,
-    peopleTotal: peopleTotal || peopleActive,
+    peopleTotal,
     matches,
     metadata,
     siteIds: siteIds.length ? siteIds : siteIdsFromMatches(matches),
@@ -198,7 +198,7 @@ export async function listAccountsForIcpMatching() {
       facilities: accountFacilities,
       people: accountPeople,
       peopleTotal: accountPeople.length,
-      peopleActive: accountPeople.filter((p) => p.isTarget).length || accountPeople.length,
+      peopleActive: accountPeople.filter((p) => p.isTarget).length,
       icpIds: asIdList(row.icpIds),
     }
   })
@@ -472,6 +472,20 @@ export function filterIcpMatchesByFitment(matches, fitments) {
 
 export function accountIdsFromIcpMatches(matches) {
   return [...new Set(normalizeIcpMatches(matches).map((match) => match.account_id).filter(Boolean))]
+}
+
+const ICP_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** Valid platform ICP segment id (uuid). */
+export function normalizeIcpSegmentId(value) {
+  const trimmed = String(value || '').trim()
+  return ICP_UUID_RE.test(trimmed) ? trimmed : null
+}
+
+/** Resolve icp_id from a Discover segment row or API payload. */
+export function segmentIcpId(segment) {
+  if (!segment) return null
+  return normalizeIcpSegmentId(segment.icpId ?? segment.icp_id ?? segment.key)
 }
 
 export { asIdList, normalizeFitment, VALID_FITMENT, FITMENT_SCORE_FALLBACK }

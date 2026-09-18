@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Table, Select, Checkbox, Button, Space, Typography, Spin, Alert } from 'antd'
 import { LinkedinFilled } from '@ant-design/icons'
-import { listPeople, updatePerson } from './api/people.js'
+import { listPeople, listPeopleForCohort, updatePerson, updatePersonInCohort } from './api/people.js'
 import AddPeopleModal from './AddPeopleModal.jsx'
 
 const { Text } = Typography
@@ -20,7 +20,7 @@ const DEPARTMENT_OPTIONS = [
 
 const SENIORITY_OPTIONS = ['C-Suite', 'Functional Leadership', 'Mid-level Management', 'Execution']
 
-function PeoplePanel({ accountId }) {
+function PeoplePanel({ accountId, projectId, onChanged }) {
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -29,17 +29,39 @@ function PeoplePanel({ accountId }) {
   const [addPeopleOpen, setAddPeopleOpen] = useState(false)
 
   useEffect(() => {
+    let cancelled = false
     setLoading(true)
-    listPeople(accountId)
-      .then(setRows)
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false))
-  }, [accountId])
+    ;(async () => {
+      try {
+        const fetched = projectId
+          ? await listPeopleForCohort(projectId, accountId)
+          : await listPeople(accountId)
+        if (!cancelled) {
+          setRows(fetched)
+          setError(null)
+        }
+      } catch (err) {
+        if (!cancelled) setError(err.message)
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [accountId, projectId])
 
   const updateRow = async (key, patch) => {
     setRows((prev) => prev.map((row) => (row.key === key ? { ...row, ...patch } : row)))
     try {
-      await updatePerson(accountId, key, patch)
+      if (projectId) {
+        await updatePersonInCohort(projectId, accountId, key, patch)
+        if (patch.isTarget !== undefined) {
+          onChanged?.()
+        }
+      } else {
+        await updatePerson(accountId, key, patch)
+      }
     } catch (err) {
       console.error('Failed to update person', err)
     }
@@ -47,6 +69,9 @@ function PeoplePanel({ accountId }) {
 
   const handlePeopleAdded = (added) => {
     setRows((prev) => [...prev, ...added])
+    if (projectId && added.length) {
+      onChanged?.()
+    }
   }
 
   const filteredRows = useMemo(
@@ -160,6 +185,7 @@ function PeoplePanel({ accountId }) {
         open={addPeopleOpen}
         onClose={() => setAddPeopleOpen(false)}
         accountId={accountId}
+        projectId={projectId}
         onAdded={handlePeopleAdded}
       />
     </Space>

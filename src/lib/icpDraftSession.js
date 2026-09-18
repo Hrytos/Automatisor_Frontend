@@ -11,6 +11,7 @@ export const initialIcpDraftSession = {
   conflict: null,
   conflictAnswer: {},
   progressLog: [],
+  progressStatus: '',
   resolvedCriteria: '',
   matchingResults: [],
   matching: false,

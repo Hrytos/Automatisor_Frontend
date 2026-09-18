@@ -15,7 +15,6 @@ import {
 } from 'antd'
 import {
   LoadingOutlined,
-  CheckCircleFilled,
   QuestionCircleOutlined,
   MinusCircleOutlined,
   CloseOutlined,
@@ -27,6 +26,7 @@ import {
   resetIcpDraftSession,
   useIcpDraftSession,
 } from './lib/icpDraftSession.js'
+import { formatRankProgressMessage, startAmbiguityProgressTicker } from './lib/icpProgressMessage.js'
 import { capture } from './lib/analytics.js'
 import { saveIcpSegment } from './services/icpSegments.js'
 import { logIcpDiscovery } from './api/icpDiscoveryLog.js'
@@ -159,7 +159,7 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated }) {
     collectedAnswers,
     conflict,
     conflictAnswer,
-    progressLog,
+    progressStatus,
     resolvedCriteria,
     matchingResults,
     matching,
@@ -203,49 +203,38 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated }) {
 
   const runRanking = async (answerList, corpus) => {
     const id = runId.current
-    const steps = ['Folding your answers into one criteria']
-    const log = (label) => {
-      steps.push(label)
+    const setProgressStatus = (label) => {
       if (runId.current !== id) return
-      patchIcpDraftSession({ progressLog: [...steps] })
+      patchIcpDraftSession({ progressStatus: label })
     }
 
     patchIcpDraftSession({
       phase: 'progress',
       matching: true,
       matchError: null,
-      progressLog: [...steps],
+      progressStatus: 'Folding your answers into one criteria…',
       collectedAnswers: answerList,
     })
 
     const synthesis = await synthesizeCriteria(criteria, answerList)
     if (runId.current !== id) return
     patchIcpDraftSession({ resolvedCriteria: synthesis.resolved })
-    log(`Resolved criteria ready${synthesis.failed ? ' (used original wording)' : ''}`)
-    log(`Ranking ${corpus.accounts.length} accounts`)
+    setProgressStatus('Scoring facilities against your criteria…')
 
     const ranking = await rankByAccount({
       resolved: synthesis.resolved,
       data: corpus,
-      onProgress: (p) => {
-        if (runId.current !== id) return
-        log(`${p.done}/${p.total} ${p.account} (${p.sites} facilities)`)
-      },
+      onProgress: (p) => setProgressStatus(formatRankProgressMessage(p)),
     })
     if (runId.current !== id) return
 
     const rows = ranking.results.map(toUiMatchRow)
-    log(
-      ranking.missing
-        ? `Finished — ${rows.length} facilities, ${ranking.missing} unranked`
-        : `Finished — ${rows.length} facilities`,
-    )
     patchIcpDraftSession({
       phase: 'results',
       matching: false,
       resolvedCriteria: synthesis.resolved,
       matchingResults: rows,
-      progressLog: [...steps],
+      progressStatus: '',
     })
   }
 
@@ -262,6 +251,7 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated }) {
       collectedAnswers: [],
       conflict: null,
       progressLog: [],
+      progressStatus: '',
       matchingResults: [],
       resolvedCriteria: '',
     })
@@ -276,7 +266,21 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated }) {
         corpusSites: cachedCorpus.sites.length,
         corpusAccounts: cachedCorpus.accounts.length,
       })
-      const ambiguity = await findAmbiguity(trimmed, cachedCorpus)
+      const segmentLabel =
+        trimmed.length > 72 ? `${trimmed.slice(0, 72).trim()}…` : trimmed
+      const stopTicker = startAmbiguityProgressTicker(cachedCorpus.sites, {
+        segmentLabel,
+        onTick: (message) => {
+          if (runId.current !== id) return
+          patchIcpDraftSession({ progressStatus: message })
+        },
+      })
+      let ambiguity
+      try {
+        ambiguity = await findAmbiguity(trimmed, cachedCorpus)
+      } finally {
+        stopTicker()
+      }
       if (runId.current !== id) return
       // Keep the reading even when nothing is ambiguous — "no questions needed,
       // and here is what I took it to mean" is the useful half of the log.
@@ -419,9 +423,10 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated }) {
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <LoadingOutlined spin />
           <Text style={{ color: 'rgba(0,0,0,0.7)' }}>
-            {corpusSites
-              ? `Reading research — ${corpusSites} facilities across ${corpusAccounts} accounts`
-              : 'Loading the latest facility research…'}
+            {progressStatus ||
+              (corpusSites
+                ? `Loading facility research — ${corpusSites} facilities across ${corpusAccounts} accounts`
+                : 'Loading the latest facility research…')}
           </Text>
         </div>
       </div>
@@ -504,20 +509,12 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated }) {
           title={resolvedCriteria ? 'Finalised ICP Criteria' : 'ICP Criteria'}
           text={resolvedCriteria || criteria}
         />
-        <Space orientation="vertical" size={10} style={{ width: '100%' }}>
-          {progressLog.map((item, i) => (
-            <div key={`${item}-${i}`} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <CheckCircleFilled style={{ color: '#52c41a' }} />
-              <Text style={{ color: 'rgba(0,0,0,0.85)' }}>{item}</Text>
-            </div>
-          ))}
-          {matching ? (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <LoadingOutlined spin />
-              <Text style={{ color: 'rgba(0,0,0,0.65)' }}>Working…</Text>
-            </div>
-          ) : null}
-        </Space>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 28 }}>
+          {matching ? <LoadingOutlined spin /> : null}
+          <Text style={{ color: 'rgba(0,0,0,0.72)' }}>
+            {progressStatus || 'Working…'}
+          </Text>
+        </div>
       </div>
     )
   }

@@ -54,7 +54,7 @@ function parsePeopleCSV(text) {
     .filter((r) => r.name)
 }
 
-function AddPeopleModal({ open, onClose, accountId, onAdded }) {
+function AddPeopleModal({ open, onClose, accountId, projectId, onAdded }) {
   useCaptureOpen(open, { name: 'Add People' })
   const [activeTab, setActiveTab] = useState('manual')
   const [rows, setRows] = useState([emptyRow()])
@@ -125,7 +125,7 @@ function AddPeopleModal({ open, onClose, accountId, onAdded }) {
 
     setSubmitting(true)
     try {
-      const added = await addPeople(targetAccountId, toInsert)
+      const added = await addPeople(targetAccountId, toInsert, { projectId })
       capture('person added', {
         count: added.length,
         source: activeTab === 'csv' ? 'csv' : 'manual',
