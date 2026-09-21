@@ -190,6 +190,30 @@ function formatProjectTimestamp(date = new Date()) {
   })
 }
 
+/** Mark cohort and all its campaign rows archived. */
+export async function archiveProject(projectId) {
+  const id = String(projectId || '').trim()
+  if (!id) throw new Error('Missing cohort id')
+
+  const latestUpdate = formatProjectTimestamp()
+  const { error: projectErr } = await supabase
+    .from('automatisor_project')
+    .update({ status: 'Archived' })
+    .eq('project_id', id)
+  if (projectErr) throw new Error(`Failed to archive cohort: ${projectErr.message}`)
+
+  const { error: campaignErr } = await supabase
+    .from('automatisor_campaign')
+    .update({
+      status: 'Archived',
+      latest_update: `Cohort archived · ${latestUpdate}`,
+    })
+    .eq('project_id', id)
+  if (campaignErr) throw new Error(`Failed to archive cohort campaigns: ${campaignErr.message}`)
+
+  return { status: 'Archived', latestUpdate: `Cohort archived · ${latestUpdate}` }
+}
+
 export async function updateCohortName(projectId, name) {
   const trimmed = String(name || '').trim()
   if (!projectId) throw new Error('Missing cohort id')

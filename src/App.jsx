@@ -112,6 +112,7 @@ function NavKeepAlive({ active, children }) {
 function App() {
   const [accountsRefreshToken, setAccountsRefreshToken] = useState(0)
   const [prospectRefreshToken, setProspectRefreshToken] = useState(0)
+  const [cohortDetailRefreshToken, setCohortDetailRefreshToken] = useState(0)
   const [activeNavId, setActiveNavId] = useState('prospect')
   const [discoverInitialTab, setDiscoverInitialTab] = useState('create')
   const [selectedCohortId, setSelectedCohortId] = useState(null)
@@ -217,7 +218,7 @@ function App() {
     return () => {
       cancelled = true
     }
-  }, [selectedCohortId])
+  }, [selectedCohortId, cohortDetailRefreshToken])
 
   // Mirror in-memory builder snapshots into React state (no network).
   useEffect(() => {
@@ -530,7 +531,12 @@ function App() {
     capture('cohort opened', { project_id: projectId })
   }
 
-  const handleCohortUpdated = ({ name, latestUpdate }) => {
+  const handleCohortUpdated = ({ name, latestUpdate, status }) => {
+    if (status) {
+      setSelectedCohort((prev) => (prev ? { ...prev, status } : prev))
+      setSelectedCampaign((prev) => (prev ? { ...prev, status, latestUpdate: latestUpdate || prev.latestUpdate } : prev))
+      setProspectRefreshToken((t) => t + 1)
+    }
     if (name) {
       setSelectedCohort((prev) => (prev ? { ...prev, name } : prev))
       setCohortHeaderContext((prev) =>
@@ -790,13 +796,22 @@ function App() {
               <CampaignCard
                 campaign={selectedCampaign}
                 projectId={selectedCohortId}
+                cohortStatus={selectedCohort?.status}
                 syncedToIcp={Boolean(selectedCohort?.icpId)}
                 onAccountAdded={() => setAccountsRefreshToken((t) => t + 1)}
                 onCohortUpdated={handleCohortUpdated}
+                onCohortArchived={() => {
+                  setSelectedCohortId(null)
+                  setSelectedCohort(null)
+                  setSelectedCampaign(null)
+                  setCampaignsByAccountId({})
+                  setProspectRefreshToken((t) => t + 1)
+                }}
               />
               <AccountsTable
                 refreshToken={accountsRefreshToken}
                 projectId={selectedCohortId}
+                cohortStatus={selectedCohort?.status}
                 campaignsByAccountId={campaignsByAccountId}
                 onCampaignChange={handleCampaignAccountChange}
                 onOpenFacilityResearch={handleOpenFacilityResearch}

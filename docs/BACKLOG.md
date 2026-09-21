@@ -2,7 +2,7 @@
 
 Single source of truth for deferred work. Update this file when items are added, completed, or reprioritized.
 
-**Last updated:** 2026-03-26 (G1, G4, G5 done)
+**Last updated:** 2026-09-21 (G4 added)
 
 ---
 
@@ -23,6 +23,7 @@ Single source of truth for deferred work. Update this file when items are added,
 |----|------|-------|--------|
 | G2 | Catalog vs DB entitlements drift | `src/plans/catalog.json` vs `plans` table — treat DB as runtime source; keep catalog as reference doc | pending |
 | G3 | Manual plan UI matrix | Walkthrough: unlimited adds, FIFO, trial expiry, backfill | pending |
+| G4 | Trial expiry — Auth + API enforcement | Today: Supabase sign-in succeeds; `App.jsx` plan gate shows `TrialExpiredPage` when `plan_id=trial` and `trial_ends_at` passed (`trialExpiry.js`). Gaps: no Auth hook / post-login RPC deny, no RLS or server-side block, plan gate **fail-open** on `getTeamPlanContext` error. Add defense in depth so expired teams cannot use product (including direct API). | pending |
 
 ---
 

@@ -1,6 +1,7 @@
 // @ts-nocheck
 import nodemailer from 'npm:nodemailer@6.10.1'
 import { createClient } from 'npm:@supabase/supabase-js@2'
+import { postSignupSlackNotification } from '../_shared/slackSignup.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -26,7 +27,9 @@ Deno.serve(async (req) => {
     const admin = createClient(supabaseUrl, serviceKey)
     const { data: user } = await admin
       .from('automatisor_user')
-      .select('email, first_name, full_name, access_enabled')
+      .select(
+        'user_id, email, first_name, full_name, access_enabled, slack_signup_message_ts',
+      )
       .ilike('email', email)
       .order('created_at', { ascending: true })
       .limit(1)
@@ -69,20 +72,28 @@ Deno.serve(async (req) => {
 <p>— Automatisor</p>`,
     })
 
-    return json({ ok: true })
+    let slackWarning = ''
+    try {
+      await postSignupSlackNotification(admin, user.user_id)
+    } catch (slackErr) {
+      slackWarning = slackErr instanceof Error ? slackErr.message : 'Slack notification failed.'
+      console.warn('[send-request-received-email] Slack:', slackWarning)
+    }
+
+    return json({ ok: true, slackWarning: slackWarning || undefined })
   } catch (err) {
     return json({ error: err instanceof Error ? err.message : 'Failed to send email.' }, 500)
   }
 })
 
-function json(body: Record<string, unknown>, status = 200) {
+function json(body, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
     headers: { ...corsHeaders, 'Content-Type': 'application/json' },
   })
 }
 
-function escapeHtml(value: string) {
+function escapeHtml(value) {
   return value
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')

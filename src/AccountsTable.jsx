@@ -1,5 +1,5 @@
-import { useState, useEffect, useCallback, useRef } from 'react'
-import { Table, Tag, Avatar, Button, Progress, Space, Typography, Alert, Card } from 'antd'
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
+import { Table, Tag, Avatar, Button, Progress, Space, Typography, Alert, Card, Modal, message } from 'antd'
 import Drawer from './AppDrawer.jsx'
 import {
   FileTextOutlined,
@@ -39,8 +39,8 @@ import {
 } from './workflow.js'
 import PortfolioMetricCell from './PortfolioMetricCell.jsx'
 import { resolvePortfolioCellState } from './lib/portfolioCellState.js'
-import { CAMPAIGN_STATUS, inferCampaignTableAction } from './lib/campaignBuilderState.js'
-import { ensureCampaignForProjectAccount } from './api/campaigns.js'
+import { CAMPAIGN_STATUS, inferCampaignTableAction, isCohortArchived } from './lib/campaignBuilderState.js'
+import { archiveCampaignForProjectAccount, ensureCampaignForProjectAccount } from './api/campaigns.js'
 
 const { Title, Text } = Typography
 
@@ -130,12 +130,23 @@ function inferWorkflowStage(row, projectId) {
 function AccountsTable({
   refreshToken,
   projectId,
+  cohortStatus,
   campaignsByAccountId = {},
   onCampaignChange,
   onOpenFacilityResearch,
   isActive = true,
 }) {
+  const cohortArchived = isCohortArchived(cohortStatus)
   const [accounts, setAccounts] = useState([])
+
+  const visibleAccounts = useMemo(() => {
+    if (!projectId) return accounts
+    return accounts.filter((row) => {
+      const rowCampaign = campaignsByAccountId[row.id]
+      if (String(rowCampaign?.status || '') === CAMPAIGN_STATUS.ARCHIVED) return false
+      return true
+    })
+  }, [accounts, projectId, campaignsByAccountId])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [panel, setPanel] = useState(null)
@@ -531,6 +542,13 @@ function AccountsTable({
         const rowCampaign = campaignForRow(record.id)
         const action = projectId ? inferCampaignTableAction(rowCampaign || {}, record.id) : 'create'
         if (action === 'none') return <EmptyCell />
+        if (action === 'archived' || cohortArchived) {
+          return (
+            <Tag style={{ margin: 0 }} color="default">
+              Archived
+            </Tag>
+          )
+        }
         if (action === 'creating') {
           return (
             <Button size="small" loading style={campaignButtonStyle}>
@@ -587,7 +605,32 @@ function AccountsTable({
       width: 110,
       render: (_, record) => {
         const stage = getStage(record.id)
-        const canEdit = canOpenCampaignBuilder(stage)
+        const canEdit = canOpenCampaignBuilder(stage) && !cohortArchived
+        const rowCampaign = campaignForRow(record.id)
+        const campaignArchived =
+          cohortArchived || String(rowCampaign?.status || '') === CAMPAIGN_STATUS.ARCHIVED
+        const canArchiveCampaign = Boolean(projectId) && !cohortArchived && !campaignArchived
+
+        const handleArchiveCampaign = () => {
+          if (!canArchiveCampaign) return
+          Modal.confirm({
+            title: 'Archive this campaign?',
+            content: `Archive the campaign for ${record.name || 'this account'}?`,
+            okText: 'Archive',
+            okButtonProps: { danger: true },
+            onOk: async () => {
+              try {
+                const updated = await archiveCampaignForProjectAccount(projectId, record.id)
+                onCampaignChange?.(record.id, updated)
+                message.success('Campaign archived')
+              } catch (err) {
+                message.error(err.message || 'Failed to archive campaign')
+                throw err
+              }
+            },
+          })
+        }
+
         return (
           <Space orientation="vertical" size={6}>
             <div
@@ -605,14 +648,24 @@ function AccountsTable({
                 cursor: canEdit ? 'pointer' : 'not-allowed',
                 opacity: canEdit ? 1 : 0.35,
               }}
-              onClick={() => openCampaignBuilder(record)}
+              onClick={() => canEdit && openCampaignBuilder(record)}
             >
               <EditOutlined />
               <Text>Edit</Text>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+                cursor: canArchiveCampaign ? 'pointer' : 'not-allowed',
+                opacity: canArchiveCampaign ? 1 : campaignArchived ? 0.65 : 0.35,
+                color: campaignArchived ? brandOrange : undefined,
+              }}
+              onClick={handleArchiveCampaign}
+            >
               <InboxOutlined />
-              <Text>Archive</Text>
+              <Text>{campaignArchived ? 'Archived' : 'Archive'}</Text>
             </div>
           </Space>
         )
@@ -637,7 +690,7 @@ function AccountsTable({
       >
         <Table
           columns={columns}
-          dataSource={accounts}
+          dataSource={visibleAccounts}
           rowKey="id"
           tableLayout="fixed"
           loading={loading}

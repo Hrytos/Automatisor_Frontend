@@ -297,6 +297,50 @@ export async function ensureCampaignForProject(projectId, { cohortName } = {}) {
   return applyProjectDefaults(mapCampaignRow(null, projectId, context), context)
 }
 
+/** Archive the per-account campaign row in this cohort (creates an archived shell if none exists). */
+export async function archiveCampaignForProjectAccount(projectId, accountId) {
+  const campaign = await getCampaignForProjectAccount(projectId, accountId)
+  if (campaign.status === CAMPAIGN_STATUS.ARCHIVED) {
+    return campaign
+  }
+
+  const latestUpdate = `Campaign archived · ${formatCampaignTimestamp()}`
+
+  if (!campaign.campaignId) {
+    const { getTeamId } = await import('../lib/teamId.js')
+    const teamId = await getTeamId()
+    const context = await loadProjectContext(projectId)
+    const today = new Date().toISOString().slice(0, 10)
+    const name = String(context.projectName || '').trim() || 'Campaign'
+
+    const { data, error } = await supabase
+      .from('automatisor_campaign')
+      .insert({
+        project_id: projectId,
+        team_id: teamId,
+        name,
+        status: CAMPAIGN_STATUS.ARCHIVED,
+        goal: '',
+        messaging_content: {},
+        campaign_sequence: [],
+        sequence_selection: { min: 3, max: 5 },
+        metadata: { builder: { contextAccountId: accountId } },
+        started_on: today,
+        latest_update: latestUpdate,
+      })
+      .select(CAMPAIGN_SELECT)
+      .single()
+
+    if (error) throw new Error(`Failed to archive campaign: ${error.message}`)
+    return applyProjectDefaults(mapCampaignRow(data, projectId, context), context)
+  }
+
+  return patchCampaignForProjectAccount(projectId, accountId, {
+    status: CAMPAIGN_STATUS.ARCHIVED,
+    latest_update: latestUpdate,
+  })
+}
+
 export async function patchCampaignForProjectAccount(projectId, accountId, patch) {
   const campaign = await ensureCampaignForProjectAccount(projectId, accountId)
   const mapped = {}

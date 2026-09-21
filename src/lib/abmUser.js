@@ -57,6 +57,7 @@ export async function getCurrentAbmUser({ refresh = false } = {}) {
   inflight = loadCurrentAbmUser()
     .then((user) => {
       cachedUser = user
+      maybeSyncSignupSlackCard(user)
       return user
     })
     .finally(() => {
@@ -191,13 +192,18 @@ export async function acceptUserPolicies({
 export async function markEmailVerified() {
   const user = await getCurrentAbmUser()
   if (!user) throw new Error('No Automatisor user for this login.')
-  if (user.email_verified) return user
+  if (user.email_verified) {
+    refreshSignupSlackCardQuietly(user.user_id)
+    return user
+  }
 
   const { error: rpcError } = await supabase.rpc('mark_email_verified')
   if (!rpcError) {
     cachedUser = null
     inflight = null
-    return getCurrentAbmUser({ refresh: true })
+    const refreshed = await getCurrentAbmUser({ refresh: true })
+    refreshSignupSlackCardQuietly(refreshed?.user_id || user.user_id)
+    return refreshed
   }
   console.warn('[abmUser] mark_email_verified RPC failed:', rpcError.message)
 
@@ -211,7 +217,36 @@ export async function markEmailVerified() {
 
   if (error) throw new Error(`Failed to save email confirmation: ${error.message}`)
   cachedUser = data
+  refreshSignupSlackCardQuietly(data.user_id)
   return data
+}
+
+const SLACK_CARD_SYNC_PREFIX = 'automatisor.slackCardSynced.'
+
+/** After email_verified, update the signup Slack card (once per browser session per user). */
+function maybeSyncSignupSlackCard(user) {
+  if (!user?.user_id || !user.access_enabled || !user.email_verified) return
+  refreshSignupSlackCardQuietly(user.user_id)
+}
+
+function refreshSignupSlackCardQuietly(userId) {
+  if (typeof sessionStorage !== 'undefined' && userId) {
+    const key = `${SLACK_CARD_SYNC_PREFIX}${userId}`
+    if (sessionStorage.getItem(key) === 'ok') return
+    supabase.functions
+      .invoke('refresh-signup-slack-card', { body: {} })
+      .then(({ error }) => {
+        if (!error) sessionStorage.setItem(key, 'ok')
+        else console.warn('[abmUser] refresh-signup-slack-card failed:', error.message)
+      })
+      .catch((err) => {
+        console.warn('[abmUser] refresh-signup-slack-card failed:', err?.message || err)
+      })
+    return
+  }
+  supabase.functions.invoke('refresh-signup-slack-card', { body: {} }).catch((err) => {
+    console.warn('[abmUser] refresh-signup-slack-card failed:', err?.message || err)
+  })
 }
 
 /** Mark first-login setup wizard complete for the signed-in user. */

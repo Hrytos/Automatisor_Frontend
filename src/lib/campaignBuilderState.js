@@ -18,6 +18,16 @@ export const CAMPAIGN_STATUS = {
 
   FAILED: 'Failed',
 
+  ARCHIVED: 'Archived',
+
+}
+
+export function isCampaignArchived(campaign) {
+  return String(campaign?.status || '') === CAMPAIGN_STATUS.ARCHIVED
+}
+
+export function isCohortArchived(status) {
+  return String(status || '') === CAMPAIGN_STATUS.ARCHIVED
 }
 
 
@@ -201,6 +211,8 @@ export function inferEditStep(campaign) {
 export function inferCampaignTableAction(campaign, _accountId) {
 
   const status = String(campaign?.status || CAMPAIGN_STATUS.ACTIVE)
+
+  if (status === CAMPAIGN_STATUS.ARCHIVED) return 'archived'
 
   if (isCampaignJobBusy(campaign)) return 'creating'
 

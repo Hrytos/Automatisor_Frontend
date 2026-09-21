@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Card, Tag, Button, Space, Tooltip, Typography } from 'antd'
+import { Card, Tag, Button, Space, Tooltip, Typography, Modal, message } from 'antd'
 import {
   StarOutlined,
   StarFilled,
@@ -8,7 +8,8 @@ import {
   InboxOutlined,
 } from '@ant-design/icons'
 import { primaryTagStyle, brandOrange, syncedIcpTagStyle } from './tagStyles.js'
-import { CAMPAIGN_STATUS } from './lib/campaignBuilderState.js'
+import { CAMPAIGN_STATUS, isCohortArchived } from './lib/campaignBuilderState.js'
+import { archiveProject } from './api/projects.js'
 import AddAccountModal from './AddAccountModal.jsx'
 import EditCohortPanel from './EditCohortPanel.jsx'
 
@@ -53,12 +54,20 @@ function Field({ label, children, style }) {
   )
 }
 
-function CampaignCard({ campaign, projectId, syncedToIcp = false, onAccountAdded, onCohortUpdated }) {
+function CampaignCard({
+  campaign,
+  projectId,
+  cohortStatus,
+  syncedToIcp = false,
+  onAccountAdded,
+  onCohortUpdated,
+  onCohortArchived,
+}) {
   const [addAccountOpen, setAddAccountOpen] = useState(false)
   const [editCohortOpen, setEditCohortOpen] = useState(false)
   const [starred, setStarred] = useState(false)
   const [following, setFollowing] = useState(false)
-  const [archived, setArchived] = useState(false)
+  const [archiving, setArchiving] = useState(false)
 
   const data = campaign || {
     name: 'Cohort',
@@ -69,9 +78,37 @@ function CampaignCard({ campaign, projectId, syncedToIcp = false, onAccountAdded
     latestUpdate: '',
   }
 
+  const displayStatus = isCohortArchived(cohortStatus) ? CAMPAIGN_STATUS.ARCHIVED : data.status || cohortStatus || 'Active'
+  const cohortArchived = isCohortArchived(displayStatus)
+
   const startedOn = formatCampaignDate(data.startedOn)
   const latestUpdate = formatLatestUpdate(data.latestUpdate)
   const isIcpSynced = Boolean(syncedToIcp || data.icpId)
+
+  const handleArchiveCohort = () => {
+    const pid = projectId ?? data.projectId
+    if (!pid || cohortArchived || archiving) return
+    Modal.confirm({
+      title: 'Archive this cohort?',
+      content: `Archive “${data.name}” and all campaigns in this cohort? It will be removed from the cohort list.`,
+      okText: 'Archive',
+      okButtonProps: { danger: true },
+      onOk: async () => {
+        setArchiving(true)
+        try {
+          const result = await archiveProject(pid)
+          message.success('Cohort archived')
+          onCohortUpdated?.({ status: result.status, latestUpdate: result.latestUpdate })
+          onCohortArchived?.({ status: result.status, latestUpdate: result.latestUpdate })
+        } catch (err) {
+          message.error(err.message || 'Failed to archive cohort')
+          throw err
+        } finally {
+          setArchiving(false)
+        }
+      },
+    })
+  }
 
   return (
     <Card
@@ -115,12 +152,16 @@ function CampaignCard({ campaign, projectId, syncedToIcp = false, onAccountAdded
             />
           </Tooltip>
           <Tooltip title="Edit">
-            <EditOutlined style={{ cursor: 'pointer' }} onClick={() => setEditCohortOpen(true)} />
+            <EditOutlined style={{ cursor: cohortArchived ? 'not-allowed' : 'pointer', opacity: cohortArchived ? 0.4 : 1 }} onClick={() => !cohortArchived && setEditCohortOpen(true)} />
           </Tooltip>
-          <Tooltip title="Archive">
+          <Tooltip title={cohortArchived ? 'Archived' : 'Archive cohort'}>
             <InboxOutlined
-              style={{ cursor: 'pointer', color: archived ? brandOrange : undefined }}
-              onClick={() => setArchived((prev) => !prev)}
+              style={{
+                cursor: cohortArchived ? 'default' : 'pointer',
+                color: cohortArchived ? brandOrange : undefined,
+                opacity: archiving ? 0.5 : 1,
+              }}
+              onClick={handleArchiveCohort}
             />
           </Tooltip>
         </Space>
@@ -140,8 +181,8 @@ function CampaignCard({ campaign, projectId, syncedToIcp = false, onAccountAdded
             <Text>{data.teamName || '—'}</Text>
           </Field>
           <Field label="Status">
-            <Text style={data.status === CAMPAIGN_STATUS.FAILED ? { color: '#cf1322' } : undefined}>
-              {data.status}
+            <Text style={displayStatus === CAMPAIGN_STATUS.FAILED ? { color: '#cf1322' } : undefined}>
+              {displayStatus}
             </Text>
           </Field>
           <Field label="Started on">
@@ -153,7 +194,7 @@ function CampaignCard({ campaign, projectId, syncedToIcp = false, onAccountAdded
             </Text>
           </Field>
         </div>
-        {isIcpSynced ? null : (
+        {isIcpSynced || cohortArchived ? null : (
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexShrink: 0 }}>
             <Button type="primary" onClick={() => setAddAccountOpen(true)}>
               + Add Account
@@ -162,7 +203,7 @@ function CampaignCard({ campaign, projectId, syncedToIcp = false, onAccountAdded
         )}
       </div>
 
-      {isIcpSynced ? null : (
+      {isIcpSynced || cohortArchived ? null : (
         <AddAccountModal
           open={addAccountOpen}
           onClose={() => setAddAccountOpen(false)}

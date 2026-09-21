@@ -1,22 +1,6 @@
 import { supabase } from '../lib/supabaseClient.js'
 import { normalizeCompanyDomain } from '../lib/companyDomain.js'
 import { USER_SELECT, cacheAbmUser, findUsersByEmail } from '../lib/abmUser.js'
-import { rollbackNewTeam, seedTeamPortfolio } from '../lib/seedTeamPortfolio.js'
-import catalog from '../plans/catalog.json' with { type: 'json' }
-
-const DEFAULT_PLAN_ID = 'trial'
-const TRIAL_DAYS =
-  catalog.plans.find((row) => row.plan_id === DEFAULT_PLAN_ID)?.trial_days ?? 14
-
-function defaultTrialEndsAt() {
-  const ends = new Date()
-  ends.setUTCDate(ends.getUTCDate() + TRIAL_DAYS)
-  return ends.toISOString()
-}
-
-const DEFAULT_SOLUTION = {
-  solutions: [{ key: 1, description: '', goodFit: '', badFit: '' }],
-}
 
 export async function findOrgByDomain(domain) {
   const normalized = normalizeCompanyDomain(domain)
@@ -51,52 +35,6 @@ async function createOrg({ companyName, domain }) {
     .single()
   if (error) throw new Error(`Failed to create organization: ${error.message}`)
   return data
-}
-
-async function createTeamForUser(org, user) {
-  const { data, error } = await supabase
-    .from('automatisor_team')
-    .insert({
-      org_id: org.org_id,
-      name: 'Default',
-      solution: DEFAULT_SOLUTION,
-      note: [],
-      note_comments: [],
-      plan_id: DEFAULT_PLAN_ID,
-      plan_overrides: {},
-      trial_ends_at: defaultTrialEndsAt(),
-    })
-    .select('team_id, name')
-    .single()
-  if (error) throw new Error(`Failed to create team: ${error.message}`)
-  return data
-}
-
-async function ensureTeamMembership(user, teamId, orgId) {
-  const { data: existing, error: existingErr } = await supabase
-    .from('automatisor_team_member')
-    .select('user_id')
-    .eq('team_id', teamId)
-    .eq('user_id', user.user_id)
-    .maybeSingle()
-  if (existingErr) throw new Error(`Failed to check team membership: ${existingErr.message}`)
-  if (existing) return
-
-  const payload = {
-    team_id: teamId,
-    user_id: user.user_id,
-    org_id: orgId,
-    role: 'admin',
-  }
-  let { error } = await supabase.from('automatisor_team_member').insert(payload)
-  if (error && /org_id/i.test(error.message)) {
-    ;({ error } = await supabase.from('automatisor_team_member').insert({
-      team_id: teamId,
-      user_id: user.user_id,
-      role: 'admin',
-    }))
-  }
-  if (error) throw new Error(`Failed to assign team: ${error.message}`)
 }
 
 /**
@@ -225,51 +163,22 @@ export async function listSignupRequests() {
 
 /** Enable access and create a new team for this user. Never joins an existing team. */
 export async function approveSignupRequest(userId) {
-  const { data: user, error: userErr } = await supabase
-    .from('automatisor_user')
-    .select(USER_SELECT)
-    .eq('user_id', userId)
-    .single()
-  if (userErr) throw new Error(`Failed to load user: ${userErr.message}`)
-
-  const { data: org, error: orgErr } = await supabase
-    .from('automatisor_org')
-    .select('org_id, company_name, company_domain')
-    .eq('org_id', user.org_id)
-    .single()
-  if (orgErr) throw new Error(`Failed to load organization: ${orgErr.message}`)
-
-  const created = await createTeamForUser(org, user)
-  await ensureTeamMembership(user, created.team_id, org.org_id)
-
-  try {
-    await seedTeamPortfolio(created.team_id)
-  } catch (err) {
-    await rollbackNewTeam(created.team_id, user.user_id).catch((rollbackErr) => {
-      console.warn('[signup] Failed to roll back team after seed error:', rollbackErr.message)
-    })
-    throw new Error(err.message || 'Failed to seed the default portfolio.')
+  const { data, error } = await supabase.functions.invoke('approve-signup-request', {
+    body: {
+      userId,
+      redirectTo: typeof window !== 'undefined' ? `${window.location.origin}/?setPassword=1` : undefined,
+    },
+  })
+  const detail = data?.error || (await readFunctionError(error))
+  if (error || data?.error) {
+    throw new Error(detail || error?.message || 'Failed to approve signup.')
   }
-
-  const { data: updated, error: updateErr } = await supabase
-    .from('automatisor_user')
-    .update({
-      access_enabled: true,
-      onboarding_complete: false,
-      updated_at: new Date().toISOString(),
-    })
-    .eq('user_id', userId)
-    .select(USER_SELECT)
-    .single()
-  if (updateErr) throw new Error(`Failed to enable access: ${updateErr.message}`)
-
-  try {
-    await sendApprovalEmail(userId)
-  } catch (err) {
-    console.warn('[signup] Approval email failed:', err.message)
-    return { user: updated, emailWarning: err.message }
+  const user = data?.user
+  if (user) cacheAbmUser(user)
+  if (data?.emailWarning) {
+    return { user, emailWarning: data.emailWarning, alreadyApproved: Boolean(data.alreadyApproved) }
   }
-  return { user: updated }
+  return { user, alreadyApproved: Boolean(data.alreadyApproved) }
 }
 
 export async function sendApprovalEmail(userId) {

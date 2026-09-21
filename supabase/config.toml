@@ -5,3 +5,12 @@ verify_jwt = true
 
 [functions.send-request-received-email]
 verify_jwt = false
+
+[functions.approve-signup-request]
+verify_jwt = true
+
+[functions.slack-signup-interactivity]
+verify_jwt = false
+
+[functions.refresh-signup-slack-card]
+verify_jwt = true
