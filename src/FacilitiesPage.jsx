@@ -40,6 +40,10 @@ import NotesPanel from './NotesPanel.jsx'
 
 import AccountIcpFitPanel from './AccountIcpFitPanel.jsx'
 
+import FacilityLevelSignalsPanel from './FacilityLevelSignalsPanel.jsx'
+
+import SignalsInsightsIcon from './SignalsInsightsIcon.jsx'
+
 import Drawer from './AppDrawer.jsx'
 
 import AddFacilityPanel from './AddFacilityPanel.jsx'
@@ -341,6 +345,8 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
   const [icpSegments, setIcpSegments] = useState([])
 
   const [icpFitPanelRow, setIcpFitPanelRow] = useState(null)
+
+  const [signalsPanelRow, setSignalsPanelRow] = useState(null)
 
   const [planContext, setPlanContext] = useState(null)
 
@@ -707,15 +713,27 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
 
       width: 340,
 
-      render: (address) => (
-
-        <Tooltip title={address}>
-
-          <span className="ellipsis-cell">{address}</span>
-
-        </Tooltip>
-
-      ),
+      render: (address, row) => {
+        const planQueued = row.planQueued ?? isFacilityQueued(row)
+        const iconState = planQueued || row.preAssessmentStatus === 'running'
+          ? 'processing'
+          : row.researchReady && row.preAssessmentStatus === 'done'
+            ? 'ready'
+            : 'empty'
+        return (
+          <Space size={8} align="center" style={{ maxWidth: '100%' }}>
+            <SignalsInsightsIcon
+              state={iconState}
+              title="Site signals & insights"
+              processingLabel="Research in progress…"
+              onClick={() => setSignalsPanelRow(row)}
+            />
+            <Tooltip title={address}>
+              <span className="ellipsis-cell">{address}</span>
+            </Tooltip>
+          </Space>
+        )
+      },
 
     },
 
@@ -1142,6 +1160,22 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
 
         )}
 
+      </Drawer>
+
+      <Drawer
+        open={!!signalsPanelRow}
+        onClose={() => setSignalsPanelRow(null)}
+        title="Facility level buying signals"
+        analyticsName="Facility level buying signals"
+      >
+        {signalsPanelRow && (
+          <FacilityLevelSignalsPanel
+            accountId={signalsPanelRow.accountId}
+            siteId={signalsPanelRow.siteId || signalsPanelRow.facilityKey}
+            facilityAddress={signalsPanelRow.address}
+            inCohortOnly={false}
+          />
+        )}
       </Drawer>
 
     </div>

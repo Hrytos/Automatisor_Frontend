@@ -803,34 +803,29 @@ function AskAutomatisorPanel({
         </div>
 
         {!readOnly && (
-          <div
-            style={{
-              display: 'flex',
-              gap: 8,
-              paddingTop: 16,
-              marginTop: 16,
-              borderTop: `1px solid ${borderGray}`,
-            }}
-          >
-            <TextArea
-              placeholder={
-                facilityChat ? 'Ask about this facility report…' : 'Ask about this signal or context…'
-              }
-              value={question}
-              onChange={(e) => setQuestion(e.target.value)}
-              onKeyDown={handleKeyDown}
-              autoSize={{ minRows: 1, maxRows: 6 }}
-              disabled={sending}
-            />
-            <Button
-              type="primary"
-              icon={<SendOutlined />}
-              onClick={sendQuestion}
-              loading={sending}
-              disabled={!question.trim()}
-            >
-              Send
-            </Button>
+          <div className="ask-chat-composer-wrap">
+            <div className="ask-chat-composer">
+              <TextArea
+                className="ask-chat-composer-input"
+                placeholder={
+                  facilityChat ? 'Ask about this facility report…' : 'Ask about this signal or context…'
+                }
+                value={question}
+                onChange={(e) => setQuestion(e.target.value)}
+                onKeyDown={handleKeyDown}
+                autoSize={{ minRows: 1, maxRows: 6 }}
+                disabled={sending}
+              />
+              <button
+                type="button"
+                className="ask-chat-composer-send"
+                onClick={sendQuestion}
+                disabled={!question.trim() || sending}
+                aria-label="Send message"
+              >
+                {sending ? <Spin size="small" /> : <SendOutlined />}
+              </button>
+            </div>
           </div>
         )}
       </div>

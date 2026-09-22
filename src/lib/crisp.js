@@ -2,29 +2,9 @@ import { Crisp } from 'crisp-sdk-web'
 
 let didInit = false
 let identifiedId = null
-let visibilityHooksBound = false
 
 function websiteId() {
   return String(import.meta.env.VITE_CRISP_WEBSITE_ID || '').trim()
-}
-
-function hideCrispWhenClosed() {
-  if (Crisp.chat.isChatOpened()) return
-  Crisp.chat.hide()
-}
-
-function bindCrispVisibilityHooks() {
-  if (visibilityHooksBound) return
-  visibilityHooksBound = true
-
-  Crisp.session.onLoaded(() => {
-    // Hide the launcher after load; skip if the user already opened Support.
-    window.setTimeout(() => hideCrispWhenClosed(), 0)
-  })
-
-  Crisp.chat.onChatClosed(() => {
-    Crisp.chat.hide()
-  })
 }
 
 export function isCrispEnabled() {
@@ -37,7 +17,6 @@ export function initCrisp() {
   didInit = true
   Crisp.configure(id, { autoload: true })
   Crisp.setZIndex(10000)
-  bindCrispVisibilityHooks()
 }
 
 export function identifyCrispUser(user, extras = {}) {
@@ -65,8 +44,6 @@ export function openCrispChat() {
     return false
   }
   if (!didInit) initCrisp()
-  // Must show before open when the widget was hidden; hide again on chat:closed.
-  Crisp.chat.show()
   Crisp.chat.open()
   return true
 }

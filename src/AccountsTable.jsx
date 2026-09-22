@@ -8,7 +8,7 @@ import {
   LoadingOutlined,
 } from '@ant-design/icons'
 import PeopleCountCell from './PeopleCountCell.jsx'
-import { primaryTagStyle, circleTagStyle, brandOrange } from './tagStyles.js'
+import { primaryTagStyle, brandOrange } from './tagStyles.js'
 import { listAccounts, listAccountsForProject } from './api/accounts.js'
 import { runFitmentForAccount } from './services/fitment.js'
 import FacilitiesPanel from './FacilitiesPanel.jsx'
@@ -18,6 +18,7 @@ import PeoplePanel from './PeoplePanel.jsx'
 import EngagementPanel from './EngagementPanel.jsx'
 import NotesPanel from './NotesPanel.jsx'
 import EditPanel from './EditPanel.jsx'
+import SignalsInsightsIcon from './SignalsInsightsIcon.jsx'
 import { EngagementLevelSquare } from './engagementLevels.jsx'
 import {
   STAGE,
@@ -77,32 +78,6 @@ function EngagementProgress({ engagement }) {
         </Text>
         <Progress percent={engagement.progress} size="small" />
       </div>
-    </Space>
-  )
-}
-
-function SignalTags({ tags }) {
-  if (!tags?.length) return <EmptyCell />
-  const visible = tags.slice(0, 2)
-  const overflow = tags.length - visible.length
-  return (
-    <Space orientation="vertical" size={6} style={{ alignItems: 'flex-start', width: '100%' }}>
-      {visible.map((tag, i) => (
-        <Tag
-          key={`${i}-${tag}`}
-          style={{
-            ...primaryTagStyle,
-            whiteSpace: 'normal',
-            wordBreak: 'break-word',
-            maxWidth: '100%',
-            margin: 0,
-            fontWeight: 400,
-          }}
-        >
-            {tag}
-        </Tag>
-      ))}
-      {overflow > 0 && <Tag style={circleTagStyle}>+{overflow}</Tag>}
     </Space>
   )
 }
@@ -352,16 +327,6 @@ function AccountsTable({
     [startPostSelectionDiscovery, loadAccountRows],
   )
 
-  const clickableCell = (title, isClickable, cellStyle = {}) => (record) => {
-    if (!isClickable(record)) return { style: cellStyle }
-    return {
-      onClick: () => openPanel(title, record),
-      style: { cursor: 'pointer', ...cellStyle },
-    }
-  }
-
-  const signalCellStyle = { overflow: 'hidden', maxWidth: 0 }
-
   const buttonTextStyle = {
     maxWidth: '100%',
     overflow: 'hidden',
@@ -381,13 +346,27 @@ function AccountsTable({
       title: 'Accounts',
       dataIndex: 'name',
       key: 'accounts',
-      width: 160,
-      render: (name, record) => (
-        <Space>
-          {record.logo && <Avatar src={record.logo} shape="square" alt={name} />}
-          <span>{name}</span>
-        </Space>
-      ),
+      width: 200,
+      render: (name, record) => {
+        const stage = getStage(record.id)
+        const processing = record.processing || {}
+        const accountIconState = (() => {
+          if (isDiscoveringAccountSignals(stage) || processing.accountSignalsProcessing) return 'processing'
+          if (canShowAccountSignals(stage) && (record.accountLevelBuyingSignals?.length ?? 0) > 0) return 'ready'
+          return 'empty'
+        })()
+        return (
+          <Space size={8} align="center">
+            <SignalsInsightsIcon
+              state={accountIconState}
+              title="Account signals & insights"
+              onClick={() => openPanel('Account level buying signals', record)}
+            />
+            {record.logo && <Avatar src={record.logo} shape="square" alt={name} />}
+            <span>{name}</span>
+          </Space>
+        )
+      },
     },
     {
       title: 'Facilities',
@@ -405,11 +384,22 @@ function AccountsTable({
       },
       render: (_, record) => {
         const stage = getStage(record.id)
+        const hasSites = facilitiesCountForRow(record, projectId) > 0
+        const hasSignals = (record.facilityLevelBuyingSignals?.length ?? 0) > 0
+        const sitesBusy =
+          (record.siteActivity?.running ?? 0) > 0 || (record.processing?.solutionFitProcessing ?? false)
+        const facilityIconState = (() => {
+          if (isDiscoveringFacilitySignals(stage) || (hasSites && !hasSignals && sitesBusy)) {
+            return 'processing'
+          }
+          if (canShowFacilitySignals(stage) && hasSignals) return 'ready'
+          return 'empty'
+        })()
+        let main = null
         if (isDiscoveringFacilities(stage)) {
-          return <PortfolioMetricCell state="processing" kind="facilities" label="Discovering" />
-        }
-        if (stage === STAGE.NEW_ACCOUNT && !record.processing?.accountSignalsProcessing) {
-          return (
+          main = <PortfolioMetricCell state="processing" kind="facilities" label="Discovering" />
+        } else if (stage === STAGE.NEW_ACCOUNT && !record.processing?.accountSignalsProcessing) {
+          main = (
             <Tag
               style={{ ...primaryTagStyle, cursor: 'pointer' }}
               onClick={(e) => {
@@ -420,72 +410,26 @@ function AccountsTable({
               Discover Facilities
             </Tag>
           )
+        } else {
+          const facilityCount = facilitiesCountForRow(record, projectId)
+          const state = resolvePortfolioCellState({
+            kind: 'facilities',
+            row: { ...record, facilitiesCount: facilityCount },
+            processing: record.processing,
+          })
+          if (state === 'ready' && facilityCount > 0) main = <span>{facilityCount}</span>
+          else main = <PortfolioMetricCell state={state} kind="facilities" label="Processing" showEmptyHint />
         }
-        const facilityCount = facilitiesCountForRow(record, projectId)
-        const state = resolvePortfolioCellState({
-          kind: 'facilities',
-          row: { ...record, facilitiesCount: facilityCount },
-          processing: record.processing,
-        })
-        if (state === 'ready' && facilityCount > 0) return <span>{facilityCount}</span>
-        return <PortfolioMetricCell state={state} kind="facilities" label="Processing" showEmptyHint />
-      },
-    },
-    {
-      title: 'Account Signals',
-      key: 'accountLevelBuyingSignals',
-      width: 220,
-      ellipsis: true,
-      onCell: clickableCell(
-        'Account level buying signals',
-        (record) => {
-          const stage = getStage(record.id)
-          return canShowAccountSignals(stage) && record.accountLevelBuyingSignals?.length > 0
-        },
-        signalCellStyle,
-      ),
-      render: (_, record) => {
-        const stage = getStage(record.id)
-        const processing = record.processing || {}
-        if (isDiscoveringAccountSignals(stage) || processing.accountSignalsProcessing) {
-          return <PortfolioMetricCell state="processing" kind="accountSignals" label="Processing" />
-        }
-        const state = resolvePortfolioCellState({
-          kind: 'accountSignals',
-          row: record,
-          processing,
-        })
-        if (state === 'ready') return <SignalTags tags={record.accountLevelBuyingSignals} />
-        return <PortfolioMetricCell state={state} kind="accountSignals" showEmptyHint />
-      },
-    },
-    {
-      title: 'Facility Signals',
-      key: 'facilityLevelBuyingSignals',
-      width: 220,
-      ellipsis: true,
-      onCell: clickableCell(
-        'Facility level buying signals',
-        (record) => {
-          const stage = getStage(record.id)
-          return canShowFacilitySignals(stage) && record.facilityLevelBuyingSignals?.length > 0
-        },
-        signalCellStyle,
-      ),
-      render: (_, record) => {
-        const stage = getStage(record.id)
-        const hasSites = facilitiesCountForRow(record, projectId) > 0
-        const hasSignals = (record.facilityLevelBuyingSignals?.length ?? 0) > 0
-        const sitesBusy =
-          (record.siteActivity?.running ?? 0) > 0 || (record.processing?.solutionFitProcessing ?? false)
-        if (isDiscoveringFacilitySignals(stage) || (hasSites && !hasSignals && sitesBusy)) {
-          return <PortfolioMetricCell state="processing" kind="accountSignals" label="Processing" />
-        }
-        if (!canShowFacilitySignals(stage) && !hasSignals) {
-          return <PortfolioMetricCell state="empty" kind="accountSignals" showEmptyHint />
-        }
-        if (!hasSignals) return <PortfolioMetricCell state="empty" kind="accountSignals" showEmptyHint />
-        return <SignalTags tags={record.facilityLevelBuyingSignals} />
+        return (
+          <Space size={8} align="center">
+            <SignalsInsightsIcon
+              state={facilityIconState}
+              title="Facility signals & insights"
+              onClick={() => openPanel('Facility level buying signals', record)}
+            />
+            {main}
+          </Space>
+        )
       },
     },
     {

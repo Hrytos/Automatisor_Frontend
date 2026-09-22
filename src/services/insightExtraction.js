@@ -12,17 +12,22 @@ function signalTier(signal) {
 export function buildInsights(signals, { report, context, scope, facility } = {}) {
   const pool = buildResearchFieldPool({ report, context, scope })
   const insights = []
+  const seenFieldValue = new Set()
 
   for (const signal of signals || []) {
     const signalName = String(signal?.signal || '').trim()
     if (!signalName) continue
 
     const tier = signalTier(signal)
-    const seen = new Set()
+    const seenInSignal = new Set()
     for (const label of signal.evidenceFields || []) {
       const field = getResearchField(pool, label, tier)
-      if (!field || seen.has(field.label.toLowerCase())) continue
-      seen.add(field.label.toLowerCase())
+      if (!field || seenInSignal.has(field.label.toLowerCase())) continue
+      seenInSignal.add(field.label.toLowerCase())
+
+      const valueKey = `${field.label.toLowerCase()}|${String(field.value ?? '').trim().toLowerCase()}`
+      if (seenFieldValue.has(valueKey)) continue
+      seenFieldValue.add(valueKey)
 
       const insight = {
         key: `${signalName}::${field.label}`,

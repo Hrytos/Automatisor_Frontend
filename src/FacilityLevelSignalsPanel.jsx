@@ -12,6 +12,7 @@ import AskAutomatisorPanel from './AskAutomatisorPanel.jsx'
 import AskTag from './AskTag.jsx'
 import { accentTintBorder, borderGray } from './tagStyles.js'
 import { listFacilityLevelSignals, listFacilityLevelInsights } from './api/signals.js'
+import { addressesMatch } from './utils/addresses.js'
 import { facilityAddressToScope } from './utils/contextSerialize.js'
 import { CHAT_TOPIC } from './services/askAutomatisorChat.js'
 import AppSpin from './AppSpin.jsx'
@@ -129,19 +130,34 @@ function SignalDecision({ row }) {
 
 
 
-function FacilityLevelSignalsPanel({ accountId, projectId }) {
+function facilityMatchesRow(selectedFacility, row) {
+  if (!selectedFacility || selectedFacility === 'All') return true
+  return row.facility === selectedFacility || addressesMatch(row.facility, selectedFacility)
+}
+
+function FacilityLevelSignalsPanel({
+  accountId,
+  projectId,
+  facilityAddress = null,
+  siteId = null,
+  inCohortOnly = true,
+}) {
   const [insightRows, setInsightRows] = useState([])
   const [signalGroups, setSignalGroups] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
-  const [selectedFacility, setSelectedFacility] = useState('All')
+  const [selectedFacility, setSelectedFacility] = useState(facilityAddress || 'All')
   const [chatKey, setChatKey] = useState(null)
+
+  useEffect(() => {
+    setSelectedFacility(facilityAddress || 'All')
+  }, [facilityAddress, accountId])
 
   useEffect(() => {
     setLoading(true)
     Promise.all([
-      listFacilityLevelSignals(accountId, { projectId }),
-      listFacilityLevelInsights(accountId, { projectId }),
+      listFacilityLevelSignals(accountId, { projectId, inCohortOnly, siteId, facilityAddress }),
+      listFacilityLevelInsights(accountId, { projectId, inCohortOnly, siteId, facilityAddress }),
     ])
       .then(([signalGroupsData, insights]) => {
         setSignalGroups(signalGroupsData)
@@ -149,7 +165,7 @@ function FacilityLevelSignalsPanel({ accountId, projectId }) {
       })
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false))
-  }, [accountId, projectId])
+  }, [accountId, projectId, inCohortOnly, siteId, facilityAddress])
 
   const facilityOptions = useMemo(() => {
     const fromInsights = []
@@ -166,19 +182,23 @@ function FacilityLevelSignalsPanel({ accountId, projectId }) {
 
   const insightGroups = useMemo(() => {
     const filtered =
-      selectedFacility === 'All' ? insightRows : insightRows.filter((row) => row.facility === selectedFacility)
-    const order = facilityOptions.filter((facility) => filtered.some((row) => row.facility === facility))
+      selectedFacility === 'All'
+        ? insightRows
+        : insightRows.filter((row) => facilityMatchesRow(selectedFacility, row))
+    const order = facilityOptions.filter((facility) =>
+      filtered.some((row) => facilityMatchesRow(facility, row)),
+    )
     return order.map((facility) => ({
       facility,
       rows: filtered
-        .filter((row) => row.facility === facility)
+        .filter((row) => facilityMatchesRow(facility, row))
         .sort((a, b) => confidenceOrder[a.confidence] - confidenceOrder[b.confidence]),
     }))
   }, [insightRows, selectedFacility, facilityOptions])
 
   const filteredSignalGroups = useMemo(() => {
     if (selectedFacility === 'All') return signalGroups
-    return signalGroups.filter((group) => group.facility === selectedFacility)
+    return signalGroups.filter((group) => facilityMatchesRow(selectedFacility, group))
   }, [signalGroups, selectedFacility])
 
   const chatRow = filteredSignalGroups.flatMap((group) => group.rows).find((row) => row.key === chatKey) || null
@@ -273,20 +293,28 @@ function FacilityLevelSignalsPanel({ accountId, projectId }) {
     },
   ]
 
+  const showFacilityPicker = !facilityAddress && facilityOptions.length > 1
+
   return (
     <Space orientation="vertical" size={16} style={{ width: '100%' }}>
-      <Space align="center">
-        <Text strong>Facility</Text>
-        <Select
-          value={selectedFacility}
-          onChange={setSelectedFacility}
-          style={{ minWidth: 420 }}
-          options={[
-            { value: 'All', label: 'All' },
-            ...facilityOptions.map((facility) => ({ value: facility, label: facility })),
-          ]}
-        />
-      </Space>
+      {showFacilityPicker ? (
+        <Space align="center">
+          <Text strong>Facility</Text>
+          <Select
+            value={selectedFacility}
+            onChange={setSelectedFacility}
+            style={{ minWidth: 420 }}
+            options={[
+              { value: 'All', label: 'All' },
+              ...facilityOptions.map((facility) => ({ value: facility, label: facility })),
+            ]}
+          />
+        </Space>
+      ) : facilityAddress ? (
+        <Text strong style={{ fontSize: 15 }}>
+          {facilityAddress}
+        </Text>
+      ) : null}
       <Tabs items={items} />
       <AskAutomatisorPanel
         key={chatKey}

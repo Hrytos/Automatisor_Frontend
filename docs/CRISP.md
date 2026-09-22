@@ -1,6 +1,6 @@
 # Crisp support chat (Web SDK)
 
-In-app **Support** in the left nav opens the [Crisp Web Chat SDK](https://docs.crisp.chat/guides/chatbox-sdks/web-sdk/). The default floating bubble stays hidden; users open chat from **Support** (above Settings / Profile).
+In-app **Support** in the left nav opens the [Crisp Web Chat SDK](https://docs.crisp.chat/guides/chatbox-sdks/web-sdk/). The default **floating Crisp bubble** is enabled; **Support** opens the same chat.
 
 ## Step 1 — Crisp dashboard
 
@@ -69,4 +69,4 @@ Not implemented in this repo yet; current POC uses plain `setEmail` after Supaba
 
 ## Launcher behavior
 
-Crisp loads with **`autoload: false`** and **`chat:hide`** so there is no floating bubble. Only **Support** opens the panel (`chat:open`, never `chat:show`). The launcher is hidden again when the visitor closes chat.
+Crisp loads with **`autoload: true`** so the standard floating bubble appears. **Support** in the nav also calls **`chat:open`** on the same widget.

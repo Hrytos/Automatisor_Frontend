@@ -17,6 +17,7 @@ import {
   normalizeSolutionKeyedList,
   solutionKeyedListHasItems,
 } from '../lib/solutionKeyedData.js'
+import { dedupeInsightRows } from '../lib/dedupeInsights.js'
 
 export {
   buildTeamSiteResearchBySiteId,
@@ -401,7 +402,9 @@ export function getAccountLevelSignalsFromRows(rows, options = {}) {
 export function getAccountLevelInsightsFromRows(rows, options = {}) {
   const row = pickAccountLevelResearch(rows)
   if (!row) return []
-  return readSignalsOrInsights(row.account_level_insights, { ...options, nestedKey: 'insights' })
+  return dedupeInsightRows(
+    readSignalsOrInsights(row.account_level_insights, { ...options, nestedKey: 'insights' }),
+  )
 }
 
 export function getAccountLevelContextFromRows(rows) {
@@ -430,15 +433,17 @@ export function getFacilityLevelInsightsFromResearch(rows, options = {}) {
   for (const row of rows || []) {
     if (!row.site_id) continue
     const insights = readSignalsOrInsights(row.facility_level_insights, { ...options, nestedKey: 'insights' })
+    const scoped = []
     for (const insight of insights) {
-      out.push({
+      scoped.push({
         ...insight,
         facility: insight.facility || row.site_address,
         siteId: row.site_id,
       })
     }
+    out.push(...dedupeInsightRows(scoped))
   }
-  return out
+  return dedupeInsightRows(out)
 }
 
 export function signalTitlesFromRows(rows, field) {
