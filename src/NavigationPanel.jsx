@@ -7,6 +7,7 @@ import {
   MailOutlined,
   SettingOutlined,
   UserOutlined,
+  CustomerServiceOutlined,
   // QuestionCircleOutlined,
   TeamOutlined,
   UserAddOutlined,
@@ -39,6 +40,7 @@ const opportunityItems = [
 const bottomItems = [
   //{ id: 'notifications', label: 'Notifications', icon: <BellOutlined /> },
   //{ id: 'integrations', label: 'Integrations', icon: <AppstoreOutlined /> },
+  { id: 'support', label: 'Support', icon: <CustomerServiceOutlined />, opensSupport: true },
   { id: 'settings', label: 'Settings', icon: <SettingOutlined /> },
   { id: 'profile', label: 'Profile', icon: <UserOutlined /> },
 ]
@@ -81,13 +83,13 @@ function NavItem({ icon, label, collapsed, active, onClick }) {
   )
 }
 
-function NavigationPanel({ activeNavId, onNavChange, superAdmin = false }) {
+function NavigationPanel({ activeNavId, onNavChange, onSupportClick, superAdmin = false }) {
   const [collapsed, setCollapsed] = useState(false)
   const adminItems = superAdmin ? [{ id: 'requests', label: 'Users', icon: <UserAddOutlined /> }] : []
 
-  const activeItem = [...mainNavItems, ...opportunityItems, ...adminItems, ...bottomItems].find(
-    (item) => item.id === activeNavId,
-  )
+  const activeItem = [...mainNavItems, ...opportunityItems, ...adminItems, ...bottomItems]
+    .filter((item) => !item.opensSupport)
+    .find((item) => item.id === activeNavId)
 
   useEffect(() => {
     document.title = activeItem ? `${activeItem.label} - Automatisor` : 'Automatisor'
@@ -176,8 +178,12 @@ function NavigationPanel({ activeNavId, onNavChange, superAdmin = false }) {
               key={item.id}
               {...item}
               collapsed={collapsed}
-              active={item.id === activeNavId}
-              onClick={item.id === 'profile' || item.id === 'settings' ? () => onNavChange(item.id) : undefined}
+              active={!item.opensSupport && item.id === activeNavId}
+              onClick={
+                item.opensSupport
+                  ? () => onSupportClick?.()
+                  : () => onNavChange(item.id)
+              }
             />
           ))}
         </Space>

@@ -54,6 +54,7 @@ import { isSuperAdmin } from './lib/superAdmin.js'
 import { getSelectedWorkspace, clearSelectedWorkspace } from './lib/workspaceContext.js'
 import { clearTeamIdCache, getTeamId } from './lib/teamId.js'
 import { capture, captureScreenView, identifyUser } from './lib/analytics.js'
+import { identifyCrispUser, openCrispChat } from './lib/crisp.js'
 import TrialPlanBanner from './TrialPlanBanner.jsx'
 import { backfillQueuedPortfolioProcessing } from './plans/backfillProcessing.js'
 import { getTeamPlanContext } from './plans/index.js'
@@ -415,12 +416,14 @@ function App() {
       }
       if (cancelled) return
       const workspace = getSelectedWorkspace()
-      identifyUser(abmUser, {
+      const identifyExtras = {
         team_id: teamId,
         is_super_admin: isSuperAdmin(abmUser.user_id),
         workspace_org_id: workspace?.orgId || abmUser.org_id,
         impersonating: Boolean(workspace?.orgId && workspace.orgId !== abmUser.org_id),
-      })
+      }
+      identifyUser(abmUser, identifyExtras)
+      identifyCrispUser(abmUser, identifyExtras)
     })()
     return () => {
       cancelled = true
@@ -675,6 +678,9 @@ function App() {
       <NavigationPanel
         activeNavId={activeNavId}
         onNavChange={handleNavChange}
+        onSupportClick={() => {
+          if (openCrispChat()) capture('support_opened')
+        }}
         superAdmin={isSuperAdmin(abmUser?.user_id)}
       />
       <div className="app-shell">

@@ -6,10 +6,12 @@ import './index.css'
 import App from './App.jsx'
 import { brandNavy, brandOrange, primaryTagStyle } from './tagStyles.js'
 import { initAnalytics, posthog } from './lib/analytics.js'
+import { initCrisp } from './lib/crisp.js'
 
 export { primaryTagStyle }
 
 initAnalytics()
+initCrisp()
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

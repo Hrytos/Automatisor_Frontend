@@ -4,6 +4,7 @@ import { clearPendingPasswordSetup } from '../lib/pendingPasswordSetup.js'
 import { clearTeamIdCache } from '../lib/teamId.js'
 import { clearSelectedWorkspace } from '../lib/workspaceContext.js'
 import { capture, resetAnalyticsIfIdentified } from '../lib/analytics.js'
+import { resetCrispIfIdentified } from '../lib/crisp.js'
 
 function clearTenancyCaches() {
   clearAbmUserCache()
@@ -144,6 +145,7 @@ export function onAuthStateChange(callback) {
   } = supabase.auth.onAuthStateChange((event, session) => {
     if (!session) {
       resetAnalyticsIfIdentified()
+      resetCrispIfIdentified()
       clearTenancyCaches()
     }
     callback(session, event)
@@ -154,6 +156,7 @@ export function onAuthStateChange(callback) {
 export async function signOut() {
   capture('user logged out')
   resetAnalyticsIfIdentified()
+  resetCrispIfIdentified()
   clearTenancyCaches()
   clearPendingPasswordSetup()
   const { error } = await supabase.auth.signOut()
