@@ -8,13 +8,14 @@ import {
   ArrowUpOutlined,
   ArrowDownOutlined,
 } from '@ant-design/icons'
-import { primaryTagStyle, circleTagStyle, brandOrange } from './tagStyles.js'
+import { brandOrange } from './tagStyles.js'
 import { listAccounts } from './api/accounts.js'
 import { computeAccountIcpFitCounts, computeAccountIcpFitPercent, listIcpSegments } from './api/icp.js'
 import AddAccountModal from './AddAccountModal.jsx'
 import Drawer from './AppDrawer.jsx'
 import FacilitiesPanel from './FacilitiesPanel.jsx'
 import AccountLevelSignalsPanel from './AccountLevelSignalsPanel.jsx'
+import SignalsInsightsIcon from './SignalsInsightsIcon.jsx'
 import NotesPanel from './NotesPanel.jsx'
 import AccountIcpFitPanel from './AccountIcpFitPanel.jsx'
 import PeopleCountCell from './PeopleCountCell.jsx'
@@ -57,37 +58,6 @@ function accountNeedsPolling(row, segments) {
   if (!hasBandCounts(row.solutionFitCounts || {}, SOLUTION_FIT_BANDS)) return true
   if (segments.length > 0 && !hasBandCounts(row.icpFitCounts || {}, ICP_FIT_BANDS)) return true
   return false
-}
-
-function SignalTags({ tags, processingState }) {
-  if (processingState === 'processing') {
-    return <PortfolioMetricCell state="processing" kind="accountSignals" label="Processing" />
-  }
-  if (!tags?.length) {
-    return <PortfolioMetricCell state="empty" kind="accountSignals" showEmptyHint />
-  }
-  const visible = tags.slice(0, 2)
-  const overflow = tags.length - visible.length
-  return (
-    <Space orientation="vertical" size={6} style={{ alignItems: 'flex-start', width: '100%' }}>
-      {visible.map((tag, i) => (
-        <Tag
-          key={`${i}-${tag}`}
-          style={{
-            ...primaryTagStyle,
-            whiteSpace: 'normal',
-            wordBreak: 'break-word',
-            maxWidth: '100%',
-            margin: 0,
-            fontWeight: 400,
-          }}
-        >
-          {tag}
-        </Tag>
-      ))}
-      {overflow > 0 && <Tag style={circleTagStyle}>+{overflow}</Tag>}
-    </Space>
-  )
 }
 
 function FacilitiesCell({ row, onOpen, planQueued }) {
@@ -347,35 +317,8 @@ function AccountsPage({
       ),
       dataIndex: 'name',
       key: 'account',
-      render: (name, row) => (
-        <Space size={8} align="center">
-          {row.logo ? (
-            <Avatar src={row.logo} shape="square" size={24} />
-          ) : (
-            <Avatar shape="square" size={24}>
-              {(name || '?').charAt(0)}
-            </Avatar>
-          )}
-          <span>{name}</span>
-          {onboardingComplete && planContext && !isAccountProcessed(row.id) ? (
-            <Tag color="default">Queued</Tag>
-          ) : null}
-        </Space>
-      ),
-    },
-    {
-      title: 'Facilities',
-      key: 'facilities',
-      render: (_, row) => (
-        <FacilitiesCell row={row} planQueued={isPlanQueued(row.id)} onOpen={() => openPanel('facilities', row)} />
-      ),
-    },
-    {
-      title: 'Account level Signals',
-      dataIndex: 'accountLevelBuyingSignals',
-      key: 'accountLevelSignals',
-      render: (tags, row) => {
-        const state = aiPaused
+      render: (name, row) => {
+        const signalState = aiPaused
           ? 'error'
           : resolvePortfolioCellState({
               kind: 'accountSignals',
@@ -383,19 +326,40 @@ function AccountsPage({
               processing: row.processing,
               planQueued: isPlanQueued(row.id),
             })
+        const iconState =
+          signalState === 'ready'
+            ? 'ready'
+            : signalState === 'processing' || signalState === 'queued'
+              ? 'processing'
+              : 'empty'
         return (
-          <div
-            style={{ cursor: tags?.length ? 'pointer' : 'default' }}
-            onClick={() => tags?.length && openPanel('signals', row)}
-          >
-            {state === 'ready' ? (
-              <SignalTags tags={tags} />
+          <Space size={8} align="center">
+            <SignalsInsightsIcon
+              state={iconState}
+              title="Account signals & insights"
+              onClick={() => openPanel('signals', row)}
+            />
+            {row.logo ? (
+              <Avatar src={row.logo} shape="square" size={24} />
             ) : (
-              <PortfolioMetricCell state={state} kind="accountSignals" label="Processing" showEmptyHint />
+              <Avatar shape="square" size={24}>
+                {(name || '?').charAt(0)}
+              </Avatar>
             )}
-          </div>
+            <span>{name}</span>
+            {onboardingComplete && planContext && !isAccountProcessed(row.id) ? (
+              <Tag color="default">Queued</Tag>
+            ) : null}
+          </Space>
         )
       },
+    },
+    {
+      title: 'Facilities',
+      key: 'facilities',
+      render: (_, row) => (
+        <FacilitiesCell row={row} planQueued={isPlanQueued(row.id)} onOpen={() => openPanel('facilities', row)} />
+      ),
     },
     {
       title: (

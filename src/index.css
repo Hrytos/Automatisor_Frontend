@@ -543,16 +543,105 @@ strong {
 .ask-automatisor-icon-btn {
   width: 36px;
   height: 36px;
-  border-radius: 10px;
-  border: none;
-  background: rgba(0, 0, 0, 0.55);
-  color: #fff;
+  border-radius: 8px;
+  border: 1px solid #d0d0d0;
+  background: #fafafa;
+  color: rgba(0, 0, 0, 0.55);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   font-size: 16px;
   padding: 0;
+  transition: background 0.15s, color 0.15s;
+}
+
+.ask-automatisor-icon-btn:hover:not(:disabled) {
+  background: #f0f0f0;
+  color: rgba(0, 0, 0, 0.75);
+}
+
+.ask-automatisor-icon-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Ask Automatisor drawer — light composer bar */
+.ask-chat-composer-wrap {
+  margin-top: 16px;
+  padding-top: 16px;
+  /* Keep send control clear of the Crisp support bubble (bottom-right). */
+  padding-right: 76px;
+  padding-bottom: 4px;
+  border-top: 1px solid #d0d0d0;
+  box-sizing: border-box;
+}
+
+.ask-chat-composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  padding: 8px 10px 8px 14px;
+  background: #fff;
+  border: 1px solid #d0d0d0;
+  border-radius: 8px;
+}
+
+.ask-chat-composer-input.ant-input {
+  flex: 1;
+  min-width: 0;
+  border: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  padding: 6px 0 !important;
+  font-size: 14px;
+  line-height: 1.5;
+  color: rgba(0, 0, 0, 0.88);
+  resize: none;
+}
+
+.ask-chat-composer-input.ant-input::placeholder {
+  color: rgba(0, 0, 0, 0.35);
+}
+
+.ask-chat-composer-input.ant-input:focus,
+.ask-chat-composer-input.ant-input-focused {
+  box-shadow: none !important;
+}
+
+.ask-chat-composer-send {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  min-height: 36px;
+  padding: 0;
+  font-size: 16px;
+  border: 1px solid #d0d0d0;
+  border-radius: 6px;
+  background: #f5f5f5;
+  color: rgba(0, 0, 0, 0.4);
+  font-size: 14px;
+  font-family: 'Inter', sans-serif;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.ask-chat-composer-send:not(:disabled) {
+  background: #fff;
+  color: rgba(0, 0, 0, 0.85);
+  border-color: #c8c8c8;
+}
+
+.ask-chat-composer-send:not(:disabled):hover {
+  background: #fafafa;
+  border-color: #b8b8b8;
+}
+
+.ask-chat-composer-send:disabled {
+  cursor: not-allowed;
 }
 
 .ask-automatisor-quick-actions {
