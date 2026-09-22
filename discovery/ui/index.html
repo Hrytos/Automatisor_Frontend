@@ -1,0 +1,671 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Discovery</title>
+    <style>
+      :root {
+        --bg: #ffffff;
+        --panel: #fafafa;
+        --border: #e5e5e5;
+        --text: #171717;
+        --muted: #737373;
+        --accent: #171717;
+        --accent-text: #ffffff;
+        --bubble: #f5f5f5;
+        --ok: #15803d;
+        --radius: 12px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0a0a0a;
+          --panel: #141414;
+          --border: #262626;
+          --text: #fafafa;
+          --muted: #a3a3a3;
+          --accent: #fafafa;
+          --accent-text: #0a0a0a;
+          --bubble: #1c1c1c;
+          --ok: #4ade80;
+        }
+      }
+
+      * { box-sizing: border-box; }
+      html, body { height: 100%; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font: 15px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        overflow: hidden;
+      }
+
+      /* Two panes: a results rail you scroll, a map that stays put. */
+      .app { height: 100%; display: grid; grid-template-columns: minmax(340px, 400px) 1fr; }
+
+      .rail {
+        border-right: 1px solid var(--border);
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+      }
+
+      /* The one fixed thing on the page — results scroll under it. */
+      .railhead {
+        flex: none;
+        padding: 14px 16px 12px;
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        flex-direction: column;
+        gap: 11px;
+      }
+      .brand { display: flex; align-items: baseline; gap: 8px; }
+      .brand h1 { font-size: 14px; font-weight: 600; margin: 0; letter-spacing: -0.01em; }
+      .brand span { font-size: 12px; color: var(--muted); }
+
+      form { display: flex; gap: 7px; }
+      input {
+        flex: 1; min-width: 0;
+        font: inherit; font-size: 14px;
+        padding: 9px 12px;
+        border: 1px solid var(--border);
+        border-radius: 9px;
+        background: var(--panel);
+        color: var(--text);
+      }
+      input:focus { outline: 2px solid var(--text); outline-offset: -1px; }
+      input::placeholder { color: var(--muted); }
+      button[type="submit"] {
+        font: inherit; font-size: 14px;
+        padding: 9px 15px;
+        border: 0; border-radius: 9px;
+        background: var(--accent); color: var(--accent-text);
+        cursor: pointer; flex: none;
+      }
+      button[type="submit"]:disabled { opacity: 0.45; cursor: default; }
+
+      .thread {
+        flex: 1; min-height: 0;
+        overflow-y: auto;
+        padding: 14px 16px 28px;
+        display: flex; flex-direction: column; gap: 16px;
+      }
+
+      /* Newest turn on top, so the latest answer sits under the search bar. */
+      .turn { display: flex; flex-direction: column; gap: 9px; }
+      .turn + .turn { border-top: 1px solid var(--border); padding-top: 16px; }
+      .q { font-size: 13px; color: var(--muted); display: flex; gap: 7px; align-items: baseline; }
+      .q::before { content: '›'; flex: none; }
+      .q b { color: var(--text); font-weight: 500; }
+      .a .text { font-size: 14px; }
+
+      .empty { color: var(--muted); padding: 20px 2px; font-size: 13px; }
+      .empty p { margin: 0 0 12px; }
+      .chips { display: flex; flex-wrap: wrap; gap: 7px; }
+      .chip {
+        border: 1px solid var(--border);
+        background: var(--panel); color: var(--text);
+        border-radius: 999px; padding: 6px 12px;
+        font-size: 12.5px; cursor: pointer;
+        font-family: inherit; text-align: left;
+      }
+      .chip:hover { border-color: var(--muted); }
+
+      .progress { display: flex; align-items: center; gap: 9px; font-size: 13px; color: var(--muted); }
+      .phase { color: var(--text); font-weight: 500; }
+      .dots { display: inline-flex; gap: 3px; }
+      .dots span { width: 5px; height: 5px; border-radius: 50%; background: var(--muted); animation: blink 1.3s infinite; }
+      .dots span:nth-child(2) { animation-delay: 0.18s; }
+      .dots span:nth-child(3) { animation-delay: 0.36s; }
+      @keyframes blink { 0%, 60%, 100% { opacity: 0.25; } 30% { opacity: 1; } }
+      @media (prefers-reduced-motion: reduce) { .dots span { animation: none; opacity: 0.6; } }
+
+      .meta {
+        font-size: 12px; color: var(--muted);
+        margin: 2px 0 8px;
+        display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
+      }
+      .tag {
+        border: 1px solid var(--border); border-radius: 5px;
+        padding: 1px 7px; font-size: 11px;
+        letter-spacing: 0.02em; text-transform: uppercase;
+      }
+
+      .cards { display: flex; flex-direction: column; gap: 8px; }
+      .card {
+        border: 1px solid var(--border); border-radius: var(--radius);
+        background: var(--panel); padding: 12px 14px;
+        display: flex; gap: 12px; align-items: flex-start;
+        cursor: pointer;
+      }
+      .card:hover { border-color: var(--muted); }
+      /* The rank badge is the link between a card and its pin. */
+      .card.active { border-color: var(--text); }
+      .card.active .rank { background: var(--accent); color: var(--accent-text); }
+      .rank {
+        flex: none; width: 22px; height: 22px;
+        border-radius: 6px; background: var(--bubble); color: var(--muted);
+        font-size: 12px; font-weight: 600;
+        display: grid; place-items: center; margin-top: 1px;
+      }
+      .card-main { flex: 1; min-width: 0; }
+      .card-name { font-weight: 600; font-size: 14px; }
+      .card-addr { color: var(--muted); font-size: 13px; margin-top: 2px; }
+      .card-links { margin-top: 6px; display: flex; gap: 11px; font-size: 12px; align-items: baseline; flex-wrap: wrap; }
+      .card-links a { color: var(--muted); text-decoration: none; border-bottom: 1px solid var(--border); }
+      .card-links a:hover { color: var(--text); }
+      .card-links .ok { color: var(--ok); font-weight: 600; }
+      .card-links .srcs { color: var(--muted); }
+      .card-links .srcs a { margin-left: 3px; border-bottom: 0; }
+
+      /* The one action on a card, so it reads as a button and not a link. */
+      .cta {
+        margin-top: 9px;
+        font: inherit;
+        font-size: 12px;
+        font-weight: 500;
+        padding: 5px 11px;
+        border: 1px solid var(--border);
+        border-radius: 7px;
+        background: var(--bg);
+        color: var(--text);
+        cursor: pointer;
+      }
+      .cta:hover:not(:disabled) { border-color: var(--text); }
+      .cta:disabled { cursor: default; color: var(--ok); border-color: var(--border); opacity: 1; }
+      .dist {
+        flex: none; font-size: 12px; color: var(--muted);
+        font-variant-numeric: tabular-nums; text-align: right;
+        max-width: 96px; margin-top: 2px;
+      }
+      .card-why {
+        margin-top: 7px; font-size: 12px; color: var(--muted);
+        border-left: 2px solid var(--border); padding-left: 9px;
+      }
+
+      .picker { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; max-height: 220px; overflow-y: auto; }
+      .pick {
+        border: 1px solid var(--border); background: var(--panel); color: var(--text);
+        border-radius: 8px; padding: 6px 11px; font: inherit; font-size: 13px;
+        cursor: pointer; text-align: left; max-width: 100%;
+        overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      }
+      .pick:hover { border-color: var(--muted); }
+      .pick .n { color: var(--muted); font-size: 11px; margin-right: 6px; }
+
+      .mappane { position: relative; min-width: 0; }
+      #map { position: absolute; inset: 0; background: var(--panel); }
+      .mapnote {
+        position: absolute; inset: 0;
+        display: grid; place-items: center; text-align: center;
+        color: var(--muted); font-size: 13px; padding: 24px;
+        background: var(--panel); pointer-events: none;
+      }
+      /* `display: grid` above outranks the browser's own [hidden] rule, so the
+         panel needs its own — without this it covers the map for good. */
+      .mapnote[hidden] { display: none; }
+
+      .error { color: #dc2626; }
+      @media (prefers-color-scheme: dark) { .error { color: #f87171; } }
+
+      @media (max-width: 900px) {
+        body { overflow: auto; }
+        .app { grid-template-columns: 1fr; height: auto; min-height: 100%; }
+        .mappane { order: -1; height: 300px; }
+        .rail { border-right: 0; }
+        .thread { overflow: visible; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <aside class="rail">
+        <div class="railhead">
+          <div class="brand">
+            <h1>Discovery</h1>
+            <span>warehouse sites</span>
+          </div>
+          <form id="form">
+            <input id="input" placeholder="Discover facilities…" autocomplete="off" />
+            <button type="submit" id="send">Search</button>
+          </form>
+        </div>
+        <div class="thread" id="thread">
+          <div class="empty" id="empty">
+            <p>Try one of these:</p>
+            <div class="chips">
+              <button class="chip">Warehouses near 1300 E Anderson Ln, Austin, TX</button>
+              <button class="chip">What are the warehouses around Atlanta?</button>
+              <button class="chip">78752</button>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <main class="mappane">
+        <div id="map"></div>
+        <div class="mapnote" id="mapnote">Search to see sites on the map</div>
+      </main>
+    </div>
+
+    <script type="module">
+      const thread = document.getElementById('thread')
+      const empty = document.getElementById('empty')
+      const form = document.getElementById('form')
+      const input = document.getElementById('input')
+      const send = document.getElementById('send')
+      const mapnote = document.getElementById('mapnote')
+
+      /** The conversation lives on the server; the client carries only an id. */
+      let sessionId = ''
+
+      const escape = (value) =>
+        String(value ?? '').replace(/[&<>"']/g, (ch) =>
+          ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch],
+        )
+
+      /* ── map ─────────────────────────────────────────────────────────── */
+
+      const MAPS_KEY = '{{MAPS_KEY}}'
+      let mapsReady = null
+      let map = null
+      let info = null
+      let markers = []
+      let activeCards = []
+
+      function loadMaps() {
+        if (!MAPS_KEY || MAPS_KEY.startsWith('{{')) return Promise.reject(new Error('no key'))
+        if (mapsReady) return mapsReady
+        mapsReady = new Promise((done, fail) => {
+          const tag = document.createElement('script')
+          tag.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(MAPS_KEY)}`
+          tag.async = true
+          tag.onload = () => done(window.google.maps)
+          tag.onerror = () => fail(new Error('Maps failed to load'))
+          document.head.append(tag)
+        })
+        return mapsReady
+      }
+
+      function highlight(index) {
+        activeCards.forEach((card, i) => card.classList.toggle('active', i === index))
+      }
+
+      /** Only the newest result set drives the map. */
+      async function showOnMap(sites, cards, source) {
+        const pins = (sites || []).filter((s) => typeof s.lat === 'number' && typeof s.lng === 'number')
+        if (!pins.length) return
+
+        let maps
+        try {
+          maps = await loadMaps()
+        } catch {
+          mapnote.textContent = 'No Google Maps key, so the map is off. The results above still work.'
+          return
+        }
+
+        if (!map) {
+          map = new maps.Map(document.getElementById('map'), {
+            mapTypeControl: false,
+            streetViewControl: false,
+            fullscreenControl: false,
+          })
+          info = new maps.InfoWindow()
+        }
+        mapnote.hidden = true
+
+        markers.forEach((m) => m.setMap(null))
+        markers = []
+        activeCards = cards || []
+
+        const bounds = new maps.LatLngBounds()
+        pins.forEach((site, i) => {
+          const position = { lat: site.lat, lng: site.lng }
+          const marker = new maps.Marker({
+            map,
+            position,
+            label: { text: String(i + 1), color: '#fff', fontSize: '12px', fontWeight: '600' },
+            title: site.name,
+          })
+          marker.addListener('click', () => {
+            open(i)
+            activeCards[i]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+          })
+          markers.push(marker)
+          bounds.extend(position)
+        })
+
+        function open(i) {
+          const site = pins[i]
+          // Google draws the info window on white in BOTH themes, so every
+          // colour here is explicit. Inheriting the page's text colour makes
+          // this white-on-white in dark mode.
+          // Places hands back a resource path; the browser turns it into an
+          // image. A site with no photo on file just gets no image.
+          const photo = site.photoName
+            ? `<img src="https://places.googleapis.com/v1/${encodeURI(site.photoName)}/media?maxWidthPx=480&key=${encodeURIComponent(MAPS_KEY)}"
+                    alt="" loading="lazy"
+                    style="width:100%;height:120px;object-fit:cover;border-radius:6px;margin-bottom:7px;display:block;background:#f1f3f4"
+                    onerror="this.remove()">`
+            : ''
+          const sub = site.submarket
+            ? `<div style="color:#5f6368;margin-top:4px">${escape(site.submarket)}</div>`
+            : typeof site.distanceMiles === 'number'
+              ? `<div style="color:#5f6368;margin-top:4px">${escape(site.distanceMiles)} miles away</div>`
+              : ''
+          const link = site.mapsUri
+            ? `<a href="${escape(site.mapsUri)}" target="_blank" rel="noreferrer" style="color:#1a73e8;text-decoration:none">Open in Maps</a>`
+            : ''
+          // Sits beside the Maps link. The popup is rebuilt on every open, so
+          // it reaches the handler through a global rather than a listener.
+          const add = `<button type="button" id="pin-cta" data-key="${escape(siteKey(site))}" style="font:inherit;font-size:12px;font-weight:500;padding:4px 9px;border:1px solid #dadce0;border-radius:6px;background:#fff;color:#202124;cursor:pointer">Add to Facilities</button>`
+          info.setContent(
+            `<div style="font:13px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;color:#202124;max-width:240px">
+               ${photo}
+               <div style="font-weight:600;color:#202124">${escape(site.name)}</div>
+               <div style="color:#5f6368;margin-top:2px">${escape(site.address)}</div>
+               ${sub}
+               <div style="display:flex;align-items:center;gap:10px;margin-top:8px">${add}${link}</div>
+             </div>`,
+          )
+          info.open({ map, anchor: markers[i] })
+          highlight(i)
+          // The node only exists once the window has drawn itself.
+          maps.event.addListenerOnce(info, 'domready', () => {
+            const button = document.getElementById('pin-cta')
+            if (!button) return
+            button.addEventListener('click', () => addToFacilities(site, source, button))
+            syncButtons()
+          })
+        }
+
+        activeCards.forEach((card, i) => {
+          if (i >= pins.length) return
+          card.addEventListener('click', () => {
+            map.panTo({ lat: pins[i].lat, lng: pins[i].lng })
+            open(i)
+          })
+        })
+
+        map.fitBounds(bounds, 48)
+        if (pins.length === 1) {
+          maps.event.addListenerOnce(map, 'idle', () => map.setZoom(Math.min(map.getZoom(), 15)))
+        }
+      }
+
+      /**
+       * What is already on the shortlist.
+       *
+       * The same site appears twice on screen — once as a card, once inside
+       * its map pin — and adding it from either has to show in both. Rather
+       * than have the two buttons talk to each other, both read this set and
+       * every add refreshes whatever is currently rendered.
+       */
+      const shortlisted = new Set()
+
+      /** Must match keyOf() in lib/facilities.mjs, or the two disagree. */
+      function siteKey(site) {
+        return (
+          String(site.placeId || '').trim() ||
+          `${String(site.name || '').toLowerCase().trim()}|${String(site.address || '').toLowerCase().trim()}`
+        )
+      }
+
+      /** Paint every button on the page from the set. */
+      function syncButtons() {
+        document.querySelectorAll('.cta[data-key]').forEach((button) => {
+          const done = shortlisted.has(button.dataset.key)
+          button.disabled = done
+          button.textContent = done ? 'In Facilities' : 'Add to Facilities'
+        })
+      }
+
+      async function addToFacilities(site, source, button) {
+        button.disabled = true
+        button.textContent = 'Adding…'
+        try {
+          const res = await fetch('/api/facilities', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ site, source }),
+          })
+          const data = await res.json().catch(() => ({}))
+          if (!res.ok) throw new Error(data.error || 'failed')
+          shortlisted.add(siteKey(site))
+          syncButtons()
+        } catch {
+          button.disabled = false
+          button.textContent = 'Add to Facilities'
+        }
+      }
+
+      /** Wire every card's button to its site, and keep clicks off the card. */
+      function wireCards(cards, sites, source) {
+        cards.forEach((card, i) => {
+          const button = card.querySelector('.cta')
+          if (!button || !sites[i]) return
+          button.dataset.key = siteKey(sites[i])
+          button.addEventListener('click', (event) => {
+            event.stopPropagation()
+            addToFacilities(sites[i], source, button)
+          })
+        })
+        syncButtons()
+      }
+
+      // Anything added in an earlier visit should already look added.
+      fetch('/api/facilities')
+        .then((res) => res.json())
+        .then(({ facilities }) => {
+          for (const row of facilities || []) {
+            shortlisted.add(
+              String(row.place_id || '').trim() ||
+                `${String(row.name || '').toLowerCase().trim()}|${String(row.address || '').toLowerCase().trim()}`,
+            )
+          }
+          syncButtons()
+        })
+        .catch(() => {})
+
+      /* ── rendering ───────────────────────────────────────────────────── */
+
+      function siteCard(site, index) {
+        const website = site.website
+          ? `<a href="https://${escape(site.website.replace(/^https?:\/\//, ''))}" target="_blank" rel="noreferrer">site</a>`
+          : ''
+        const maps = site.mapsUri
+          ? `<a href="${escape(site.mapsUri)}" target="_blank" rel="noreferrer">Maps</a>`
+          : ''
+        const why = site.reason ? `<div class="card-why">${escape(site.reason)}</div>` : ''
+        return `
+          <div class="card">
+            <div class="rank">${index + 1}</div>
+            <div class="card-main">
+              <div class="card-name">${escape(site.name)}</div>
+              <div class="card-addr">${escape(site.address)}</div>
+              <div class="card-links">${website}${maps}</div>
+              ${why}
+              <button class="cta" type="button">Add to Facilities</button>
+            </div>
+            <div class="dist">${escape(site.distanceMiles)} mi</div>
+          </div>`
+      }
+
+      function areaCard(site, index) {
+        const maps = site.mapsUri
+          ? `<a href="${escape(site.mapsUri)}" target="_blank" rel="noreferrer">Maps</a>`
+          : ''
+        // Debug surface, on purpose: the pages the model and the checker read.
+        const sources = (site.sources || [])
+          .map((url, i) => `<a href="${escape(url)}" target="_blank" rel="noreferrer">${i + 1}</a>`)
+          .join('')
+        const disputed = site.addressDisputed
+          ? `<div class="card-why">Street number differs from the one this company publishes (${escape(site.claimedAddress)}).</div>`
+          : ''
+        return `
+          <div class="card">
+            <div class="rank">${index + 1}</div>
+            <div class="card-main">
+              <div class="card-name">${escape(site.name)}</div>
+              <div class="card-addr">${escape(site.address)}</div>
+              <div class="card-links">
+                <span class="ok">verified</span>${maps}
+                ${sources ? `<span class="srcs">sources ${sources}</span>` : ''}
+              </div>
+              ${disputed}
+              <button class="cta" type="button">Add to Facilities</button>
+            </div>
+            <div class="dist">${escape(site.submarket || '')}</div>
+          </div>`
+      }
+
+      function renderSites(data) {
+        const tags = [
+          `<span class="tag">${escape(data.radiusMiles)} mi</span>`,
+          data.zip ? `<span class="tag">ZIP ${escape(data.zip)}</span>` : '',
+          data.fallbackUsed ? '<span class="tag">zip relaxed</span>' : '',
+          `<span>${escape(data.fetched)} found · ${escape(data.checked)} verified</span>`,
+          data.elapsedSeconds ? `<span>${escape(data.elapsedSeconds)}s</span>` : '',
+        ].join('')
+        return `
+          <div class="text">${escape(data.text)}</div>
+          <div class="meta">${tags}</div>
+          <div class="cards">${data.sites.map(siteCard).join('')}</div>`
+      }
+
+      function renderArea(data) {
+        const tags = [
+          `<span class="tag">${escape(data.area)}</span>`,
+          data.submarkets?.length ? `<span class="tag">${data.submarkets.length} submarkets</span>` : '',
+          `<span>${escape(data.proposed)} proposed · ${escape(data.verified)} located · ${escape(data.accepted)} verified</span>`,
+          data.elapsedSeconds ? `<span>${escape(data.elapsedSeconds)}s</span>` : '',
+        ].join('')
+        return `
+          <div class="text">${escape(data.text)}</div>
+          <div class="meta">${tags}</div>
+          <div class="cards">${data.sites.map(areaCard).join('')}</div>`
+      }
+
+      function renderChoose(data) {
+        const picks = data.locations
+          .map((loc, i) => `<button class="pick" data-location="${escape(loc)}"><span class="n">${i + 1}</span>${escape(loc)}</button>`)
+          .join('')
+        return `<div class="text">${escape(data.text)}</div><div class="picker">${picks}</div>`
+      }
+
+      /* ── turns ───────────────────────────────────────────────────────── */
+
+      /** One block per turn: the question, then its answer. Newest first. */
+      function addTurn(query) {
+        empty?.remove()
+        const turn = document.createElement('div')
+        turn.className = 'turn'
+        turn.innerHTML = `
+          <div class="q"><b>${escape(query)}</b></div>
+          <div class="a"><div class="progress"><span class="dots"><span></span><span></span><span></span></span><span>working</span></div></div>`
+        thread.prepend(turn)
+        thread.scrollTop = 0
+        const body = turn.querySelector('.a')
+        return {
+          progress: ({ phase, detail }) => {
+            body.innerHTML = `
+              <div class="progress">
+                <span class="dots"><span></span><span></span><span></span></span>
+                <span class="phase">${escape(phase)}</span>
+                <span>${escape(detail)}</span>
+              </div>`
+          },
+          done: (html) => {
+            body.innerHTML = html
+            return body
+          },
+        }
+      }
+
+      async function ask(query) {
+        const turn = addTurn(query)
+        input.value = ''
+        send.disabled = true
+
+        try {
+          const res = await fetch('/api/chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ query, sessionId }),
+          })
+
+          if (!res.ok || !res.body) {
+            const data = await res.json().catch(() => ({}))
+            turn.done(`<div class="text error">${escape(data.error || `Request failed (${res.status})`)}</div>`)
+            return
+          }
+
+          const reader = res.body.getReader()
+          const decoder = new TextDecoder()
+          let buffer = ''
+
+          for (;;) {
+            const { value, done } = await reader.read()
+            if (done) break
+            buffer += decoder.decode(value, { stream: true })
+
+            const frames = buffer.split('\n\n')
+            buffer = frames.pop() ?? ''
+
+            for (const frame of frames) {
+              const event = frame.match(/^event: (.+)$/m)?.[1]
+              const payload = frame.match(/^data: (.+)$/m)?.[1]
+              if (!event || !payload) continue
+              const data = JSON.parse(payload)
+
+              if (event === 'progress') {
+                turn.progress(data)
+              } else if (event === 'failed') {
+                turn.done(`<div class="text error">${escape(data.error)}</div>`)
+              } else if (event === 'done') {
+                if (data.kind === 'sites' || data.kind === 'area') {
+                  const body = turn.done(data.kind === 'sites' ? renderSites(data) : renderArea(data))
+                  const cards = [...body.querySelectorAll('.card')]
+                  const source = {
+                    kind: data.kind,
+                    near: data.kind === 'sites' ? data.resolvedAddress : data.area,
+                  }
+                  wireCards(cards, data.sites, source)
+                  showOnMap(data.sites, cards, source)
+                } else if (data.kind === 'choose') {
+                  turn.done(renderChoose(data))
+                } else {
+                  turn.done(`<div class="text">${escape(data.text)}</div>`)
+                }
+                if (data.sessionId) sessionId = data.sessionId
+              }
+            }
+          }
+        } catch (err) {
+          turn.done(`<div class="text error">${escape(err.message)}</div>`)
+        } finally {
+          send.disabled = false
+          input.focus()
+        }
+      }
+
+      form.addEventListener('submit', (event) => {
+        event.preventDefault()
+        const query = input.value.trim()
+        if (query) ask(query)
+      })
+
+      document.addEventListener('click', (event) => {
+        const chip = event.target.closest('.chip')
+        if (chip) return ask(chip.textContent.trim())
+
+        // A picked location is a resolved address, which classifies as a search.
+        const pick = event.target.closest('.pick')
+        if (pick) ask(pick.dataset.location)
+      })
+
+      input.focus()
+    </script>
+  </body>
+</html>
