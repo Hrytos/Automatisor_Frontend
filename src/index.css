@@ -88,12 +88,16 @@ strong {
 
 .app-layout {
   display: flex;
-  min-height: 100vh;
+  height: 100vh;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .app-shell {
   flex: 1;
   min-width: 0;
+  min-height: 0;
+  overflow: hidden;
   padding: 20px 24px 32px;
   display: flex;
   flex-direction: column;

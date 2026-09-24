@@ -9,7 +9,7 @@
  * Fails closed: any error after retries returns not-relevant, same as Python.
  */
 
-import { researchJson } from './openai.mjs'
+import { researchJson } from './responses.js'
 
 /**
  * `sources` is in the schema on purpose.

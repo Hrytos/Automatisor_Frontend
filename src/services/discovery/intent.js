@@ -18,8 +18,9 @@
  * chat.mjs — the routing stays in this one prompt.
  */
 
-import { completeJson } from './openai.mjs'
-import { fillPrompt, loadPrompt } from './prompts.mjs'
+import { completeJson } from './openai.js'
+import { loadPrompt } from './prompts.js'
+import { fillPrompt } from './util.js'
 
 export const INTENTS = ['nearby_sites', 'area_sites', 'other']
 

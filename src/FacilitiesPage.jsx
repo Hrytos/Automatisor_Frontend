@@ -57,6 +57,12 @@ import { resolvePortfolioCellState } from './lib/portfolioCellState.js'
 import { isOpenAiCreditsExhausted } from './lib/openAiRateLimit.js'
 
 import { hasFitmentVerdict } from './services/fitment.js'
+import {
+  compareBandCountsAsc,
+  compareSolutionFitAsc,
+  DEFAULT_FIT_SORT_DIR,
+  fitSortSign,
+} from './lib/fitSort.js'
 
 import {
 
@@ -340,7 +346,8 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
 
   const [researchSortDir, setResearchSortDir] = useState(null)
 
-  const [icpFitSortDir, setIcpFitSortDir] = useState(null)
+  const [solutionFitSortDir, setSolutionFitSortDir] = useState(DEFAULT_FIT_SORT_DIR)
+  const [icpFitSortDir, setIcpFitSortDir] = useState(DEFAULT_FIT_SORT_DIR)
 
   const [icpSegments, setIcpSegments] = useState([])
 
@@ -651,17 +658,22 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
 
   }
 
-  if (icpFitSortDir) {
-
-    const sign = icpFitSortDir === 'asc' ? -1 : 1
-
-    displayedFacilities = [...displayedFacilities].sort(
-
-      (a, b) => sign * ((icpFitFor(b) ?? -1) - (icpFitFor(a) ?? -1)),
-
-    )
-
-  }
+  displayedFacilities = [...displayedFacilities].sort((a, b) => {
+    if (solutionFitSortDir) {
+      const sign = fitSortSign(solutionFitSortDir)
+      const fitCmp = sign * compareSolutionFitAsc(a.fitment, b.fitment)
+      if (fitCmp !== 0) return fitCmp
+    }
+    if (icpFitSortDir) {
+      const sign = fitSortSign(icpFitSortDir)
+      const pctCmp = sign * ((icpFitFor(b) ?? -1) - (icpFitFor(a) ?? -1))
+      if (pctCmp !== 0) return pctCmp
+      const countsA = computeSiteIcpFitCounts(a.accountId, a.siteId || a.facilityKey, icpSegments)
+      const countsB = computeSiteIcpFitCounts(b.accountId, b.siteId || b.facilityKey, icpSegments)
+      return sign * compareBandCountsAsc(countsA, countsB, ICP_FIT_BANDS)
+    }
+    return 0
+  })
 
   if (groupByAccount) {
 
@@ -826,7 +838,12 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
 
     {
 
-      title: 'Solution Fit',
+      title: (
+        <span>
+          Solution Fit
+          <SortToggleIcon direction={solutionFitSortDir} onClick={() => toggleSort(setSolutionFitSortDir)} />
+        </span>
+      ),
 
       dataIndex: 'fitment',
 

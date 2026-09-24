@@ -9,7 +9,12 @@ export {
 } from './peopleFilter.js'
 export { getSeedPortfolioIdSets, isSeedAccount, isSeedSite } from './seedPortfolio.js'
 export { getTeamPlanUsage } from './usage.js'
-export { getTeamPlanContext, refreshTeamPlanContext, hasIntegration } from './resolveTeamPlan.js'
+export {
+  getTeamPlanContext,
+  refreshTeamPlanContext,
+  hasIntegration,
+  hasFeature,
+} from './resolveTeamPlan.js'
 export {
   getTeamProcessingEligibility,
   isAccountProcessingEligible,

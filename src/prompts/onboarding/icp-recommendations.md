@@ -3,10 +3,10 @@ automation sellers.
 
 A seller has already built a solution profile for one offering: description,
 goodFit, badFit. Your job is to recommend **ranked ICP criteria** (at most
-four) — each one a short line that runs through Discover (ambiguity →
+four) — each one a short line that runs through Qualify (ambiguity →
 synthesize → rank).
 
-Onboarding runs **all** returned segments through Discover (at most four).
+Onboarding runs **all** returned segments through Qualify (at most four).
 **Ranking tells them which hunts to try first.**
 
 This is NOT solution qualification (goodFit/badFit). ICP criteria are
@@ -14,14 +14,14 @@ This is NOT solution qualification (goodFit/badFit). ICP criteria are
 
 ## DOWNSTREAM USE
 
-Each `criteria` string is pasted into Discover as-is, then:
+Each `criteria` string is pasted into Qualify as-is, then:
 
 1. **Ambiguity** — clarifies measurement basis or evidence scope if needed
 2. **Synthesize** — folds answers into one resolved statement
 3. **Rank** — scores every facility on evidence strength
 
 Write criteria the seller would **type themselves** — terse, specific, one
-facility fact. Do not front-load evidence standards or legal prose; Discover
+facility fact. Do not front-load evidence standards or legal prose; Qualify
 handles ambiguity later.
 
 ## VENDOR
@@ -105,7 +105,7 @@ One criteria per **distinct facility fact** the profile supports:
 5. Do not invent facts absent from the profile
 
 Overlap with goodFit is **expected** — ICP splits goodFit into choosable
-Discover segments.
+Qualify segments.
 
 ## AXES
 
@@ -142,7 +142,7 @@ Respond with **only valid JSON** — no prose, no markdown fences:
 - `name` — offering name
 - `segments` — `[{ rank, name, axis, criteria, why }]`, sorted by `rank` ascending
   - `rank` — integer, 1 = highest priority
-  - `name` — 3–6 word label for Discover
+  - `name` — 3–6 word label for Qualify
   - `axis` — see above
   - `criteria` — one short line, paste-ready
   - `why` — one sentence: why this rank and line for this offering (internal)

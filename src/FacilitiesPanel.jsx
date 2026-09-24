@@ -15,6 +15,7 @@ import AskAutomatisorPanel from './AskAutomatisorPanel.jsx'
 import { listAccountSiteCatalogForPanel, listFacilities, updateFacility } from './api/facilities.js'
 import AppSpin from './AppSpin.jsx'
 import { hasFitmentVerdict } from './services/fitment.js'
+import { sortRowsBySolutionFitDesc } from './lib/fitSort.js'
 import {
   isAnySiteProcessing,
   runFacilityResearch,
@@ -297,7 +298,7 @@ function FacilitiesPanel({ accountId, projectId, onCohortChange, onOpenResearch,
       : facilityAddressToScope(chatRow.address) || 'account'
     : undefined
 
-  let displayedRows = rows
+  let displayedRows = sortRowsBySolutionFitDesc(rows)
   if (researchSortDir) {
     const sign = researchSortDir === 'asc' ? -1 : 1
     displayedRows = [...displayedRows].sort(

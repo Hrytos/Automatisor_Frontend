@@ -3,7 +3,7 @@ import { supabase } from '../lib/supabaseClient.js'
 const DISCOVERY_LOG_TABLE = 'ICP_discovery_logging'
 
 /**
- * Append one Discover run to the log (written when a segment is saved).
+ * Append one Qualify run to the log (written when a segment is saved).
  *
  * Review-only: nothing reads this back into the app, so a failure here must
  * never fail segment creation — callers log and carry on.

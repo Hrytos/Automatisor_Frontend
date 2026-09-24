@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Typography, Table, Tag, Spin, Alert, Space, Tooltip } from 'antd'
 import AskTag from './AskTag.jsx'
 import AskAutomatisorPanel from './AskAutomatisorPanel.jsx'
 import { icpFacilityContextScope } from './api/icpAskContext.js'
 import { listIcpSiteRowsForAccount, normalizeSiteIdFilter } from './api/icp.js'
 import { CHAT_TOPIC, ICP_ASK_SITE_INITIAL_QUESTION } from './services/askAutomatisorChat.js'
+import { ICP_FIT_FILTERS } from './FitCountBars.jsx'
+import { icpFitmentColumnSorter, sortRowsByIcpFitmentDesc } from './lib/fitSort.js'
 
 const { Text } = Typography
 
@@ -20,7 +22,8 @@ function AccountIcpFitPanel({
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [chatKey, setChatKey] = useState(null)
-  const chatRow = rows.find((row) => row.key === chatKey) || null
+  const sortedRows = useMemo(() => sortRowsByIcpFitmentDesc(rows), [rows])
+  const chatRow = sortedRows.find((row) => row.key === chatKey) || null
   const scopedToSite = !!String(siteId || '').trim()
 
   useEffect(() => {
@@ -83,6 +86,10 @@ function AccountIcpFitPanel({
       dataIndex: 'fitment',
       key: 'fitment',
       width: 160,
+      filters: ICP_FIT_FILTERS,
+      onFilter: (value, row) => row.fitment === value,
+      filterMultiple: true,
+      ...icpFitmentColumnSorter,
       render: (fitment, row) => (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <Tag color={fitmentColor[fitment]}>{fitment}</Tag>
@@ -107,7 +114,7 @@ function AccountIcpFitPanel({
           size="middle"
           tableLayout="fixed"
           columns={columns}
-          dataSource={rows}
+          dataSource={sortedRows}
           rowKey="key"
           pagination={false}
           bordered

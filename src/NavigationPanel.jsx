@@ -3,11 +3,11 @@ import { Typography, Tooltip, Space } from 'antd'
 import {
   BankOutlined,
   ShopOutlined,
+  CheckSquareOutlined,
   FileSearchOutlined,
   MailOutlined,
   SettingOutlined,
   UserOutlined,
-  CustomerServiceOutlined,
   // QuestionCircleOutlined,
   TeamOutlined,
   UserAddOutlined,
@@ -30,8 +30,8 @@ const mainNavItems = [
 ]
 
 const opportunityItems = [
-  { id: 'discover', label: 'Discover', icon: <FileSearchOutlined /> },
-  // { id: 'qualify', label: 'Qualify', icon: <CheckSquareOutlined /> },
+  { id: 'discovery', label: 'Discover', icon: <FileSearchOutlined /> },
+  { id: 'qualify', label: 'Qualify', icon: <CheckSquareOutlined /> },
   { id: 'prospect', label: 'Prospect', icon: <MailOutlined /> },
   //{ id: 'expand', label: 'Expand', icon: <FullscreenOutlined /> },
   //{ id: 'retain', label: 'Retain', icon: <BorderOuterOutlined /> },
@@ -40,7 +40,6 @@ const opportunityItems = [
 const bottomItems = [
   //{ id: 'notifications', label: 'Notifications', icon: <BellOutlined /> },
   //{ id: 'integrations', label: 'Integrations', icon: <AppstoreOutlined /> },
-  { id: 'support', label: 'Support', icon: <CustomerServiceOutlined />, opensSupport: true },
   { id: 'settings', label: 'Settings', icon: <SettingOutlined /> },
   { id: 'profile', label: 'Profile', icon: <UserOutlined /> },
 ]

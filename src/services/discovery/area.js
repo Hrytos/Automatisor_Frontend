@@ -25,12 +25,13 @@
  *   house number is recorded, not fatal; the street and town carry the check.
  */
 
-import { mapWithConcurrency } from './concurrency.mjs'
-import { compactPlace, normalizeWebsite, searchPlaces, zipOf } from './places.mjs'
-import { NeedsSpecificAddress } from './nearby.mjs'
-import { fillPrompt, loadPrompt } from './prompts.mjs'
-import { researchJson } from './openai.mjs'
-import { checkRelevance } from './relevance.mjs'
+import { mapWithConcurrency } from '../../lib/mapWithConcurrency.js'
+import { compactPlace, normalizeWebsite, searchPlaces, zipOf } from './places.js'
+import { NeedsSpecificAddress } from './nearby.js'
+import { loadPrompt } from './prompts.js'
+import { fillPrompt } from './util.js'
+import { researchJson } from './responses.js'
+import { checkRelevance } from './relevance.js'
 
 const CONCURRENCY = 6
 

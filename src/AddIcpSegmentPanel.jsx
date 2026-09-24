@@ -47,7 +47,7 @@ const { Title, Text } = Typography
 
 const FITMENT_COLOR = { High: 'green', Medium: 'gold', Low: 'red', Unranked: 'default' }
 const FITMENT_TEXT = { High: '#389e0d', Medium: '#d48806', Low: '#cf1322', Unranked: 'rgba(0,0,0,0.45)' }
-const FIT_RANK = { High: 0, Medium: 1, Low: 2, Unranked: 3 }
+import { icpFitmentColumnSorter, sortRowsByIcpFitmentDesc } from './lib/fitSort.js'
 
 let cachedCorpus = null
 
@@ -135,8 +135,7 @@ function buildResultColumns(onRemove) {
       dataIndex: 'fitment',
       key: 'fitment',
       width: 160,
-      sorter: (a, b) => (FIT_RANK[a.fitment] ?? 9) - (FIT_RANK[b.fitment] ?? 9),
-      defaultSortOrder: 'ascend',
+      ...icpFitmentColumnSorter,
       render: (fit) => <Tag color={FITMENT_COLOR[fit]}>{fit}</Tag>,
     },
     {
@@ -503,7 +502,7 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated }) {
     return (
       <div>
         <Title level={4} style={{ marginBottom: 16 }}>
-          Discovering ICP Fit Facilities
+          Qualifying facilities against ICP
         </Title>
         <IcpCriteriaCard
           title={resolvedCriteria ? 'Finalised ICP Criteria' : 'ICP Criteria'}
@@ -520,8 +519,8 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated }) {
   }
 
   if (phase === 'results') {
-    const visible = matchingResults.filter(
-      (row) => row.fitment !== 'Unranked' && activeFits[row.fitment],
+    const visible = sortRowsByIcpFitmentDesc(
+      matchingResults.filter((row) => row.fitment !== 'Unranked' && activeFits[row.fitment]),
     )
     return (
       <div>

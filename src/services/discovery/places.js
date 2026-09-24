@@ -1,8 +1,4 @@
-/**
- * Google Places Text Search — port of Python `google_places.py`.
- */
-
-import { googleMapsKey } from './env.mjs'
+import { getGoogleMapsApiKey } from '../../lib/googleMaps.js'
 
 const TEXT_SEARCH_URL = 'https://places.googleapis.com/v1/places:searchText'
 const FIELD_MASK = [
@@ -18,21 +14,12 @@ const FIELD_MASK = [
 ].join(',')
 
 const METERS_PER_MILE = 1609.344
-/** Places caps the locationBias circle at 50,000 m. */
 const MAX_BIAS_METERS = 50_000
 
-/**
- * The furthest we can actually reach — 31.07 miles.
- *
- * Asking for a wider circle does not widen it; Places silently clamps to
- * 50,000 m. Exported so the search bands stop where the reach stops instead of
- * walking out to a radius that fetches nothing new.
- */
 export const MAX_BIAS_MILES = MAX_BIAS_METERS / METERS_PER_MILE
 
 export async function searchPlaces(textQuery, { locationBias, maxResultCount = 20 } = {}) {
-  const key = googleMapsKey()
-  if (!key) throw new Error('Missing GOOGLE_MAPS_API_KEY (or VITE_GOOGLE_MAPS_API_KEY)')
+  const key = getGoogleMapsApiKey()
 
   const res = await fetch(TEXT_SEARCH_URL, {
     method: 'POST',
@@ -60,8 +47,6 @@ export function compactPlace(place) {
     businessStatus: place.businessStatus || '',
     types: place.types || [],
     mapsUri: place.googleMapsUri || '',
-    // A resource path like "places/<id>/photos/<ref>". The browser turns it
-    // into an image URL; we never fetch the bytes server-side.
     photoName: place.photos?.[0]?.name || '',
   }
 }
@@ -75,14 +60,6 @@ export function locationBias(origin, radiusMiles) {
   }
 }
 
-/**
- * Straight-line miles between two pins.
- *
- * Not driving distance. Google's Routes API would give that, but it bills per
- * call and the pipeline measures every place it finds — about a hundred per
- * search, most of which are discarded moments later. Straight-line is free,
- * instant, and close enough to rank sites that are all within a few miles.
- */
 export function haversineMiles(a, b) {
   const R = 3958.7613
   const toRad = (deg) => (deg * Math.PI) / 180
@@ -115,7 +92,6 @@ export function normalizeWebsite(raw) {
   return domain ? `www.${domain}` : ''
 }
 
-/** Loose address key for "is this the same place as the input?". */
 export function addressKey(address) {
   const text = String(address || '').toLowerCase()
   const zip = zipOf(text)

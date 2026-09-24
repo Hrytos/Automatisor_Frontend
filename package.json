@@ -20,6 +20,7 @@
     "deploy:openai-function": "node scripts/deploy-openai-function.mjs",
     "deploy:openai-lambda": "node scripts/deploy-openai-lambda.mjs",
     "extract:regulatory": "python scripts/extract-regulatory-html.py",
+    "test:discovery": "node scripts/smoke-discovery.mjs",
     "test:plans-matrix": "node scripts/test-plans-matrix.mjs",
     "test:plans-flow": "node scripts/test-plans-flow.mjs",
     "test:portfolio-cell-state": "node scripts/test-portfolio-cell-state.mjs"

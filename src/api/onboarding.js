@@ -21,7 +21,7 @@ export async function getOnboardingVendorDomain() {
   return { domain, companyName: data?.company_name || '' }
 }
 
-/** Session context passed into onboarding services (research → ICP → Discover). */
+/** Session context passed into onboarding services (research → ICP → Qualify). */
 export async function getOnboardingContext() {
   const user = await getCurrentAbmUser()
   if (!user) throw new Error('Not signed in.')

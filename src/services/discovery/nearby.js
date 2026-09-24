@@ -16,7 +16,7 @@
  * call for every place we find, and we discard most of them at the filters.
  */
 
-import { mapWithConcurrency } from './concurrency.mjs'
+import { mapWithConcurrency } from '../../lib/mapWithConcurrency.js'
 import {
   MAX_BIAS_MILES,
   addressKey,
@@ -26,8 +26,8 @@ import {
   normalizeWebsite,
   searchPlaces,
   zipOf,
-} from './places.mjs'
-import { checkRelevance } from './relevance.mjs'
+} from './places.js'
+import { checkRelevance } from './relevance.js'
 
 const QUERIES = [
   'warehouse',

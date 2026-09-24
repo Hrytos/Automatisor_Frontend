@@ -60,7 +60,7 @@ function serializeFacilityBlock(match, researchRow) {
   ].join('\n')
 }
 
-/** Session scope for segment-wide ICP Ask (Discover). */
+/** Session scope for segment-wide ICP Ask (Qualify page). */
 export function icpSegmentContextScope(icpId) {
   return `icp_segment:${icpId}`
 }

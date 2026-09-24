@@ -533,7 +533,7 @@ function SetupStep4Discover({ active, segments, discover, onDiscoverChange, onCo
   if (phase === 'error' && active) {
     return (
       <div>
-        <Alert type="error" showIcon title="Discover failed" description={error} style={{ marginBottom: 16 }} />
+        <Alert type="error" showIcon title="Qualification failed" description={error} style={{ marginBottom: 16 }} />
         <Button onClick={handleRetry} disabled={finishing || processing}>
           Try again
         </Button>

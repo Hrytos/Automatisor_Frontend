@@ -9,14 +9,13 @@ import ambiguityPrompt from '../prompts/icp/ambiguity.md?raw'
 import conflictsPrompt from '../prompts/icp/conflicts.md?raw'
 import synthesizePrompt from '../prompts/icp/synthesize.md?raw'
 import rankPrompt from '../prompts/icp/rank.md?raw'
+import { sortRowsByIcpFitmentDesc } from '../lib/fitSort.js'
 
 export const FREE_TEXT_OPTION = { label: 'Something else — type your own answer', freeText: true }
 export const HIGH_AT = 0.8
 export const MEDIUM_AT = 0.4
 export const CHUNK_SIZE = 15
 export const RANK_CONCURRENCY = 2
-
-const FIT_RANK = { High: 0, Medium: 1, Low: 2, Unranked: 3 }
 
 function fill(template, values) {
   let out = template
@@ -542,5 +541,5 @@ export function toUiMatchRow(row) {
 }
 
 export function sortByFitment(rows) {
-  return [...(rows || [])].sort((a, b) => (FIT_RANK[a.fitment] ?? 9) - (FIT_RANK[b.fitment] ?? 9))
+  return sortRowsByIcpFitmentDesc(rows || [])
 }

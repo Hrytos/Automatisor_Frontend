@@ -26,6 +26,12 @@ export const SOLUTION_FIT_FILTERS = [
   { text: 'No', value: 'No' },
 ]
 
+export const ICP_FIT_FILTERS = [
+  { text: 'High', value: 'High' },
+  { text: 'Medium', value: 'Medium' },
+  { text: 'Low', value: 'Low' },
+]
+
 const BAR_WIDTH = 28
 const BAR_MAX_HEIGHT = 22
 const LABEL_HEIGHT = 14

@@ -20,6 +20,7 @@ import NotesPanel from './NotesPanel.jsx'
 import AccountIcpFitPanel from './AccountIcpFitPanel.jsx'
 import PeopleCountCell from './PeopleCountCell.jsx'
 import { FitCell, FitCountBars, ICP_FIT_BANDS, SOLUTION_FIT_BANDS } from './FitCountBars.jsx'
+import { comparePortfolioFitRowsAsc, DEFAULT_FIT_SORT_DIR, fitSortSign } from './lib/fitSort.js'
 import PortfolioMetricCell from './PortfolioMetricCell.jsx'
 import { getCurrentAbmUser } from './lib/abmUser.js'
 import {
@@ -122,8 +123,8 @@ function AccountsPage({
   const [error, setError] = useState(null)
   const [addAccountOpen, setAddAccountOpen] = useState(false)
   const [panel, setPanel] = useState(null)
-  const [solutionFitSortDir, setSolutionFitSortDir] = useState(null)
-  const [icpFitSortDir, setIcpFitSortDir] = useState(null)
+  const [solutionFitSortDir, setSolutionFitSortDir] = useState(DEFAULT_FIT_SORT_DIR)
+  const [icpFitSortDir, setIcpFitSortDir] = useState(DEFAULT_FIT_SORT_DIR)
   const [planContext, setPlanContext] = useState(null)
   const [onboardingComplete, setOnboardingComplete] = useState(false)
   const accountsRef = useRef([])
@@ -273,11 +274,9 @@ function AccountsPage({
   }, [loadAccounts])
 
   const toggleIcpFitSort = () => {
-    setSolutionFitSortDir(null)
     setIcpFitSortDir((prev) => (prev === 'desc' ? 'asc' : 'desc'))
   }
   const toggleSolutionFitSort = () => {
-    setIcpFitSortDir(null)
     setSolutionFitSortDir((prev) => (prev === 'desc' ? 'asc' : 'desc'))
   }
 
@@ -295,15 +294,26 @@ function AccountsPage({
     const ids = new Set((seg?.matches || []).map((m) => m.account_id).filter(Boolean))
     if (ids.size) sortedAccounts = sortedAccounts.filter((row) => ids.has(row.id))
   }
-  if (icpFitSortDir) {
-    const sign = icpFitSortDir === 'asc' ? -1 : 1
-    sortedAccounts = [...sortedAccounts].sort((a, b) => sign * ((b.icpFit ?? -1) - (a.icpFit ?? -1)))
-  } else if (solutionFitSortDir) {
-    const sign = solutionFitSortDir === 'asc' ? -1 : 1
-    sortedAccounts = [...sortedAccounts].sort(
-      (a, b) => sign * ((b.solutionFit ?? -1) - (a.solutionFit ?? -1)),
-    )
-  }
+  sortedAccounts = [...sortedAccounts].sort((a, b) => {
+    if (solutionFitSortDir) {
+      const sign = fitSortSign(solutionFitSortDir)
+      const cmp = sign * comparePortfolioFitRowsAsc(a, b, {
+        percentKey: 'solutionFit',
+        countsKey: 'solutionFitCounts',
+        bands: SOLUTION_FIT_BANDS,
+      })
+      if (cmp !== 0) return cmp
+    }
+    if (icpFitSortDir) {
+      const sign = fitSortSign(icpFitSortDir)
+      return sign * comparePortfolioFitRowsAsc(a, b, {
+        percentKey: 'icpFit',
+        countsKey: 'icpFitCounts',
+        bands: ICP_FIT_BANDS,
+      })
+    }
+    return 0
+  })
 
   const columns = [
     {

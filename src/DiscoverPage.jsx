@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Typography, Table, Tag, Tooltip, Space, Button, Spin, Alert, message } from 'antd'
 import {
   FolderAddFilled,
@@ -22,6 +22,7 @@ import { createProject, listIcpLinkedProjectIds } from './api/projects.js'
 import SyncedCohortModal from './SyncedCohortModal.jsx'
 import { resizableTableComponents, useResizableColumns } from './lib/resizableColumns.jsx'
 import { capture } from './lib/analytics.js'
+import { icpFitmentColumnSorter, sortRowsByIcpFitmentDesc } from './lib/fitSort.js'
 
 const { Title, Text } = Typography
 
@@ -70,7 +71,8 @@ function DiscoverPage({
   const [creatingCohort, setCreatingCohort] = useState(false)
   const icpDraft = useIcpDraftSession()
   const isExpandedPhase = ['researching', 'clarifying', 'conflict', 'progress', 'results'].includes(createPhase)
-  const chatRow = segments.find((row) => row.key === chatKey) || null
+  const sortedSegments = useMemo(() => sortRowsByIcpFitmentDesc(segments), [segments])
+  const chatRow = sortedSegments.find((row) => row.key === chatKey) || null
   const icpAnchorAccountId = chatRow?.matches?.[0]?.account_id || null
 
   const loadSegments = useCallback(async () => {
@@ -79,7 +81,7 @@ function DiscoverPage({
     try {
       setIcpProjects(await listIcpLinkedProjectIds())
     } catch (err) {
-      console.warn('[discover] ICP cohort lookup failed:', err.message)
+      console.warn('[qualify] ICP cohort lookup failed:', err.message)
       setIcpProjects({})
     }
   }, [])
@@ -155,6 +157,7 @@ function DiscoverPage({
       dataIndex: 'fitment',
       key: 'fitment',
       width: 160,
+      ...icpFitmentColumnSorter,
       render: (fitment, row) => (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <Tag color={fitmentColor[fitment]}>{fitment}</Tag>
@@ -219,7 +222,7 @@ function DiscoverPage({
   const resizableColumns = useResizableColumns(columns)
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'auto' }}>
       {activeTab === 'create' && createPhase === 'input' ? (
         <div style={{ display: 'flex', justifyContent: 'flex-end', flexShrink: 0 }}>
           <a
@@ -256,7 +259,7 @@ function DiscoverPage({
         >
           <div className={isExpandedPhase ? undefined : 'ask-automatisor-content'}>
             <Title level={1} style={{ marginBottom: 16 }}>
-              Discover ICP Segments
+              Qualify ICP Segments
             </Title>
             <Text
               style={{
@@ -266,7 +269,7 @@ function DiscoverPage({
                 color: 'rgba(0,0,0,0.65)',
               }}
             >
-              Find Accounts and Facilities that fit ICP specifications. Create, track & work on ICP segments to
+              Qualify accounts and facilities that fit ICP specifications. Create, track & work on ICP segments to
               prospect them.
             </Text>
             <AddIcpSegmentPanel
@@ -286,7 +289,7 @@ function DiscoverPage({
       ) : (
         <>
           <Text style={{ display: 'block', marginBottom: 24, maxWidth: 720, color: 'rgba(0,0,0,0.65)' }}>
-            Find Accounts and Facilities that fit ICP specifications. Create, track & work on ICP segments to
+            Qualify accounts and facilities that fit ICP specifications. Create, track & work on ICP segments to
             prospect them.
           </Text>
           {icpDraft.matching ? (
@@ -314,7 +317,7 @@ function DiscoverPage({
               tableLayout="fixed"
               components={resizableTableComponents}
               columns={resizableColumns}
-              dataSource={segments}
+              dataSource={sortedSegments}
               rowKey="key"
               pagination={false}
               bordered

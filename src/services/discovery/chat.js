@@ -14,10 +14,10 @@
  * and two browsers never share a thread.
  */
 
-import { classify } from './intent.mjs'
-import { NeedsSpecificAddress, findNearbySites, resolveAnchor } from './nearby.mjs'
-import { findAreaSites } from './area.mjs'
-import { mapWithConcurrency } from './concurrency.mjs'
+import { classify } from './intent.js'
+import { NeedsSpecificAddress, findNearbySites, resolveAnchor } from './nearby.js'
+import { findAreaSites } from './area.js'
+import { mapWithConcurrency } from '../../lib/mapWithConcurrency.js'
 
 const LIMIT = 5
 

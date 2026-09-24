@@ -69,3 +69,8 @@ export async function refreshTeamPlanContext(teamId) {
 export function hasIntegration(entitlements, key) {
   return !!entitlements?.features?.integrations?.[key]
 }
+
+/** Plan feature flags (e.g. discover_geo, qualify_icp). */
+export function hasFeature(entitlements, key) {
+  return !!entitlements?.features?.[key]
+}

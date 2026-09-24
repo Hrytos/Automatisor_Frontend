@@ -15,7 +15,7 @@ export function currentIcpMatchSiteIds(matches) {
   return ids
 }
 
-/** Segment-wide Discover ICP Ask (not single-facility). */
+/** Segment-wide Qualify ICP Ask (not single-facility). */
 export function isSegmentWideIcpAsk(topic, signalMeta) {
   if (topic !== 'icp') return false
   if (String(signalMeta?.siteIdFilter || '').trim()) return false

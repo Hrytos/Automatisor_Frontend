@@ -1,6 +1,6 @@
 # Onboarding — production architecture (finalized)
 
-First-login setup wizard: vendor research → fit profile → ICP segments → Discover Q&A → save → Discover page.
+First-login setup wizard: vendor research → fit profile → ICP segments → Qualify Q&A → save → Qualify page.
 
 **Status:** Full wizard in production — steps 1–4 in browser + Lambda proxy + ICP save. Port complete.
 
@@ -19,8 +19,8 @@ First-login setup wizard: vendor research → fit profile → ICP segments → D
 | **Wizard progress** | `sessionStorage` until completion (`src/lib/onboardingDraft.js`) |
 | **Vendor domain** | `automatisor_org.company_domain` (same as signup) |
 | **Team context** | `team_id` from `getTeamId()`, `user_id` from session |
-| **Step 4 Q&A** | Real Discover batch — one segment at a time, then rank all |
-| **Finish** | Save ICP segments to `ABM_poc_icp`, mark user complete, land on **Discover** |
+| **Step 4 Q&A** | Real Qualify batch — one segment at a time, then rank all |
+| **Finish** | Save ICP segments to `ABM_poc_icp`, mark user complete, land on **Qualify** |
 | **Runtime** | Browser app + authenticated AI proxy — **not** a separate `localhost:5178` server in prod |
 
 ---
@@ -33,7 +33,7 @@ First-login setup wizard: vendor research → fit profile → ICP segments → D
 3. Access pending              (SignupPendingPage)
 4. Org select                  (super admin only)
 5. Onboarding wizard           (needsOnboarding(abmUser) || ?setup=1 preview)
-6. Main app                    (Discover default via POST_LOGIN_NAV_ID)
+6. Main app                    (Qualify default via POST_LOGIN_NAV_ID)
 ```
 
 Helper: `src/lib/onboarding.js` — `needsOnboarding()`, `isSetupPreview()`.

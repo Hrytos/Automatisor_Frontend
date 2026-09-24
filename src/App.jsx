@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Breadcrumb, Spin } from 'antd'
 import { ExclamationCircleOutlined, LoadingOutlined } from '@ant-design/icons'
 import { brandNavy } from './tagStyles.js'
@@ -10,6 +10,8 @@ import FacilitiesPage from './FacilitiesPage.jsx'
 import FacilityResearchPage from './FacilityResearchPage.jsx'
 // import AskAutomatisorPage from './AskAutomatisorPage.jsx'
 import DiscoverPage from './DiscoverPage.jsx'
+
+const GeoDiscoveryPage = lazy(() => import('./GeoDiscoveryPage.jsx'))
 import AccountsPage from './AccountsPage.jsx'
 import PeoplePage from './PeoplePage.jsx'
 import ProfilePage from './ProfilePage.jsx'
@@ -103,6 +105,7 @@ function NavKeepAlive({ active, children }) {
         gap: 16,
         flex: 1,
         minHeight: 0,
+        overflow: 'hidden',
       }}
     >
       {children}
@@ -115,7 +118,7 @@ function App() {
   const [prospectRefreshToken, setProspectRefreshToken] = useState(0)
   const [cohortDetailRefreshToken, setCohortDetailRefreshToken] = useState(0)
   const [activeNavId, setActiveNavId] = useState('prospect')
-  const [discoverInitialTab, setDiscoverInitialTab] = useState('create')
+  const [qualifyInitialTab, setQualifyInitialTab] = useState('create')
   const [selectedCohortId, setSelectedCohortId] = useState(null)
   const [selectedCohort, setSelectedCohort] = useState(null)
   const [selectedCampaign, setSelectedCampaign] = useState(null)
@@ -465,7 +468,7 @@ function App() {
       clearOnboardingDraft(abmUser?.user_id)
       const user = await refreshCurrentAbmUser()
       setAbmUser(user)
-      setDiscoverInitialTab('segments')
+      setQualifyInitialTab('segments')
       setActiveNavId(POST_LOGIN_NAV_ID)
       capture('onboarding complete')
       backfillQueuedPortfolioProcessing().catch((err) =>
@@ -724,14 +727,25 @@ function App() {
         ) : null}
         {/* Ask Automatisor page disabled until feature-ready:
             activeNavId === 'ask' ? <AskAutomatisorPage /> : ... */}
-        <NavKeepAlive active={activeNavId === 'discover'}>
+        <NavKeepAlive active={activeNavId === 'qualify'}>
           <DiscoverPage
-            initialActiveTab={discoverInitialTab}
+            initialActiveTab={qualifyInitialTab}
             onOpenAccountsForSegment={handleOpenAccountsForSegment}
             onOpenFacilitiesForSegment={handleOpenFacilitiesForSegmentOnly}
             onOpenPeopleForSegment={handleOpenPeopleForSegmentOnly}
             onOpenCohort={handleOpenCohort}
           />
+        </NavKeepAlive>
+        <NavKeepAlive active={activeNavId === 'discovery'}>
+          <Suspense
+            fallback={
+              <div style={{ display: 'flex', justifyContent: 'center', padding: 48 }}>
+                <Spin />
+              </div>
+            }
+          >
+            <GeoDiscoveryPage isActive={activeNavId === 'discovery'} />
+          </Suspense>
         </NavKeepAlive>
         <NavKeepAlive active={activeNavId === 'accounts'}>
           <AccountsPage

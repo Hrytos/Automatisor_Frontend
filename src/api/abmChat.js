@@ -11,6 +11,8 @@ export const CHAT_TOPIC = {
   MESSAGING_SIGNALS: 'messaging signals',
   MESSAGING_STRATEGY: 'messaging strategy',
   FACILITY_REPORT: 'facility report',
+  /** Geo warehouse site finder (`src/services/discovery/`). */
+  DISCOVERY: 'discovery',
 }
 
 export const ARCHIVE_REASON = {
@@ -435,4 +437,40 @@ export async function setMessageFeedback(sessionId, messageIndex, feedback) {
   }).eq('session_id', sessionId)
   if (error) throw new Error(`Failed to save feedback: ${error.message}`)
   return updatedPublic
+}
+
+/** Geo discovery — many sessions per user; resume by session_id only. */
+export async function findOrCreateDiscoverySession({ sessionId = '' } = {}) {
+  const owner = await resolveChatOwner()
+  const existingId = asUuid(sessionId)
+  if (existingId) {
+    const { data, error } = await selectOwnedSessions(owner, 'session_id')
+      .eq('session_id', existingId)
+      .eq('topic', CHAT_TOPIC.DISCOVERY)
+      .maybeSingle()
+    if (error) throw new Error(`Session lookup failed: ${error.message}`)
+    if (data?.session_id) return data.session_id
+  }
+
+  const ident = chatIdentity({ topic: CHAT_TOPIC.DISCOVERY })
+  const { data: created, error: createError } = await supabase
+    .from('automatisor_chatbot')
+    .insert(insertPayload(owner, ident, { messages: [] }))
+    .select('session_id')
+    .single()
+
+  if (createError) throw new Error(`Session create failed: ${createError.message}`)
+  return created.session_id
+}
+
+export async function listDiscoverySessions() {
+  const owner = await resolveChatOwner()
+  const { data, error } = await selectOwnedSessions(owner, SESSION_SELECT)
+    .eq('topic', CHAT_TOPIC.DISCOVERY)
+    .order('updated_at', { ascending: false })
+  if (error) throw new Error(`Failed to list discovery sessions: ${error.message}`)
+  return (data || []).map((row) => ({
+    ...mapSession(row),
+    turns: publicMessages(row.messages).length,
+  }))
 }
