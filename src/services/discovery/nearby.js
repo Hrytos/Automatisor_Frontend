@@ -148,8 +148,15 @@ function assignedBand(distanceMiles, bands) {
   return bands.find((radius) => distanceMiles <= radius) ?? bands.at(-1)
 }
 
-/** Fill band by band; inside a band, nearest first. */
-function rankByBands(sites, bands, limit) {
+/**
+ * Order band by band; inside a band, nearest first.
+ *
+ * Ordering only — it never drops a site. The limit decides when to STOP
+ * WIDENING, not how many to show: if the band that reached five happened to
+ * verify eight, all eight are worth showing. Each one already cost a model
+ * call.
+ */
+function rankByBands(sites, bands) {
   const ranked = []
   const seen = new Set()
   for (const radius of bands) {
@@ -159,7 +166,6 @@ function rankByBands(sites, bands, limit) {
     for (const site of inBand) {
       ranked.push(site)
       seen.add(site.placeId)
-      if (ranked.length >= limit) return ranked
     }
   }
   return ranked
@@ -214,7 +220,6 @@ async function runSearchPhase({
   anchorKey,
   targetZip,
   requireZip,
-  limit,
   stopWhenAccepted,
   accepted,
   known,
@@ -299,7 +304,7 @@ async function runSearchPhase({
       }
     }
 
-    current = rankByBands(current, bands, limit)
+    current = rankByBands(current, bands)
     if (current.length >= stopWhenAccepted) break
     if (barrenBands >= BARREN_BANDS_BEFORE_STOP) {
       onProgress?.({ phase: 'searching', detail: 'no more nearby' })
@@ -423,7 +428,6 @@ export async function findNearbySites(address, { limit = 5, onProgress } = {}) {
     anchorKey,
     targetZip,
     requireZip: true,
-    limit,
     stopWhenAccepted: PRIMARY_ACCEPTED_MINIMUM,
     accepted: [],
     known,
@@ -442,7 +446,6 @@ export async function findNearbySites(address, { limit = 5, onProgress } = {}) {
       anchorKey,
       targetZip,
       requireZip: false,
-      limit,
       stopWhenAccepted: limit,
       accepted,
       known,
@@ -457,7 +460,7 @@ export async function findNearbySites(address, { limit = 5, onProgress } = {}) {
   }
 
   const maxRadius = searchedBands.at(-1) ?? RADIUS_BANDS_MILES.at(-1)
-  const sites = rankByBands(accepted, rankingBands(maxRadius), limit)
+  const sites = rankByBands(accepted, rankingBands(maxRadius))
 
   return {
     resolvedAddress: anchor.address,

@@ -115,26 +115,31 @@ async function verifySite(site) {
   }
 }
 
-/** Spread the shown sites across submarkets instead of taking five from one. */
-function spreadBySubmarket(sites, limit) {
+/**
+ * Order the sites so submarkets alternate rather than clustering.
+ *
+ * Ordering only — every site that passed the warehouse check is returned. It
+ * cost a Places lookup and a web-grounded model call to confirm; throwing it
+ * away to show a round number would waste both.
+ */
+function spreadBySubmarket(sites) {
   const lanes = new Map()
   for (const site of sites) {
     const key = site.submarket || 'other'
     if (!lanes.has(key)) lanes.set(key, [])
     lanes.get(key).push(site)
   }
-  const picked = []
-  while (picked.length < limit) {
-    let took = false
+  const ordered = []
+  let took = true
+  while (took) {
+    took = false
     for (const queue of lanes.values()) {
       if (!queue.length) continue
-      picked.push(queue.shift())
+      ordered.push(queue.shift())
       took = true
-      if (picked.length >= limit) break
     }
-    if (!took) break
   }
-  return picked
+  return ordered
 }
 
 /**
@@ -254,7 +259,7 @@ export async function findAreaSites(area, { limit = 5, onProgress } = {}) {
       claimedAddress: place.claimedAddress,
     }))
 
-  const sites = spreadBySubmarket(passed, limit)
+  const sites = spreadBySubmarket(passed)
   return {
     area: resolvedName,
     asked: name,
