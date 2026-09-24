@@ -17,17 +17,21 @@ import { Input } from './components/ui/input.jsx'
 import {
   getSession,
   isEmailNotConfirmedError,
+  requestAccessWithPassword,
+  resendSignupConfirmation,
   sendPasswordReset,
   signInWithPassword,
   signOut,
   updatePassword,
 } from './api/auth.js'
-import { sendRequestReceivedEmail, submitSignupRequest } from './api/signup.js'
+import { provisionSignupTeam, sendRequestReceivedEmail, submitSignupRequest } from './api/signup.js'
+import { clearTeamIdCache } from './lib/teamId.js'
 import {
   acceptUserPolicies,
   getCurrentAbmUser,
   markEmailVerified,
   lookupUserAccess,
+  recordSignupPoliciesAck,
   refreshCurrentAbmUser,
 } from './lib/abmUser.js'
 import { companyDomainError } from './lib/companyDomain.js'
@@ -38,7 +42,6 @@ import PolicyDocument from './legal/PolicyDocument.jsx'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const MIN_PASSWORD_LENGTH = 8
-
 function PolicyLink({ children, onClick }) {
   return (
     <button
@@ -70,8 +73,15 @@ function AuthPage({
   initialEmail = '',
   onAuthInProgressChange,
   passwordRecovery = false,
+  policyCompletionOnly = false,
+  signupPoliciesAckOnFile = false,
 }) {
-  const [step, setStep] = useState(passwordRecovery ? 'new-password' : 'email')
+  const [step, setStep] = useState(() => {
+    if (passwordRecovery) return 'new-password'
+    if (policyCompletionOnly && signupPoliciesAckOnFile) return 'signup-finishing'
+    if (policyCompletionOnly) return 'accept-policies'
+    return 'email'
+  })
   const [email, setEmail] = useState(initialEmail)
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
@@ -107,6 +117,12 @@ function AuthPage({
   }, [passwordRecovery])
 
   useEffect(() => {
+    if (!policyCompletionOnly) return
+    if (signupPoliciesAckOnFile) setStep('signup-finishing')
+    else setStep('accept-policies')
+  }, [policyCompletionOnly, signupPoliciesAckOnFile])
+
+  useEffect(() => {
     if (step !== 'new-password') return undefined
     let cancelled = false
     getCurrentAbmUser()
@@ -123,6 +139,26 @@ function AuthPage({
 
   const finishLogin = (user) => {
     onAuthenticated?.(user)
+  }
+
+  const finishVerifiedSignup = async () => {
+    const versions = getPolicyVersions()
+    await acceptUserPolicies({
+      userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : '',
+      ...versions,
+    })
+    try {
+      await markEmailVerified()
+    } catch (err) {
+      console.warn('[auth] Failed to mark email verified', err)
+    }
+    try {
+      await provisionSignupTeam()
+      clearTeamIdCache()
+    } catch (err) {
+      console.warn('[auth] Team provision failed:', err.message)
+    }
+    await completeAfterSession()
   }
 
   const completeAfterSession = async () => {
@@ -154,8 +190,9 @@ function AuthPage({
       setPassword('')
       setConfirmPassword('')
       setResent(false)
-      if (access?.exists && !access.access_enabled) setStep('request-received')
-      else if (access?.exists) setStep('signin')
+      if (access?.exists && !access.email_verified) {
+        setStep(access.auth_login_exists ? 'confirm-email' : 'finish-auth-signup')
+      } else if (access?.exists) setStep('signin')
       else setStep('details')
     } catch (err) {
       setError(err.message)
@@ -164,7 +201,7 @@ function AuthPage({
     }
   }
 
-  const handleSubmitDetails = async (event) => {
+  const handleContinueFromDetails = (event) => {
     event?.preventDefault()
     if (!firstName.trim() || !lastName.trim()) {
       setError('Enter your first name and last name.')
@@ -179,10 +216,37 @@ function AuthPage({
       setError('Enter the organization name.')
       return
     }
+    setError(null)
+    setPassword('')
+    setConfirmPassword('')
+    setPoliciesAccepted(false)
+    setStep('signup-password')
+  }
+
+  const handleSubmitSignupPassword = async (event) => {
+    event?.preventDefault()
+    if (!passwordReady) {
+      setError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`)
+      return
+    }
+    if (password !== confirmPassword) {
+      setError('Passwords do not match.')
+      return
+    }
+    if (!policiesAccepted) {
+      setError('Please accept the Terms, Privacy Policy, and Cookie Policy to continue.')
+      return
+    }
 
     setSubmitting(true)
     setError(null)
+    onAuthInProgressChange?.(true)
+    const policyVersions = getPolicyVersions()
     try {
+      const { session, needsEmailConfirmation } = await requestAccessWithPassword(
+        email.trim(),
+        password,
+      )
       await submitSignupRequest({
         email: email.trim(),
         firstName,
@@ -190,19 +254,74 @@ function AuthPage({
         companyName,
         companyDomain,
       })
+      await recordSignupPoliciesAck({
+        email: email.trim(),
+        userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : '',
+        termsVersion: policyVersions.termsVersion,
+        privacyVersion: policyVersions.privacyVersion,
+        cookiesVersion: policyVersions.cookiesVersion,
+      })
       try {
         await sendRequestReceivedEmail(email.trim())
       } catch (mailErr) {
-        console.warn('[signup] Request received email failed:', mailErr.message)
+        console.warn('[signup] Slack signup notify failed:', mailErr.message)
       }
       setResent(false)
-      setStep('request-received')
+      if (needsEmailConfirmation || !session) {
+        setStep('confirm-email')
+        onAuthInProgressChange?.(false)
+        return
+      }
+      await finishVerifiedSignup()
     } catch (err) {
       setError(err.message)
+      onAuthInProgressChange?.(false)
     } finally {
       setSubmitting(false)
     }
   }
+
+  const handleAcceptPolicies = async (event) => {
+    event?.preventDefault()
+    if (!policiesAccepted) {
+      setError('Please accept the Terms, Privacy Policy, and Cookie Policy to continue.')
+      return
+    }
+    setSubmitting(true)
+    setError(null)
+    onAuthInProgressChange?.(true)
+    try {
+      await finishVerifiedSignup()
+    } catch (err) {
+      setError(err.message)
+      onAuthInProgressChange?.(false)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  useEffect(() => {
+    if (step !== 'signup-finishing') return undefined
+    let cancelled = false
+    ;(async () => {
+      setSubmitting(true)
+      setError(null)
+      onAuthInProgressChange?.(true)
+      try {
+        await finishVerifiedSignup()
+      } catch (err) {
+        if (cancelled) return
+        setError(err.message)
+        setStep('accept-policies')
+        onAuthInProgressChange?.(false)
+      } finally {
+        if (!cancelled) setSubmitting(false)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [step])
 
   const handleSubmitPassword = async (event) => {
     event?.preventDefault()
@@ -221,10 +340,44 @@ function AuthPage({
       await completeAfterSession()
     } catch (err) {
       if (isEmailNotConfirmedError(err)) {
-        setError('This account is not ready to sign in yet. Check your email for the set-password link.')
+        setError('Confirm your email first. Check your inbox for the confirmation link from Automatisor.')
+        setStep('confirm-email')
         onAuthInProgressChange?.(false)
         return
       }
+      setError(err.message)
+      onAuthInProgressChange?.(false)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const handleFinishAuthSignup = async (event) => {
+    event?.preventDefault()
+    if (!passwordReady) {
+      setError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`)
+      return
+    }
+    if (password !== confirmPassword) {
+      setError('Passwords do not match.')
+      return
+    }
+    setSubmitting(true)
+    setError(null)
+    onAuthInProgressChange?.(true)
+    try {
+      const { session, needsEmailConfirmation } = await requestAccessWithPassword(
+        email.trim(),
+        password,
+      )
+      setResent(false)
+      if (needsEmailConfirmation || !session) {
+        setStep('confirm-email')
+        onAuthInProgressChange?.(false)
+        return
+      }
+      await finishVerifiedSignup()
+    } catch (err) {
       setError(err.message)
       onAuthInProgressChange?.(false)
     } finally {
@@ -236,7 +389,7 @@ function AuthPage({
     setResending(true)
     setError(null)
     try {
-      await sendRequestReceivedEmail(email.trim())
+      await resendSignupConfirmation(email.trim())
       setResent(true)
     } catch (err) {
       setError(err.message)
@@ -254,8 +407,9 @@ function AuthPage({
     setError(null)
     try {
       const access = await lookupUserAccess(email.trim())
-      if (access?.exists && !access.access_enabled) {
-        setError('Your account is not approved yet. You will receive a set-password email after approval.')
+      if (access?.exists && !access.email_verified) {
+        setError('Confirm your email first. Use the link we sent when you signed up, or resend it from the previous screen.')
+        setStep('confirm-email')
         return
       }
       const existingSession = await getSession()
@@ -296,12 +450,16 @@ function AuthPage({
           ...versions,
         })
       }
-      if (needsPolicyAcceptance) {
-        try {
-          await markEmailVerified()
-        } catch (err) {
-          console.warn('[auth] Failed to mark email verified', err)
-        }
+      try {
+        await markEmailVerified()
+      } catch (err) {
+        console.warn('[auth] Failed to mark email verified', err)
+      }
+      try {
+        await provisionSignupTeam()
+        clearTeamIdCache()
+      } catch (err) {
+        console.warn('[auth] Team provision after confirm failed:', err.message)
       }
       clearPendingPasswordSetup()
       await completeAfterSession()
@@ -315,6 +473,14 @@ function AuthPage({
 
   const handleChangeEmail = () => {
     setStep('email')
+    setPassword('')
+    setConfirmPassword('')
+    setPoliciesAccepted(false)
+    setError(null)
+  }
+
+  const handleBackToDetails = () => {
+    setStep('details')
     setPassword('')
     setConfirmPassword('')
     setPoliciesAccepted(false)
@@ -365,7 +531,7 @@ function AuthPage({
               <CardDescription>Sign up as {email}.</CardDescription>
             </CardHeader>
             <CardContent className="px-5">
-              <form onSubmit={handleSubmitDetails}>
+              <form onSubmit={handleContinueFromDetails}>
                 <FieldGroup className="gap-3">
                   <div className="grid grid-cols-2 gap-4">
                     <Field>
@@ -421,13 +587,8 @@ function AuthPage({
                   </p>
                   <AuthError message={error} />
                   <Field>
-                    <Button
-                      type="submit"
-                      className="w-full"
-                      disabled={submitting}
-                    >
-                      {submitting ? <Loader2 className="animate-spin" /> : null}
-                      Sign up
+                    <Button type="submit" className="w-full">
+                      Continue
                     </Button>
                     <Button type="button" variant="ghost" className="w-full" onClick={handleChangeEmail}>
                       <ArrowLeft />
@@ -440,13 +601,156 @@ function AuthPage({
           </>
         )}
 
-        {step === 'request-received' && (
+        {step === 'signup-password' && (
           <>
             <CardHeader className="px-5">
-              <CardTitle>Request received</CardTitle>
+              <CardTitle>Create a password</CardTitle>
+              <CardDescription>Sign up as {email}.</CardDescription>
+            </CardHeader>
+            <CardContent className="px-5">
+              <form onSubmit={handleSubmitSignupPassword}>
+                <FieldGroup className="gap-4">
+                  <Field>
+                    <FieldLabel htmlFor="signup-password">Password</FieldLabel>
+                    <Input
+                      id="signup-password"
+                      type="password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      autoFocus
+                      required
+                    />
+                    <FieldDescription>Must be at least {MIN_PASSWORD_LENGTH} characters.</FieldDescription>
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor="signup-confirm-password">Confirm password</FieldLabel>
+                    <Input
+                      id="signup-confirm-password"
+                      type="password"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      required
+                    />
+                  </Field>
+                  <div className="flex items-start gap-3">
+                    <Checkbox
+                      id="policies-signup-password"
+                      className="mt-0.5"
+                      checked={policiesAccepted}
+                      onCheckedChange={(value) => setPoliciesAccepted(value === true)}
+                    />
+                    <label
+                      htmlFor="policies-signup-password"
+                      className="text-sm leading-relaxed text-muted-foreground cursor-pointer"
+                    >
+                      I agree to the{' '}
+                      <PolicyLink onClick={() => setOpenPolicyId('terms')}>
+                        {LEGAL_POLICIES.terms.title}
+                      </PolicyLink>
+                      ,{' '}
+                      <PolicyLink onClick={() => setOpenPolicyId('privacy')}>
+                        {LEGAL_POLICIES.privacy.title}
+                      </PolicyLink>
+                      , and{' '}
+                      <PolicyLink onClick={() => setOpenPolicyId('cookies')}>
+                        {LEGAL_POLICIES.cookies.title}
+                      </PolicyLink>
+                      .
+                    </label>
+                  </div>
+                  <AuthError message={error} />
+                  <Field>
+                    <Button
+                      type="submit"
+                      className="w-full"
+                      disabled={
+                        submitting ||
+                        !passwordReady ||
+                        password !== confirmPassword ||
+                        !policiesAccepted
+                      }
+                    >
+                      {submitting ? <Loader2 className="animate-spin" /> : null}
+                      Sign up
+                    </Button>
+                    <Button type="button" variant="ghost" className="w-full" onClick={handleBackToDetails}>
+                      <ArrowLeft />
+                      Back to your details
+                    </Button>
+                  </Field>
+                </FieldGroup>
+              </form>
+            </CardContent>
+          </>
+        )}
+
+        {step === 'finish-auth-signup' && (
+          <>
+            <CardHeader className="px-5">
+              <CardTitle>Finish creating your login</CardTitle>
               <CardDescription>
-                We received your request{email ? ` for ${email}` : ''}. We will email you once your
-                account is approved so you can set a password and sign in.
+                We have your signup details for {email}, but no password login yet. Choose a password
+                so we can send a confirmation email.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="px-5">
+              <form onSubmit={handleFinishAuthSignup}>
+                <FieldGroup className="gap-4">
+                  <Field>
+                    <FieldLabel htmlFor="finish-password">Password</FieldLabel>
+                    <Input
+                      id="finish-password"
+                      type="password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      autoFocus
+                      required
+                    />
+                    <FieldDescription>Must be at least {MIN_PASSWORD_LENGTH} characters.</FieldDescription>
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor="finish-confirm-password">Confirm password</FieldLabel>
+                    <Input
+                      id="finish-confirm-password"
+                      type="password"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      required
+                    />
+                  </Field>
+                  <AuthError message={error} />
+                  <Field>
+                    <Button
+                      type="submit"
+                      className="w-full"
+                      disabled={
+                        submitting ||
+                        !passwordReady ||
+                        password !== confirmPassword
+                      }
+                    >
+                      {submitting ? <Loader2 className="animate-spin" /> : null}
+                      Create login and send confirmation
+                    </Button>
+                    <Button type="button" variant="ghost" className="w-full" onClick={handleChangeEmail}>
+                      <ArrowLeft />
+                      Use a different email
+                    </Button>
+                  </Field>
+                </FieldGroup>
+              </form>
+            </CardContent>
+          </>
+        )}
+
+        {step === 'confirm-email' && (
+          <>
+            <CardHeader className="px-5">
+              <CardTitle>Confirm your email</CardTitle>
+              <CardDescription>
+                We sent a confirmation link{email ? ` to ${email}` : ''}. Open it, then sign in with the
+                password you chose. Check spam; delivery can take a few minutes. If nothing arrives, use
+                resend below (only works after your login was created).
               </CardDescription>
             </CardHeader>
             <CardContent className="px-5">
@@ -463,7 +767,7 @@ function AuthPage({
                     onClick={handleResendRequestEmail}
                   >
                     {resending ? <Loader2 className="animate-spin" /> : null}
-                    Resend email
+                    Resend confirmation email
                   </Button>
                   <Button type="button" variant="ghost" className="w-full" onClick={handleChangeEmail}>
                     <ArrowLeft />
@@ -581,6 +885,74 @@ function AuthPage({
                     >
                       {submitting ? <Loader2 className="animate-spin" /> : null}
                       Save password
+                    </Button>
+                  </Field>
+                </FieldGroup>
+              </form>
+            </CardContent>
+          </>
+        )}
+
+        {step === 'signup-finishing' && (
+          <>
+            <CardHeader className="px-5">
+              <CardTitle>Almost done</CardTitle>
+              <CardDescription>
+                Your email is confirmed{email ? ` for ${email}` : ''}. Finishing account setup…
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="px-5 flex justify-center py-6">
+              <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+            </CardContent>
+          </>
+        )}
+
+        {step === 'accept-policies' && (
+          <>
+            <CardHeader className="px-5">
+              <CardTitle>Almost done</CardTitle>
+              <CardDescription>
+                Your email is confirmed{email ? ` for ${email}` : ''}. Accept our policies to continue.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="px-5">
+              <form onSubmit={handleAcceptPolicies}>
+                <FieldGroup className="gap-4">
+                  <div className="flex items-start gap-3">
+                    <Checkbox
+                      id="policies-post-confirm"
+                      className="mt-0.5"
+                      checked={policiesAccepted}
+                      onCheckedChange={(value) => setPoliciesAccepted(value === true)}
+                    />
+                    <label
+                      htmlFor="policies-post-confirm"
+                      className="text-sm leading-relaxed text-muted-foreground cursor-pointer"
+                    >
+                      I agree to the{' '}
+                      <PolicyLink onClick={() => setOpenPolicyId('terms')}>
+                        {LEGAL_POLICIES.terms.title}
+                      </PolicyLink>
+                      ,{' '}
+                      <PolicyLink onClick={() => setOpenPolicyId('privacy')}>
+                        {LEGAL_POLICIES.privacy.title}
+                      </PolicyLink>
+                      , and{' '}
+                      <PolicyLink onClick={() => setOpenPolicyId('cookies')}>
+                        {LEGAL_POLICIES.cookies.title}
+                      </PolicyLink>
+                      .
+                    </label>
+                  </div>
+                  <AuthError message={error} />
+                  <Field>
+                    <Button
+                      type="submit"
+                      className="w-full"
+                      disabled={!policiesAccepted || submitting}
+                    >
+                      {submitting ? <Loader2 className="animate-spin" /> : null}
+                      Continue
                     </Button>
                   </Field>
                 </FieldGroup>

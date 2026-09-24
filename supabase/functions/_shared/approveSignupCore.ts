@@ -1,91 +1,23 @@
 // @ts-nocheck
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
-import { sendApprovalEmailForUser } from './approvalEmail.ts'
-import { rollbackNewTeam, seedTeamPortfolio } from './seedTeamPortfolio.ts'
+import { sendAccessEnabledEmailForUser, sendApprovalEmailForUser } from './approvalEmail.ts'
+import { provisionSignupTeamForUser, userHasTeam } from './provisionSignupTeam.ts'
 import { updateSignupSlackApproved, updateSignupSlackFailed } from './slackSignup.ts'
-
-const DEFAULT_PLAN_ID = 'trial'
-const TRIAL_DAYS = 14
-const DEFAULT_SOLUTION = {
-  solutions: [{ key: 1, description: '', goodFit: '', badFit: '' }],
-}
 
 const USER_SELECT =
   'user_id, org_id, email, full_name, first_name, last_name, user_verified, access_enabled, email_verified, email_verified_at, onboarding_complete, created_at'
-
-function defaultTrialEndsAt() {
-  const ends = new Date()
-  ends.setUTCDate(ends.getUTCDate() + TRIAL_DAYS)
-  return ends.toISOString()
-}
-
-async function createTeamForUser(admin: SupabaseClient, org, _user) {
-  const { data, error } = await admin
-    .from('automatisor_team')
-    .insert({
-      org_id: org.org_id,
-      name: 'Default',
-      solution: DEFAULT_SOLUTION,
-      note: [],
-      note_comments: [],
-      plan_id: DEFAULT_PLAN_ID,
-      plan_overrides: {},
-      trial_ends_at: defaultTrialEndsAt(),
-    })
-    .select('team_id, name')
-    .single()
-  if (error) throw new Error(`Failed to create team: ${error.message}`)
-  return data
-}
-
-async function ensureTeamMembership(admin: SupabaseClient, user, teamId, orgId) {
-  const { data: existing, error: existingErr } = await admin
-    .from('automatisor_team_member')
-    .select('user_id')
-    .eq('team_id', teamId)
-    .eq('user_id', user.user_id)
-    .maybeSingle()
-  if (existingErr) throw new Error(`Failed to check team membership: ${existingErr.message}`)
-  if (existing) return
-
-  const payload = {
-    team_id: teamId,
-    user_id: user.user_id,
-    org_id: orgId,
-    role: 'admin',
-  }
-  let { error } = await admin.from('automatisor_team_member').insert(payload)
-  if (error && /org_id/i.test(error.message)) {
-    ;({ error } = await admin.from('automatisor_team_member').insert({
-      team_id: teamId,
-      user_id: user.user_id,
-      role: 'admin',
-    }))
-  }
-  if (error) throw new Error(`Failed to assign team: ${error.message}`)
-}
-
-async function userHasTeam(admin: SupabaseClient, userId: string) {
-  const { data, error } = await admin
-    .from('automatisor_team_member')
-    .select('team_id')
-    .eq('user_id', userId)
-    .limit(1)
-    .maybeSingle()
-  if (error) throw new Error(`Failed to check existing team: ${error.message}`)
-  return Boolean(data?.team_id)
-}
 
 export type ApproveSignupOptions = {
   redirectTo?: string
   approvedVia?: 'app' | 'slack'
   approvedByLabel?: string
-  /** When true and user already approved, resend approval email. Default false. */
+  /** When true and user already approved, resend legacy set-password email. Default false. */
   resendEmailIfAlreadyApproved?: boolean
 }
 
 /**
- * Server-side signup approval — idempotent; concurrent callers only one sends email.
+ * Server-side signup approval — enables app access (access_enabled).
+ * Team is normally provisioned on email confirm; legacy signups get team + set-password email here.
  */
 export async function approveSignupRequestCore(
   admin: SupabaseClient,
@@ -105,7 +37,11 @@ export async function approveSignupRequestCore(
   if (user.access_enabled) {
     if (options.resendEmailIfAlreadyApproved) {
       try {
-        await sendApprovalEmailForUser(admin, { userId: uid, redirectTo: options.redirectTo })
+        if (user.email_verified) {
+          await sendAccessEnabledEmailForUser(admin, { userId: uid, redirectTo: options.redirectTo })
+        } else {
+          await sendApprovalEmailForUser(admin, { userId: uid, redirectTo: options.redirectTo })
+        }
       } catch (err) {
         return {
           user,
@@ -118,12 +54,10 @@ export async function approveSignupRequestCore(
     return { user, alreadyApproved: true }
   }
 
-  // Atomic claim — only one concurrent approve proceeds past here.
   const { data: claimed, error: claimErr } = await admin
     .from('automatisor_user')
     .update({
       access_enabled: true,
-      onboarding_complete: false,
       updated_at: new Date().toISOString(),
     })
     .eq('user_id', uid)
@@ -143,28 +77,13 @@ export async function approveSignupRequestCore(
     return { user: again, alreadyApproved: true }
   }
 
-  const { data: org, error: orgErr } = await admin
-    .from('automatisor_org')
-    .select('org_id, company_name, company_domain')
-    .eq('org_id', claimed.org_id)
-    .single()
-  if (orgErr) throw new Error(`Failed to load organization: ${orgErr.message}`)
+  const legacySignup = !claimed.email_verified
 
-  let teamIdForRollback = null
   try {
-    const hasTeam = await userHasTeam(admin, uid)
-    if (!hasTeam) {
-      const created = await createTeamForUser(admin, org, claimed)
-      teamIdForRollback = created.team_id
-      await ensureTeamMembership(admin, claimed, created.team_id, org.org_id)
-      await seedTeamPortfolio(admin, created.team_id)
+    if (!(await userHasTeam(admin, uid))) {
+      await provisionSignupTeamForUser(admin, uid)
     }
   } catch (err) {
-    if (teamIdForRollback) {
-      await rollbackNewTeam(admin, teamIdForRollback, uid).catch((rollbackErr) => {
-        console.warn('[approve] Rollback after seed error:', rollbackErr?.message || rollbackErr)
-      })
-    }
     await admin
       .from('automatisor_user')
       .update({
@@ -174,13 +93,17 @@ export async function approveSignupRequestCore(
       .eq('user_id', uid)
       .eq('access_enabled', true)
     await updateSignupSlackFailed(admin, uid)
-    throw new Error(err?.message || 'Failed to seed the default portfolio.')
+    throw new Error(err instanceof Error ? err.message : 'Failed to seed the default portfolio.')
   }
 
   await updateSignupSlackApproved(admin, uid, options.approvedByLabel)
 
   try {
-    await sendApprovalEmailForUser(admin, { userId: uid, redirectTo: options.redirectTo })
+    if (legacySignup) {
+      await sendApprovalEmailForUser(admin, { userId: uid, redirectTo: options.redirectTo })
+    } else if (claimed.email_verified) {
+      await sendAccessEnabledEmailForUser(admin, { userId: uid, redirectTo: options.redirectTo })
+    }
   } catch (err) {
     return {
       user: claimed,

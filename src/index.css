@@ -104,6 +104,30 @@ strong {
   gap: 16px;
 }
 
+/* Main column under banners: flex child so NavKeepAlive can scroll (not clip). */
+.app-shell-main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow: hidden;
+}
+
+/* Setup wizard: main app shell clips overflow; allow vertical scroll for long steps. */
+.app-layout.setup-wizard-scope .app-shell {
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.app-shell-access-locked {
+  pointer-events: none;
+  user-select: none;
+  opacity: 0.55;
+  filter: grayscale(0.15);
+}
+
 .accounts-table .ant-table {
   background: transparent;
 }

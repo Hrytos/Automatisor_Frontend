@@ -47,10 +47,12 @@ npm run dev
 
 ```bash
 VITE_SUPABASE_URL=...
-VITE_SUPABASE_ANON_KEY=...
+VITE_SUPABASE_ANON_KEY=...   # anon public JWT (Dashboard → Settings → API)
 VITE_OPENAI_API_KEY=sk-...
 VITE_CRISP_WEBSITE_ID=...   # optional; in-app Support chat (see docs/CRISP.md)
 ```
+
+**Supabase keys in this repo:** The Vite app, Amplify hosting, and OpenAI Lambda use **anon + URL only**. Supabase Edge Functions (signup Slack, approve, provision) use `SUPABASE_SERVICE_ROLE_KEY` **on Supabase’s servers** when deployed — you do not add that to Amplify or `VITE_*`. Optional: add `SUPABASE_SERVICE_ROLE_KEY` to `.env.local` only when running admin scripts such as `scripts/restore-auth-user.mjs`.
 
 `VITE_OPENAI_API_KEY` is used by the browser for **Formulate Messaging** / **Create Campaign** (POC only — the key is exposed in the client bundle). Restart Vite after changing env vars.
 

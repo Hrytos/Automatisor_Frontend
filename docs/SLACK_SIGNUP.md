@@ -1,18 +1,17 @@
 # Slack signup notifications & approval
 
-Signup flow stays the same in the app. Slack is additive: admin channel card on request, **Approve** in Slack or **Users** in the app, same server approval path, set-password email unchanged.
+Self-serve signup: confirm-email link + password, then onboarding. Slack **Approve** (or **Users** in the app) only enables **`access_enabled`** (full app use).
 
 ## Flow
 
 ```
-Signup → send-request-received-email → SES (user) + Slack card (save channel/ts on automatisor_user)
-Approve (app or Slack) → approve-signup-request / slack-signup-interactivity → approveSignupCore
-  → team + seed + access_enabled
-  → chat.update (same card)
-  → approval email (shared approvalEmail module)
+Signup (details + password, auth.signUp) → Supabase confirm email + send-request-received-email (Slack only)
+Confirm link → session → accept policies → markEmailVerified + provision-signup-team (team + seed)
+Onboarding wizard → in-app access banner (features disabled) until approved
+Approve (app or Slack) → approve-signup-request → access_enabled + SES email (login link if email_verified; set-password if legacy)
 ```
 
-Legacy **`send-approval-email`** remains for manual resend only; the app calls **`approve-signup-request`**, which sends the email internally.
+Legacy **`send-approval-email`** remains for manual resend on already-approved users.
 
 ---
 

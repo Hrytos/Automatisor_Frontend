@@ -18,7 +18,7 @@ import ProfilePage from './ProfilePage.jsx'
 import SettingsPage from './SettingsPage.jsx'
 import AuthPage from './AuthPage.jsx'
 import OrgSelectPage from './OrgSelectPage.jsx'
-import SignupPendingPage from './SignupPendingPage.jsx'
+import AccessPendingBanner from './AccessPendingBanner.jsx'
 import TrialExpiredPage from './TrialExpiredPage.jsx'
 import SignupRequestsPage from './SignupRequestsPage.jsx'
 import SetupWizardScreen from './SetupWizardScreen.jsx'
@@ -41,6 +41,7 @@ import {
   setCampaignBuilderSnapshot,
   subscribeCampaignBuilder,
 } from './services/campaignBuilder.js'
+import { provisionSignupTeam } from './api/signup.js'
 import { POST_LOGIN_NAV_ID } from './authConfig.js'
 import { markOnboardingComplete, refreshCurrentAbmUser } from './lib/abmUser.js'
 import { isSetupPreview, needsOnboarding } from './lib/onboarding.js'
@@ -73,7 +74,7 @@ function resolveAnalyticsScreen({
 }) {
   const needsLogin = authInProgress || !session || (abmUser && !abmUser.user_verified)
   if (needsLogin) return 'auth'
-  if (abmUser && !abmUser.access_enabled) return 'signup_pending'
+  if (abmUser && !abmUser.access_enabled && !needsOnboarding(abmUser)) return 'signup_pending'
   if (planGate === 'expired') return 'trial_expired'
   if (planGate === 'loading') return null
   if (tenancyState === 'loading') return null
@@ -105,7 +106,9 @@ function NavKeepAlive({ active, children }) {
         gap: 16,
         flex: 1,
         minHeight: 0,
-        overflow: 'hidden',
+        overflowX: 'hidden',
+        overflowY: active ? 'auto' : 'hidden',
+        overscrollBehavior: 'contain',
       }}
     >
       {children}
@@ -332,7 +335,22 @@ function App() {
   }, [session])
 
   useEffect(() => {
-    if (!session || !abmUser?.user_verified || !abmUser.access_enabled) {
+    if (!session || !abmUser?.email_verified || !abmUser?.user_verified) return undefined
+    let cancelled = false
+    provisionSignupTeam()
+      .then(() => {
+        if (!cancelled) clearTeamIdCache()
+      })
+      .catch((err) => {
+        if (!cancelled) console.warn('[app] provision signup team:', err.message)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [session, abmUser?.email_verified, abmUser?.user_verified, abmUser?.user_id])
+
+  useEffect(() => {
+    if (!session || !abmUser?.user_verified) {
       if (!session) setTenancyState('loading')
       return undefined
     }
@@ -340,6 +358,11 @@ function App() {
     let cancelled = false
     ;(async () => {
       try {
+        // Onboarding and access-pending screens do not require access_enabled or org pick.
+        if (!abmUser.access_enabled) {
+          if (!cancelled) setTenancyState('ready')
+          return
+        }
         if (!isSuperAdmin(abmUser.user_id)) {
           if (!cancelled) setTenancyState('ready')
           return
@@ -446,6 +469,22 @@ function App() {
     })
     if (screen) captureScreenView(screen)
   }, [session, abmUser, authInProgress, tenancyState, planGate, activeNavId, selectedCohortId, selectedFacility])
+
+  useEffect(() => {
+    if (!session || !abmUser?.user_verified || abmUser.access_enabled || needsOnboarding(abmUser)) {
+      return undefined
+    }
+    const poll = () => {
+      refreshCurrentAbmUser()
+        .then((user) => {
+          if (user?.access_enabled) setAbmUser(user)
+        })
+        .catch(() => {})
+    }
+    poll()
+    const id = window.setInterval(poll, 20000)
+    return () => window.clearInterval(id)
+  }, [session, abmUser?.user_id, abmUser?.user_verified, abmUser?.access_enabled, abmUser?.onboarding_complete])
 
   const handleAuthenticated = (user) => {
     if (user) setAbmUser(user)
@@ -579,17 +618,28 @@ function App() {
   const showCohortList = activeNavId === 'prospect' && !selectedCohortId
 
   const sessionEmail = session?.user?.email || ''
+  const authEmailConfirmed = Boolean(session?.user?.email_confirmed_at)
   const incompleteFirstTimeSetup = needsFirstTimePasswordSetup(abmUser)
   const showPasswordSetup = shouldShowPasswordSetup({
     session,
     abmUser,
     passwordRecovery,
   })
+  const needsPolicyCompletion = Boolean(
+    session &&
+      abmUser &&
+      authEmailConfirmed &&
+      !abmUser.user_verified &&
+      !incompleteFirstTimeSetup,
+  )
   const needsLoginFlow =
     authInProgress ||
     !session ||
-    (abmUser && !abmUser.user_verified && !incompleteFirstTimeSetup)
-  const accessPending = Boolean(session && abmUser?.user_verified && !abmUser.access_enabled)
+    (abmUser && !abmUser.user_verified && !incompleteFirstTimeSetup && !needsPolicyCompletion)
+  const onboardingDue = needsOnboarding(abmUser) || isSetupPreview()
+  const accessPending = Boolean(
+    session && abmUser?.user_verified && !abmUser.access_enabled && !onboardingDue,
+  )
 
   if (session === undefined) {
     return (
@@ -604,6 +654,18 @@ function App() {
       <AuthPage
         passwordRecovery
         initialEmail={sessionEmail || loginEmailHint || abmUser?.email || ''}
+        onAuthInProgressChange={setAuthInProgress}
+        onAuthenticated={handleAuthenticated}
+      />
+    )
+  }
+
+  if (needsPolicyCompletion) {
+    return (
+      <AuthPage
+        policyCompletionOnly
+        signupPoliciesAckOnFile={Boolean(abmUser.signup_policies_ack)}
+        initialEmail={sessionEmail || abmUser?.email || loginEmailHint || ''}
         onAuthInProgressChange={setAuthInProgress}
         onAuthenticated={handleAuthenticated}
       />
@@ -638,8 +700,14 @@ function App() {
     )
   }
 
-  if (accessPending) {
-    return <SignupPendingPage email={abmUser.email} />
+  if (onboardingDue) {
+    return (
+      <SetupWizardScreen
+        userId={abmUser?.user_id}
+        firstName={abmUser?.first_name || abmUser?.full_name?.split(' ')[0] || 'there'}
+        onComplete={handleOnboardingComplete}
+      />
+    )
   }
 
   if (tenancyState === 'loading') {
@@ -666,16 +734,6 @@ function App() {
     return <TrialExpiredPage email={abmUser.email} planName={expiredPlanName} />
   }
 
-  if (needsOnboarding(abmUser) || isSetupPreview()) {
-    return (
-      <SetupWizardScreen
-        userId={abmUser?.user_id}
-        firstName={abmUser?.first_name || abmUser?.full_name?.split(' ')[0] || 'there'}
-        onComplete={handleOnboardingComplete}
-      />
-    )
-  }
-
   return (
     <div className="app-layout">
       <NavigationPanel
@@ -687,6 +745,15 @@ function App() {
         superAdmin={isSuperAdmin(abmUser?.user_id)}
       />
       <div className="app-shell">
+        {accessPending ? <AccessPendingBanner email={abmUser.email} /> : null}
+        <div
+          className={[
+            'app-shell-main',
+            accessPending ? 'app-shell-access-locked' : null,
+          ]
+            .filter(Boolean)
+            .join(' ')}
+        >
         <TrialPlanBanner />
         {selectedCohortId && isAnyCampaignJobBusy(Object.values(campaignsByAccountId)) ? (
           <div
@@ -840,6 +907,7 @@ function App() {
             </>
           )}
         </NavKeepAlive>
+        </div>
       </div>
     </div>
   )

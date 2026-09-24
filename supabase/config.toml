@@ -14,3 +14,6 @@ verify_jwt = false
 
 [functions.refresh-signup-slack-card]
 verify_jwt = true
+
+[functions.provision-signup-team]
+verify_jwt = true

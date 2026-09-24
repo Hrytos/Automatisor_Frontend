@@ -9,11 +9,11 @@ function SignupPendingPage({ email }) {
     <AuthShell>
       <Card className="gap-4 py-5">
         <CardHeader className="px-5">
-          <CardTitle>Request received</CardTitle>
+          <CardTitle>Access pending approval</CardTitle>
           <CardDescription>
-            Your email is confirmed
-            {email ? ` for ${email}` : ''}. We will enable your access once your organization is
-            ready. You will get an email when you can sign in.
+            Setup is complete
+            {email ? ` for ${email}` : ''}. Your account is waiting for Automatisor to enable full app
+            access. You can sign out and return later — we will not email you again for this step.
           </CardDescription>
         </CardHeader>
         <CardContent className="px-5">

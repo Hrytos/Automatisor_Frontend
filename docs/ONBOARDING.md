@@ -28,12 +28,16 @@ First-login setup wizard: vendor research → fit profile → ICP segments → Q
 ## Auth gate sequence (`App.jsx`)
 
 ```
-1. Password + policy setup     (AuthPage, passwordRecovery)
-2. Login                       (AuthPage)
-3. Access pending              (SignupPendingPage)
-4. Org select                  (super admin only)
-5. Onboarding wizard           (needsOnboarding(abmUser) || ?setup=1 preview)
-6. Main app                    (Qualify default via POST_LOGIN_NAV_ID)
+1. Signup details              (name + company)
+2. Password                    (auth.signUp; Supabase sends confirm email)
+3. Slack notify                (edge: send-request-received-email — Slack only)
+4. Confirm email link          (Supabase Auth → session at app origin)
+5. Finish signup session       (after confirm: auto `accept_user_policies` when `signup_policies_ack` on `automatisor_user`; else policy screen — see `scripts/migrate_signup_policies_ack.sql`)
+6. Legacy invite/recovery      (?setPassword=1 / invite|recovery — password setup only)
+7. Onboarding wizard           (needsOnboarding — does not require access_enabled)
+8. Access pending in-app       (banner + read-only shell until admin/Slack sets access_enabled)
+9. Org select                  (super admin only)
+10. Main app                   (Qualify default via POST_LOGIN_NAV_ID)
 ```
 
 Helper: `src/lib/onboarding.js` — `needsOnboarding()`, `isSetupPreview()`.

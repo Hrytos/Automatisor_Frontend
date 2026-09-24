@@ -122,10 +122,25 @@ export async function submitSignupRequest({
 }
 
 export async function sendRequestReceivedEmail(email) {
-  const { error } = await supabase.functions.invoke('send-request-received-email', {
-    body: { email: String(email || '').trim().toLowerCase() },
+  const { data, error } = await supabase.functions.invoke('send-request-received-email', {
+    body: {
+      email: String(email || '').trim().toLowerCase(),
+    },
   })
-  if (error) throw new Error(error.message || 'Failed to send request email.')
+  const detail = data?.error || (await readFunctionError(error))
+  if (error || data?.error) {
+    throw new Error(detail || error?.message || 'Failed to send confirmation email.')
+  }
+}
+
+/** After email confirm — create team + seed portfolio (idempotent). Requires JWT. */
+export async function provisionSignupTeam() {
+  const { data, error } = await supabase.functions.invoke('provision-signup-team', { body: {} })
+  const detail = data?.error || (await readFunctionError(error))
+  if (error || data?.error) {
+    throw new Error(detail || error?.message || 'Failed to set up your workspace.')
+  }
+  return data
 }
 
 export async function listSignupRequests() {

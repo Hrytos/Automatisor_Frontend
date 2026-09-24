@@ -1,6 +1,6 @@
 // @ts-nocheck
 import { createClient } from 'npm:@supabase/supabase-js@2'
-import { sendApprovalEmailForUser } from '../_shared/approvalEmail.ts'
+import { sendAccessEnabledEmailForUser, sendApprovalEmailForUser } from '../_shared/approvalEmail.ts'
 import { isSuperAdminUserId } from '../_shared/superAdmin.ts'
 
 const corsHeaders = {
@@ -49,10 +49,25 @@ Deno.serve(async (req) => {
     if (!userId) return json({ error: 'userId is required.' }, 400)
 
     const requestedRedirect = String(body.redirectTo || '').trim()
-    await sendApprovalEmailForUser(admin, {
-      userId,
-      redirectTo: requestedRedirect || undefined,
-    })
+    const { data: target, error: targetErr } = await admin
+      .from('automatisor_user')
+      .select('email_verified, access_enabled')
+      .eq('user_id', userId)
+      .single()
+    if (targetErr || !target) return json({ error: 'User not found.' }, 404)
+    if (!target.access_enabled) return json({ error: 'User is not approved yet.' }, 400)
+
+    if (target.email_verified) {
+      await sendAccessEnabledEmailForUser(admin, {
+        userId,
+        redirectTo: requestedRedirect || undefined,
+      })
+    } else {
+      await sendApprovalEmailForUser(admin, {
+        userId,
+        redirectTo: requestedRedirect || undefined,
+      })
+    }
 
     return json({ ok: true })
   } catch (err) {

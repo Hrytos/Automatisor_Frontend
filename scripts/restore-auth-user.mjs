@@ -6,7 +6,7 @@
  *   node scripts/restore-auth-user.mjs <user_id|email> [--password "TempPass123!"]
  *   node scripts/restore-auth-user.mjs 28228e5a-d897-4621-9dc7-68cba1dc685b --send-reset
  *
- * Requires service role key in .env.local (VITE_SUPABASE_ANON_KEY or SUPABASE_SERVICE_ROLE_KEY).
+ * Requires SUPABASE_SERVICE_ROLE_KEY in .env.local (admin Auth API — not the anon browser key).
  */
 import { createClient } from '@supabase/supabase-js'
 import { loadEnvLocal } from './lib/scriptEnv.mjs'
@@ -31,10 +31,11 @@ function parseArgs() {
 loadEnvLocal()
 
 const url = process.env.VITE_SUPABASE_URL
-const serviceKey =
-  process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.VITE_SUPABASE_ANON_KEY
+const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
 if (!url || !serviceKey) {
-  console.error('Missing VITE_SUPABASE_URL or service role key in .env.local')
+  console.error(
+    'Missing VITE_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY in .env.local (Dashboard → API → service_role)',
+  )
   process.exit(1)
 }
 

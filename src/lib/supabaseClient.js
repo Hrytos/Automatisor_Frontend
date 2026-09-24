@@ -65,6 +65,23 @@ export const supabaseConfigError =
       ? 'VITE_SUPABASE_URL must be a valid https:// URL (e.g. https://xxxx.supabase.co). Update .env.local and restart npm run dev.'
       : null
 
+function warnIfServiceRoleInBrowser(key) {
+  if (typeof window === 'undefined' || !key) return
+  try {
+    const payload = JSON.parse(atob(key.split('.')[1] || ''))
+    if (payload?.role === 'service_role') {
+      console.error(
+        '[supabase] VITE_SUPABASE_ANON_KEY decodes as service_role, not anon. ' +
+          'The browser must use the anon public key (Dashboard → Project Settings → API → anon). ' +
+          'That is correct even when RLS is off — service_role belongs in server secrets only (edge functions, local scripts). ' +
+          'Auth signup/confirm emails will misbehave with service_role in the client. Rotate the service_role secret if it was ever shipped in a frontend bundle.',
+      )
+    }
+  } catch {
+    // ignore
+  }
+}
+
 export const supabase = supabaseConfigError
   ? null
-  : createClient(supabaseUrl, supabaseAnonKey)
+  : (warnIfServiceRoleInBrowser(supabaseAnonKey), createClient(supabaseUrl, supabaseAnonKey))

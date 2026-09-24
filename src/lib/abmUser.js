@@ -4,22 +4,42 @@ let cachedUser = null
 /** Deduplicate concurrent getCurrentAbmUser (Strict Mode, parallel page loads). */
 let inflight = null
 
-export const USER_SELECT =
+const USER_SELECT_BASE =
   'user_id, org_id, email, full_name, first_name, last_name, user_verified, access_enabled, email_verified, email_verified_at, onboarding_complete, created_at'
 
+export const USER_SELECT = `${USER_SELECT_BASE}, signup_policies_ack`
+
+/** Set false after PostgREST reports missing column (DB migration not applied yet). */
+let signupPoliciesAckColumnAvailable = true
+
+function normalizeAbmUserRow(row) {
+  if (!row) return row
+  return {
+    ...row,
+    signup_policies_ack: Boolean(row.signup_policies_ack),
+  }
+}
+
 export function cacheAbmUser(user) {
-  cachedUser = user || null
+  cachedUser = user ? normalizeAbmUserRow(user) : null
 }
 
 export async function findUsersByEmail(email) {
+  const select = signupPoliciesAckColumnAvailable ? USER_SELECT : USER_SELECT_BASE
   const { data, error } = await supabase
     .from('automatisor_user')
-    .select(USER_SELECT)
+    .select(select)
     .ilike('email', email)
     .order('created_at', { ascending: true })
 
-  if (error) throw new Error(`Failed to load automatisor_user: ${error.message}`)
-  return data || []
+  if (error) {
+    if (signupPoliciesAckColumnAvailable && /signup_policies_ack/i.test(error.message)) {
+      signupPoliciesAckColumnAvailable = false
+      return findUsersByEmail(email)
+    }
+    throw new Error(`Failed to load automatisor_user: ${error.message}`)
+  }
+  return (data || []).map(normalizeAbmUserRow)
 }
 
 async function loadCurrentAbmUser() {
@@ -102,6 +122,7 @@ async function lookupUserAccessFromTable(email) {
     user_verified: Boolean(data[0].user_verified),
     access_enabled: Boolean(data[0].access_enabled),
     email_verified: Boolean(data[0].email_verified),
+    auth_login_exists: false,
   }
 }
 
@@ -186,6 +207,38 @@ export async function acceptUserPolicies({
   cachedUser = null
   inflight = null
   return getCurrentAbmUser({ refresh: true })
+}
+
+/** Persist policy checkbox at signup (before session / email confirm). */
+export async function recordSignupPoliciesAck({
+  email,
+  userAgent,
+  termsVersion,
+  privacyVersion,
+  cookiesVersion,
+} = {}) {
+  const normalized = String(email || '')
+    .trim()
+    .toLowerCase()
+  if (!normalized) throw new Error('Email is required to record policy acceptance.')
+
+  const { data, error } = await supabase.rpc('record_signup_policies_ack', {
+    p_email: normalized,
+    p_user_agent: userAgent || null,
+    p_terms_version: termsVersion,
+    p_privacy_version: privacyVersion,
+    p_cookies_version: cookiesVersion,
+  })
+
+  if (error) {
+    throw new Error(
+      `Failed to record signup policy acceptance: ${error.message}. Run scripts/migrate_signup_policies_ack.sql in Supabase.`,
+    )
+  }
+  if (!data?.ok) {
+    throw new Error('Failed to record signup policy acceptance: unexpected server response.')
+  }
+  return data
 }
 
 /** Mark the signed-in person's inbox as confirmed after they click the Auth link. */

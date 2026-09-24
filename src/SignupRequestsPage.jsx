@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { CheckCircleFilled } from '@ant-design/icons'
 import { Typography, Table, Button, Alert, message, Space } from 'antd'
-import { approveSignupRequest, listSignupRequests } from './api/signup.js'
+import { approveSignupRequest, listSignupRequests, sendApprovalEmail } from './api/signup.js'
 
 const { Title, Text } = Typography
 
@@ -10,6 +10,7 @@ function SignupRequestsPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [approvingId, setApprovingId] = useState(null)
+  const [resendingId, setResendingId] = useState(null)
 
   const load = async () => {
     setLoading(true)
@@ -26,6 +27,18 @@ function SignupRequestsPage() {
   useEffect(() => {
     load()
   }, [])
+
+  const handleResendEmail = async (row) => {
+    setResendingId(row.user_id)
+    try {
+      await sendApprovalEmail(row.user_id)
+      message.success(`Email sent to ${row.email}`)
+    } catch (err) {
+      message.error(err.message || 'Failed to send email')
+    } finally {
+      setResendingId(null)
+    }
+  }
 
   const handleApprove = async (row) => {
     setApprovingId(row.user_id)
@@ -87,10 +100,16 @@ function SignupRequestsPage() {
     {
       title: '',
       key: 'action',
-      width: 120,
+      width: 180,
       render: (_, row) =>
         row.access_enabled ? (
-          '—'
+          <Button
+            size="small"
+            loading={resendingId === row.user_id}
+            onClick={() => handleResendEmail(row)}
+          >
+            Resend email
+          </Button>
         ) : (
           <Button
             type="primary"
@@ -110,8 +129,8 @@ function SignupRequestsPage() {
         Users
       </Title>
       <Text type="secondary" style={{ display: 'block', marginBottom: 24 }}>
-        Approve a request to create their team, link starter accounts, and email a set-password link.
-        Approved people stay on this list.
+        Approve to enable full app access. Verified signups get a “access ready” email; legacy signups get a
+        set-password link. If email fails, you will see a warning — check SES secrets on edge functions.
       </Text>
       {error && <Alert type="error" showIcon title={error} style={{ marginBottom: 16 }} />}
       <Table

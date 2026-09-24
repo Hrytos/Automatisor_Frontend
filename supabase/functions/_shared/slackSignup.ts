@@ -67,16 +67,21 @@ export function signupBlocks({
 }
 
 function footnoteForStatus(status: SignupCardStatus, user: Record<string, unknown>, approvedBy?: string) {
-  if (status === 'pending') return '*Status:* Pending approval'
+  if (status === 'pending') {
+    if (user.email_verified) {
+      return '*Status:* Pending app approval · Email verified: yes'
+    }
+    return '*Status:* Pending · Confirm email sent'
+  }
   if (status === 'approving') return '*Status:* Approving…'
   if (status === 'failed') {
     return '*Status:* Approval failed — approve from *Users* in the app'
   }
-  const approved = `*Status:* Approved${approvedBy ? ` by ${approvedBy}` : ''}`
+  const approved = `*Status:* App access enabled${approvedBy ? ` by ${approvedBy}` : ''}`
   if (user.email_verified) {
     return `${approved} · Email verified: yes`
   }
-  return `${approved} · Set-password email sent · Email verified: no`
+  return `${approved} · Email verified: no`
 }
 
 function escapeMrkdwn(value) {

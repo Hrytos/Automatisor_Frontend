@@ -5,9 +5,9 @@
  * even when multiple users share a team/org.
  */
 
-/** True when an approved, verified user still owes the setup wizard. */
+/** True when a verified user still owes the setup wizard (before or after admin app approval). */
 export function needsOnboarding(abmUser) {
-  if (!abmUser?.access_enabled || !abmUser.user_verified) return false
+  if (!abmUser?.user_verified || !abmUser?.email_verified) return false
   // Explicit false only — undefined/null (pre-migration) skips the wizard for existing users.
   return abmUser.onboarding_complete === false
 }
