@@ -121,7 +121,7 @@ function whyNoneWork(dropped) {
 /**
  * The part of a result worth keeping on the assistant's turn.
  *
- * The stored message is only a headline sentence — "Found 5 sites within 10
+ * The stored message is only a headline sentence — "Showing 5 sites within 10
  * miles of …" — so without this the sites themselves are gone the moment the
  * turn ends, and nothing later can say anything about them.
  *
@@ -165,6 +165,8 @@ export function resultMetadata(result) {
       proposed: result.proposed,
       verified_count: result.verified,
       sites: (result.sites || []).map((site) => ({
+        // Google's id, set when Places confirmed the site GPT proposed.
+        place_id: site.placeId,
         name: site.name,
         address: site.address,
         zip: site.zip,
@@ -264,7 +266,7 @@ export async function answer(
       accepted: found.accepted,
       submarkets: found.submarkets,
       sites: found.sites,
-      text: `Found ${found.sites.length} confirmed warehouse sites around ${found.area}.`,
+      text: `Showing ${found.sites.length} confirmed warehouse sites around ${found.area}.`,
     }
   }
 
@@ -360,6 +362,6 @@ export async function answer(
     checked: result.checked,
     sites: result.sites,
     skipped: skipped.trim(),
-    text: `Found ${result.sites.length} sites within ${result.radiusMiles} miles of ${result.resolvedAddress}.${skipped}`,
+    text: `Showing ${result.sites.length} sites within ${result.radiusMiles} miles of ${result.resolvedAddress}.${skipped}`,
   }
 }
