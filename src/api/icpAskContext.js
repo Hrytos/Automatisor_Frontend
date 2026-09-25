@@ -33,7 +33,7 @@ function serializeFacilityBlock(match, researchRow) {
   if (!researchRow) {
     return [
       `### ${accountName} — ${label}`,
-      `**ICP fit: ${fitment}**`,
+      `**Fit: ${fitment}**`,
       '',
       '_Research data not loaded for this site._',
     ].join('\n')
@@ -44,7 +44,7 @@ function serializeFacilityBlock(match, researchRow) {
 
   return [
     `### ${accountName} — ${label}`,
-    `**ICP fit: ${fitment}**`,
+    `**Fit: ${fitment}**`,
     '',
     '#### Account context (well-verified)',
     serializeContextTier(accountContext.high) || '(none)',

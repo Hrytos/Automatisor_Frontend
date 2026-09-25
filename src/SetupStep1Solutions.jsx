@@ -70,11 +70,17 @@ function SetupStep1Solutions({
   onSelectOffering,
   onRegisterCommit,
   onProceed,
+  hideVisualUI = false,
+  onResearchSettled,
+  freezeResearchRetry = false,
+  persistedResearchError = null,
 }) {
   const { message } = App.useApp()
-  const [phase, setPhase] = useState(() => (research || draftSolutions?.length ? 'ready' : 'loading'))
+  const [phase, setPhase] = useState(() =>
+    research || draftSolutions?.length || freezeResearchRetry ? 'ready' : 'loading',
+  )
   const [status, setStatus] = useState('Researching your company offerings…')
-  const [error, setError] = useState(null)
+  const [error, setError] = useState(() => persistedResearchError || null)
   const [selectedKey, setSelectedKey] = useState(selectedOffering?.key || null)
   const [addModalOpen, setAddModalOpen] = useState(false)
   const [newName, setNewName] = useState('')
@@ -85,6 +91,7 @@ function SetupStep1Solutions({
   const fetchGenRef = useRef(0)
   const onResearchRef = useRef(onResearch)
   const onSolutionsRef = useRef(onSolutions)
+  const onResearchSettledRef = useRef(onResearchSettled)
   const fitResearchBusy = useWizardStepBusy(2)
   const icpBusy = useUpstreamSolutionLocked()
   const solutionLocked = fitResearchBusy || icpBusy
@@ -95,7 +102,8 @@ function SetupStep1Solutions({
   useEffect(() => {
     onResearchRef.current = onResearch
     onSolutionsRef.current = onSolutions
-  }, [onResearch, onSolutions])
+    onResearchSettledRef.current = onResearchSettled
+  }, [onResearch, onSolutions, onResearchSettled])
 
   useEffect(() => {
     if (solutionLocked && committedKey) {
@@ -120,9 +128,17 @@ function SetupStep1Solutions({
   }, [phase])
 
   useEffect(() => {
-    if (research || !vendorDomain || draftSolutions?.length) return undefined
+    if (persistedResearchError) setError(persistedResearchError)
+  }, [persistedResearchError])
+
+  useEffect(() => {
+    if (research || !vendorDomain || draftSolutions?.length || freezeResearchRetry) return undefined
     if (!isOnboardingResearchApiAvailable()) {
       setPhase('ready')
+      onResearchSettledRef.current?.({
+        ok: false,
+        error: 'Offering research is not configured for this environment.',
+      })
       return undefined
     }
 
@@ -156,10 +172,12 @@ function SetupStep1Solutions({
         if (rows.length) onSolutionsRef.current(rows)
         setPhase('ready')
         setError(null)
+        onResearchSettledRef.current?.({ ok: true })
       } catch (err) {
         if (generation === fetchGenRef.current) {
           setError(err.message)
           setPhase('ready')
+          onResearchSettledRef.current?.({ ok: false, error: err.message })
         }
       } finally {
         clearInterval(tick)
@@ -170,7 +188,7 @@ function SetupStep1Solutions({
       clearInterval(tick)
       fetchGenRef.current += 1
     }
-  }, [vendorDomain, companyName, research, draftSolutions?.length])
+  }, [vendorDomain, companyName, research, draftSolutions?.length, freezeResearchRetry])
 
   useEffect(() => {
     if (research && offeringsFromResearch.length && !draftSolutions?.length) {
@@ -188,7 +206,7 @@ function SetupStep1Solutions({
       message.info(
         fitResearchBusy
           ? 'Fit research is still running. Wait for it to finish before switching solutions.'
-          : 'ICP setup is still running. Wait for Steps 3 or 4 to finish before switching solutions.',
+          : 'Ideal facility profile setup is still running. Wait for Steps 3 or 4 to finish before switching solutions.',
       )
       return
     }
@@ -222,6 +240,10 @@ function SetupStep1Solutions({
     if (!row) return
     onSelectOffering(row)
     onProceed()
+  }
+
+  if (hideVisualUI) {
+    return null
   }
 
   if (phase === 'loading') {
@@ -272,7 +294,7 @@ function SetupStep1Solutions({
             fitResearchBusy
               ? 'Fit research in progress'
               : icpBusy
-                ? 'ICP setup in progress'
+                ? 'Ideal facility profile setup in progress'
                 : 'Setup in progress'
           }
           description={

@@ -1,5 +1,6 @@
 // @ts-nocheck
 import { createClient } from 'npm:@supabase/supabase-js@2'
+import { isLegacyPasswordSignup } from '../_shared/approveSignupCore.ts'
 import { sendAccessEnabledEmailForUser, sendApprovalEmailForUser } from '../_shared/approvalEmail.ts'
 import { isSuperAdminUserId } from '../_shared/superAdmin.ts'
 
@@ -51,7 +52,7 @@ Deno.serve(async (req) => {
     const requestedRedirect = String(body.redirectTo || '').trim()
     const { data: target, error: targetErr } = await admin
       .from('automatisor_user')
-      .select('email_verified, access_enabled')
+      .select('email_verified, access_enabled, signup_policies_ack')
       .eq('user_id', userId)
       .single()
     if (targetErr || !target) return json({ error: 'User not found.' }, 404)
@@ -62,7 +63,7 @@ Deno.serve(async (req) => {
         userId,
         redirectTo: requestedRedirect || undefined,
       })
-    } else {
+    } else if (isLegacyPasswordSignup(target)) {
       await sendApprovalEmailForUser(admin, {
         userId,
         redirectTo: requestedRedirect || undefined,

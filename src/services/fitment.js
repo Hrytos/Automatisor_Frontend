@@ -99,6 +99,7 @@ async function classifyFacilityFit(input) {
 
 /** Classify one facility using extracted signals + merged context. */
 export async function classifySiteFitment(accountId, researchRow, { overwrite = false } = {}) {
+  if (!(await isSolutionReady())) return null
   if (!researchRow?.site_id || !hasFacilitySignalCoverage(researchRow)) {
     return null
   }

@@ -246,7 +246,7 @@ function PeoplePage({ filter, onClearFilter }) {
           )}
           {filter?.segments?.map((segment) => (
             <Tag key={segment} color="blue" closable className="filter-tag-wrap" onClose={onClearFilter}>
-              ICP Segment: {segment}
+              Ideal facility profile: {segment}
             </Tag>
           ))}
         </Space>

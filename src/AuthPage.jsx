@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AlertCircle, ArrowLeft, Loader2 } from 'lucide-react'
 import { AuthShell } from './components/auth/auth-shell.jsx'
 import { Alert, AlertDescription } from './components/ui/alert.jsx'
@@ -24,8 +24,7 @@ import {
   signOut,
   updatePassword,
 } from './api/auth.js'
-import { provisionSignupTeam, sendRequestReceivedEmail, submitSignupRequest } from './api/signup.js'
-import { clearTeamIdCache } from './lib/teamId.js'
+import { sendRequestReceivedEmail, submitSignupRequest } from './api/signup.js'
 import {
   acceptUserPolicies,
   getCurrentAbmUser,
@@ -75,9 +74,13 @@ function AuthPage({
   passwordRecovery = false,
   policyCompletionOnly = false,
   signupPoliciesAckOnFile = false,
+  emailVerificationRequired = false,
+  accessApproved = false,
+  authEmailConfirmed = false,
 }) {
   const [step, setStep] = useState(() => {
     if (passwordRecovery) return 'new-password'
+    if (emailVerificationRequired) return 'confirm-email'
     if (policyCompletionOnly && signupPoliciesAckOnFile) return 'signup-finishing'
     if (policyCompletionOnly) return 'accept-policies'
     return 'email'
@@ -97,6 +100,7 @@ function AuthPage({
   const [openPolicyId, setOpenPolicyId] = useState(null)
   const [resending, setResending] = useState(false)
   const [resent, setResent] = useState(false)
+  const emailVerifiedSyncAttemptedRef = useRef(false)
 
   const openPolicy = openPolicyId ? LEGAL_POLICIES[openPolicyId] : null
   const isNewPassword = step === 'new-password'
@@ -121,6 +125,13 @@ function AuthPage({
     if (signupPoliciesAckOnFile) setStep('signup-finishing')
     else setStep('accept-policies')
   }, [policyCompletionOnly, signupPoliciesAckOnFile])
+
+  useEffect(() => {
+    if (!emailVerificationRequired) return
+    setStep('confirm-email')
+    setResent(false)
+    setError(null)
+  }, [emailVerificationRequired])
 
   useEffect(() => {
     if (step !== 'new-password') return undefined
@@ -152,12 +163,6 @@ function AuthPage({
     } catch (err) {
       console.warn('[auth] Failed to mark email verified', err)
     }
-    try {
-      await provisionSignupTeam()
-      clearTeamIdCache()
-    } catch (err) {
-      console.warn('[auth] Team provision failed:', err.message)
-    }
     await completeAfterSession()
   }
 
@@ -170,6 +175,35 @@ function AuthPage({
     }
     finishLogin(user)
   }
+
+  useEffect(() => {
+    if (!emailVerificationRequired || !authEmailConfirmed || emailVerifiedSyncAttemptedRef.current) {
+      return undefined
+    }
+    emailVerifiedSyncAttemptedRef.current = true
+    let cancelled = false
+    ;(async () => {
+      setSubmitting(true)
+      setError(null)
+      onAuthInProgressChange?.(true)
+      try {
+        await markEmailVerified()
+        if (cancelled) return
+        await completeAfterSession()
+      } catch (err) {
+        emailVerifiedSyncAttemptedRef.current = false
+        if (!cancelled) {
+          setError(err.message || 'Could not save email confirmation. Try again or resend the link.')
+          onAuthInProgressChange?.(false)
+        }
+      } finally {
+        if (!cancelled) setSubmitting(false)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [emailVerificationRequired, authEmailConfirmed])
 
   const handleContinueEmail = async (event) => {
     event?.preventDefault()
@@ -455,12 +489,6 @@ function AuthPage({
       } catch (err) {
         console.warn('[auth] Failed to mark email verified', err)
       }
-      try {
-        await provisionSignupTeam()
-        clearTeamIdCache()
-      } catch (err) {
-        console.warn('[auth] Team provision after confirm failed:', err.message)
-      }
       clearPendingPasswordSetup()
       await completeAfterSession()
     } catch (err) {
@@ -477,6 +505,15 @@ function AuthPage({
     setConfirmPassword('')
     setPoliciesAccepted(false)
     setError(null)
+  }
+
+  const handleSignOutFromVerificationGate = () => {
+    signOut()
+      .catch((err) => console.error('Failed to sign out', err))
+      .finally(() => {
+        onAuthInProgressChange?.(false)
+        handleChangeEmail()
+      })
   }
 
   const handleBackToDetails = () => {
@@ -574,17 +611,6 @@ function AuthPage({
                       required
                     />
                   </Field>
-                  <p className="text-sm leading-relaxed text-muted-foreground">
-                    By proceeding further, you acknowledge our{' '}
-                    <PolicyLink onClick={() => setOpenPolicyId('privacy')}>
-                      Privacy Policy
-                    </PolicyLink>{' '}
-                    governs how we handle this information, and our{' '}
-                    <PolicyLink onClick={() => setOpenPolicyId('cookies')}>
-                      Cookie Policy
-                    </PolicyLink>{' '}
-                    describes how we use cookies.
-                  </p>
                   <AuthError message={error} />
                   <Field>
                     <Button type="submit" className="w-full">
@@ -748,13 +774,26 @@ function AuthPage({
             <CardHeader className="px-5">
               <CardTitle>Confirm your email</CardTitle>
               <CardDescription>
-                We sent a confirmation link{email ? ` to ${email}` : ''}. Open it, then sign in with the
-                password you chose. Check spam; delivery can take a few minutes. If nothing arrives, use
-                resend below (only works after your login was created).
+                {emailVerificationRequired && accessApproved ? (
+                  <>
+                    Your Automatisor access is approved. Confirm your work email
+                    {email ? ` (${email})` : ''} before you can use the app — open the confirmation link we
+                    sent when you signed up, then return here.
+                  </>
+                ) : (
+                  <>
+                    We sent a confirmation link{email ? ` to ${email}` : ''}. Open it, then sign in with the
+                    password you chose. Check spam; delivery can take a few minutes. If nothing arrives, use
+                    resend below (only works after your login was created).
+                  </>
+                )}
               </CardDescription>
             </CardHeader>
             <CardContent className="px-5">
               <FieldGroup className="gap-4">
+                {emailVerificationRequired && authEmailConfirmed && submitting ? (
+                  <FieldDescription>Email confirmed — finishing setup…</FieldDescription>
+                ) : null}
                 {resent ? (
                   <FieldDescription>Email sent again. Check your inbox and spam folder.</FieldDescription>
                 ) : null}
@@ -763,16 +802,27 @@ function AuthPage({
                   <Button
                     type="button"
                     className="w-full"
-                    disabled={resending}
+                    disabled={resending || (emailVerificationRequired && submitting)}
                     onClick={handleResendRequestEmail}
                   >
                     {resending ? <Loader2 className="animate-spin" /> : null}
                     Resend confirmation email
                   </Button>
-                  <Button type="button" variant="ghost" className="w-full" onClick={handleChangeEmail}>
-                    <ArrowLeft />
-                    Use a different email
-                  </Button>
+                  {emailVerificationRequired ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="w-full"
+                      onClick={handleSignOutFromVerificationGate}
+                    >
+                      Sign out
+                    </Button>
+                  ) : (
+                    <Button type="button" variant="ghost" className="w-full" onClick={handleChangeEmail}>
+                      <ArrowLeft />
+                      Use a different email
+                    </Button>
+                  )}
                 </Field>
               </FieldGroup>
             </CardContent>

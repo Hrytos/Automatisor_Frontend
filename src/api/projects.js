@@ -48,10 +48,10 @@ async function ensureProjectIcpLink(projectId, icpId, fitments) {
     .maybeSingle()
 
   if (error) {
-    throw new Error(`Failed to link cohort to ICP segment: ${error.message}`)
+    throw new Error(`Failed to link campaign to ideal facility profile: ${error.message}`)
   }
   if (data?.icp_id !== linkedIcpId) {
-    throw new Error('Cohort was created but could not be linked to the ICP segment (icp_id was not saved).')
+    throw new Error('Campaign was created but could not be linked to the ideal facility profile (icp_id was not saved).')
   }
 }
 
@@ -271,7 +271,7 @@ export async function listIcpLinkedProjectIds(teamId) {
     .select('project_id, icp_id')
     .eq('team_id', tid)
     .not('icp_id', 'is', null)
-  if (error) throw new Error(`Failed to load ICP cohorts: ${error.message}`)
+  if (error) throw new Error(`Failed to load synced campaigns: ${error.message}`)
   return Object.fromEntries((data || []).filter((row) => row.icp_id).map((row) => [row.icp_id, row.project_id]))
 }
 
@@ -285,7 +285,7 @@ export async function getProjectByIcpId(icpId, teamId) {
     .eq('team_id', tid)
     .eq('icp_id', id)
     .maybeSingle()
-  if (error) throw new Error(`Failed to load ICP cohort: ${error.message}`)
+  if (error) throw new Error(`Failed to load synced campaign: ${error.message}`)
   if (!data) return null
   return getProject(data.project_id)
 }
@@ -310,7 +310,7 @@ export async function createProject({
   const linkedIcpId = normalizeIcpSegmentId(icpId ?? icp_id)
   const fitments = [...new Set((icpFitments || []).map((value) => String(value || '').trim()).filter(Boolean))]
   if (fitments.length && !linkedIcpId) {
-    throw new Error('ICP segment id is required to create a synced cohort.')
+    throw new Error('Ideal facility profile id is required to create a synced campaign.')
   }
   const ids = [...new Set((accountIds || []).map((id) => String(id || '').trim()).filter(Boolean))]
 

@@ -34,8 +34,8 @@ First-login setup wizard: vendor research → fit profile → ICP segments → Q
 4. Confirm email link          (Supabase Auth → session at app origin)
 5. Finish signup session       (after confirm: auto `accept_user_policies` when `signup_policies_ack` on `automatisor_user`; else policy screen — see `scripts/migrate_signup_policies_ack.sql`)
 6. Legacy invite/recovery      (?setPassword=1 / invite|recovery — password setup only)
-7. Onboarding wizard           (needsOnboarding — does not require access_enabled)
-8. Access pending in-app       (banner + read-only shell until admin/Slack sets access_enabled)
+7. Onboarding wizard           (requires automatisor_user.email_verified; does not require access_enabled; intro Vimeo on first visit)
+8. Access pending in-app       (banner + read-only shell until admin/Slack sets access_enabled — only after email_verified)
 9. Org select                  (super admin only)
 10. Main app                   (Qualify default via POST_LOGIN_NAV_ID)
 ```

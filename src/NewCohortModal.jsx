@@ -6,6 +6,7 @@ import { primaryTagStyle, circleTagStyle, brandOrange, borderGray } from './tagS
 import { listAccounts } from './api/accounts.js'
 import { computeAccountIcpFitCounts, listIcpSegments } from './api/icp.js'
 import { FitCountBars, hasFitCounts, ICP_FIT_BANDS } from './FitCountBars.jsx'
+import IfpColumnTitle from './components/IfpColumnTitle.jsx'
 import { useCaptureOpen } from './lib/analytics.js'
 
 const MODAL_WIDTH = 900
@@ -95,7 +96,7 @@ const accountColumns = [
     render: (tags) => <SignalTags tags={tags} />,
   },
   {
-    title: 'ICP-Fit',
+    title: <IfpColumnTitle />,
     dataIndex: 'icpFitCounts',
     key: 'icpFit',
     width: 130,
@@ -116,7 +117,7 @@ const accountColumns = [
 ]
 
 function NewCohortModal({ open, onClose, onCreate, creating = false }) {
-  useCaptureOpen(open, { name: 'New Cohort' })
+  useCaptureOpen(open, { name: 'New Campaign' })
   const [step, setStep] = useState(0)
   const [name, setName] = useState('')
   const [selectedKeys, setSelectedKeys] = useState([])
@@ -172,7 +173,7 @@ function NewCohortModal({ open, onClose, onCreate, creating = false }) {
 
   return (
     <Modal
-      title="New Cohort"
+      title="New Campaign"
       open={open}
       onCancel={handleClose}
       footer={null}
@@ -183,7 +184,7 @@ function NewCohortModal({ open, onClose, onCreate, creating = false }) {
       <ConfigProvider theme={{ components: { Steps: { colorPrimary: brandOrange } } }}>
         <Steps
           current={step}
-          items={[{ title: 'Name the Cohort' }, { title: 'Select Accounts' }, { title: 'Review' }]}
+          items={[{ title: 'Name the Campaign' }, { title: 'Select Accounts' }, { title: 'Review' }]}
           style={{ marginBottom: 32 }}
         />
       </ConfigProvider>
@@ -209,7 +210,7 @@ function NewCohortModal({ open, onClose, onCreate, creating = false }) {
 
       {step === 1 && (
         <div>
-          <Alert type="info" showIcon title={`Select accounts for Cohort: ${name}`} style={{ marginBottom: 16 }} />
+          <Alert type="info" showIcon title={`Select accounts for campaign: ${name}`} style={{ marginBottom: 16 }} />
           {loadingAccounts ? (
             <Spin />
           ) : accountsError ? (
@@ -281,7 +282,7 @@ function NewCohortModal({ open, onClose, onCreate, creating = false }) {
           </Space>
           <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
             <Button type="primary" loading={creating} onClick={handleCreate}>
-              Create Cohort
+              Create Campaign
             </Button>
           </div>
         </div>

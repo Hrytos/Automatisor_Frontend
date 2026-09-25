@@ -154,6 +154,7 @@ ok(
         solution_fit: { fitment: 'Yes' },
       },
     ],
+    { solutionReady: true },
   ).done === 1 && summarizeAccountSiteActivity(
     ['site-1'],
     new Map([['site-1', { preAssessmentStatus: 'done', fitment: 'Yes' }]]),
@@ -165,7 +166,25 @@ ok(
         solution_fit: { fitment: 'Yes' },
       },
     ],
+    { solutionReady: true },
   ).running === 0,
+)
+
+ok(
+  'summarizeAccountSiteActivity ignores platform fitment when solution not ready',
+  summarizeAccountSiteActivity(
+    ['site-1'],
+    new Map([['site-1', { preAssessmentStatus: 'done', fitment: 'No' }]]),
+    [
+      {
+        site_id: 'site-1',
+        site_level_context: { summary: 'site ready' },
+        account_level_context: { summary: 'account ready' },
+        solution_fit: {},
+      },
+    ],
+    { solutionReady: false },
+  ).pendingFit === 1,
 )
 
 ok(
@@ -191,7 +210,7 @@ ok(
   formatAccountFacilitiesLabel({
     facilitiesCount: 47,
     siteActivity: { done: 3 },
-  }) === '3 from 47',
+  }) === '3/47',
 )
 
 ok(

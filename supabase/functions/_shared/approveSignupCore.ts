@@ -5,7 +5,15 @@ import { provisionSignupTeamForUser, userHasTeam } from './provisionSignupTeam.t
 import { updateSignupSlackApproved, updateSignupSlackFailed } from './slackSignup.ts'
 
 const USER_SELECT =
-  'user_id, org_id, email, full_name, first_name, last_name, user_verified, access_enabled, email_verified, email_verified_at, onboarding_complete, created_at'
+  'user_id, org_id, email, full_name, first_name, last_name, user_verified, access_enabled, email_verified, email_verified_at, onboarding_complete, created_at, signup_policies_ack'
+
+export function isLegacyPasswordSignup(user: {
+  email_verified?: boolean
+  signup_policies_ack?: boolean
+}) {
+  if (user.email_verified) return false
+  return !user.signup_policies_ack
+}
 
 export type ApproveSignupOptions = {
   redirectTo?: string
@@ -39,7 +47,7 @@ export async function approveSignupRequestCore(
       try {
         if (user.email_verified) {
           await sendAccessEnabledEmailForUser(admin, { userId: uid, redirectTo: options.redirectTo })
-        } else {
+        } else if (isLegacyPasswordSignup(user)) {
           await sendApprovalEmailForUser(admin, { userId: uid, redirectTo: options.redirectTo })
         }
       } catch (err) {
@@ -77,7 +85,7 @@ export async function approveSignupRequestCore(
     return { user: again, alreadyApproved: true }
   }
 
-  const legacySignup = !claimed.email_verified
+  const legacySignup = isLegacyPasswordSignup(claimed)
 
   try {
     if (!(await userHasTeam(admin, uid))) {

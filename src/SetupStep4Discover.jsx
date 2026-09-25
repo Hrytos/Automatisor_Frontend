@@ -399,7 +399,7 @@ function SetupStep4Discover({ active, segments, discover, onDiscoverChange, onCo
     finishingRef.current = true
     setFinishing(true)
     setPhase('loading')
-    setStatus('Saving ICP segments…')
+    setStatus('Saving ideal facility profiles…')
     try {
       const saved = await saveOnboardingIcpSegments(results)
       if (!saved.length) {
@@ -586,7 +586,7 @@ function SetupStep4Discover({ active, segments, discover, onDiscoverChange, onCo
     return (
       <div>
         <Title level={4} style={{ marginBottom: 24 }}>
-          Finalised ICP Segments
+          Finalised ideal facility profiles
         </Title>
         <div className="setup-icp-segment-list">
           <Space orientation="vertical" size={12} style={{ width: '100%' }}>
@@ -628,7 +628,7 @@ function SetupStep4Discover({ active, segments, discover, onDiscoverChange, onCo
     return (
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, padding: '60px 0' }}>
         <LoadingOutlined spin style={{ fontSize: 28 }} />
-        <Text type="secondary">Saving ICP segments…</Text>
+        <Text type="secondary">Saving ideal facility profiles…</Text>
       </div>
     )
   }
@@ -689,7 +689,7 @@ function SetupStep4Discover({ active, segments, discover, onDiscoverChange, onCo
           loading={processing}
           onClick={() => (isLast ? void handleViewFinalised() : handleNextSegment())}
         >
-          {isLast ? 'View Finalised ICP Segments' : 'Next ICP Segment'}
+          {isLast ? 'View finalised ideal facility profiles' : 'Next ideal facility profile'}
         </Button>
       </Space>
     </div>

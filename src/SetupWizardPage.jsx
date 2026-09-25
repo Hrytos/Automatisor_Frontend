@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Typography, Steps, Alert } from 'antd'
 import { SETUP_STEPS } from './SetupNavigationPanel.jsx'
+import SetupIntroVideo from './SetupIntroVideo.jsx'
 import SetupStep1Solutions from './SetupStep1Solutions.jsx'
 import SetupStep2FitExamples from './SetupStep2FitExamples.jsx'
 import SetupStep3IcpSegments from './SetupStep3IcpSegments.jsx'
@@ -12,15 +13,18 @@ import {
   clearDownstreamFromOffering,
   fitPayloadKey,
   loadOnboardingDraft,
+  markIntroVideoCompleted,
   offeringContentKey,
+  persistResearchSettled,
+  readIntroVideoState,
   saveOnboardingDraft,
   segmentsKeyFromList,
 } from './lib/onboardingDraft.js'
 
 const { Title } = Typography
 
-function WizardStepPanel({ step, currentStep, children }) {
-  const active = currentStep === step
+function WizardStepPanel({ step, currentStep, forceHidden = false, children }) {
+  const active = !forceHidden && currentStep === step
   return (
     <div style={active ? undefined : { display: 'none' }} {...(!active ? { inert: true } : {})}>
       {children}
@@ -42,7 +46,17 @@ function SetupWizardPage({
     const saved = loadOnboardingDraft(userId)
     return saved?.draft ? { ...EMPTY_ONBOARDING_DRAFT, ...saved.draft } : { ...EMPTY_ONBOARDING_DRAFT }
   })
+  const [introVideoCompleted, setIntroVideoCompleted] = useState(
+    () => readIntroVideoState(userId).introVideoCompleted,
+  )
+  const [researchSettled, setResearchSettled] = useState(() => readIntroVideoState(userId).researchSettled)
+  const [researchError, setResearchError] = useState(() => readIntroVideoState(userId).researchError)
   const [contextError, setContextError] = useState(null)
+
+  const showIntroVideo = !introVideoCompleted
+  const showResearchSuccessButton = showIntroVideo && Boolean(draft.research)
+  const showResearchFailureButton =
+    showIntroVideo && researchSettled && !draft.research && Boolean(researchError)
 
   const persistDraft = useCallback(
     (nextDraft, step = currentStep) => {
@@ -80,6 +94,20 @@ function SetupWizardPage({
 
   const handleResearch = useCallback((research) => patchDraft({ research }), [patchDraft])
   const handleSolutions = useCallback((solutions) => patchDraft({ solutions }), [patchDraft])
+
+  const handleResearchSettled = useCallback(
+    ({ ok, error }) => {
+      persistResearchSettled(userId, { ok, error })
+      setResearchSettled(true)
+      setResearchError(ok ? null : error || 'Research failed')
+    },
+    [userId],
+  )
+
+  const handleIntroContinue = useCallback(() => {
+    markIntroVideoCompleted(userId)
+    setIntroVideoCompleted(true)
+  }, [userId])
 
   const handleSelectOffering = useCallback(
     (selectedOffering) => {
@@ -157,29 +185,39 @@ function SetupWizardPage({
   }
 
   return (
-    <div>
-      <Title level={2} style={{ marginBottom: 4 }}>
-        Hi {firstName}, Welcome to Automatisor!
-      </Title>
-      <Title level={5} style={{ marginBottom: 16 }}>
-        Please follow the account setup wizard to get you started
-      </Title>
+    <div className={showIntroVideo ? 'setup-intro-video-stage' : undefined}>
+      {showIntroVideo ? (
+        <SetupIntroVideo
+          showSuccessButton={showResearchSuccessButton}
+          showFailureButton={showResearchFailureButton}
+          onContinue={handleIntroContinue}
+        />
+      ) : (
+        <>
+          <Title level={2} style={{ marginBottom: 4 }}>
+            Hi {firstName}, Welcome to Automatisor!
+          </Title>
+          <Title level={5} style={{ marginBottom: 16 }}>
+            Please follow the account setup wizard to get you started
+          </Title>
 
-      <Steps
-        className="setup-wizard-steps"
-        type="navigation"
-        current={currentStep - 1}
-        onChange={(index) => onGoToStep(index + 1)}
-        items={SETUP_STEPS.map((title, index) => ({
-          title,
-          disabled: index + 1 > maxReachedStep,
-        }))}
-        style={{ marginBottom: 32 }}
-      />
+          <Steps
+            className="setup-wizard-steps"
+            type="navigation"
+            current={currentStep - 1}
+            onChange={(index) => onGoToStep(index + 1)}
+            items={SETUP_STEPS.map((title, index) => ({
+              title,
+              disabled: index + 1 > maxReachedStep,
+            }))}
+            style={{ marginBottom: 32 }}
+          />
+        </>
+      )}
 
       {/* Keep reached steps mounted (hidden) so in-flight AI work survives sidebar/top navigation. */}
       {maxReachedStep >= 1 ? (
-        <WizardStepPanel step={1} currentStep={currentStep}>
+        <WizardStepPanel step={1} currentStep={currentStep} forceHidden={showIntroVideo}>
           <SetupStep1Solutions
             vendorDomain={draft.vendorDomain}
             companyName={draft.companyName}
@@ -191,6 +229,10 @@ function SetupWizardPage({
             onSelectOffering={handleSelectOffering}
             onRegisterCommit={onRegisterStep1Commit}
             onProceed={() => onGoToStep(2, { viaProceed: true })}
+            hideVisualUI={showIntroVideo}
+            onResearchSettled={showIntroVideo ? handleResearchSettled : undefined}
+            freezeResearchRetry={researchSettled && !draft.research}
+            persistedResearchError={researchError}
           />
         </WizardStepPanel>
       ) : null}

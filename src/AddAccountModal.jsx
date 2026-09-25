@@ -61,7 +61,7 @@ function parseCSV(text) {
 
 function AddAccountModal({ open, onClose, onAdded, projectId }) {
   const isCohortMode = !!projectId
-  useCaptureOpen(open, { name: isCohortMode ? 'Add Account to Cohort' : 'Add Account' })
+  useCaptureOpen(open, { name: isCohortMode ? 'Add Account to Campaign' : 'Add Account' })
   const [activeTab, setActiveTab] = useState('manual')
   const [rows, setRows] = useState([emptyRow()])
   const [file, setFile] = useState(null)
@@ -147,7 +147,7 @@ function AddAccountModal({ open, onClose, onAdded, projectId }) {
       try {
         await addAccountsToProject(projectId, selectedKeys)
         capture('account added', { source: 'cohort', count: selectedKeys.length, project_id: projectId })
-        message.success(`Added ${selectedKeys.length} account${selectedKeys.length > 1 ? 's' : ''} to cohort`)
+        message.success(`Added ${selectedKeys.length} account${selectedKeys.length > 1 ? 's' : ''} to campaign`)
         onClose()
         reset()
         onAdded?.()
@@ -267,7 +267,7 @@ function AddAccountModal({ open, onClose, onAdded, projectId }) {
   return (
     <Modal
       className="add-account-modal"
-      title={isCohortMode ? 'Add Account to Cohort' : 'Add Account'}
+      title={isCohortMode ? 'Add Account to Campaign' : 'Add Account'}
       open={open}
       onCancel={handleCancel}
       width={isCohortMode ? 720 : 560}
@@ -284,14 +284,14 @@ function AddAccountModal({ open, onClose, onAdded, projectId }) {
           disabled={isCohortMode && !selectedKeys.length}
           onClick={handleSubmit}
         >
-          {isCohortMode ? 'Add to Cohort' : 'Add Accounts'}
+          {isCohortMode ? 'Add to Campaign' : 'Add Accounts'}
         </Button>,
       ]}
     >
       {isCohortMode ? (
         <>
           <Text type="secondary" style={{ display: 'block', marginBottom: 16 }}>
-            Select accounts from your team portfolio to add to this cohort.
+            Select accounts from your team portfolio to add to this campaign.
           </Text>
           {loadingAccounts ? (
             <div style={{ display: 'flex', justifyContent: 'center', padding: 32 }}>
@@ -310,14 +310,14 @@ function AddAccountModal({ open, onClose, onAdded, projectId }) {
               pagination={false}
               bordered
               scroll={{ y: 360 }}
-              locale={{ emptyText: 'All team accounts are already in this cohort.' }}
+              locale={{ emptyText: 'All team accounts are already in this campaign.' }}
             />
           )}
         </>
       ) : (
         <>
           <Text type="secondary" style={{ display: 'block', marginBottom: 16 }}>
-            Add companies to your portfolio for research and ICP matching.
+            Add companies to your portfolio for research and ideal facility profile matching.
           </Text>
           {capacityHint ? (
             <Alert type="info" showIcon title={capacityHint} style={{ marginBottom: 16 }} />

@@ -61,7 +61,12 @@ export const CELL_STATE = {
 }
 
 /** Per-account rollup from team site links + metadata + site research rows. */
-export function summarizeAccountSiteActivity(siteIds, siteMetaById, siteResearchRows) {
+export function summarizeAccountSiteActivity(
+  siteIds,
+  siteMetaById,
+  siteResearchRows,
+  { solutionReady = false } = {},
+) {
   const researchBySiteId = new Map((siteResearchRows || []).map((row) => [row.site_id, row]))
   const summary = {
     running: 0,
@@ -85,9 +90,7 @@ export function summarizeAccountSiteActivity(siteIds, siteMetaById, siteResearch
 
     if (status === 'done') {
       summary.done += 1
-      const fitment =
-        parseSolutionFit(researchRow?.solution_fit).fitment ||
-        (hasFitmentVerdict(meta.fitment) ? meta.fitment : null)
+      const fitment = solutionReady ? parseSolutionFit(researchRow?.solution_fit).fitment : null
       if (!hasFitmentVerdict(fitment)) {
         summary.pendingFit += 1
       }
@@ -102,12 +105,17 @@ export function summarizeAccountSiteActivity(siteIds, siteMetaById, siteResearch
   return summary
 }
 
-/** Accounts table — research-complete portfolio sites vs full catalog size. */
-export function formatAccountFacilitiesLabel(row) {
+/** Accounts table — portfolio sites with research done vs full catalog size. */
+export function accountFacilitiesCountParts(row) {
   const total = row?.facilitiesCount ?? 0
   const processed = row?.siteActivity?.done ?? 0
+  return { processed, total }
+}
+
+export function formatAccountFacilitiesLabel(row) {
+  const { processed, total } = accountFacilitiesCountParts(row)
   if (total <= 0) return '0'
-  return `${processed} from ${total}`
+  return `${processed}/${total}`
 }
 
 /** Research done but Solution Fit verdict never written (matches facilitySolutionFit PROCESSING cell). */
@@ -242,7 +250,7 @@ export function emptyHintForKind(kind) {
     case 'solutionFit':
       return 'Add facilities to compute fit'
     case 'icpFit':
-      return 'ICP fit appears after facility research'
+      return 'IFP appears after facility research'
     case 'people':
       return 'No people yet'
     default:

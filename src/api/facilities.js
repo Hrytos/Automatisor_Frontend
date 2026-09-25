@@ -14,6 +14,7 @@ import {
   isAccountProcessingEligible,
   isSiteProcessingEligible,
 } from '../plans/processingEligibility.js'
+import { isSolutionReady } from './solution.js'
 
 /** Link a platform site into the team portfolio and ensure research shells exist. */
 export async function promoteSiteToTeamPortfolio(accountId, siteId, { siteAddress } = {}) {
@@ -59,7 +60,7 @@ export async function promoteSiteToTeamPortfolio(accountId, siteId, { siteAddres
     .eq('site_id', sid)
     .maybeSingle()
   const meta = asMeta(siteRow?.metadata)
-  if (hasFitmentVerdict(meta.fitment)) {
+  if (hasFitmentVerdict(meta.fitment) && (await isSolutionReady())) {
     await saveTeamSiteSolutionFit(aid, sid, { fitment: meta.fitment }, teamId)
   }
 

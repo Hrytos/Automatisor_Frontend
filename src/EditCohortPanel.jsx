@@ -99,7 +99,7 @@ function TeamRow({ member, isOwner, onMakeOwner, onRemove, canRemove }) {
           </Text>
         ) : (
           <Text type="secondary" style={{ fontSize: 12 }}>
-            Cohort owner
+            Campaign owner
           </Text>
         )}
       </div>
@@ -203,9 +203,9 @@ function EditCohortPanel({ open, onClose, campaign, projectId: projectIdProp, on
       const updated = await updateCohortName(projectId, trimmed)
       savedNameRef.current = trimmed
       onSaved?.(updated)
-      message.success('Cohort name updated')
+      message.success('Campaign name updated')
     } catch (err) {
-      message.error(err.message || 'Failed to update cohort name')
+      message.error(err.message || 'Failed to update campaign name')
       throw err
     } finally {
       setSaving(false)
@@ -257,7 +257,7 @@ function EditCohortPanel({ open, onClose, campaign, projectId: projectIdProp, on
 
   return (
     <Drawer
-      title="Edit Cohort"
+      title="Edit Campaign"
       open={open}
       onClose={handleClose}
       size={440}
@@ -270,13 +270,13 @@ function EditCohortPanel({ open, onClose, campaign, projectId: projectIdProp, on
             onChange={(e) => setName(e.target.value)}
             onBlur={() => saveNameIfChanged().catch(() => {})}
             disabled={saving || !projectId}
-            placeholder="Enter cohort name"
+            placeholder="Enter campaign name"
             size="large"
             style={{ borderRadius: 10 }}
           />
         </Section>
 
-        <Section title="Tags" hint="Organize cohorts with labels your team can scan quickly.">
+        <Section title="Tags" hint="Organize campaigns with labels your team can scan quickly.">
           <Space size={[8, 8]} wrap style={{ width: '100%' }}>
             {tags.map((tag) => (
               <Tag key={tag} style={primaryTagStyle} closable onClose={() => removeTag(tag)}>
@@ -302,7 +302,7 @@ function EditCohortPanel({ open, onClose, campaign, projectId: projectIdProp, on
           </Space>
         </Section>
 
-        <Section title="Team" hint="People who can collaborate on this cohort.">
+        <Section title="Team" hint="People who can collaborate on this campaign.">
           <Space orientation="vertical" size={10} style={{ width: '100%' }}>
             {teamLoading ? (
               <Text type="secondary" style={{ fontSize: 13 }}>

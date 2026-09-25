@@ -16,7 +16,7 @@ function AccountIcpFitPanel({
   accountId,
   siteId = '',
   onOpenFacilities,
-  description = 'Evaluate fitment of Account against each ICP segment',
+  description = 'Evaluate fitment of Account against each ideal facility profile',
 }) {
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
@@ -44,7 +44,7 @@ function AccountIcpFitPanel({
       .catch((err) => {
         if (cancelled) return
         console.error('Failed to load account ICP fit', err)
-        setError(err.message || 'Failed to load ICP fit')
+        setError(err.message || 'Failed to load fit')
         setRows([])
       })
       .finally(() => {
@@ -58,7 +58,7 @@ function AccountIcpFitPanel({
 
   const columns = [
     {
-      title: 'Segment',
+      title: 'Ideal facility profile',
       dataIndex: 'segment',
       key: 'segment',
       width: scopedToSite ? 320 : 240,
@@ -82,7 +82,7 @@ function AccountIcpFitPanel({
       ),
     },
     {
-      title: 'ICP Fitment',
+      title: 'Fitment',
       dataIndex: 'fitment',
       key: 'fitment',
       width: 160,
@@ -122,8 +122,8 @@ function AccountIcpFitPanel({
           scroll={{ y: 'calc(100vh - 220px)' }}
           locale={{
             emptyText: scopedToSite
-              ? 'This facility is not linked to any ICP segments yet.'
-              : 'This account is not linked to any ICP segments yet.',
+              ? 'This facility is not linked to any ideal facility profiles yet.'
+              : 'This account is not linked to any ideal facility profiles yet.',
           }}
         />
       )}
@@ -148,19 +148,19 @@ function AccountIcpFitPanel({
             : undefined
         }
         initialQuestion={ICP_ASK_SITE_INITIAL_QUESTION}
-        titleSuffix="ICP segment"
+        titleSuffix="ideal facility profile"
         decision={
           chatRow && (
             <Space orientation="vertical" size={12} style={{ width: '100%' }}>
               <div>
                 <Text strong style={{ display: 'block', marginBottom: 4 }}>
-                  Segment
+                  Ideal facility profile
                 </Text>
                 <Text>{chatRow.segment}</Text>
               </div>
               <div>
                 <Text strong style={{ display: 'block', marginBottom: 4 }}>
-                  ICP Criteria
+                  Criteria
                 </Text>
                 <Text>{chatRow.criteria}</Text>
               </div>
@@ -172,7 +172,7 @@ function AccountIcpFitPanel({
               </div>
               <div>
                 <Text strong style={{ display: 'block', marginBottom: 4 }}>
-                  ICP fit
+                  Fitment
                 </Text>
                 <Text>{chatRow.fitment}</Text>
               </div>

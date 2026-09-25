@@ -1,17 +1,37 @@
 const STORAGE_KEY = 'automatisor.pendingPasswordSetup'
 
-/** Approved user who has not finished first-time password + policy setup. */
+/** Password + policies recorded at signup (self-serve); not legacy approve-then-set-password. */
+export function isSelfServeSignupUser(user) {
+  return Boolean(user?.signup_policies_ack)
+}
+
+/**
+ * Legacy approved user who still needs invite/set-password flow.
+ * Self-serve users finish via confirm-email + policy RPC — not this screen.
+ */
 export function needsFirstTimePasswordSetup(user) {
   if (!user?.access_enabled) return false
+  if (isSelfServeSignupUser(user)) return false
   return !user.user_verified || !user.email_verified
 }
 
-/** Session exists but user must choose a password (invite/recovery link or DB gate). */
-export function shouldShowPasswordSetup({ session, abmUser, passwordRecovery = false }) {
+/**
+ * Session exists but user must choose a password (invite/recovery link or legacy DB gate).
+ * @param {boolean} passwordRecoveryEvent — Supabase PASSWORD_RECOVERY (forgot password), not approval ?setPassword=1.
+ */
+export function shouldShowPasswordSetup({
+  session,
+  abmUser,
+  passwordRecovery = false,
+  passwordRecoveryEvent = false,
+}) {
   if (!session) return false
+  if (passwordRecoveryEvent) return true
   const sessionEmail = session.user?.email || ''
-  const pendingFromLink = passwordRecovery || hasPendingPasswordSetup(sessionEmail)
-  return pendingFromLink || needsFirstTimePasswordSetup(abmUser)
+  const pendingFromApprovalLink = passwordRecovery || hasPendingPasswordSetup(sessionEmail)
+  if (pendingFromApprovalLink && isSelfServeSignupUser(abmUser)) return false
+  if (pendingFromApprovalLink) return true
+  return needsFirstTimePasswordSetup(abmUser)
 }
 
 export function markPendingPasswordSetup(email) {

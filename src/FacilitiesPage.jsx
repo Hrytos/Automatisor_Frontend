@@ -39,6 +39,7 @@ import ShareFacilityModal from './ShareFacilityModal.jsx'
 import NotesPanel from './NotesPanel.jsx'
 
 import AccountIcpFitPanel from './AccountIcpFitPanel.jsx'
+import IfpColumnTitle from './components/IfpColumnTitle.jsx'
 
 import FacilityLevelSignalsPanel from './FacilityLevelSignalsPanel.jsx'
 
@@ -887,15 +888,9 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
     {
 
       title: (
-
-        <span>
-
-          ICP Fit
-
-          <SortToggleIcon direction={icpFitSortDir} onClick={() => toggleSort(setIcpFitSortDir)} />
-
-        </span>
-
+        <IfpColumnTitle
+          suffix={<SortToggleIcon direction={icpFitSortDir} onClick={() => toggleSort(setIcpFitSortDir)} />}
+        />
       ),
 
       key: 'icpFit',
@@ -999,7 +994,7 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
 
             <Tag color="blue" closable className="filter-tag-wrap" onClose={onClearFilter}>
 
-              ICP Segment: {filter.segment}
+              Ideal facility profile: {filter.segment}
 
             </Tag>
 
@@ -1171,7 +1166,7 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
 
             siteId={icpFitPanelRow.siteId || icpFitPanelRow.facilityKey}
 
-            description="Evaluate fitment of Facility against each ICP segment"
+            description="Evaluate fitment of Facility against each ideal facility profile"
 
           />
 

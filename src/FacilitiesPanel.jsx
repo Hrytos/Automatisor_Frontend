@@ -428,7 +428,7 @@ function FacilitiesPanel({ accountId, projectId, onCohortChange, onOpenResearch,
     ...(projectId
       ? [
           {
-            title: 'Add to Cohort ?',
+            title: 'Add to Campaign ?',
             dataIndex: 'inCohort',
             key: 'cohort',
             align: 'center',
@@ -436,7 +436,7 @@ function FacilitiesPanel({ accountId, projectId, onCohortChange, onOpenResearch,
               const canAdd = row.preAssessmentStatus === 'done'
               if (!canAdd && !inCohort) {
                 return (
-                  <Tooltip title="Complete pre-assessment before adding to cohort">
+                  <Tooltip title="Complete pre-assessment before adding to campaign">
                     <Switch checked={false} disabled />
                   </Tooltip>
                 )

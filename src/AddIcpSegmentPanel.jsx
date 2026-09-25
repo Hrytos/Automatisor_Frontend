@@ -48,6 +48,7 @@ const { Title, Text } = Typography
 const FITMENT_COLOR = { High: 'green', Medium: 'gold', Low: 'red', Unranked: 'default' }
 const FITMENT_TEXT = { High: '#389e0d', Medium: '#d48806', Low: '#cf1322', Unranked: 'rgba(0,0,0,0.45)' }
 import { icpFitmentColumnSorter, sortRowsByIcpFitmentDesc } from './lib/fitSort.js'
+import IfpColumnTitle from './components/IfpColumnTitle.jsx'
 
 let cachedCorpus = null
 
@@ -131,7 +132,7 @@ function buildResultColumns(onRemove) {
       render: (facility) => <span className="wrap-cell">{facility}</span>,
     },
     {
-      title: 'ICP Fit',
+      title: <IfpColumnTitle />,
       dataIndex: 'fitment',
       key: 'fitment',
       width: 160,
@@ -302,9 +303,9 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated }) {
       patchIcpDraftSession({
         phase: 'input',
         matching: false,
-        matchError: err.message || 'Failed to match ICP criteria',
+        matchError: err.message || 'Failed to match criteria',
       })
-      message.error(err.message || 'Failed to match ICP criteria')
+      message.error(err.message || 'Failed to match criteria')
     }
   }
 
@@ -369,12 +370,12 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated }) {
 
   const handleCreateSegment = async () => {
     if (!segmentNameDraft.trim()) {
-      message.warning('Enter a name for the segment')
+      message.warning('Enter a name for the profile')
       return
     }
     const savable = matchingResults.filter((row) => row.fitment !== 'Unranked')
     if (!savable.length) {
-      message.warning('Add at least one ranked facility before creating the segment')
+      message.warning('Add at least one ranked facility before creating the profile')
       return
     }
 
@@ -410,7 +411,7 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated }) {
       resetAll()
     } catch (err) {
       console.error('Failed to create ICP segment', err)
-      message.error(err.message || 'Failed to create ICP segment')
+      message.error(err.message || 'Failed to create ideal facility profile')
       patchIcpDraftSession({ saving: false })
     }
   }
@@ -418,7 +419,7 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated }) {
   if (phase === 'researching') {
     return (
       <div>
-        <IcpCriteriaCard title="ICP Criteria" text={criteria} />
+        <IcpCriteriaCard title="Criteria" text={criteria} />
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <LoadingOutlined spin />
           <Text style={{ color: 'rgba(0,0,0,0.7)' }}>
@@ -435,7 +436,7 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated }) {
   if (phase === 'clarifying') {
     return (
       <div>
-        <IcpCriteriaCard title="ICP Criteria" text={criteria} />
+        <IcpCriteriaCard title="Criteria" text={criteria} />
         <Title level={4} style={{ marginBottom: 4 }}>
           Need a few clarifications
         </Title>
@@ -467,7 +468,7 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated }) {
     const question = conflict?.questions?.[0]
     return (
       <div>
-        <IcpCriteriaCard title="ICP Criteria" text={criteria} />
+        <IcpCriteriaCard title="Criteria" text={criteria} />
         <Title level={4} style={{ marginBottom: 8 }}>
           These answers pull against each other
         </Title>
@@ -502,10 +503,10 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated }) {
     return (
       <div>
         <Title level={4} style={{ marginBottom: 16 }}>
-          Qualifying facilities against ICP
+          Qualifying facilities against your ideal facility profile
         </Title>
         <IcpCriteriaCard
-          title={resolvedCriteria ? 'Finalised ICP Criteria' : 'ICP Criteria'}
+          title={resolvedCriteria ? 'Finalised criteria' : 'Criteria'}
           text={resolvedCriteria || criteria}
         />
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 28 }}>
@@ -525,9 +526,9 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated }) {
     return (
       <div>
         <Title level={4} style={{ marginBottom: 16 }}>
-          Facilities which fit the ICP criteria
+          Facilities which fit the criteria
         </Title>
-        <IcpCriteriaCard title="Finalised ICP Criteria" text={resolvedCriteria || criteria} />
+        <IcpCriteriaCard title="Finalised criteria" text={resolvedCriteria || criteria} />
         <Space size={16} style={{ marginBottom: 12 }} wrap>
           {['High', 'Medium', 'Low'].map((fit) => (
             <Text
@@ -588,7 +589,7 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated }) {
               setNameModalOpen(true)
             }}
           >
-            Create Segment
+            Create ideal facility profile
           </Button>
           <Button onClick={() => patchIcpDraftSession({ phase: questions.length ? 'clarifying' : 'input' })}>
             Back
@@ -596,7 +597,7 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated }) {
           <Button onClick={resetAll}>Discard</Button>
         </Space>
         <Modal
-          title="Name the ICP Segment"
+          title="Name the ideal facility profile"
           open={nameModalOpen}
           onCancel={() => setNameModalOpen(false)}
           footer={null}
@@ -604,12 +605,12 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated }) {
           <Input
             value={segmentNameDraft}
             onChange={(e) => setSegmentNameDraft(e.target.value)}
-            placeholder="Uses the finalised ICP criteria"
+            placeholder="Uses the finalised criteria"
             style={{ marginBottom: 16 }}
           />
           <Space size={12}>
             <Button type="primary" loading={saving} onClick={handleCreateSegment}>
-              Create ICP Segment
+              Create ideal facility profile
             </Button>
             <Button onClick={() => setNameModalOpen(false)}>Go Back</Button>
           </Space>
@@ -626,7 +627,7 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated }) {
       <div className="ask-automatisor-input-box">
         <textarea
           className="ask-automatisor-textarea"
-          placeholder="Describe your ICP criteria in detail. For example: Identify facilities at fortune 500 retail companies in the US with more than 40% peak pressure in picking operations over the last 3 years"
+          placeholder="Describe your ideal facility profile criteria in detail. For example: Identify facilities at fortune 500 retail companies in the US with more than 40% peak pressure in picking operations over the last 3 years"
           value={criteria}
           onChange={(e) => patchIcpDraftSession({ criteria: e.target.value, matchError: null })}
           style={{ minHeight: 100 }}

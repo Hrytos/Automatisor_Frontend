@@ -239,8 +239,8 @@ function FacilityLevelSignalsPanel({
       <Alert
         type="info"
         showIcon
-        title="No facility-level signals for cohort sites"
-        description="Add facilities to the cohort (after pre-assessment) to see their buying signals here."
+        title="No facility-level signals for campaign sites"
+        description="Add facilities to the campaign (after pre-assessment) to see their buying signals here."
       />
     )
   }

@@ -6,7 +6,7 @@ import { borderGray, primaryTagStyle } from './tagStyles.js'
 const { Text } = Typography
 const { TextArea } = Input
 
-/** Split-box row: fixed "ICP Segment N" label on the left, criteria on the right. */
+/** Split-box row: fixed ideal facility profile index label on the left, criteria on the right. */
 function SetupIcpSegmentBox({ index, value, onChange, confirmed = false }) {
   const editable = typeof onChange === 'function'
 
@@ -20,7 +20,7 @@ function SetupIcpSegmentBox({ index, value, onChange, confirmed = false }) {
           color: primaryTagStyle.color,
         }}
       >
-        <Text style={{ color: 'inherit' }}>ICP Segment {index + 1}</Text>
+        <Text style={{ color: 'inherit' }}>Ideal facility profile {index + 1}</Text>
       </div>
       <div className="setup-icp-segment-content">
         <div className="setup-icp-segment-body">

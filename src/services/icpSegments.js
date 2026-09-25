@@ -284,7 +284,7 @@ export async function matchSiteAgainstExistingIcpSegments(accountId, siteId, { a
  */
 export async function findIcpMatches(criteria) {
   const trimmed = String(criteria || '').trim()
-  if (!trimmed) throw new Error('Describe ICP criteria before matching')
+  if (!trimmed) throw new Error('Describe profile criteria before matching')
 
   const [accounts, researchBySiteId] = await Promise.all([
     listAccountsForIcpMatching(),
@@ -359,7 +359,7 @@ export async function saveIcpSegment({ segmentName, criteria, matches }) {
 export async function saveOrUpdateIcpSegmentByCriteria({ segmentName, criteria, matches }) {
   const finalCriteria = String(criteria || '').trim()
   const finalName = String(segmentName || finalCriteria).trim()
-  if (!finalCriteria) throw new Error('ICP criteria is required')
+  if (!finalCriteria) throw new Error('Profile criteria is required')
 
   const matchRows = (matches || []).map((m) => toStoredIcpMatch(m))
   const fitment = aggregateFitment(matchRows)

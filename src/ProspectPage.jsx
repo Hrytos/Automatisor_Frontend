@@ -36,7 +36,7 @@ function CohortActions({ row, onArchived }) {
   const handleArchive = () => {
     if (!row?.id || isArchived || archiving) return
     Modal.confirm({
-      title: 'Archive this cohort?',
+      title: 'Archive this campaign?',
       content: `“${row.name}” and its campaigns will be archived and removed from this list.`,
       okText: 'Archive',
       okButtonProps: { danger: true },
@@ -47,7 +47,7 @@ function CohortActions({ row, onArchived }) {
           message.success(`Archived “${row.name}”`)
           onArchived?.(row.id)
         } catch (err) {
-          message.error(err.message || 'Failed to archive cohort')
+          message.error(err.message || 'Failed to archive campaign')
           throw err
         } finally {
           setArchiving(false)
@@ -122,10 +122,10 @@ function ProspectPage({ onOpenCohort, isActive = true, refreshToken = 0 }) {
       })
       setProjects((prev) => [row, ...prev])
       capture('cohort created', { account_count: accounts.length })
-      message.success(`Created cohort "${name}"`)
+      message.success(`Created campaign "${name}"`)
     } catch (err) {
       console.error('Failed to create cohort', err)
-      message.error(err.message || 'Failed to create cohort')
+      message.error(err.message || 'Failed to create campaign')
       throw err
     } finally {
       setCreatingCohort(false)
@@ -134,16 +134,16 @@ function ProspectPage({ onOpenCohort, isActive = true, refreshToken = 0 }) {
 
   const columns = [
     {
-      title: 'Cohort name',
+      title: 'Campaign name',
       dataIndex: 'name',
       key: 'name',
       render: (name, row) => (
         <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, minWidth: 0, flex: 1 }}>
             <Text className="wrap-cell">{name}</Text>
-            {row.icpId ? <Tag style={syncedIcpTagStyle}>Synced to ICP</Tag> : null}
+            {row.icpId ? <Tag style={syncedIcpTagStyle}>Synced to ideal facility profile</Tag> : null}
           </div>
-          <Tooltip title="Open cohort">
+          <Tooltip title="Open campaign">
             <SelectOutlined style={{ cursor: 'pointer', flexShrink: 0 }} onClick={() => onOpenCohort(row.id)} />
           </Tooltip>
         </div>
@@ -202,18 +202,18 @@ function ProspectPage({ onOpenCohort, isActive = true, refreshToken = 0 }) {
         Prospect
       </Title>
       <Text type="secondary" style={{ display: 'block', marginBottom: 24, maxWidth: 720 }}>
-        Create, run & manage cohorts to prospect your target accounts with highly personalised and well researched
+        Create, run & manage campaigns to prospect your target accounts with highly personalised and well researched
         outreach campaigns.
       </Text>
       <Card
         title={
           <Title level={4} style={{ margin: 0 }}>
-            Cohorts
+            Campaigns
           </Title>
         }
         extra={
           <Button type="primary" onClick={() => setNewCohortOpen(true)}>
-            + New Cohort
+            + New Campaign
           </Button>
         }
       >

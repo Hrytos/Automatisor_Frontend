@@ -119,6 +119,138 @@ strong {
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+}
+
+.app-layout.setup-wizard-scope .app-shell > div {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  width: 100%;
+}
+
+.setup-intro-video-stage {
+  flex: 1;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(100vh - 96px);
+  padding: 32px 32px 48px;
+  box-sizing: border-box;
+}
+
+.setup-intro-video-content {
+  width: 100%;
+  max-width: 880px;
+  margin: 0 auto;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+.setup-intro-video-player {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #fff;
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+/* Bleed iframe slightly — Vimeo draws a grey frame inside the embed we can't turn off via URL. */
+.setup-intro-video-player iframe {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 106%;
+  height: 106%;
+  transform: translate(-50%, -50%);
+  border: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
+  display: block;
+  background: #fff;
+}
+
+.app-shell-getting-started {
+  padding: 10px 12px 12px;
+  gap: 10px;
+}
+
+.app-shell-getting-started .app-shell-main {
+  gap: 10px;
+}
+
+.getting-started-page {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+.getting-started-inner {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.getting-started-intro {
+  flex-shrink: 0;
+  margin: 0 0 8px !important;
+  padding: 0 8px;
+  text-align: center;
+  line-height: 1.5;
+  font-size: 14px;
+}
+
+.getting-started-embed {
+  flex: 1;
+  min-height: 240px;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+
+/* Full content width; height budget from dvh (230px ≈ banners + intro + shell chrome). */
+.getting-started-embed-frame {
+  position: relative;
+  width: min(100%, calc((100dvh - 210px) / 0.6871));
+  aspect-ratio: 100 / 68.71;
+  overflow: hidden;
+  margin: 0 auto;
+  border-radius: 10px;
+  border: 1px solid rgba(63, 95, 172, 0.2);
+  box-shadow: 0 10px 32px rgba(26, 19, 72, 0.1);
+  background: #fff;
+}
+
+.getting-started-embed-frame iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0 !important;
+  outline: none !important;
+  border-radius: 10px;
+  display: block;
+}
+
+.getting-started-a11y-fallback {
+  display: none;
+  visibility: hidden;
+  width: 1px;
+  height: 1px;
 }
 
 .app-shell-access-locked {

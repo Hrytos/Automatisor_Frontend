@@ -423,7 +423,7 @@ function SetupStep2FitExamples({ active, vendorDomain, companyName, offering, so
         <FitCard title="What does a bad fit facility look like?" value={badFit} onChange={setBadFit} />
       </div>
       <Button type="primary" className="force-orange-btn" loading={saving} onClick={() => void handleProceed()}>
-        Proceed to Step 3: Choose ICP Segments
+        Proceed to Step 3: Choose ideal facility profiles
       </Button>
     </div>
   )

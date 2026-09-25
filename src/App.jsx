@@ -42,8 +42,14 @@ import {
   subscribeCampaignBuilder,
 } from './services/campaignBuilder.js'
 import { provisionSignupTeam } from './api/signup.js'
-import { POST_LOGIN_NAV_ID } from './authConfig.js'
+import {
+  GETTING_STARTED_NAV_ID,
+  POST_LOGIN_NAV_ID,
+  resolvePostAppNavId,
+} from './authConfig.js'
+import GettingStartedPage from './GettingStartedPage.jsx'
 import { markOnboardingComplete, refreshCurrentAbmUser } from './lib/abmUser.js'
+import { needsProductEmailVerified } from './lib/authGates.js'
 import { isSetupPreview, needsOnboarding } from './lib/onboarding.js'
 import { clearOnboardingDraft } from './lib/onboardingDraft.js'
 import {
@@ -74,7 +80,9 @@ function resolveAnalyticsScreen({
 }) {
   const needsLogin = authInProgress || !session || (abmUser && !abmUser.user_verified)
   if (needsLogin) return 'auth'
-  if (abmUser && !abmUser.access_enabled && !needsOnboarding(abmUser)) return 'signup_pending'
+  if (abmUser && !abmUser.access_enabled && !needsOnboarding(abmUser)) {
+    return activeNavId === GETTING_STARTED_NAV_ID ? 'getting_started' : 'signup_pending'
+  }
   if (planGate === 'expired') return 'trial_expired'
   if (planGate === 'loading') return null
   if (tenancyState === 'loading') return null
@@ -97,17 +105,17 @@ function mergeAuthSession(prev, next, event) {
   return next
 }
 
-function NavKeepAlive({ active, children }) {
+function NavKeepAlive({ active, children, preventScroll = false }) {
   return (
     <div
       style={{
         display: active ? 'flex' : 'none',
         flexDirection: 'column',
-        gap: 16,
+        gap: preventScroll ? 8 : 16,
         flex: 1,
         minHeight: 0,
         overflowX: 'hidden',
-        overflowY: active ? 'auto' : 'hidden',
+        overflowY: active && !preventScroll ? 'auto' : 'hidden',
         overscrollBehavior: 'contain',
       }}
     >
@@ -139,10 +147,15 @@ function App() {
   const [loginEmailHint, setLoginEmailHint] = useState('')
   const [authInProgress, setAuthInProgress] = useState(false)
   const [passwordRecovery, setPasswordRecovery] = useState(false)
+  const [passwordRecoveryEvent, setPasswordRecoveryEvent] = useState(false)
   const [planGate, setPlanGate] = useState('idle')
   const [expiredPlanName, setExpiredPlanName] = useState('Free Trial')
   const loadedAbmAuthIdRef = useRef(null)
   const planGateKeyRef = useRef(null)
+  const provisionInflightUserIdRef = useRef(null)
+  const provisionDoneUserIdRef = useRef(null)
+  /** One-time default to Getting Started when access is pending (nav id is not persisted). */
+  const accessPendingNavBootRef = useRef(false)
 
   useEffect(() => {
     let cancelled = false
@@ -153,25 +166,27 @@ function App() {
       .catch(() => {
         if (!cancelled) setSession(null)
       })
-    const enterPasswordSetupMode = (nextSession) => {
+    const enterPasswordSetupMode = (nextSession, { fromRecoveryEvent = false } = {}) => {
       consumePendingPasswordSetup()
       markPendingPasswordSetup(nextSession?.user?.email)
       setPasswordRecovery(true)
+      setPasswordRecoveryEvent(fromRecoveryEvent)
     }
 
     const subscription = onAuthStateChange((s, event) => {
       if (event === 'PASSWORD_RECOVERY') {
-        enterPasswordSetupMode(s)
+        enterPasswordSetupMode(s, { fromRecoveryEvent: true })
       } else if (
         s &&
         (event === 'SIGNED_IN' || event === 'INITIAL_SESSION') &&
         consumePendingPasswordSetup()
       ) {
-        enterPasswordSetupMode(s)
+        enterPasswordSetupMode(s, { fromRecoveryEvent: false })
       }
       if (!s) {
         clearPendingPasswordSetup()
         setPasswordRecovery(false)
+        setPasswordRecoveryEvent(false)
       }
       setSession((prev) => mergeAuthSession(prev, s, event))
     })
@@ -335,14 +350,48 @@ function App() {
   }, [session])
 
   useEffect(() => {
-    if (!session || !abmUser?.email_verified || !abmUser?.user_verified) return undefined
+    if (
+      session &&
+      abmUser?.signup_policies_ack &&
+      passwordRecovery &&
+      !passwordRecoveryEvent
+    ) {
+      clearPendingPasswordSetup()
+      setPasswordRecovery(false)
+    }
+  }, [session, abmUser?.signup_policies_ack, passwordRecovery, passwordRecoveryEvent])
+
+  useEffect(() => {
+    if (!session) {
+      provisionInflightUserIdRef.current = null
+      provisionDoneUserIdRef.current = null
+      return undefined
+    }
+    if (!abmUser?.email_verified || !abmUser?.user_verified || !abmUser?.user_id) {
+      return undefined
+    }
+
+    const uid = abmUser.user_id
+    if (provisionDoneUserIdRef.current === uid || provisionInflightUserIdRef.current === uid) {
+      return undefined
+    }
+
     let cancelled = false
+    provisionInflightUserIdRef.current = uid
     provisionSignupTeam()
       .then(() => {
-        if (!cancelled) clearTeamIdCache()
+        if (!cancelled) {
+          provisionDoneUserIdRef.current = uid
+          clearTeamIdCache()
+        }
       })
       .catch((err) => {
         if (!cancelled) console.warn('[app] provision signup team:', err.message)
+      })
+      .finally(() => {
+        if (provisionInflightUserIdRef.current === uid) {
+          provisionInflightUserIdRef.current = null
+        }
       })
     return () => {
       cancelled = true
@@ -477,7 +526,11 @@ function App() {
     const poll = () => {
       refreshCurrentAbmUser()
         .then((user) => {
-          if (user?.access_enabled) setAbmUser(user)
+          if (!user?.access_enabled) return
+          setAbmUser(user)
+          setActiveNavId((id) =>
+            id === GETTING_STARTED_NAV_ID ? POST_LOGIN_NAV_ID : id,
+          )
         })
         .catch(() => {})
     }
@@ -486,18 +539,45 @@ function App() {
     return () => window.clearInterval(id)
   }, [session, abmUser?.user_id, abmUser?.user_verified, abmUser?.access_enabled, abmUser?.onboarding_complete])
 
+  useEffect(() => {
+    if (!session || !abmUser?.user_verified || abmUser.access_enabled) {
+      accessPendingNavBootRef.current = false
+      return
+    }
+    if (needsOnboarding(abmUser) || isSetupPreview()) return
+    if (accessPendingNavBootRef.current) return
+    accessPendingNavBootRef.current = true
+    setActiveNavId((id) => {
+      if (id === GETTING_STARTED_NAV_ID || id === 'profile') return id
+      return GETTING_STARTED_NAV_ID
+    })
+  }, [
+    session,
+    abmUser?.user_id,
+    abmUser?.user_verified,
+    abmUser?.access_enabled,
+    abmUser?.onboarding_complete,
+  ])
+
+  useEffect(() => {
+    if (abmUser?.access_enabled && activeNavId === GETTING_STARTED_NAV_ID) {
+      setActiveNavId(POST_LOGIN_NAV_ID)
+    }
+  }, [abmUser?.access_enabled, activeNavId])
+
   const handleAuthenticated = (user) => {
     if (user) setAbmUser(user)
     setLoginEmailHint('')
     setAuthInProgress(false)
     setPasswordRecovery(false)
+    setPasswordRecoveryEvent(false)
     clearPendingPasswordSetup()
-    setActiveNavId(POST_LOGIN_NAV_ID)
+    setActiveNavId(resolvePostAppNavId(user))
     capture('user logged in')
   }
 
   const handleWorkspaceSelected = () => {
-    setActiveNavId(POST_LOGIN_NAV_ID)
+    setActiveNavId(resolvePostAppNavId(abmUser))
     setTenancyState('ready')
   }
 
@@ -508,7 +588,7 @@ function App() {
       const user = await refreshCurrentAbmUser()
       setAbmUser(user)
       setQualifyInitialTab('segments')
-      setActiveNavId(POST_LOGIN_NAV_ID)
+      setActiveNavId(resolvePostAppNavId(user))
       capture('onboarding complete')
       backfillQueuedPortfolioProcessing().catch((err) =>
         console.error('[app] Processing backfill after onboarding failed', err),
@@ -624,6 +704,7 @@ function App() {
     session,
     abmUser,
     passwordRecovery,
+    passwordRecoveryEvent,
   })
   const needsPolicyCompletion = Boolean(
     session &&
@@ -632,6 +713,7 @@ function App() {
       !abmUser.user_verified &&
       !incompleteFirstTimeSetup,
   )
+  const needsEmailVerificationForProduct = needsProductEmailVerified(session, abmUser)
   const needsLoginFlow =
     authInProgress ||
     !session ||
@@ -640,6 +722,9 @@ function App() {
   const accessPending = Boolean(
     session && abmUser?.user_verified && !abmUser.access_enabled && !onboardingDue,
   )
+  // Profile stays interactive while access is pending (Log out lives there; banner also has Sign out).
+  const accessShellLocked =
+    accessPending && activeNavId !== 'profile' && activeNavId !== GETTING_STARTED_NAV_ID
 
   if (session === undefined) {
     return (
@@ -665,6 +750,19 @@ function App() {
       <AuthPage
         policyCompletionOnly
         signupPoliciesAckOnFile={Boolean(abmUser.signup_policies_ack)}
+        initialEmail={sessionEmail || abmUser?.email || loginEmailHint || ''}
+        onAuthInProgressChange={setAuthInProgress}
+        onAuthenticated={handleAuthenticated}
+      />
+    )
+  }
+
+  if (needsEmailVerificationForProduct) {
+    return (
+      <AuthPage
+        emailVerificationRequired
+        accessApproved={Boolean(abmUser?.access_enabled)}
+        authEmailConfirmed={authEmailConfirmed}
         initialEmail={sessionEmail || abmUser?.email || loginEmailHint || ''}
         onAuthInProgressChange={setAuthInProgress}
         onAuthenticated={handleAuthenticated}
@@ -743,13 +841,21 @@ function App() {
           if (openCrispChat()) capture('support_opened')
         }}
         superAdmin={isSuperAdmin(abmUser?.user_id)}
+        showGettingStarted={accessPending}
       />
-      <div className="app-shell">
+      <div
+        className={[
+          'app-shell',
+          activeNavId === GETTING_STARTED_NAV_ID ? 'app-shell-getting-started' : null,
+        ]
+          .filter(Boolean)
+          .join(' ')}
+      >
         {accessPending ? <AccessPendingBanner email={abmUser.email} /> : null}
         <div
           className={[
             'app-shell-main',
-            accessPending ? 'app-shell-access-locked' : null,
+            accessShellLocked ? 'app-shell-access-locked' : null,
           ]
             .filter(Boolean)
             .join(' ')}
@@ -794,6 +900,9 @@ function App() {
         ) : null}
         {/* Ask Automatisor page disabled until feature-ready:
             activeNavId === 'ask' ? <AskAutomatisorPage /> : ... */}
+        <NavKeepAlive active={activeNavId === GETTING_STARTED_NAV_ID} preventScroll>
+          <GettingStartedPage />
+        </NavKeepAlive>
         <NavKeepAlive active={activeNavId === 'qualify'}>
           <DiscoverPage
             initialActiveTab={qualifyInitialTab}

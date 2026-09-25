@@ -35,6 +35,30 @@ export function clearOnboardingDraft(userId) {
   }
 }
 
+/** First-login intro video (sessionStorage root fields, not inside draft). */
+export function readIntroVideoState(userId) {
+  const saved = loadOnboardingDraft(userId)
+  return {
+    introVideoCompleted: Boolean(saved?.introVideoCompleted),
+    researchSettled: Boolean(saved?.researchSettled),
+    researchError: saved?.researchError ?? null,
+  }
+}
+
+export function markIntroVideoCompleted(userId) {
+  const saved = loadOnboardingDraft(userId) || {}
+  saveOnboardingDraft(userId, { ...saved, introVideoCompleted: true })
+}
+
+export function persistResearchSettled(userId, { ok, error }) {
+  const saved = loadOnboardingDraft(userId) || {}
+  saveOnboardingDraft(userId, {
+    ...saved,
+    researchSettled: true,
+    researchError: ok ? null : String(error || 'Research failed'),
+  })
+}
+
 export const EMPTY_ONBOARDING_DRAFT = {
   vendorDomain: '',
   companyName: '',
@@ -164,7 +188,7 @@ export function canEnterStep(step, draft) {
   if (step <= 3) return { ok: true }
 
   if (!(d.segments?.length > 0)) {
-    return { ok: false, reason: 'Generate or add ICP segments in Step 3 first.' }
+    return { ok: false, reason: 'Generate or add ideal facility profiles in Step 3 first.' }
   }
   return { ok: true }
 }

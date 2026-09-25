@@ -24,6 +24,7 @@ import {
   isAccountPeopleVisible,
   isSeedAccount,
 } from '../plans/index.js'
+import { isSolutionReady } from './solution.js'
 
 const AVATAR_COLORS = ['#fa8c16', '#4C6FFF', '#13c2c2', '#eb2f96', '#722ed1', '#52c41a']
 
@@ -131,12 +132,11 @@ function accountSolutionFitPercent(siteRows, totalSites) {
   return Math.round((scores.reduce((sum, score) => sum + score, 0) / denominator) * 100)
 }
 
-function accountSolutionFitCounts(siteRows, siteMetaById) {
+function accountSolutionFitCounts(siteRows, { solutionReady = false } = {}) {
   const counts = { Yes: 0, Maybe: 0, No: 0 }
+  if (!solutionReady) return counts
   for (const row of siteRows || []) {
-    const meta = siteMetaById?.get(row.site_id) || {}
-    const metaFitment = hasFitmentVerdict(meta.fitment) ? meta.fitment : null
-    const fitment = parseSolutionFit(row.solution_fit).fitment || metaFitment
+    const fitment = parseSolutionFit(row.solution_fit).fitment
     if (counts[fitment] != null) counts[fitment] += 1
   }
   return counts
@@ -147,6 +147,7 @@ function accountSolutionFitCounts(siteRows, siteMetaById) {
  */
 export async function listTeamAccounts(teamId) {
   const tid = teamId || (await getTeamId())
+  const solutionReady = await isSolutionReady()
 
   const { data: links, error } = await supabase
     .from('automatisor_team_account')
@@ -253,11 +254,12 @@ export async function listTeamAccounts(teamId) {
         research.account ? [research.account] : [],
         'account_level_signals',
       )
-      const solutionFitCounts = accountSolutionFitCounts(research.sites, siteMetaById)
+      const solutionFitCounts = accountSolutionFitCounts(research.sites, { solutionReady })
       const siteActivity = summarizeAccountSiteActivity(
         siteIdsByAccount.get(accountId) || [],
         siteMetaById,
         research.sites,
+        { solutionReady },
       )
       const planQueued = Boolean(
         applyProcessingLimits &&
@@ -291,7 +293,9 @@ export async function listTeamAccounts(teamId) {
         portfolioFacilitiesCount,
         accountLevelBuyingSignals: accountSignals,
         facilityLevelBuyingSignals: signalTitles(research.sites, 'facility_level_signals'),
-        solutionFit: accountSolutionFitPercent(research.sites, portfolioFacilitiesCount),
+        solutionFit: solutionReady
+          ? accountSolutionFitPercent(research.sites, portfolioFacilitiesCount)
+          : null,
         solutionFitCounts,
         siteActivity,
         processing,
@@ -413,7 +417,10 @@ export async function listProjectAccounts(projectId) {
   }
 }
 
-function mapAccountSiteToFacilityRow(site, { accountId, researchRow, inPortfolio, catalogBrowse = false }) {
+function mapAccountSiteToFacilityRow(
+  site,
+  { accountId, researchRow, inPortfolio, catalogBrowse = false, solutionReady = false } = {},
+) {
   const address =
     site.full_address || [site.street, site.city, site.state, site.zip].filter(Boolean).join(', ')
   const meta = site.metadata && typeof site.metadata === 'object' ? site.metadata : {}
@@ -432,7 +439,12 @@ function mapAccountSiteToFacilityRow(site, { accountId, researchRow, inPortfolio
   }
 
   const solutionFit = parseSolutionFit(researchRow?.solution_fit)
-  const fitment = solutionFit.fitment || metaFitment
+  const fitment =
+    catalogBrowse && !inPortfolio
+      ? null
+      : solutionReady && hasFitmentVerdict(solutionFit.fitment)
+        ? solutionFit.fitment
+        : null
   return {
     key: site.site_id,
     facilityKey: site.site_id,
@@ -445,8 +457,9 @@ function mapAccountSiteToFacilityRow(site, { accountId, researchRow, inPortfolio
     storedPreAssessmentStatus,
     researchReady: catalogBrowse && !inPortfolio ? false : researchReady,
     signalsReady: hasFacilitySignalCoverage(researchRow),
-    fitment: catalogBrowse && !inPortfolio ? null : fitment,
-    solutionFitScore: catalogBrowse && !inPortfolio ? null : solutionFit.score,
+    fitment,
+    solutionFitScore:
+      catalogBrowse && !inPortfolio ? null : solutionReady ? solutionFit.score : null,
     icpScoredAt: catalogBrowse && !inPortfolio ? null : (meta.icpScoredAt ?? null),
     icpProcessing: catalogBrowse && !inPortfolio ? false : !!meta.icpProcessing,
     inPortfolio: !!inPortfolio,
@@ -461,6 +474,7 @@ export async function listAccountSiteCatalog(accountId, teamId) {
   if (!aid) return []
 
   const tid = teamId || (await getTeamId())
+  const solutionReady = await isSolutionReady()
 
   let { data: sites, error: siteErr } = await supabase
     .from('account_sites')
@@ -531,6 +545,7 @@ export async function listAccountSiteCatalog(accountId, teamId) {
       researchRow: researchBySiteId.get(site.site_id),
       inPortfolio: portfolioSiteIds.has(site.site_id),
       catalogBrowse: true,
+      solutionReady,
     }),
   )
 }
@@ -540,6 +555,7 @@ export async function listAccountSiteCatalog(accountId, teamId) {
  */
 export async function listTeamFacilities(teamId, { accountId } = {}) {
   const tid = teamId || (await getTeamId())
+  const solutionReady = await isSolutionReady()
 
   let siteQuery = supabase
     .from('automatisor_team_site')
@@ -607,6 +623,7 @@ export async function listTeamFacilities(teamId, { accountId } = {}) {
         accountId: link.account_id,
         researchRow: researchBySiteId.get(link.site_id),
         inPortfolio: true,
+        solutionReady,
       })
       return {
         ...row,

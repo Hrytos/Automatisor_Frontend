@@ -6,9 +6,9 @@ Self-serve signup: confirm-email link + password, then onboarding. Slack **Appro
 
 ```
 Signup (details + password, auth.signUp) → Supabase confirm email + send-request-received-email (Slack only)
-Confirm link → session → accept policies → markEmailVerified + provision-signup-team (team + seed)
-Onboarding wizard → in-app access banner (features disabled) until approved
-Approve (app or Slack) → approve-signup-request → access_enabled + SES email (login link if email_verified; set-password if legacy)
+Confirm link → session → accept policies → markEmailVerified → **App** calls `provision-signup-team` once (team + seed; server lock prevents duplicates)
+Onboarding wizard → main app: **Getting Started** (Storylane tour) while access pending; other pages read-only until approved (email_verified required before wizard/shell)
+Approve (app or Slack) → access_enabled + SES email (login link if email_verified; set-password only if legacy without signup_policies_ack). Approval alone does not open the product UI until email_verified.
 ```
 
 Legacy **`send-approval-email`** remains for manual resend on already-approved users.

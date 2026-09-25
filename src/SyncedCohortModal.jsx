@@ -40,7 +40,7 @@ function SyncedCohortModal({ open, segment, creating, onCancel, onCreate }) {
           Cancel
         </Button>,
         <Button key="create" type="primary" loading={creating} disabled={!canCreate} onClick={() => onCreate(selected)}>
-          Create Cohort
+          Create Campaign
         </Button>,
       ]}
     >

@@ -15,6 +15,7 @@
     "seed:team-people": "node scripts/seed-automatisor-team-people.mjs",
     "migrate:icp-team": "node scripts/migrate-icp-to-team.mjs",
     "migrate:signup-policies-ack": "npx supabase db query --linked -f scripts/migrate_signup_policies_ack.sql --yes",
+    "migrate:signup-team-provision-lock": "npx supabase db query --linked -f scripts/migrate_signup_team_provision_lock.sql --yes",
     "regenerate:signals": "node scripts/regenerate-team-signals.mjs",
     "regenerate:fitment": "node scripts/regenerate-team-fitment.mjs",
     "deploy:signup-functions": "npx supabase functions deploy send-request-received-email && npx supabase functions deploy send-approval-email && npx supabase functions deploy approve-signup-request && npx supabase functions deploy provision-signup-team && npx supabase functions deploy slack-signup-interactivity && npx supabase functions deploy refresh-signup-slack-card",
@@ -24,7 +25,8 @@
     "test:discovery": "node scripts/smoke-discovery.mjs",
     "test:plans-matrix": "node scripts/test-plans-matrix.mjs",
     "test:plans-flow": "node scripts/test-plans-flow.mjs",
-    "test:portfolio-cell-state": "node scripts/test-portfolio-cell-state.mjs"
+    "test:portfolio-cell-state": "node scripts/test-portfolio-cell-state.mjs",
+    "test:post-app-nav": "node scripts/test-post-app-nav.mjs"
   },
   "dependencies": {
     "@ant-design/icons": "^6.3.2",

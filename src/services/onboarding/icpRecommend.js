@@ -62,7 +62,7 @@ function normalizeSegments(rows) {
  */
 export async function recommendIcpFromProfile(fitProfile, { onProgress } = {}) {
   const name = String(fitProfile.name || 'offering').trim()
-  onProgress?.({ phase: 'researching', detail: `ICP segments for ${name}` })
+  onProgress?.({ phase: 'researching', detail: `Ideal facility profiles for ${name}` })
 
   const prompt = fill(icpPromptTemplate, {
     VENDOR_NAME: fitProfile.vendor || fitProfile.domain || '',
@@ -91,7 +91,7 @@ export async function recommendIcpFromProfile(fitProfile, { onProgress } = {}) {
   const segments = normalizeSegments(data?.segments)
   if (!segments.length) {
     return {
-      error: cleanText(data?.note) || 'No ICP segments returned',
+      error: cleanText(data?.note) || 'No ideal facility profiles returned',
       segments: [],
       note: cleanText(data?.note),
     }

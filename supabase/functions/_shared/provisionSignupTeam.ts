@@ -76,9 +76,72 @@ export async function userHasTeam(admin: SupabaseClient, userId: string) {
   return Boolean(data?.team_id)
 }
 
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+async function tryProvisionLock(admin: SupabaseClient, userId: string): Promise<boolean> {
+  const { data, error } = await admin.rpc('try_signup_team_provision_lock', { p_user_id: userId })
+  if (error) {
+    console.warn('[provision] Lock RPC unavailable, proceeding without lock:', error.message)
+    return true
+  }
+  return Boolean(data)
+}
+
+async function releaseProvisionLock(admin: SupabaseClient, userId: string) {
+  const { error } = await admin.rpc('release_signup_team_provision_lock', { p_user_id: userId })
+  if (error) {
+    console.warn('[provision] Failed to release provision lock:', error.message)
+  }
+}
+
+/** Wait for another in-flight provision to finish (parallel tab / duplicate client call). */
+async function waitForTeamMembership(admin: SupabaseClient, userId: string, maxMs = 15000) {
+  const started = Date.now()
+  while (Date.now() - started < maxMs) {
+    if (await userHasTeam(admin, userId)) return true
+    await sleep(150)
+  }
+  return false
+}
+
+async function provisionTeamBody(
+  admin: SupabaseClient,
+  user: { user_id: string; org_id: string },
+  uid: string,
+) {
+  const { data: org, error: orgErr } = await admin
+    .from('automatisor_org')
+    .select('org_id, company_name, company_domain')
+    .eq('org_id', user.org_id)
+    .single()
+  if (orgErr) throw new Error(`Failed to load organization: ${orgErr.message}`)
+
+  let teamIdForRollback: string | null = null
+  try {
+    if (await userHasTeam(admin, uid)) {
+      return { teamProvisioned: false, alreadyHadTeam: true as const }
+    }
+    const created = await createTeamForUser(admin, org)
+    teamIdForRollback = created.team_id
+    await ensureTeamMembership(admin, user, created.team_id, org.org_id)
+    await seedTeamPortfolio(admin, created.team_id)
+  } catch (err) {
+    if (teamIdForRollback) {
+      await rollbackNewTeam(admin, teamIdForRollback, uid).catch((rollbackErr) => {
+        console.warn('[provision] Rollback after seed error:', rollbackErr?.message || rollbackErr)
+      })
+    }
+    throw new Error(err instanceof Error ? err.message : 'Failed to seed the default portfolio.')
+  }
+
+  return { teamProvisioned: true, alreadyHadTeam: false as const }
+}
+
 /**
  * Idempotent: create Default team + seed portfolio for a signup user (same org, new team).
- * Does not change access_enabled.
+ * Does not change access_enabled. Safe under parallel invokes when lock migration is applied.
  */
 export async function provisionSignupTeamForUser(admin: SupabaseClient, userId: string) {
   const uid = String(userId || '').trim()
@@ -95,27 +158,22 @@ export async function provisionSignupTeamForUser(admin: SupabaseClient, userId: 
     return { user, teamProvisioned: false, alreadyHadTeam: true }
   }
 
-  const { data: org, error: orgErr } = await admin
-    .from('automatisor_org')
-    .select('org_id, company_name, company_domain')
-    .eq('org_id', user.org_id)
-    .single()
-  if (orgErr) throw new Error(`Failed to load organization: ${orgErr.message}`)
-
-  let teamIdForRollback: string | null = null
-  try {
-    const created = await createTeamForUser(admin, org)
-    teamIdForRollback = created.team_id
-    await ensureTeamMembership(admin, user, created.team_id, org.org_id)
-    await seedTeamPortfolio(admin, created.team_id)
-  } catch (err) {
-    if (teamIdForRollback) {
-      await rollbackNewTeam(admin, teamIdForRollback, uid).catch((rollbackErr) => {
-        console.warn('[provision] Rollback after seed error:', rollbackErr?.message || rollbackErr)
-      })
+  const gotLock = await tryProvisionLock(admin, uid)
+  if (!gotLock) {
+    const ready = await waitForTeamMembership(admin, uid)
+    if (ready) {
+      return { user, teamProvisioned: false, alreadyHadTeam: true }
     }
-    throw new Error(err instanceof Error ? err.message : 'Failed to seed the default portfolio.')
+    throw new Error('Team setup is still in progress. Refresh in a moment.')
   }
 
-  return { user, teamProvisioned: true, alreadyHadTeam: false }
+  try {
+    if (await userHasTeam(admin, uid)) {
+      return { user, teamProvisioned: false, alreadyHadTeam: true }
+    }
+    const result = await provisionTeamBody(admin, user, uid)
+    return { user, ...result }
+  } finally {
+    await releaseProvisionLock(admin, uid)
+  }
 }

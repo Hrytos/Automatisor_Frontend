@@ -70,7 +70,7 @@ function CampaignCard({
   const [archiving, setArchiving] = useState(false)
 
   const data = campaign || {
-    name: 'Cohort',
+    name: 'Campaign',
     tags: [],
     team: [],
     status: 'Active',
@@ -89,19 +89,19 @@ function CampaignCard({
     const pid = projectId ?? data.projectId
     if (!pid || cohortArchived || archiving) return
     Modal.confirm({
-      title: 'Archive this cohort?',
-      content: `Archive “${data.name}” and all campaigns in this cohort? It will be removed from the cohort list.`,
+      title: 'Archive this campaign?',
+      content: `Archive “${data.name}” and all account campaigns in it? It will be removed from the campaign list.`,
       okText: 'Archive',
       okButtonProps: { danger: true },
       onOk: async () => {
         setArchiving(true)
         try {
           const result = await archiveProject(pid)
-          message.success('Cohort archived')
+          message.success('Campaign archived')
           onCohortUpdated?.({ status: result.status, latestUpdate: result.latestUpdate })
           onCohortArchived?.({ status: result.status, latestUpdate: result.latestUpdate })
         } catch (err) {
-          message.error(err.message || 'Failed to archive cohort')
+          message.error(err.message || 'Failed to archive campaign')
           throw err
         } finally {
           setArchiving(false)
@@ -129,7 +129,9 @@ function CampaignCard({
             {data.name}
           </Text>
           <Space size={[6, 4]} wrap>
-            {syncedToIcp || data.icpId ? <Tag style={syncedIcpTagStyle}>Synced to ICP</Tag> : null}
+            {syncedToIcp || data.icpId ? (
+              <Tag style={syncedIcpTagStyle}>Synced to ideal facility profile</Tag>
+            ) : null}
             {(data.tags || []).map((tag) => (
               <Tag key={tag} style={primaryTagStyle}>
                 {tag}
@@ -154,7 +156,7 @@ function CampaignCard({
           <Tooltip title="Edit">
             <EditOutlined style={{ cursor: cohortArchived ? 'not-allowed' : 'pointer', opacity: cohortArchived ? 0.4 : 1 }} onClick={() => !cohortArchived && setEditCohortOpen(true)} />
           </Tooltip>
-          <Tooltip title={cohortArchived ? 'Archived' : 'Archive cohort'}>
+          <Tooltip title={cohortArchived ? 'Archived' : 'Archive campaign'}>
             <InboxOutlined
               style={{
                 cursor: cohortArchived ? 'default' : 'pointer',

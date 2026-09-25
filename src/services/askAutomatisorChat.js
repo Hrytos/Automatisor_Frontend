@@ -30,13 +30,13 @@ const MAX_HISTORY = 20
 export { CHAT_TOPIC }
 
 export const ICP_ASK_INITIAL_QUESTION =
-  'Explain why these facilities were recommended for the ICP criteria'
+  'Explain why these facilities were recommended for the profile criteria'
 
 export const ICP_ASK_SITE_INITIAL_QUESTION =
-  'Explain why this facility was recommended for the ICP criteria'
+  'Explain why this facility was recommended for the profile criteria'
 
 export const ICP_ASK_INCREMENTAL_QUESTION =
-  'Explain why these newly matched facilities were recommended for the ICP criteria'
+  'Explain why these newly matched facilities were recommended for the profile criteria'
 
 export { buildIcpSegmentAskPlan, isSegmentWideIcpAsk }
 
@@ -105,13 +105,13 @@ function buildSessionTask(signalMeta, topic, icpContext, { icpPass = 'initial' }
     const segmentName = String(signalMeta?.segmentName || 'this segment').trim()
     if (isSingleFacilityIcpAsk(signalMeta, icpContext)) {
       return [
-        `Explain why **this facility** fits the ICP segment **${segmentName}** against the criteria on screen. ICP fit on screen is **${rollup}**.`,
+        `Explain why **this facility** fits the ideal facility profile **${segmentName}** against the criteria on screen. Fit on screen is **${rollup}**.`,
         '',
         'This is a **single-facility** review. Write about one site only.',
         '',
         '- Do **not** use a "## Facilities" section, facility subheadings, or plural phrasing ("these facilities", "facilities in this segment").',
         '- The verdict on screen is the decision of record — explain and support it; do not re-score.',
-        '- Map evidence to the ICP criteria (shifts, ground-level pick, sq ft, case volume, MHE, workflow, headcount, etc.).',
+        '- Map evidence to the profile criteria (shifts, ground-level pick, sq ft, case volume, MHE, workflow, headcount, etc.).',
         '- Use account-level context only when it supports a claim about **this** site.',
         '- Where a criterion lacks evidence, say so briefly under a **Gaps** bullet in Details — do not invent support.',
         '- Do not answer solution fitment (Yes/No/Maybe) unless the user explicitly asks.',
@@ -120,22 +120,22 @@ function buildSessionTask(signalMeta, topic, icpContext, { icpPass = 'initial' }
     if (icpPass === 'incremental') {
       const count = signalMeta?.icpSiteIds?.length || icpContext?.facilityCount || 0
       return [
-        `Explain why **${count} newly matched ${count === 1 ? 'facility' : 'facilities'}** in this ICP segment were recommended against the criteria.`,
+        `Explain why **${count} newly matched ${count === 1 ? 'facility' : 'facilities'}** in this ideal facility profile were recommended against the criteria.`,
         '',
         'This is an **incremental** update — facilities already explained earlier in this session are in the conversation history. Do **not** repeat them.',
         '',
         '- Add only the new facility block(s) under **## Facilities** (or a brief **## Overview** update first if the segment count changed).',
-        '- Each new facility gets its own `### Account — address` heading with **ICP fit: {High|Medium|Low}**.',
-        '- Map evidence to ICP criteria; use **Gaps** where evidence is missing.',
+        '- Each new facility gets its own `### Account — address` heading with **Fit: {High|Medium|Low}**.',
+        '- Map evidence to profile criteria; use **Gaps** where evidence is missing.',
         '- Do not re-score verdicts on screen; explain and support them.',
       ].join('\n')
     }
     return [
-      `Explain why the facilities in this ICP segment were recommended against the ICP criteria. Segment rollup fitment on screen is **${rollup}**.`,
+      `Explain why the facilities in this ideal facility profile were recommended against the profile criteria. Rollup fitment on screen is **${rollup}**.`,
       '',
-      'Each facility block includes its own ICP fit (High / Medium / Low). Those per-facility verdicts are the decision of record — explain and support them, do not re-score.',
+      'Each facility block includes its own fit (High / Medium / Low). Those per-facility verdicts are the decision of record — explain and support them, do not re-score.',
       '',
-      '- Map evidence to the ICP criteria dimensions (shifts, ground-level pick, sq ft, case volume, MHE, workflow, headcount, etc.).',
+      '- Map evidence to the profile criteria dimensions (shifts, ground-level pick, sq ft, case volume, MHE, workflow, headcount, etc.).',
       '- Use account-level context only when it supports a facility-level claim; do not blur site and account facts.',
       '- Where a criterion lacks evidence, say so briefly under a **Gaps** bullet — do not invent support.',
       '- Do not answer solution fitment (Yes/No/Maybe) unless the user explicitly asks.',
@@ -189,7 +189,7 @@ const ICP_FIRST_REPLY_SHAPE = [
   '## Facilities',
   '',
   '### Account Name — Facility address',
-  '**ICP fit: High**',
+  '**Fit: High**',
   '',
   '- **Criterion label** — one tight evidence clause',
   '- **Another criterion** — …',
@@ -199,8 +199,8 @@ const ICP_FIRST_REPLY_SHAPE = [
   '**Overview** — 2–3 sentences: segment rollup fitment, how many facilities, strongest shared pattern.',
   '',
   '**Facilities** — one `###` heading per facility (account + address). Under each:',
-  '- Start with **ICP fit: {High|Medium|Low}** matching the research block.',
-  '- Bullets keyed to the ICP criteria (bold label — evidence). Max 6 bullets per facility plus optional **Gaps**.',
+  '- Start with **Fit: {High|Medium|Low}** matching the research block.',
+  '- Bullets keyed to the profile criteria (bold label — evidence). Max 6 bullets per facility plus optional **Gaps**.',
   '- Prefer well-verified findings; flag estimates naturally.',
   '',
   'Do not add sections after Facilities. Do not use tables unless the user asks.',
@@ -218,7 +218,7 @@ const ICP_INCREMENTAL_REPLY_SHAPE = [
   '## Facilities',
   '',
   '### Account Name — Facility address',
-  '**ICP fit: High**',
+  '**Fit: High**',
   '…',
   '```',
   '',
@@ -238,7 +238,7 @@ const ICP_SINGLE_FACILITY_FIRST_REPLY_SHAPE = [
   '…',
   '```',
   '',
-  '**Summary** — 2 sentences max. State the ICP fit verdict for **this facility** and the main reason it matched (or partially matched) the segment criteria. Do not say "facilities" or "this facility was recommended as a Medium-fit match for the pallet workflow ICP" — lead with the site and criteria in plain language.',
+  '**Summary** — 2 sentences max. State the fit verdict for **this facility** and the main reason it matched (or partially matched) the profile criteria. Do not say "facilities" or lead with jargon — lead with the site and criteria in plain language.',
   '',
   '**Details** — 4–6 bullets max. One idea per bullet. Lead with a short **bold** criterion label, then one tight evidence clause. Include **Gaps** only if a major criterion lacks evidence.',
   '',
@@ -246,7 +246,7 @@ const ICP_SINGLE_FACILITY_FIRST_REPLY_SHAPE = [
   '',
   '```markdown',
   '## Summary',
-  '**Medium** ICP fit for case pick to pallet at this Hatfield DC — distribution scale and dock infrastructure align, but case-pick volume and shift pattern are not verified in research.',
+  '**Medium** fit for case pick to pallet at this Hatfield DC — distribution scale and dock infrastructure align, but case-pick volume and shift pattern are not verified in research.',
   '',
   '## Details',
   '- **Workflow** — Yankee Candle distribution center; outbound/inbound trailer flow with appointment scheduling',
@@ -317,7 +317,7 @@ function buildIcpSystemPrompt(icpContext, signalMeta, topic, { icpPass = 'follow
     .replaceAll(
       '{{SESSION_TASK}}',
       icpPass === 'follow_up'
-        ? 'Answer the user\'s follow-up question using the ICP criteria and facility evidence. Stay concise and commercially useful.'
+        ? 'Answer the user\'s follow-up question using the profile criteria and facility evidence. Stay concise and commercially useful.'
         : buildSessionTask(signalMeta, topic, icpContext, { icpPass: taskPass }),
     )
     .replaceAll('{{RESPONSE_SHAPE}}', responseShape)

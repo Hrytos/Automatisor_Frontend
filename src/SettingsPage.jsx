@@ -342,7 +342,7 @@ function SettingsPage() {
           showIcon
           style={{ marginBottom: 16 }}
           title="Signals, insights and Solution Fit are paused"
-          description="Fill in the description, the good fit and the bad fit for at least one solution. Research and ICP scoring keep running in the meantime."
+          description="Fill in the description, the good fit and the bad fit for at least one solution. Research and profile scoring keep running in the meantime."
         />
       )}
 
@@ -578,7 +578,7 @@ function SettingsPage() {
             <Text>
               This action will archive all of your open conversations with &apos;Ask Automatisor&apos;
               about fitment, signals, messaging, and facility reports. New conversation sessions will
-              be created. ICP conversations, however, are not affected.
+              be created. Ideal facility profile conversations, however, are not affected.
             </Text>
           </Space>
 

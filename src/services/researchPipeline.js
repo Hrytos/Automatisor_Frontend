@@ -264,6 +264,18 @@ export async function processSitePipeline(accountId, siteId, { address, force = 
     }
   }
 
+  if (!(await isSolutionReady())) {
+    await updateFacility(accountId, siteId, { preAssessmentStatus: 'done' })
+    if (!skipIcp) {
+      try {
+        await runSiteIcpMatching(accountId, siteId, { address })
+      } catch (err) {
+        console.error('[pipeline] ICP segment match for site failed', err)
+      }
+    }
+    return { status: 'waiting_for_solution' }
+  }
+
   // A site with signals but no scored verdict still needs the fitment step — this backfills
   // rows whose Solution Fit predates scoring without re-extracting signals.
   if (!force && hasSiteSignals(row) && hasSiteInsights(row) && hasSolutionFitScore(row)) {

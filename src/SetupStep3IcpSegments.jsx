@@ -23,7 +23,7 @@ function SetupStep3IcpSegments({ active, vendorDomain, companyName, offering, fi
 
   const [phase, setPhase] = useState(segmentsReady ? 'ready' : 'pending')
   const [fetchKick, setFetchKick] = useState(0)
-  const [status, setStatus] = useState('Researching ICP segments for your solution…')
+  const [status, setStatus] = useState('Researching ideal facility profiles for your solution…')
   const [error, setError] = useState(null)
   const [localSegments, setLocalSegments] = useState(segments || [])
   const fetchGenRef = useRef(0)
@@ -100,7 +100,7 @@ function SetupStep3IcpSegments({ active, vendorDomain, companyName, offering, fi
     ;(async () => {
       try {
         setPhase('loading')
-        setStatus('Researching ICP segments for your solution…')
+        setStatus('Researching ideal facility profiles for your solution…')
         setError(null)
         const profile = buildIcpInputFromDraft({ vendorDomain, companyName, selectedOffering: offering, fit })
         const result = await recommendIcpFromProfile(profile, {
@@ -118,7 +118,7 @@ function SetupStep3IcpSegments({ active, vendorDomain, companyName, offering, fi
           criteria: row.criteria,
           why: row.why,
         }))
-        if (!rows.length) throw new Error('No ICP segments returned')
+        if (!rows.length) throw new Error('No ideal facility profiles returned')
         generatedForFetchKeyRef.current = fetchKey
         setLocalSegments(rows)
         onSegmentsRef.current(rows)
@@ -157,7 +157,7 @@ function SetupStep3IcpSegments({ active, vendorDomain, companyName, offering, fi
   const handleProceed = async () => {
     if (phase !== 'ready' || proceeding) return
     if (!localSegments.length) {
-      message.warning('Wait for ICP segments to finish generating')
+      message.warning('Wait for ideal facility profiles to finish generating')
       return
     }
 
@@ -195,7 +195,13 @@ function SetupStep3IcpSegments({ active, vendorDomain, companyName, offering, fi
   if (phase === 'error') {
     return (
       <div>
-        <Alert type="error" showIcon title="ICP recommendations failed" description={error} style={{ marginBottom: 16 }} />
+        <Alert
+          type="error"
+          showIcon
+          title="Ideal facility profile recommendations failed"
+          description={error}
+          style={{ marginBottom: 16 }}
+        />
         <Button onClick={handleRetry} disabled={phase === 'loading'}>
           Try again
         </Button>
@@ -206,7 +212,7 @@ function SetupStep3IcpSegments({ active, vendorDomain, companyName, offering, fi
   return (
     <div>
       <Title level={4} style={{ marginBottom: 4 }}>
-        Automatisor recommends these ICP segments to qualify your target accounts and facilities against.
+        Automatisor recommends these ideal facility profiles to qualify your target accounts and facilities against.
       </Title>
       <Text type="secondary" style={{ display: 'block', marginBottom: 24 }}>
         Review or edit. Confirm to proceed. You can always add more or change this later.
@@ -229,7 +235,7 @@ function SetupStep3IcpSegments({ active, vendorDomain, companyName, offering, fi
         loading={proceeding}
         onClick={() => void handleProceed()}
       >
-        Proceed to Step 4: Answer clarifying questions for ICPs
+        Proceed to Step 4: Answer clarifying questions for ideal facility profiles
       </Button>
     </div>
   )

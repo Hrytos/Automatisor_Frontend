@@ -14,7 +14,7 @@ const AMBIGUITY_TICK_MS = 2500
 
 /** User-facing status while ambiguity runs (UI only). */
 export function formatAmbiguityProgressMessage({ segmentLabel, account, address } = {}) {
-  const segment = String(segmentLabel || '').trim() || 'ICP segment'
+  const segment = String(segmentLabel || '').trim() || 'ideal facility profile'
   const acct = String(account || '').trim()
   const addr = String(address || '').trim()
   if (acct && addr) return `Reviewing criteria for ${segment} — ${acct} — ${addr}`

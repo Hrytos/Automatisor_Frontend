@@ -11,6 +11,7 @@ import {
   // QuestionCircleOutlined,
   TeamOutlined,
   UserAddOutlined,
+  PlayCircleOutlined,
 } from '@ant-design/icons'
 import iconLogo from './assets/automatisor-logo-short.png'
 import wordmarkLogo from './assets/automatisor-wordmark.png'
@@ -35,6 +36,10 @@ const opportunityItems = [
   { id: 'prospect', label: 'Prospect', icon: <MailOutlined /> },
   //{ id: 'expand', label: 'Expand', icon: <FullscreenOutlined /> },
   //{ id: 'retain', label: 'Retain', icon: <BorderOuterOutlined /> },
+]
+
+const gettingStartedItems = [
+  { id: 'getting-started', label: 'Getting Started', icon: <PlayCircleOutlined /> },
 ]
 
 const bottomItems = [
@@ -82,11 +87,18 @@ function NavItem({ icon, label, collapsed, active, onClick }) {
   )
 }
 
-function NavigationPanel({ activeNavId, onNavChange, onSupportClick, superAdmin = false }) {
+function NavigationPanel({
+  activeNavId,
+  onNavChange,
+  onSupportClick,
+  superAdmin = false,
+  showGettingStarted = false,
+}) {
   const [collapsed, setCollapsed] = useState(false)
   const adminItems = superAdmin ? [{ id: 'requests', label: 'Users', icon: <UserAddOutlined /> }] : []
+  const startItems = showGettingStarted ? gettingStartedItems : []
 
-  const activeItem = [...mainNavItems, ...opportunityItems, ...adminItems, ...bottomItems]
+  const activeItem = [...startItems, ...mainNavItems, ...opportunityItems, ...adminItems, ...bottomItems]
     .filter((item) => !item.opensSupport)
     .find((item) => item.id === activeNavId)
 
@@ -172,6 +184,17 @@ function NavigationPanel({ activeNavId, onNavChange, onSupportClick, superAdmin 
               onClick={() => onNavChange(item.id)}
             />
           ))}
+          {showGettingStarted
+            ? gettingStartedItems.map((item) => (
+                <NavItem
+                  key={item.id}
+                  {...item}
+                  collapsed={collapsed}
+                  active={item.id === activeNavId}
+                  onClick={() => onNavChange(item.id)}
+                />
+              ))
+            : null}
           {bottomItems.map((item) => (
             <NavItem
               key={item.id}

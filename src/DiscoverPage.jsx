@@ -34,11 +34,11 @@ function SegmentActions({ projectId, onCreateCohort, onOpenCohort }) {
   return (
     <Space size={14} style={{ fontSize: 16 }}>
       {projectId ? (
-        <Tooltip title="Open Cohort">
+        <Tooltip title="Open Campaign">
           <FolderOpenOutlined style={{ cursor: 'pointer' }} onClick={() => onOpenCohort?.(projectId)} />
         </Tooltip>
       ) : (
-        <Tooltip title="Create Synced Cohort">
+        <Tooltip title="Create Synced Campaign">
           <FolderAddFilled style={{ cursor: 'pointer' }} onClick={onCreateCohort} />
         </Tooltip>
       )}
@@ -90,7 +90,7 @@ function DiscoverPage({
     if (!syncSegment) return
     const linkedIcpId = segmentIcpId(syncSegment)
     if (!linkedIcpId) {
-      message.error('This ICP segment is missing an id — refresh the page and try again.')
+      message.error('This ideal facility profile is missing an id — refresh the page and try again.')
       return
     }
     const scoped = filterIcpMatchesByFitment(syncSegment.matches, fitments)
@@ -119,11 +119,11 @@ function DiscoverPage({
         account_count: accountIds.length,
         fitments,
       })
-      message.success(`Created cohort "${row.name}"`)
+      message.success(`Created campaign "${row.name}"`)
       onOpenCohort?.(row.id)
     } catch (err) {
       console.error('Failed to create synced cohort', err)
-      message.error(err.message || 'Failed to create cohort')
+      message.error(err.message || 'Failed to create campaign')
     } finally {
       setCreatingCohort(false)
     }
@@ -135,7 +135,7 @@ function DiscoverPage({
     loadSegments()
       .catch((err) => {
         console.error('Failed to load ICP segments', err)
-        setError(err.message || 'Failed to load ICP segments')
+        setError(err.message || 'Failed to load ideal facility profiles')
       })
       .finally(() => setLoading(false))
   }, [loadSegments])
@@ -146,14 +146,14 @@ function DiscoverPage({
 
   const columns = [
     {
-      title: 'Segment',
+      title: 'Ideal facility profile',
       dataIndex: 'segment',
       key: 'segment',
       width: 320,
       render: (segment) => <span className="wrap-cell">{segment}</span>,
     },
     {
-      title: 'ICP Fitment',
+      title: 'Fitment',
       dataIndex: 'fitment',
       key: 'fitment',
       width: 160,
@@ -230,7 +230,7 @@ function DiscoverPage({
             style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}
           >
             <LeftSquareOutlined style={{ fontSize: 20 }} />
-            <span>My ICP Segments</span>
+            <span>My ideal facility profiles</span>
           </a>
         </div>
       ) : activeTab === 'segments' ? (
@@ -245,10 +245,10 @@ function DiscoverPage({
           }}
         >
           <Title level={3} style={{ margin: 0 }}>
-            My ICP Segments
+            My ideal facility profiles
           </Title>
           <Button type="primary" icon={<PlusOutlined />} onClick={() => setActiveTab('create')}>
-            {icpDraft.matching ? 'Matching in progress…' : 'Create new ICP Segment'}
+            {icpDraft.matching ? 'Matching in progress…' : 'Create new ideal facility profile'}
           </Button>
         </div>
       ) : null}
@@ -259,7 +259,7 @@ function DiscoverPage({
         >
           <div className={isExpandedPhase ? undefined : 'ask-automatisor-content'}>
             <Title level={1} style={{ marginBottom: 16 }}>
-              Qualify ICP Segments
+              Qualify ideal facility profiles
             </Title>
             <Text
               style={{
@@ -269,15 +269,15 @@ function DiscoverPage({
                 color: 'rgba(0,0,0,0.65)',
               }}
             >
-              Qualify accounts and facilities that fit ICP specifications. Create, track & work on ICP segments to
-              prospect them.
+              Qualify accounts and facilities. Create, track & work on ideal facility profile to prospect your target
+              account.
             </Text>
             <AddIcpSegmentPanel
               onPhaseChange={setCreatePhase}
               onCreated={async () => {
                 try {
                   await loadSegments()
-                  message.success('ICP segment created')
+                  message.success('Ideal facility profile created')
                   setActiveTab('segments')
                 } catch (err) {
                   console.error('Failed to refresh ICP segments', err)
@@ -289,14 +289,14 @@ function DiscoverPage({
       ) : (
         <>
           <Text style={{ display: 'block', marginBottom: 24, maxWidth: 720, color: 'rgba(0,0,0,0.65)' }}>
-            Qualify accounts and facilities that fit ICP specifications. Create, track & work on ICP segments to
-            prospect them.
+            Qualify accounts and facilities. Create, track & work on ideal facility profile to prospect your target
+            account.
           </Text>
           {icpDraft.matching ? (
             <Alert
               type="info"
               showIcon
-              title="ICP matching in progress"
+              title="Profile matching in progress"
               description="Scoring continues in the background. Open Create to watch progress."
               action={
                 <Button size="small" type="primary" onClick={() => setActiveTab('create')}>
@@ -321,7 +321,7 @@ function DiscoverPage({
               rowKey="key"
               pagination={false}
               bordered
-              locale={{ emptyText: 'No ICP segments yet. Create one to get started.' }}
+              locale={{ emptyText: 'No ideal facility profiles yet. Create one to get started.' }}
             />
           )}
         </>
@@ -345,19 +345,19 @@ function DiscoverPage({
             : undefined
         }
         initialQuestion={ICP_ASK_INITIAL_QUESTION}
-        titleSuffix="ICP segment"
+        titleSuffix="ideal facility profile"
         decision={
           chatRow && (
             <Space orientation="vertical" size={12} style={{ width: '100%' }}>
               <div>
                 <Text strong style={{ display: 'block', marginBottom: 4 }}>
-                  ICP Criteria
+                  Criteria
                 </Text>
                 <Text>{chatRow.criteria || chatRow.segment}</Text>
               </div>
               <div>
                 <Text strong style={{ display: 'block', marginBottom: 4 }}>
-                  Facilities in segment
+                  Facilities in profile
                 </Text>
                 <Text>
                   {chatRow.facilitiesActive} matched · rollup fitment {chatRow.fitment}

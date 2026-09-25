@@ -22,10 +22,11 @@ import PeopleCountCell from './PeopleCountCell.jsx'
 import { FitCell, FitCountBars, ICP_FIT_BANDS, SOLUTION_FIT_BANDS } from './FitCountBars.jsx'
 import { comparePortfolioFitRowsAsc, DEFAULT_FIT_SORT_DIR, fitSortSign } from './lib/fitSort.js'
 import PortfolioMetricCell from './PortfolioMetricCell.jsx'
+import IfpColumnTitle from './components/IfpColumnTitle.jsx'
 import { getCurrentAbmUser } from './lib/abmUser.js'
 import {
   buildAccountProcessingFlags,
-  formatAccountFacilitiesLabel,
+  accountFacilitiesCountParts,
   resolvePortfolioCellState,
 } from './lib/portfolioCellState.js'
 import {
@@ -61,6 +62,17 @@ function accountNeedsPolling(row, segments) {
   return false
 }
 
+function FacilitiesCountLabel({ row }) {
+  const { processed, total } = accountFacilitiesCountParts(row)
+  if (total <= 0) return '0'
+  return (
+    <span style={{ fontVariantNumeric: 'tabular-nums' }}>
+      <span style={{ fontSize: '1.15em', fontWeight: 600, lineHeight: 1 }}>{processed}</span>
+      <span style={{ fontWeight: 500 }}>/{total}</span>
+    </span>
+  )
+}
+
 function FacilitiesCell({ row, onOpen, planQueued }) {
   const state = resolvePortfolioCellState({
     kind: 'facilities',
@@ -71,7 +83,7 @@ function FacilitiesCell({ row, onOpen, planQueued }) {
   return (
     <PortfolioMetricCell state={state} kind="facilities" showEmptyHint>
       <span style={{ cursor: 'pointer' }} onClick={onOpen}>
-        {formatAccountFacilitiesLabel(row)}
+        <FacilitiesCountLabel row={row} />
       </span>
     </PortfolioMetricCell>
   )
@@ -409,10 +421,7 @@ function AccountsPage({
     },
     {
       title: (
-        <span>
-          ICP Fit
-          <SortToggleIcon direction={icpFitSortDir} onClick={toggleIcpFitSort} />
-        </span>
+        <IfpColumnTitle suffix={<SortToggleIcon direction={icpFitSortDir} onClick={toggleIcpFitSort} />} />
       ),
       key: 'icpFit',
       align: 'center',
@@ -507,7 +516,7 @@ function AccountsPage({
       {filter?.segment && (
         <div className="filter-tags-row">
           <Tag color="blue" closable className="filter-tag-wrap" onClose={onClearFilter}>
-            ICP Segment: {filter.segment}
+            Ideal facility profile: {filter.segment}
           </Tag>
         </div>
       )}
@@ -551,7 +560,7 @@ function AccountsPage({
               : panel?.type === 'notes'
                 ? 'Notes'
                 : panel?.type === 'icpFit'
-                  ? 'ICP fit'
+                  ? 'IFP'
                   : 'Account panel'
         }
       >
