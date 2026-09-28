@@ -8,7 +8,7 @@ Self-serve signup: confirm-email link + password, then onboarding. Slack **Appro
 Signup (details + password, auth.signUp) → Supabase confirm email + send-request-received-email (Slack only)
 Confirm link → session → accept policies → markEmailVerified → **App** calls `provision-signup-team` once (team + seed; server lock prevents duplicates)
 Onboarding wizard → main app: **Getting Started** (Storylane tour) while access pending; other pages read-only until approved (email_verified required before wizard/shell)
-Approve (app or Slack) → access_enabled + SES email (login link if email_verified; set-password only if legacy without signup_policies_ack). Approval alone does not open the product UI until email_verified.
+Approve (app or Slack) → access_enabled + SES email (Open Automatisor / sign in with signup password when `signup_policies_ack` or email verified; set-password link only for legacy signups without policies ack). Approval alone does not open the product UI until email_verified.
 ```
 
 Legacy **`send-approval-email`** remains for manual resend on already-approved users.
@@ -55,7 +55,7 @@ Set on **all** edge functions that touch Slack/approve (project → Edge Functio
 | `SLACK_SIGNUP_CHANNEL_ID` | Request (post card) |
 | `SLACK_SIGNING_SECRET` | Interactivity |
 | `SLACK_APPROVER_USER_IDS` | Optional interactivity allowlist |
-| `APP_URL` | Set-password redirect (e.g. `https://app.automatisor.com`) |
+| `APP_URL` | Approval email “Open Automatisor” link (e.g. `https://app.automatisor.com`) |
 
 Slack is **off** until `SLACK_BOT_TOKEN` + `SLACK_SIGNUP_CHANNEL_ID` are set — email-only behavior matches production today.
 

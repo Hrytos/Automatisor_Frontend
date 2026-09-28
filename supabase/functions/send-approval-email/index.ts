@@ -58,13 +58,13 @@ Deno.serve(async (req) => {
     if (targetErr || !target) return json({ error: 'User not found.' }, 404)
     if (!target.access_enabled) return json({ error: 'User is not approved yet.' }, 400)
 
-    if (target.email_verified) {
-      await sendAccessEnabledEmailForUser(admin, {
+    if (isLegacyPasswordSignup(target)) {
+      await sendApprovalEmailForUser(admin, {
         userId,
         redirectTo: requestedRedirect || undefined,
       })
-    } else if (isLegacyPasswordSignup(target)) {
-      await sendApprovalEmailForUser(admin, {
+    } else {
+      await sendAccessEnabledEmailForUser(admin, {
         userId,
         redirectTo: requestedRedirect || undefined,
       })

@@ -90,7 +90,7 @@ Deno.serve(async (req) => {
     const approvingBlocks = signupBlocks({ user, org, status: 'approving' })
 
     const appUrl = Deno.env.get('APP_URL') || 'https://app.automatisor.com'
-    const redirectTo = withSetPasswordParam(appUrl)
+    const redirectTo = appUrl
     const approvedByLabel = `@${slackUserName}`
 
     const background = async () => {
@@ -177,12 +177,3 @@ function timingSafeEqual(a, b) {
   return out === 0
 }
 
-function withSetPasswordParam(url) {
-  try {
-    const parsed = new URL(url)
-    parsed.searchParams.set('setPassword', '1')
-    return parsed.toString()
-  } catch {
-    return url
-  }
-}

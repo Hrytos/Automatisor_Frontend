@@ -181,7 +181,7 @@ export async function approveSignupRequest(userId) {
   const { data, error } = await supabase.functions.invoke('approve-signup-request', {
     body: {
       userId,
-      redirectTo: typeof window !== 'undefined' ? `${window.location.origin}/?setPassword=1` : undefined,
+      redirectTo: typeof window !== 'undefined' ? `${window.location.origin}/` : undefined,
     },
   })
   const detail = data?.error || (await readFunctionError(error))
@@ -200,7 +200,7 @@ export async function sendApprovalEmail(userId) {
   const { data, error } = await supabase.functions.invoke('send-approval-email', {
     body: {
       userId,
-      redirectTo: typeof window !== 'undefined' ? `${window.location.origin}/?setPassword=1` : undefined,
+      redirectTo: typeof window !== 'undefined' ? `${window.location.origin}/` : undefined,
     },
   })
   const detail = data?.error || (await readFunctionError(error))

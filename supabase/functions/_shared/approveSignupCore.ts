@@ -45,10 +45,10 @@ export async function approveSignupRequestCore(
   if (user.access_enabled) {
     if (options.resendEmailIfAlreadyApproved) {
       try {
-        if (user.email_verified) {
-          await sendAccessEnabledEmailForUser(admin, { userId: uid, redirectTo: options.redirectTo })
-        } else if (isLegacyPasswordSignup(user)) {
+        if (isLegacyPasswordSignup(user)) {
           await sendApprovalEmailForUser(admin, { userId: uid, redirectTo: options.redirectTo })
+        } else {
+          await sendAccessEnabledEmailForUser(admin, { userId: uid, redirectTo: options.redirectTo })
         }
       } catch (err) {
         return {
@@ -109,7 +109,7 @@ export async function approveSignupRequestCore(
   try {
     if (legacySignup) {
       await sendApprovalEmailForUser(admin, { userId: uid, redirectTo: options.redirectTo })
-    } else if (claimed.email_verified) {
+    } else {
       await sendAccessEnabledEmailForUser(admin, { userId: uid, redirectTo: options.redirectTo })
     }
   } catch (err) {
