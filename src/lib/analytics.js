@@ -16,6 +16,9 @@ export function initAnalytics() {
   posthog.init(token, {
     api_host: host,
     defaults: '2026-05-30',
+    // Hash stripping only turns on by itself at defaults 2026-06-25.
+    // Supabase confirmation links put access_token in the hash of /.
+    disable_capture_url_hashes: true,
     capture_pageview: 'history_change',
     capture_pageleave: true,
     autocapture: true,
