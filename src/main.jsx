@@ -1,5 +1,6 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { BrowserRouter } from 'react-router-dom'
 import { App as AntdApp, ConfigProvider } from 'antd'
 import { PostHogProvider } from '@posthog/react'
 import './index.css'
@@ -15,6 +16,7 @@ initCrisp()
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
+    <BrowserRouter>
     <PostHogProvider client={posthog}>
       <ConfigProvider
         theme={{
@@ -62,5 +64,6 @@ createRoot(document.getElementById('root')).render(
         <App />
       </ConfigProvider>
     </PostHogProvider>
+    </BrowserRouter>
   </StrictMode>,
 )

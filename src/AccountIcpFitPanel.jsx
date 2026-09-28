@@ -156,13 +156,7 @@ function AccountIcpFitPanel({
                 <Text strong style={{ display: 'block', marginBottom: 4 }}>
                   Ideal facility profile
                 </Text>
-                <Text>{chatRow.segment}</Text>
-              </div>
-              <div>
-                <Text strong style={{ display: 'block', marginBottom: 4 }}>
-                  Criteria
-                </Text>
-                <Text>{chatRow.criteria}</Text>
+                <Text>{chatRow.criteria || chatRow.segment}</Text>
               </div>
               <div>
                 <Text strong style={{ display: 'block', marginBottom: 4 }}>

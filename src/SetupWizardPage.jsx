@@ -41,6 +41,7 @@ function SetupWizardPage({
   onCapMaxReachedStep,
   onRegisterStep1Commit,
   onComplete,
+  onIntroCompleted,
 }) {
   const [draft, setDraft] = useState(() => {
     const saved = loadOnboardingDraft(userId)
@@ -107,7 +108,8 @@ function SetupWizardPage({
   const handleIntroContinue = useCallback(() => {
     markIntroVideoCompleted(userId)
     setIntroVideoCompleted(true)
-  }, [userId])
+    onIntroCompleted?.()
+  }, [userId, onIntroCompleted])
 
   const handleSelectOffering = useCallback(
     (selectedOffering) => {

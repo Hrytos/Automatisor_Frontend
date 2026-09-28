@@ -2,7 +2,7 @@ import { Tooltip } from 'antd'
 import { InfoCircleOutlined } from '@ant-design/icons'
 import { IFP_COLUMN_LABEL, IFP_COLUMN_TOOLTIP } from '../copy/productLabels.js'
 
-/** Table header: IFP with tooltip for Ideal Facility Profile. */
+/** Table header: IFP Fitment with tooltip for Ideal Facility Profile. */
 export default function IfpColumnTitle({ suffix = null }) {
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>

@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { App as AntApp } from 'antd'
 import SetupNavigationPanel from './SetupNavigationPanel.jsx'
 import SetupWizardPage from './SetupWizardPage.jsx'
 import ProfilePage from './ProfilePage.jsx'
+import { PATH, parseSetupLocation, setupStepPath } from './appRoutes.js'
 import {
   EMPTY_ONBOARDING_DRAFT,
   canNavigateToStep,
   loadOnboardingDraft,
+  readIntroVideoState,
   saveOnboardingDraft,
 } from './lib/onboardingDraft.js'
 
@@ -26,11 +29,21 @@ function WizardViewPanel({ active, children }) {
 
 /**
  * First-login account setup wizard — self-contained screen (own nav panel +
- * content area). Shown when automatisor_user.onboarding_complete is false,
- * or via dev preview ?setup=1.
+ * content area). Shown when automatisor_user.onboarding_complete is false.
  */
-function SetupWizardScreenInner({ userId, firstName = 'there', onComplete }) {
+function SetupWizardScreenInner({
+  userId,
+  firstName = 'there',
+  onComplete,
+  view = 'wizard',
+  onOpenProfile,
+}) {
   const { message } = AntApp.useApp()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const [introVideoCompleted, setIntroVideoCompleted] = useState(
+    () => readIntroVideoState(userId).introVideoCompleted,
+  )
   const [currentStep, setCurrentStep] = useState(() => {
     const saved = loadOnboardingDraft(userId)
     return readSavedStep(saved, 'currentStep')
@@ -40,8 +53,8 @@ function SetupWizardScreenInner({ userId, firstName = 'there', onComplete }) {
     const max = readSavedStep(saved, 'maxReachedStep', readSavedStep(saved, 'currentStep'))
     return Math.max(max, readSavedStep(saved, 'currentStep'))
   })
-  const [view, setView] = useState('wizard')
   const step1CommitRef = useRef(null)
+  const warnedPathRef = useRef('')
 
   useEffect(() => {
     document.activeElement?.blur?.()
@@ -63,9 +76,11 @@ function SetupWizardScreenInner({ userId, firstName = 'there', onComplete }) {
     step1CommitRef.current = fn
   }, [])
 
-  const goToStep = useCallback(
+  const phasePath = introVideoCompleted ? setupStepPath(currentStep) : PATH.setupVideo
+
+  const commitStep = useCallback(
     (to, { viaProceed = false } = {}) => {
-      if (to < 1 || to > 4 || to === currentStep) return
+      if (to < 1 || to > 4 || to === currentStep) return false
 
       if (currentStep === 1 && to > 1) {
         step1CommitRef.current?.()
@@ -81,26 +96,66 @@ function SetupWizardScreenInner({ userId, firstName = 'there', onComplete }) {
           maxReachedStep,
           draft,
         })
-        if (!result.ok) {
-          message.warning(result.reason)
-          return
-        }
+        if (!result.ok) return result
       }
-
-      const nextDraft = draft
 
       const nextMax = viaProceed ? Math.max(maxReachedStep, to) : maxReachedStep
       saveOnboardingDraft(userId, {
         ...saved,
         currentStep: to,
         maxReachedStep: nextMax,
-        draft: nextDraft,
+        draft,
       })
       setMaxReachedStep(nextMax)
       setCurrentStep(to)
+      return { ok: true }
     },
-    [userId, currentStep, maxReachedStep, message],
+    [userId, currentStep, maxReachedStep],
   )
+
+  const goToStep = useCallback(
+    (to, options) => {
+      const result = commitStep(to, options)
+      if (!result) return
+      if (!result.ok) {
+        message.warning(result.reason)
+        return
+      }
+      navigate(setupStepPath(to))
+    },
+    [commitStep, message, navigate],
+  )
+
+  const commitStepRef = useRef(commitStep)
+  commitStepRef.current = commitStep
+  const currentStepRef = useRef(currentStep)
+  currentStepRef.current = currentStep
+
+  useEffect(() => {
+    if (view === 'profile') return undefined
+    const parsed = parseSetupLocation(location.pathname)
+    const stepNow = currentStepRef.current
+    const desired = introVideoCompleted ? setupStepPath(stepNow) : PATH.setupVideo
+
+    if (!introVideoCompleted) {
+      if (parsed?.kind !== 'video') navigate(PATH.setupVideo, { replace: true })
+      return undefined
+    }
+
+    if (parsed?.kind === 'step' && parsed.step === stepNow) return undefined
+
+    if (parsed?.kind === 'step') {
+      const result = commitStepRef.current(parsed.step)
+      if (result?.ok) return undefined
+      if (result && !result.ok && warnedPathRef.current !== location.pathname) {
+        warnedPathRef.current = location.pathname
+        message.warning(result.reason)
+      }
+    }
+
+    if (location.pathname !== desired) navigate(desired, { replace: true })
+    return undefined
+  }, [view, location.pathname, introVideoCompleted, message, navigate])
 
   return (
     <div className="app-layout setup-wizard-scope">
@@ -108,9 +163,9 @@ function SetupWizardScreenInner({ userId, firstName = 'there', onComplete }) {
         currentStep={currentStep}
         maxReachedStep={maxReachedStep}
         onStepChange={(step) => goToStep(step)}
-        onOpenProfile={() => setView('profile')}
+        onOpenProfile={onOpenProfile}
         activeView={view}
-        onLogoClick={view === 'profile' ? () => setView('wizard') : undefined}
+        onLogoClick={view === 'profile' ? () => navigate(phasePath) : undefined}
       />
       <div className="app-shell">
         <WizardViewPanel active={view === 'wizard'}>
@@ -123,6 +178,7 @@ function SetupWizardScreenInner({ userId, firstName = 'there', onComplete }) {
             onCapMaxReachedStep={capMaxReachedStep}
             onRegisterStep1Commit={registerStep1Commit}
             onComplete={onComplete}
+            onIntroCompleted={() => setIntroVideoCompleted(true)}
           />
         </WizardViewPanel>
         <WizardViewPanel active={view === 'profile'}>

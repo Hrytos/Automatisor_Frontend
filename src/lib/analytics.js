@@ -2,19 +2,6 @@ import { useEffect, useRef } from 'react'
 import posthog from 'posthog-js'
 
 let didInit = false
-let identifiedId = null
-let currentScreen = null
-let screenEnteredAt = null
-
-function screenUrl(screen) {
-  const origin = typeof window !== 'undefined' ? window.location.origin : ''
-  return `${origin}/${screen}`
-}
-
-function durationSecondsSince(startedAt) {
-  if (!startedAt) return 0
-  return Math.max(0, Math.round((Date.now() - startedAt) / 1000))
-}
 
 export function initAnalytics() {
   const token = String(import.meta.env.VITE_POSTHOG_PROJECT_TOKEN || '').trim()
@@ -29,7 +16,7 @@ export function initAnalytics() {
   posthog.init(token, {
     api_host: host,
     defaults: '2026-05-30',
-    capture_pageview: false,
+    capture_pageview: 'history_change',
     capture_pageleave: true,
     autocapture: true,
     person_profiles: 'identified_only',
@@ -50,12 +37,11 @@ export function identifyUser(user, extras = {}) {
     team_id: extras.team_id,
     user_verified: user.user_verified,
     access_enabled: user.access_enabled,
+    onboarding_complete: user.onboarding_complete,
     is_super_admin: extras.is_super_admin,
     workspace_org_id: orgId,
     impersonating: extras.impersonating,
   })
-  identifiedId = user.user_id
-
   if (orgId) posthog.group('organization', orgId)
   if (extras.team_id) posthog.group('team', extras.team_id)
 }
@@ -64,52 +50,8 @@ export function capture(event, properties) {
   posthog.capture(event, properties)
 }
 
-export function captureScreenView(screen) {
-  if (!screen) return
-
-  const now = Date.now()
-  if (currentScreen && currentScreen !== screen) {
-    posthog.capture('$pageleave', {
-      $current_url: screenUrl(currentScreen),
-      $pathname: `/${currentScreen}`,
-      screen: currentScreen,
-      duration_seconds: durationSecondsSince(screenEnteredAt),
-    })
-  }
-  if (currentScreen === screen) return
-
-  currentScreen = screen
-  screenEnteredAt = now
-  posthog.capture('$pageview', {
-    $current_url: screenUrl(screen),
-    $pathname: `/${screen}`,
-    screen,
-  })
-}
-
-export function flushScreenLeave() {
-  if (!currentScreen) return
-  posthog.capture('$pageleave', {
-    $current_url: screenUrl(currentScreen),
-    $pathname: `/${currentScreen}`,
-    screen: currentScreen,
-    duration_seconds: durationSecondsSince(screenEnteredAt),
-  })
-  currentScreen = null
-  screenEnteredAt = null
-}
-
 export function resetAnalytics() {
-  identifiedId = null
-  currentScreen = null
-  screenEnteredAt = null
   posthog.reset()
-}
-
-export function resetAnalyticsIfIdentified() {
-  if (!identifiedId) return
-  flushScreenLeave()
-  resetAnalytics()
 }
 
 function panelLabel(title, analyticsName) {

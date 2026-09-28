@@ -11,9 +11,3 @@ export function needsOnboarding(abmUser) {
   // Explicit false only — undefined/null (pre-migration) skips the wizard for existing users.
   return abmUser.onboarding_complete === false
 }
-
-/** Dev/preview: force wizard via ?setup=1 (still requires a signed-in session). */
-export function isSetupPreview() {
-  if (typeof window === 'undefined') return false
-  return new URLSearchParams(window.location.search).get('setup') === '1'
-}

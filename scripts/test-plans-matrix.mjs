@@ -66,7 +66,7 @@ ok('starter keeps all 3 rows', filterPeopleByDepartment(people, getPeopleDepartm
 console.log('\n3. Seed portfolio exclusion (defaultApprovalPortfolio.json)')
 const seed = getSeedPortfolioIdSets()
 ok('2 seed accounts', seed.accountIds.size === 2)
-ok('3 seed sites', seed.siteIds.size === 3)
+ok('4 seed sites', seed.siteIds.size === 4)
 
 const seedAccountId = [...seed.accountIds][0]
 const seedSiteId = [...seed.siteIds][0]

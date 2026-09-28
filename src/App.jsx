@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { Breadcrumb, Spin } from 'antd'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { Alert, Breadcrumb, Button, Spin } from 'antd'
 import { ExclamationCircleOutlined, LoadingOutlined } from '@ant-design/icons'
 import { brandNavy } from './tagStyles.js'
 import AccountsTable from './AccountsTable.jsx'
@@ -22,7 +23,8 @@ import AccessPendingBanner from './AccessPendingBanner.jsx'
 import TrialExpiredPage from './TrialExpiredPage.jsx'
 import SignupRequestsPage from './SignupRequestsPage.jsx'
 import SetupWizardScreen from './SetupWizardScreen.jsx'
-import { getSession, onAuthStateChange } from './api/auth.js'
+import { listFacilitiesDirectory } from './api/facilities.js'
+import { getSession, onAuthStateChange, signOut } from './api/auth.js'
 import { getProject } from './api/projects.js'
 import {
   getCohortHeaderContext,
@@ -44,13 +46,11 @@ import {
 import { provisionSignupTeam } from './api/signup.js'
 import {
   GETTING_STARTED_NAV_ID,
-  POST_LOGIN_NAV_ID,
-  resolvePostAppNavId,
 } from './authConfig.js'
 import GettingStartedPage from './GettingStartedPage.jsx'
 import { markOnboardingComplete, refreshCurrentAbmUser } from './lib/abmUser.js'
 import { needsProductEmailVerified } from './lib/authGates.js'
-import { isSetupPreview, needsOnboarding } from './lib/onboarding.js'
+import { needsOnboarding } from './lib/onboarding.js'
 import { clearOnboardingDraft } from './lib/onboardingDraft.js'
 import {
   clearPendingPasswordSetup,
@@ -62,34 +62,46 @@ import { consumePendingPasswordSetup } from './lib/supabaseClient.js'
 import { isSuperAdmin } from './lib/superAdmin.js'
 import { getSelectedWorkspace, clearSelectedWorkspace } from './lib/workspaceContext.js'
 import { clearTeamIdCache, getTeamId } from './lib/teamId.js'
-import { capture, captureScreenView, identifyUser } from './lib/analytics.js'
+import {
+  PATH,
+  facilityPath,
+  isAuthPath,
+  isSetupPath,
+  navIdFromPathname,
+  normalizePath,
+  pathForNav,
+  projectIdFromPathname,
+  prospectPath,
+  resolveRequiredPath,
+  siteIdFromPathname,
+} from './appRoutes.js'
+import { capture, identifyUser } from './lib/analytics.js'
 import { identifyCrispUser, openCrispChat } from './lib/crisp.js'
 import TrialPlanBanner from './TrialPlanBanner.jsx'
 import { backfillQueuedPortfolioProcessing } from './plans/backfillProcessing.js'
 import { getTeamPlanContext } from './plans/index.js'
 
-function resolveAnalyticsScreen({
-  session,
-  abmUser,
-  authInProgress,
-  tenancyState,
-  planGate,
-  activeNavId,
-  selectedCohortId,
-  selectedFacility,
-}) {
-  const needsLogin = authInProgress || !session || (abmUser && !abmUser.user_verified)
-  if (needsLogin) return 'auth'
-  if (abmUser && !abmUser.access_enabled && !needsOnboarding(abmUser)) {
-    return activeNavId === GETTING_STARTED_NAV_ID ? 'getting_started' : 'signup_pending'
-  }
-  if (planGate === 'expired') return 'trial_expired'
-  if (planGate === 'loading') return null
-  if (tenancyState === 'loading') return null
-  if (tenancyState === 'org-select') return 'org_select'
-  if (activeNavId === 'facilities') return selectedFacility ? 'facility_research' : 'facilities'
-  if (activeNavId === 'prospect') return selectedCohortId ? 'prospect_cohort' : 'prospect'
-  return activeNavId || null
+function facilitySiteId(facility) {
+  return String(facility?.siteId || facility?.facilityKey || '')
+}
+
+/** One in-flight setup per user. Strict Mode remounts share it instead of cancelling the result. */
+const signupTeamProvisions = new Map()
+
+function provisionSignupTeamOnce(userId) {
+  const existing = signupTeamProvisions.get(userId)
+  if (existing) return existing
+  const promise = provisionSignupTeam()
+    .then((result) => {
+      clearTeamIdCache()
+      return result
+    })
+    .catch((err) => {
+      signupTeamProvisions.delete(userId)
+      throw err
+    })
+  signupTeamProvisions.set(userId, promise)
+  return promise
 }
 
 /** Avoid replacing session state on background JWT refresh (tab focus) — that re-runs app bootstrap. */
@@ -125,12 +137,17 @@ function NavKeepAlive({ active, children, preventScroll = false }) {
 }
 
 function App() {
+  const location = useLocation()
+  const navigate = useNavigate()
+  const pathname = normalizePath(location.pathname)
+  const activeNavId = navIdFromPathname(pathname) || 'qualify'
+  const selectedCohortId = projectIdFromPathname(pathname)
+  const routeSiteId = siteIdFromPathname(pathname)
+
   const [accountsRefreshToken, setAccountsRefreshToken] = useState(0)
   const [prospectRefreshToken, setProspectRefreshToken] = useState(0)
   const [cohortDetailRefreshToken, setCohortDetailRefreshToken] = useState(0)
-  const [activeNavId, setActiveNavId] = useState('prospect')
   const [qualifyInitialTab, setQualifyInitialTab] = useState('create')
-  const [selectedCohortId, setSelectedCohortId] = useState(null)
   const [selectedCohort, setSelectedCohort] = useState(null)
   const [selectedCampaign, setSelectedCampaign] = useState(null)
   const [cohortHeaderContext, setCohortHeaderContext] = useState(null)
@@ -152,10 +169,11 @@ function App() {
   const [expiredPlanName, setExpiredPlanName] = useState('Free Trial')
   const loadedAbmAuthIdRef = useRef(null)
   const planGateKeyRef = useRef(null)
-  const provisionInflightUserIdRef = useRef(null)
-  const provisionDoneUserIdRef = useRef(null)
+  const [teamProvision, setTeamProvision] = useState({ status: 'idle', error: '' })
+  const [teamProvisionAttempt, setTeamProvisionAttempt] = useState(0)
   /** One-time default to Getting Started when access is pending (nav id is not persisted). */
   const accessPendingNavBootRef = useRef(false)
+  const loadedFacilitySiteRef = useRef(null)
 
   useEffect(() => {
     let cancelled = false
@@ -363,8 +381,7 @@ function App() {
 
   useEffect(() => {
     if (!session) {
-      provisionInflightUserIdRef.current = null
-      provisionDoneUserIdRef.current = null
+      setTeamProvision({ status: 'idle', error: '' })
       return undefined
     }
     if (!abmUser?.email_verified || !abmUser?.user_verified || !abmUser?.user_id) {
@@ -372,31 +389,22 @@ function App() {
     }
 
     const uid = abmUser.user_id
-    if (provisionDoneUserIdRef.current === uid || provisionInflightUserIdRef.current === uid) {
-      return undefined
-    }
-
     let cancelled = false
-    provisionInflightUserIdRef.current = uid
-    provisionSignupTeam()
+    setTeamProvision({ status: 'loading', error: '' })
+    provisionSignupTeamOnce(uid)
       .then(() => {
-        if (!cancelled) {
-          provisionDoneUserIdRef.current = uid
-          clearTeamIdCache()
-        }
+        if (!cancelled) setTeamProvision({ status: 'ready', error: '' })
       })
       .catch((err) => {
-        if (!cancelled) console.warn('[app] provision signup team:', err.message)
-      })
-      .finally(() => {
-        if (provisionInflightUserIdRef.current === uid) {
-          provisionInflightUserIdRef.current = null
+        if (!cancelled) {
+          console.warn('[app] provision signup team:', err.message)
+          setTeamProvision({ status: 'error', error: err.message || 'Failed to set up your workspace.' })
         }
       })
     return () => {
       cancelled = true
     }
-  }, [session, abmUser?.email_verified, abmUser?.user_verified, abmUser?.user_id])
+  }, [session, abmUser?.email_verified, abmUser?.user_verified, abmUser?.user_id, teamProvisionAttempt])
 
   useEffect(() => {
     if (!session || !abmUser?.user_verified) {
@@ -480,7 +488,7 @@ function App() {
   }, [session, abmUser, tenancyState])
 
   useEffect(() => {
-    if (!abmUser?.user_id || !abmUser.user_verified || !abmUser.access_enabled) return undefined
+    if (!abmUser?.user_id || !abmUser.email_verified) return undefined
     let cancelled = false
     ;(async () => {
       let teamId
@@ -506,18 +514,34 @@ function App() {
   }, [abmUser, tenancyState])
 
   useEffect(() => {
-    const screen = resolveAnalyticsScreen({
-      session,
-      abmUser,
-      authInProgress,
-      tenancyState,
-      planGate,
-      activeNavId,
-      selectedCohortId,
-      selectedFacility,
-    })
-    if (screen) captureScreenView(screen)
-  }, [session, abmUser, authInProgress, tenancyState, planGate, activeNavId, selectedCohortId, selectedFacility])
+    if (!routeSiteId) {
+      loadedFacilitySiteRef.current = null
+      setSelectedFacility(null)
+      return undefined
+    }
+    if (!session || !abmUser?.user_verified) return undefined
+    if (loadedFacilitySiteRef.current === routeSiteId) return undefined
+
+    let cancelled = false
+    listFacilitiesDirectory()
+      .then((rows) => {
+        if (cancelled) return
+        const row = (rows || []).find((facility) => facilitySiteId(facility) === routeSiteId)
+        if (!row) {
+          navigate(PATH.facilities, { replace: true })
+          return
+        }
+        loadedFacilitySiteRef.current = routeSiteId
+        setSelectedFacility(row)
+      })
+      .catch((err) => {
+        console.error('Failed to open facility from URL', err)
+        if (!cancelled) navigate(PATH.facilities, { replace: true })
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [routeSiteId, navigate, session, abmUser?.user_verified])
 
   useEffect(() => {
     if (!session || !abmUser?.user_verified || abmUser.access_enabled || needsOnboarding(abmUser)) {
@@ -528,9 +552,6 @@ function App() {
         .then((user) => {
           if (!user?.access_enabled) return
           setAbmUser(user)
-          setActiveNavId((id) =>
-            id === GETTING_STARTED_NAV_ID ? POST_LOGIN_NAV_ID : id,
-          )
         })
         .catch(() => {})
     }
@@ -544,26 +565,28 @@ function App() {
       accessPendingNavBootRef.current = false
       return
     }
-    if (needsOnboarding(abmUser) || isSetupPreview()) return
+    if (needsOnboarding(abmUser)) return
+    if (isAuthPath(pathname) || isSetupPath(pathname)) return
     if (accessPendingNavBootRef.current) return
     accessPendingNavBootRef.current = true
-    setActiveNavId((id) => {
-      if (id === GETTING_STARTED_NAV_ID || id === 'profile') return id
-      return GETTING_STARTED_NAV_ID
-    })
+    if (activeNavId === GETTING_STARTED_NAV_ID || activeNavId === 'profile') return
+    navigate(PATH.gettingStarted, { replace: true })
   }, [
     session,
     abmUser?.user_id,
     abmUser?.user_verified,
     abmUser?.access_enabled,
     abmUser?.onboarding_complete,
+    activeNavId,
+    pathname,
+    navigate,
   ])
 
   useEffect(() => {
     if (abmUser?.access_enabled && activeNavId === GETTING_STARTED_NAV_ID) {
-      setActiveNavId(POST_LOGIN_NAV_ID)
+      navigate(PATH.qualify, { replace: true })
     }
-  }, [abmUser?.access_enabled, activeNavId])
+  }, [abmUser?.access_enabled, activeNavId, navigate])
 
   const handleAuthenticated = (user) => {
     if (user) setAbmUser(user)
@@ -572,12 +595,10 @@ function App() {
     setPasswordRecovery(false)
     setPasswordRecoveryEvent(false)
     clearPendingPasswordSetup()
-    setActiveNavId(resolvePostAppNavId(user))
     capture('user logged in')
   }
 
   const handleWorkspaceSelected = () => {
-    setActiveNavId(resolvePostAppNavId(abmUser))
     setTenancyState('ready')
   }
 
@@ -588,16 +609,10 @@ function App() {
       const user = await refreshCurrentAbmUser()
       setAbmUser(user)
       setQualifyInitialTab('segments')
-      setActiveNavId(resolvePostAppNavId(user))
       capture('onboarding complete')
       backfillQueuedPortfolioProcessing().catch((err) =>
         console.error('[app] Processing backfill after onboarding failed', err),
       )
-      if (isSetupPreview() && typeof window !== 'undefined') {
-        const url = new URL(window.location.href)
-        url.searchParams.delete('setup')
-        window.history.replaceState({}, '', url.pathname + url.search)
-      }
     } catch (err) {
       console.error('Failed to complete onboarding', err)
       throw err
@@ -612,48 +627,51 @@ function App() {
   }
 
   const handleNavChange = (id) => {
-    setActiveNavId(id)
-    if (id === 'prospect') setSelectedCohortId(null)
     if (id === 'facilities') {
+      loadedFacilitySiteRef.current = null
       setSelectedFacility(null)
       setFacilitiesFilter(null)
     }
     if (id === 'people') setPeopleFilter(null)
     if (id === 'accounts') setAccountsFilter(null)
+    navigate(pathForNav(id))
   }
 
   const handleOpenFacilitiesForSegment = (accountName, segment) => {
+    loadedFacilitySiteRef.current = null
     setSelectedFacility(null)
     setFacilitiesFilter({ accountName, segment })
-    setActiveNavId('facilities')
+    navigate(PATH.facilities)
   }
 
   const handleOpenPeopleForAccount = (accountName, segments) => {
     setPeopleFilter({ accountName, segments })
-    setActiveNavId('people')
+    navigate(PATH.people)
   }
 
   const handleOpenAccountsForSegment = (segment) => {
     setAccountsFilter({ segment })
-    setActiveNavId('accounts')
+    navigate(PATH.accounts)
   }
 
   const handleOpenFacilitiesForSegmentOnly = (segment) => handleOpenFacilitiesForSegment(undefined, segment)
 
   const handleOpenFacilityResearch = (facility) => {
+    const siteId = facilitySiteId(facility)
+    if (!siteId) return
+    loadedFacilitySiteRef.current = siteId
     setSelectedFacility(facility)
     setFacilitiesFilter(null)
-    setActiveNavId('facilities')
+    navigate(facilityPath(siteId))
   }
 
   const handleOpenPeopleForSegmentOnly = (segment) => handleOpenPeopleForAccount(undefined, [segment])
 
   const handleOpenCohort = (projectId) => {
-    setActiveNavId('prospect')
-    setSelectedCohortId(projectId)
     setAccountsRefreshToken((t) => t + 1)
     setProspectRefreshToken((t) => t + 1)
     capture('cohort opened', { project_id: projectId })
+    navigate(prospectPath(projectId))
   }
 
   const handleCohortUpdated = ({ name, latestUpdate, status }) => {
@@ -714,11 +732,7 @@ function App() {
       !incompleteFirstTimeSetup,
   )
   const needsEmailVerificationForProduct = needsProductEmailVerified(session, abmUser)
-  const needsLoginFlow =
-    authInProgress ||
-    !session ||
-    (abmUser && !abmUser.user_verified && !incompleteFirstTimeSetup && !needsPolicyCompletion)
-  const onboardingDue = needsOnboarding(abmUser) || isSetupPreview()
+  const onboardingDue = needsOnboarding(abmUser)
   const accessPending = Boolean(
     session && abmUser?.user_verified && !abmUser.access_enabled && !onboardingDue,
   )
@@ -726,7 +740,27 @@ function App() {
   const accessShellLocked =
     accessPending && activeNavId !== 'profile' && activeNavId !== GETTING_STARTED_NAV_ID
 
-  if (session === undefined) {
+  const requiredPath = resolveRequiredPath({
+    pathname,
+    session,
+    abmUser,
+    abmUserLoading,
+    authInProgress,
+    showPasswordSetup,
+    needsPolicyCompletion,
+    needsEmailVerification: needsEmailVerificationForProduct,
+    onboardingDue,
+    tenancyState,
+    planGate,
+    accessPending,
+  })
+
+  useEffect(() => {
+    if (!requiredPath || requiredPath === pathname) return
+    navigate(requiredPath, { replace: true })
+  }, [requiredPath, pathname, navigate])
+
+  if (session === undefined || (session && abmUserLoading && !abmUser)) {
     return (
       <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh' }}>
         <Spin />
@@ -734,10 +768,23 @@ function App() {
     )
   }
 
-  if (showPasswordSetup) {
+  if (requiredPath && requiredPath !== pathname) {
+    return (
+      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh' }}>
+        <Spin />
+      </div>
+    )
+  }
+
+  if (isAuthPath(pathname)) {
     return (
       <AuthPage
-        passwordRecovery
+        passwordRecovery={showPasswordSetup}
+        policyCompletionOnly={needsPolicyCompletion}
+        signupPoliciesAckOnFile={Boolean(abmUser?.signup_policies_ack)}
+        emailVerificationRequired={needsEmailVerificationForProduct}
+        accessApproved={Boolean(abmUser?.access_enabled)}
+        authEmailConfirmed={authEmailConfirmed}
         initialEmail={sessionEmail || loginEmailHint || abmUser?.email || ''}
         onAuthInProgressChange={setAuthInProgress}
         onAuthenticated={handleAuthenticated}
@@ -745,65 +792,48 @@ function App() {
     )
   }
 
-  if (needsPolicyCompletion) {
-    return (
-      <AuthPage
-        policyCompletionOnly
-        signupPoliciesAckOnFile={Boolean(abmUser.signup_policies_ack)}
-        initialEmail={sessionEmail || abmUser?.email || loginEmailHint || ''}
-        onAuthInProgressChange={setAuthInProgress}
-        onAuthenticated={handleAuthenticated}
-      />
-    )
-  }
-
-  if (needsEmailVerificationForProduct) {
-    return (
-      <AuthPage
-        emailVerificationRequired
-        accessApproved={Boolean(abmUser?.access_enabled)}
-        authEmailConfirmed={authEmailConfirmed}
-        initialEmail={sessionEmail || abmUser?.email || loginEmailHint || ''}
-        onAuthInProgressChange={setAuthInProgress}
-        onAuthenticated={handleAuthenticated}
-      />
-    )
-  }
-
-  if (needsLoginFlow) {
-    return (
-      <AuthPage
-        initialEmail={loginEmailHint || abmUser?.email || ''}
-        onAuthInProgressChange={setAuthInProgress}
-        onAuthenticated={handleAuthenticated}
-      />
-    )
-  }
-
-  if (session && abmUserLoading && !abmUser) {
-    return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh' }}>
-        <Spin />
-      </div>
-    )
-  }
-
-  if (session && !abmUser) {
-    return (
-      <AuthPage
-        initialEmail={loginEmailHint || ''}
-        onAuthInProgressChange={setAuthInProgress}
-        onAuthenticated={handleAuthenticated}
-      />
-    )
-  }
-
   if (onboardingDue) {
+    if (teamProvision.status !== 'ready') {
+      return (
+        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh', padding: 24 }}>
+          {teamProvision.status === 'error' ? (
+            <Alert
+              type="error"
+              showIcon
+              message="Could not set up your workspace"
+              description={
+                <div>
+                  <div>{teamProvision.error}</div>
+                  <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+                    <Button
+                      type="primary"
+                      onClick={() => {
+                        if (abmUser?.user_id) signupTeamProvisions.delete(abmUser.user_id)
+                        setTeamProvisionAttempt((attempt) => attempt + 1)
+                      }}
+                    >
+                      Try again
+                    </Button>
+                    <Button onClick={() => signOut().catch((err) => console.error('Failed to sign out', err))}>
+                      Sign out
+                    </Button>
+                  </div>
+                </div>
+              }
+            />
+          ) : (
+            <Spin />
+          )}
+        </div>
+      )
+    }
     return (
       <SetupWizardScreen
         userId={abmUser?.user_id}
         firstName={abmUser?.first_name || abmUser?.full_name?.split(' ')[0] || 'there'}
         onComplete={handleOnboardingComplete}
+        view={pathname === PATH.profile ? 'profile' : 'wizard'}
+        onOpenProfile={() => navigate(PATH.profile)}
       />
     )
   }
@@ -937,7 +967,7 @@ function App() {
           <PeoplePage filter={peopleFilter} onClearFilter={() => setPeopleFilter(null)} />
         </NavKeepAlive>
         <NavKeepAlive active={activeNavId === 'profile'}>
-          <ProfilePage onSwitchOrg={handleSwitchOrg} onOpenRequests={() => setActiveNavId('requests')} />
+          <ProfilePage onSwitchOrg={handleSwitchOrg} onOpenRequests={() => navigate(PATH.users)} />
         </NavKeepAlive>
         <NavKeepAlive active={activeNavId === 'requests'}>
           <SignupRequestsPage />
@@ -952,27 +982,33 @@ function App() {
             refreshToken={prospectRefreshToken}
           />
         </NavKeepAlive>
-        <NavKeepAlive active={activeNavId === 'facilities' && !selectedFacility}>
+        <NavKeepAlive active={activeNavId === 'facilities' && !routeSiteId}>
           <FacilitiesPage
-            isActive={activeNavId === 'facilities' && !selectedFacility}
-            onOpenFacility={setSelectedFacility}
+            isActive={activeNavId === 'facilities' && !routeSiteId}
+            onOpenFacility={handleOpenFacilityResearch}
             filter={facilitiesFilter}
             onClearFilter={() => setFacilitiesFilter(null)}
           />
         </NavKeepAlive>
-        <NavKeepAlive active={activeNavId === 'facilities' && Boolean(selectedFacility)}>
+        <NavKeepAlive active={activeNavId === 'facilities' && Boolean(routeSiteId)}>
           {selectedFacility ? (
             <FacilityResearchPage
               accountId={selectedFacility.accountId}
-              accountName={selectedFacility.account.name}
+              accountName={selectedFacility.account?.name || ''}
               address={selectedFacility.address}
-              siteId={selectedFacility.siteId || selectedFacility.facilityKey || ''}
+              siteId={facilitySiteId(selectedFacility)}
               onBackToFacilities={(accountName) => {
+                loadedFacilitySiteRef.current = null
                 setSelectedFacility(null)
                 if (accountName) setFacilitiesFilter({ accountName })
+                navigate(PATH.facilities)
               }}
             />
-          ) : null}
+          ) : (
+            <div style={{ display: 'flex', justifyContent: 'center', padding: 48 }}>
+              <Spin />
+            </div>
+          )}
         </NavKeepAlive>
         <NavKeepAlive active={activeNavId === 'prospect' && Boolean(selectedCohortId)}>
           {cohortLoading ? (
@@ -984,7 +1020,7 @@ function App() {
               {selectedCohort && (
                 <Breadcrumb
                   items={[
-                    { title: <a onClick={() => handleNavChange('prospect')}>Prospect</a> },
+                    { title: <a onClick={() => navigate(PATH.prospect)}>Prospect</a> },
                     { title: selectedCohort.name },
                   ]}
                 />
@@ -997,11 +1033,11 @@ function App() {
                 onAccountAdded={() => setAccountsRefreshToken((t) => t + 1)}
                 onCohortUpdated={handleCohortUpdated}
                 onCohortArchived={() => {
-                  setSelectedCohortId(null)
                   setSelectedCohort(null)
                   setSelectedCampaign(null)
                   setCampaignsByAccountId({})
                   setProspectRefreshToken((t) => t + 1)
+                  navigate(PATH.prospect)
                 }}
               />
               <AccountsTable

@@ -6,13 +6,17 @@ const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
 const AUTH_CALLBACK_TYPES = new Set(['invite', 'recovery', 'signup', 'magiclink', 'email'])
 const PASSWORD_SETUP_CALLBACK_TYPES = new Set(['invite', 'recovery'])
 
+function readParam(search, hash, key) {
+  return hash.get(key) || search.get(key) || ''
+}
+
 function readAuthCallback() {
   if (typeof window === 'undefined') {
-    return { setPassword: false, fromAuthLink: false, isPasswordSetupLink: false }
+    return { setPassword: false, fromAuthLink: false, isPasswordSetupLink: false, errorDescription: '' }
   }
   const search = new URLSearchParams(window.location.search)
   const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''))
-  const type = hash.get('type') || search.get('type')
+  const type = readParam(search, hash, 'type')
   const fromAuthLink = Boolean(
     hash.get('access_token') ||
       hash.get('refresh_token') ||
@@ -23,7 +27,35 @@ function readAuthCallback() {
     setPassword: search.get('setPassword') === '1',
     fromAuthLink,
     isPasswordSetupLink: fromAuthLink && PASSWORD_SETUP_CALLBACK_TYPES.has(type),
+    errorDescription: readParam(search, hash, 'error_description').trim(),
   }
+}
+
+function stripAuthCallbackError() {
+  if (typeof window === 'undefined') return
+  const url = new URL(window.location.href)
+  let changed = false
+  for (const key of ['error', 'error_description', 'error_code']) {
+    if (url.searchParams.has(key)) {
+      url.searchParams.delete(key)
+      changed = true
+    }
+  }
+  const hash = new URLSearchParams(url.hash.replace(/^#/, ''))
+  for (const key of ['error', 'error_description', 'error_code']) {
+    if (hash.has(key)) {
+      hash.delete(key)
+      changed = true
+    }
+  }
+  if (!changed) return
+  const query = url.searchParams.toString()
+  const nextHash = hash.toString()
+  window.history.replaceState(
+    window.history.state,
+    '',
+    `${url.pathname}${query ? `?${query}` : ''}${nextHash ? `#${nextHash}` : ''}`,
+  )
 }
 
 function stripSetPasswordFlag() {
@@ -40,7 +72,18 @@ const authCallbackAtLoad = readAuthCallback()
 let pendingPasswordSetup =
   authCallbackAtLoad.fromAuthLink &&
   (authCallbackAtLoad.setPassword || authCallbackAtLoad.isPasswordSetupLink)
+let authCallbackError = authCallbackAtLoad.errorDescription
+// Drop the error from the URL before the auth client reads it, so a failed
+// confirm link cannot be replayed on every load.
+stripAuthCallbackError()
 stripSetPasswordFlag()
+
+/** Supabase confirm/recovery errors from this page load, once. */
+export function consumeAuthCallbackError() {
+  const message = authCallbackError
+  authCallbackError = ''
+  return message
+}
 
 /** True once if this page load came from an invite/recovery link. */
 export function consumePendingPasswordSetup() {

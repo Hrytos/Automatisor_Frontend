@@ -3,7 +3,7 @@ import { clearAbmUserCache } from '../lib/abmUser.js'
 import { clearPendingPasswordSetup } from '../lib/pendingPasswordSetup.js'
 import { clearTeamIdCache } from '../lib/teamId.js'
 import { clearSelectedWorkspace } from '../lib/workspaceContext.js'
-import { capture, resetAnalyticsIfIdentified } from '../lib/analytics.js'
+import { capture, resetAnalytics } from '../lib/analytics.js'
 import { resetCrispIfIdentified } from '../lib/crisp.js'
 
 function clearTenancyCaches() {
@@ -144,7 +144,7 @@ export function onAuthStateChange(callback) {
     data: { subscription },
   } = supabase.auth.onAuthStateChange((event, session) => {
     if (!session) {
-      resetAnalyticsIfIdentified()
+      if (event === 'SIGNED_OUT') resetAnalytics()
       resetCrispIfIdentified()
       clearTenancyCaches()
     }
@@ -155,7 +155,7 @@ export function onAuthStateChange(callback) {
 
 export async function signOut() {
   capture('user logged out')
-  resetAnalyticsIfIdentified()
+  resetAnalytics()
   resetCrispIfIdentified()
   clearTenancyCaches()
   clearPendingPasswordSetup()

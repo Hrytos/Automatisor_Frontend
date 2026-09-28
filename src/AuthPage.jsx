@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { AlertCircle, ArrowLeft, Loader2 } from 'lucide-react'
 import { AuthShell } from './components/auth/auth-shell.jsx'
 import { Alert, AlertDescription } from './components/ui/alert.jsx'
@@ -38,9 +39,29 @@ import { workEmailError } from './lib/workEmail.js'
 import { clearPendingPasswordSetup } from './lib/pendingPasswordSetup.js'
 import { getPolicyVersions, LEGAL_POLICIES } from './legal/policyContent.js'
 import PolicyDocument from './legal/PolicyDocument.jsx'
+import { initialAuthStep, normalizePath, pathForAuthStep } from './appRoutes.js'
+import { consumeAuthCallbackError } from './lib/supabaseClient.js'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const MIN_PASSWORD_LENGTH = 8
+const PENDING_CONFIRM_EMAIL_KEY = 'automatisor.pendingConfirmEmail'
+
+function readPendingConfirmEmail() {
+  if (typeof sessionStorage === 'undefined') return ''
+  return sessionStorage.getItem(PENDING_CONFIRM_EMAIL_KEY) || ''
+}
+
+function rememberPendingConfirmEmail(value) {
+  if (typeof sessionStorage === 'undefined') return
+  const normalized = String(value || '').trim()
+  if (!EMAIL_RE.test(normalized)) return
+  sessionStorage.setItem(PENDING_CONFIRM_EMAIL_KEY, normalized)
+}
+
+function clearPendingConfirmEmail() {
+  if (typeof sessionStorage === 'undefined') return
+  sessionStorage.removeItem(PENDING_CONFIRM_EMAIL_KEY)
+}
 function PolicyLink({ children, onClick }) {
   return (
     <button
@@ -78,14 +99,17 @@ function AuthPage({
   accessApproved = false,
   authEmailConfirmed = false,
 }) {
-  const [step, setStep] = useState(() => {
-    if (passwordRecovery) return 'new-password'
-    if (emailVerificationRequired) return 'confirm-email'
-    if (policyCompletionOnly && signupPoliciesAckOnFile) return 'signup-finishing'
-    if (policyCompletionOnly) return 'accept-policies'
-    return 'email'
-  })
-  const [email, setEmail] = useState(initialEmail)
+  const location = useLocation()
+  const navigate = useNavigate()
+  const [step, setStep] = useState(() =>
+    initialAuthStep(location.pathname, {
+      passwordRecovery,
+      emailVerificationRequired,
+      policyCompletionOnly,
+      signupPoliciesAckOnFile,
+    }),
+  )
+  const [email, setEmail] = useState(() => initialEmail || readPendingConfirmEmail())
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
   const [companyName, setCompanyName] = useState('')
@@ -101,6 +125,12 @@ function AuthPage({
   const [resending, setResending] = useState(false)
   const [resent, setResent] = useState(false)
   const emailVerifiedSyncAttemptedRef = useRef(false)
+
+  useEffect(() => {
+    const next = pathForAuthStep(step)
+    if (!next || normalizePath(next) === normalizePath(location.pathname)) return
+    navigate(next, { replace: true })
+  }, [step, location.pathname, navigate])
 
   const openPolicy = openPolicyId ? LEGAL_POLICIES[openPolicyId] : null
   const isNewPassword = step === 'new-password'
@@ -121,17 +151,30 @@ function AuthPage({
   }, [passwordRecovery])
 
   useEffect(() => {
-    if (!policyCompletionOnly) return
+    if (!policyCompletionOnly || emailVerificationRequired || passwordRecovery) return
     if (signupPoliciesAckOnFile) setStep('signup-finishing')
     else setStep('accept-policies')
-  }, [policyCompletionOnly, signupPoliciesAckOnFile])
+  }, [policyCompletionOnly, signupPoliciesAckOnFile, emailVerificationRequired, passwordRecovery])
 
   useEffect(() => {
-    if (!emailVerificationRequired) return
+    if (!emailVerificationRequired || passwordRecovery) return
     setStep('confirm-email')
     setResent(false)
-    setError(null)
-  }, [emailVerificationRequired])
+  }, [emailVerificationRequired, passwordRecovery])
+
+  useEffect(() => {
+    const message = consumeAuthCallbackError()
+    if (!message) return
+    setError(message)
+    if (!readPendingConfirmEmail()) return
+    setEmail((current) => current || readPendingConfirmEmail())
+    setStep('confirm-email')
+  }, [])
+
+  useEffect(() => {
+    if (step !== 'confirm-email') return
+    rememberPendingConfirmEmail(email)
+  }, [step, email])
 
   useEffect(() => {
     if (step !== 'new-password') return undefined
@@ -149,6 +192,7 @@ function AuthPage({
   }, [step])
 
   const finishLogin = (user) => {
+    clearPendingConfirmEmail()
     onAuthenticated?.(user)
   }
 
@@ -202,6 +246,7 @@ function AuthPage({
     })()
     return () => {
       cancelled = true
+      emailVerifiedSyncAttemptedRef.current = false
     }
   }, [emailVerificationRequired, authEmailConfirmed])
 
@@ -420,10 +465,15 @@ function AuthPage({
   }
 
   const handleResendRequestEmail = async () => {
+    const address = email.trim()
+    if (!EMAIL_RE.test(address)) {
+      setError('Enter your work email to resend the confirmation. Use a different email below.')
+      return
+    }
     setResending(true)
     setError(null)
     try {
-      await resendSignupConfirmation(email.trim())
+      await resendSignupConfirmation(address)
       setResent(true)
     } catch (err) {
       setError(err.message)
@@ -500,11 +550,15 @@ function AuthPage({
   }
 
   const handleChangeEmail = () => {
+    clearPendingConfirmEmail()
     setStep('email')
     setPassword('')
     setConfirmPassword('')
     setPoliciesAccepted(false)
     setError(null)
+    if (location.pathname !== '/login' && location.pathname !== '/signup') {
+      navigate('/login', { replace: true })
+    }
   }
 
   const handleSignOutFromVerificationGate = () => {
@@ -513,6 +567,7 @@ function AuthPage({
       .finally(() => {
         onAuthInProgressChange?.(false)
         handleChangeEmail()
+        navigate('/login', { replace: true })
       })
   }
 

@@ -230,7 +230,7 @@ function DiscoverPage({
             style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}
           >
             <LeftSquareOutlined style={{ fontSize: 20 }} />
-            <span>My ideal facility profiles</span>
+            <span>Ideal Facility Profile</span>
           </a>
         </div>
       ) : activeTab === 'segments' ? (
@@ -245,10 +245,10 @@ function DiscoverPage({
           }}
         >
           <Title level={3} style={{ margin: 0 }}>
-            My ideal facility profiles
+            Ideal Facility Profile
           </Title>
           <Button type="primary" icon={<PlusOutlined />} onClick={() => setActiveTab('create')}>
-            {icpDraft.matching ? 'Matching in progress…' : 'Create new ideal facility profile'}
+            {icpDraft.matching ? 'Matching in progress…' : 'Create new profile'}
           </Button>
         </div>
       ) : null}
@@ -351,7 +351,7 @@ function DiscoverPage({
             <Space orientation="vertical" size={12} style={{ width: '100%' }}>
               <div>
                 <Text strong style={{ display: 'block', marginBottom: 4 }}>
-                  Criteria
+                  Ideal facility profile
                 </Text>
                 <Text>{chatRow.criteria || chatRow.segment}</Text>
               </div>
