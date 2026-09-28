@@ -38,6 +38,61 @@ const QUERIES = [
   'inventory storage warehouse',
 ]
 
+/**
+ * What to ask Google when the user named a kind of site.
+ *
+ * Six queries either way — these REPLACE the generic set rather than adding to
+ * it, so a band costs exactly what it always did. Four are aimed at the ask and
+ * two stay general, because a band that only looks for one thing comes back
+ * blind when the area has none of it.
+ *
+ * Without this, point search asks the same six questions whatever you typed:
+ * the general queries fill the five accepted slots and the search stops before
+ * the asked-for kind surfaces. "Fulfillment centers near Austin" returned one.
+ */
+const QUERIES_FOR = {
+  fulfillment_center: [
+    'fulfillment center',
+    'ecommerce fulfillment center',
+    'order fulfillment warehouse',
+    '3pl fulfillment center',
+    'warehouse',
+    'distribution center',
+  ],
+  distribution_center: [
+    'distribution center',
+    'regional distribution center',
+    'wholesale distribution warehouse',
+    'distribution warehouse',
+    'warehouse',
+    'fulfillment center',
+  ],
+  cold_storage: [
+    'cold storage warehouse',
+    'refrigerated warehouse',
+    'frozen food warehouse',
+    'cold chain logistics',
+    'warehouse',
+    'distribution center',
+  ],
+  cross_dock: [
+    'cross dock warehouse',
+    'transload facility',
+    'sortation center',
+    'freight consolidation warehouse',
+    'warehouse',
+    'distribution center',
+  ],
+  third_party_logistics: [
+    '3pl warehouse',
+    'third party logistics warehouse',
+    'public warehouse',
+    'contract logistics warehouse',
+    'warehouse',
+    'distribution center',
+  ],
+}
+
 const EXCLUDED_PLACE_TEXT = [
   'ltl',
   'terminal',
@@ -183,9 +238,9 @@ function codeRejectionCode(place, { targetZip, requireZip, distanceMiles, radius
   return ''
 }
 
-async function fetchBand({ anchor, anchorKey, radius, known, onProgress }) {
+async function fetchBand({ anchor, anchorKey, radius, known, queries, onProgress }) {
   const batches = await Promise.all(
-    QUERIES.map((query) =>
+    queries.map((query) =>
       searchPlaces(query, { locationBias: locationBias(anchor, radius) })
         .then((places) => ({ query, places }))
         .catch(() => ({ query, places: [] })),
@@ -220,6 +275,7 @@ async function runSearchPhase({
   anchorKey,
   targetZip,
   requireZip,
+  queries,
   stopWhenAccepted,
   accepted,
   known,
@@ -236,7 +292,7 @@ async function runSearchPhase({
     const bands = rankingBands(radius)
 
     onProgress?.({ phase: 'searching', detail: `within ${radius} miles` })
-    await fetchBand({ anchor, anchorKey, radius, known, onProgress })
+    await fetchBand({ anchor, anchorKey, radius, known, queries, onProgress })
 
     const acceptedIds = new Set(current.map((site) => site.placeId))
     const candidates = []
@@ -298,6 +354,7 @@ async function runSearchPhase({
           distanceMiles: place.distanceMiles,
           radiusMiles: assignedBand(place.distanceMiles, bands),
           siteType: verdict.siteType || place.sourceQuery,
+          facilityTypes: verdict.facilityTypes,
           reason: verdict.reason,
           citations: verdict.citations,
         })
@@ -412,12 +469,13 @@ export async function resolveAnchor(address) {
   return { anchor, zip }
 }
 
-export async function findNearbySites(address, { limit = 5, onProgress } = {}) {
+export async function findNearbySites(address, { limit = 5, prefer = '', onProgress } = {}) {
   const input = String(address || '').trim()
   onProgress?.({ phase: 'locating', detail: input })
   const { anchor, zip: targetZip } = await resolveAnchor(input)
 
   const anchorKey = addressKey(anchor.address)
+  const queries = QUERIES_FOR[prefer] || QUERIES
   const known = new Map()
   const rejected = new Map()
   const checked = new Set()
@@ -428,6 +486,7 @@ export async function findNearbySites(address, { limit = 5, onProgress } = {}) {
     anchorKey,
     targetZip,
     requireZip: true,
+    queries,
     stopWhenAccepted: PRIMARY_ACCEPTED_MINIMUM,
     accepted: [],
     known,
@@ -446,6 +505,7 @@ export async function findNearbySites(address, { limit = 5, onProgress } = {}) {
       anchorKey,
       targetZip,
       requireZip: false,
+      queries,
       stopWhenAccepted: limit,
       accepted,
       known,

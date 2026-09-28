@@ -41,6 +41,25 @@ const iconBtnStyle = {
   borderRadius: 6,
 }
 
+/** The tags the relevance check can return, in the order we show them. */
+const FACILITY_TYPE_LABELS = {
+  distribution_center: 'Distribution center',
+  fulfillment_center: 'Fulfillment center',
+  cold_storage: 'Cold storage',
+  cross_dock: 'Cross-dock',
+  third_party_logistics: '3PL',
+  warehouse: 'Warehouse',
+}
+const FACILITY_TYPE_ORDER = Object.keys(FACILITY_TYPE_LABELS)
+
+function typesOf(site) {
+  return Array.isArray(site?.facilityTypes)
+    ? site.facilityTypes
+    : Array.isArray(site?.facility_types)
+      ? site.facility_types
+      : []
+}
+
 function siteKey(site) {
   return (
     String(site.placeId || site.place_id || '').trim() ||
@@ -379,6 +398,7 @@ function GeoDiscoveryPage({ isActive = true }) {
     return null
   }, [turns])
 
+
   const showMapStrip =
     latestGeoSites != null &&
     latestGeoSites.some((s) => typeof s.lat === 'number' && typeof s.lng === 'number')
@@ -616,6 +636,15 @@ function GeoDiscoveryPage({ isActive = true }) {
                 <div className="geo-discovery-card-main">
                   <div className="geo-discovery-card-name">{site.name}</div>
                   <div className="geo-discovery-card-addr">{site.address}</div>
+                  {typesOf(site).length ? (
+                    <div className="geo-discovery-card-types">
+                      {FACILITY_TYPE_ORDER.filter((t) => typesOf(site).includes(t)).map((t) => (
+                        <span key={t} className="geo-discovery-type">
+                          {FACILITY_TYPE_LABELS[t]}
+                        </span>
+                      ))}
+                    </div>
+                  ) : null}
                   {site.reason && reasonOpen ? (
                     <div className="geo-discovery-card-why">{site.reason}</div>
                   ) : null}

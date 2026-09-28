@@ -40,6 +40,26 @@ const PROPOSE_MULTIPLIER = 3
 const MIN_PROPOSED = 12
 const MAX_PROPOSED = 24
 
+/**
+ * What to tell the research call when the user named a kind of site.
+ *
+ * A preference, never a restriction. Asking only for cold storage would make
+ * the "All" facet a skewed sample of the area instead of a picture of it, and
+ * a follow-up like "what else is around here?" would inherit that skew.
+ */
+const PREFERENCE = {
+  distribution_center:
+    'LEAD WITH distribution centers — sites shipping stock onward in bulk to stores, branches or other businesses. Give them most of the list, and still include other warehouse sites where they are notable.',
+  fulfillment_center:
+    'LEAD WITH fulfilment centres — sites picking and packing individual orders for the shoppers who ordered them, e-commerce and direct-to-consumer. Give them most of the list, and still include other warehouse sites where they are notable.',
+  cold_storage:
+    'LEAD WITH cold storage — refrigerated, chilled and frozen facilities, cold-chain operators, food and produce. Give them most of the list, and still include other warehouse sites where they are notable.',
+  cross_dock:
+    'LEAD WITH cross-dock and sortation sites — freight moving through with little or no storage, transloading, parcel and sortation hubs. Give them most of the list, and still include other warehouse sites where they are notable.',
+  third_party_logistics:
+    'LEAD WITH third-party logistics operators — companies warehousing and shipping OTHER companies\' goods under contract, public or multi-client warehousing. Give them most of the list, and still include other warehouse sites where they are notable.',
+}
+
 /** Already says where it is, so do not append a country to it. */
 const US_NAMED = /\b(usa|u\.?s\.?a?|united states)\b/i
 
@@ -199,7 +219,7 @@ async function resolveArea(name) {
   return place
 }
 
-export async function findAreaSites(area, { limit = 5, onProgress } = {}) {
+export async function findAreaSites(area, { limit = 5, prefer = '', onProgress } = {}) {
   const name = String(area || '').trim()
   const count = Math.min(MAX_PROPOSED, Math.max(MIN_PROPOSED, limit * PROPOSE_MULTIPLIER))
 
@@ -209,7 +229,11 @@ export async function findAreaSites(area, { limit = 5, onProgress } = {}) {
 
   onProgress?.({ phase: 'researching', detail: `warehouse operators around ${name}` })
   const { data } = await researchJson(
-    fillPrompt(loadPrompt('area'), { AREA: resolvedName, COUNT: count }),
+    fillPrompt(loadPrompt('area'), {
+      AREA: resolvedName,
+      COUNT: count,
+      PREFERENCE: PREFERENCE[prefer] || '',
+    }),
     { schema: SCHEMA, maxSearches: 12 },
   )
 
@@ -249,6 +273,7 @@ export async function findAreaSites(area, { limit = 5, onProgress } = {}) {
       photoName: place.photoName,
       verified: true,
       submarket: place.submarket,
+      facilityTypes: verdict.facilityTypes,
       zip: zipOf(place.address),
       website: normalizeWebsite(place.website),
       mapsUri: place.mapsUri,

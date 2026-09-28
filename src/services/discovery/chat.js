@@ -30,6 +30,47 @@ const LIMIT = 5
  */
 const MAX_SCREENED = 10
 
+/** How we name a requested kind in a sentence. */
+const TYPE_LABEL = {
+  distribution_center: ['distribution center', 'distribution centers'],
+  fulfillment_center: ['fulfillment center', 'fulfillment centers'],
+  cold_storage: ['cold storage site', 'cold storage sites'],
+  cross_dock: ['cross-dock site', 'cross-dock sites'],
+  third_party_logistics: ['3PL', '3PLs'],
+}
+
+const nameFor = (wanted, n) => {
+  const pair = TYPE_LABEL[wanted]
+  return pair ? pair[n === 1 ? 0 : 1] : ''
+}
+
+/**
+ * Narrow a result to the kind the user asked for, and say what happened.
+ *
+ * We always SEARCH for everything — the kind is a preference, never a
+ * restriction — but we return only what we show. Keeping the non-matching
+ * sites would leave the sentence saying 11 while the list held 13, and
+ * nothing in the UI can reach them anyway.
+ *
+ * When nothing matches we return the whole list and say so, because an empty
+ * result is a worse answer than a broader one.
+ */
+function narrowToType(sites, wanted, where, { noun = 'facilities', tail = '' } = {}) {
+  if (!TYPE_LABEL[wanted]) return { sites, text: `Showing ${sites.length} ${noun} ${where}.${tail}` }
+
+  const matched = sites.filter((site) => (site.facilityTypes || []).includes(wanted))
+  if (matched.length) {
+    return {
+      sites: matched,
+      text: `Showing ${matched.length} ${nameFor(wanted, matched.length)} ${where}.${tail}`,
+    }
+  }
+  return {
+    sites,
+    text: `I could not find ${nameFor(wanted, 2)} ${where} — showing the ${sites.length} ${noun} I did find.${tail}`,
+  }
+}
+
 /**
  * Turn an unusable anchor into a question.
  *
@@ -149,6 +190,7 @@ export function resultMetadata(result) {
         lng: site.lng,
         distance_miles: site.distanceMiles,
         site_type: site.siteType,
+        facility_types: site.facilityTypes || [],
         website: site.website,
         maps_uri: site.mapsUri,
         reason: site.reason,
@@ -173,6 +215,7 @@ export function resultMetadata(result) {
         lat: site.lat,
         lng: site.lng,
         submarket: site.submarket,
+        facility_types: site.facilityTypes || [],
         verified: true,
         address_disputed: Boolean(site.addressDisputed),
         claimed_address: site.claimedAddress || '',
@@ -236,7 +279,11 @@ export async function answer(
     const area = locations[0]
     let found
     try {
-      found = await findAreaSites(area, { limit: LIMIT, onProgress })
+      found = await findAreaSites(area, {
+        limit: LIMIT,
+        prefer: intent.facilityType || '',
+        onProgress,
+      })
     } catch (err) {
       if (err instanceof NeedsSpecificAddress) {
         return {
@@ -256,17 +303,22 @@ export async function answer(
         text: `I could not confirm any warehouse sites around ${area}. Try a street address or a ZIP there and I will search outward from it.`,
       }
     }
+    const narrowed = narrowToType(found.sites, intent.facilityType, `around ${found.area}`, {
+      noun: 'confirmed facilities',
+    })
+
     return {
       kind: 'area',
       intent: intent.intent,
+      requestedType: intent.facilityType || '',
       area: found.area,
       proposed: found.proposed,
       verified: found.verified,
       checked: found.checked,
       accepted: found.accepted,
       submarkets: found.submarkets,
-      sites: found.sites,
-      text: `Showing ${found.sites.length} confirmed warehouse sites around ${found.area}.`,
+      sites: narrowed.sites,
+      text: narrowed.text,
     }
   }
 
@@ -328,7 +380,11 @@ export async function answer(
 
   let result
   try {
-    result = await findNearbySites(address, { limit: LIMIT, onProgress })
+    result = await findNearbySites(address, {
+      limit: LIMIT,
+      prefer: intent.facilityType || '',
+      onProgress,
+    })
   } catch (err) {
     if (err instanceof NeedsSpecificAddress) {
       return {
@@ -349,9 +405,17 @@ export async function answer(
     }
   }
 
+  const narrowed = narrowToType(
+    result.sites,
+    intent.facilityType,
+    `within ${result.radiusMiles} miles of ${result.resolvedAddress}`,
+    { tail: skipped },
+  )
+
   return {
     kind: 'sites',
     intent: intent.intent,
+    requestedType: intent.facilityType || '',
     address,
     resolvedAddress: result.resolvedAddress,
     zip: result.zip,
@@ -360,8 +424,8 @@ export async function answer(
     fallbackUsed: result.fallbackUsed,
     fetched: result.fetched,
     checked: result.checked,
-    sites: result.sites,
+    sites: narrowed.sites,
     skipped: skipped.trim(),
-    text: `Showing ${result.sites.length} sites within ${result.radiusMiles} miles of ${result.resolvedAddress}.${skipped}`,
+    text: narrowed.text,
   }
 }

@@ -4,6 +4,8 @@ and around {{AREA}}.
 Use web search for every site — company location pages, news of a lease or an
 opening, industrial property listings. Do not answer from memory alone.
 
+{{PREFERENCE}}
+
 Spread them across the area's industrial submarkets rather than clustering them
 all in the centre. Most metros organise their industrial space along highway
 corridors, airports and rail; name the submarket you believe each site sits in.

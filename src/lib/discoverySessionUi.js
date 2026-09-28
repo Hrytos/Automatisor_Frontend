@@ -12,6 +12,7 @@ function mapStoredSite(site) {
     distanceMiles: site.distance_miles ?? site.distanceMiles,
     submarket: site.submarket,
     siteType: site.site_type ?? site.siteType,
+    facilityTypes: site.facility_types ?? site.facilityTypes ?? [],
     website: site.website,
     mapsUri: site.maps_uri ?? site.mapsUri,
     reason: site.reason,

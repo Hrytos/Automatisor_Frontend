@@ -24,6 +24,16 @@ import { fillPrompt } from './util.js'
 
 export const INTENTS = ['nearby_sites', 'area_sites', 'other']
 
+/** Kinds a user can ask for by name. "warehouse" is absent on purpose — it
+ *  describes nearly every site we find, so filtering on it narrows nothing. */
+const ASKABLE_TYPES = new Set([
+  'distribution_center',
+  'fulfillment_center',
+  'cold_storage',
+  'cross_dock',
+  'third_party_logistics',
+])
+
 /** Enough for a pasted spreadsheet column without letting one message run away. */
 export const MAX_LOCATIONS = 50
 
@@ -86,5 +96,6 @@ export async function classify(query, history = []) {
     // Enforced here too: an "other" verdict never carries a location forward.
     locations: intent === 'other' ? [] : cleanLocations(data?.locations),
     reply: String(data?.reply || '').trim(),
+    facilityType: ASKABLE_TYPES.has(data?.facility_type) ? data.facility_type : '',
   }
 }

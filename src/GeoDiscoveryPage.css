@@ -516,3 +516,20 @@
     height: min(240px, 32vh);
   }
 }
+
+/* Tags on a card: what the site is, per the verification check. */
+.geo-discovery-card-types {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
+.geo-discovery-type {
+  font-size: 11px;
+  line-height: 1.5;
+  padding: 1px 7px;
+  border-radius: 4px;
+  background: #f1f3f6;
+  color: #55606f;
+  white-space: nowrap;
+}

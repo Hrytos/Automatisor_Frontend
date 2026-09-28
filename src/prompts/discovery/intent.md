@@ -6,6 +6,8 @@ Return JSON with exactly these keys:
 - "locations": an ARRAY of the distinct places they named, each a plain string,
   in the order given. [] when they named none, and ALWAYS [] for "other".
 - "reply": the sentence we say back. Only for "other" — "" otherwise.
+- "facility_type": the KIND of site they asked for, when they named a specific
+  one. "" otherwise.
 
 
 ## The two searches
@@ -24,7 +26,25 @@ not three. Several places in one message become separate entries — never join
 two into one string.
 
 The things we look for — warehouses, distribution centers, fulfillment centers,
-cold storage, 3PLs, sites — are the subject, never a filter.
+cold storage, 3PLs, sites — are the subject, never a filter. Naming one never
+narrows the search and never makes a query "other"; we always look for
+everything and let the user narrow afterwards.
+
+Record which kind they named in "facility_type", using exactly one of:
+"distribution_center", "fulfillment_center", "cold_storage", "cross_dock",
+"third_party_logistics". Leave it "" for the generic words — warehouse,
+facility, site, place — because those describe everything we find and would
+narrow nothing.
+  "DCs near Atlanta"            -> "distribution_center"
+  "cold storage around Dallas"  -> "cold_storage"
+  "3PLs near 07032"             -> "third_party_logistics"
+  "ecommerce fulfilment in NJ"  -> "fulfillment_center"
+Anything about selling to shoppers means "fulfillment_center", however it is
+spelled or phrased: ecommerce, e-commerce, e commerce, online orders, D2C,
+direct-to-consumer, parcel, last mile.
+  "ecommerce warehouses near 30349" -> "fulfillment_center"
+  "warehouses around Atlanta"   -> ""
+This is a display preference, not a condition, so it never changes the intent.
 
 
 ## What we refuse
