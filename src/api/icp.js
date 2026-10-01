@@ -210,18 +210,24 @@ export async function createIcpSegment({
   fitment,
   matches,
   teamId,
+  source,
 }) {
   const name = String(segmentName || '').trim()
   if (!name) throw new Error('Segment name is required')
 
   const tid = teamId || (await getTeamId())
+  const onboardingDefault = source === 'onboarding'
+  if (!onboardingDefault) {
+    const { assertCanCreateIdealFacilityProfile } = await import('../plans/idealFacilityProfiles.js')
+    await assertCanCreateIdealFacilityProfile({ teamId: tid })
+  }
   const payload = {
     team_id: tid,
     segment_name: name,
     criteria: String(criteria || '').trim(),
     fitment: normalizeFitment(fitment),
     matches: normalizeIcpMatches(matches).map(toStoredIcpMatch),
-    metadata: icpMetadataWithSiteIds(matches),
+    metadata: icpMetadataWithSiteIds(matches, onboardingDefault ? { source: 'onboarding' } : {}),
   }
 
   const { data, error } = await supabase.from(ICP_TABLE).insert(payload).select('*').single()
@@ -232,9 +238,17 @@ export async function createIcpSegment({
 /** Replace matches (+ optional rollup fitment) on an existing segment. */
 export async function updateIcpSegmentMatches(icpId, { matches, fitment, metadata } = {}) {
   const nextMatches = normalizeIcpMatches(matches).map(toStoredIcpMatch)
+  const { data: current, error: readErr } = await supabase
+    .from(ICP_TABLE)
+    .select('metadata')
+    .eq('icp_id', icpId)
+    .maybeSingle()
+  if (readErr) throw readErr
+  const priorMeta = current?.metadata && typeof current.metadata === 'object' ? current.metadata : {}
+  const incoming = metadata && typeof metadata === 'object' && !Array.isArray(metadata) ? metadata : {}
   const patch = {
     matches: nextMatches,
-    metadata: icpMetadataWithSiteIds(nextMatches, metadata),
+    metadata: icpMetadataWithSiteIds(nextMatches, { ...priorMeta, ...incoming }),
   }
   if (fitment != null) patch.fitment = normalizeFitment(fitment)
 

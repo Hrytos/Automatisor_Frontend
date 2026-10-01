@@ -23,6 +23,11 @@ import {
   isSeedSite,
 } from '../src/plans/seedPortfolio.js'
 import { getTrialStatus, isTrialExpired } from '../src/plans/trialExpiry.js'
+import {
+  countUserIdealFacilityProfiles,
+  formatIdealFacilityProfileCapacity,
+  idealFacilityProfileLimit,
+} from '../src/plans/idealFacilityProfileCount.js'
 
 const trial = catalog.plans.find((p) => p.plan_id === 'trial').entitlements
 const starter = catalog.plans.find((p) => p.plan_id === 'starter').entitlements
@@ -49,6 +54,23 @@ console.log('\n=== Plan matrix tests ===\n')
 console.log('1. Catalog limits (trial vs starter)')
 ok('trial: 1 account, 5 facilities, 1 solution', trial.limits.user_accounts === 1 && trial.limits.user_facilities === 5 && trial.limits.solutions === 1)
 ok('starter: 10 / 100 / 3', starter.limits.user_accounts === 10 && starter.limits.user_facilities === 100 && starter.limits.solutions === 3)
+ok('trial: 10 ideal facility profiles besides setup', trial.limits.user_ideal_facility_profiles === 10)
+ok('starter: ideal facility profiles unlimited', idealFacilityProfileLimit({ limits: starter.limits }) === null)
+ok(
+  'capacity line shows how many are left',
+  formatIdealFacilityProfileCapacity({ planName: 'Free Trial', used: 2, limit: 10 }) ===
+    '8 ideal facility profiles left on your Free Trial (2 of 10 used). Profiles from setup are not included.',
+)
+ok(
+  'onboarding profiles do not count toward the 10',
+  countUserIdealFacilityProfiles([
+    { metadata: { source: 'onboarding' } },
+    { metadata: { source: 'onboarding' } },
+    { metadata: { source: 'onboarding' } },
+    { metadata: {} },
+    { metadata: { source: 'onboarding' } },
+  ]) === 1,
+)
 
 console.log('\n2. People department filter')
 ok('trial → C-Suite only', JSON.stringify(getPeopleDepartmentFilter(trial)) === JSON.stringify(['C-Suite']))

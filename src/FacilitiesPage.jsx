@@ -32,6 +32,8 @@ import { pillTagStyle, brandOrange } from './tagStyles.js'
 
 import AskTag from './AskTag.jsx'
 
+import AskButton from './AskButton.jsx'
+
 import AskAutomatisorPanel from './AskAutomatisorPanel.jsx'
 
 import ShareFacilityModal from './ShareFacilityModal.jsx'
@@ -340,6 +342,8 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
   const [error, setError] = useState(null)
 
   const [chatKey, setChatKey] = useState(null)
+
+  const [portfolioAskOpen, setPortfolioAskOpen] = useState(false)
 
   const [addFacilityOpen, setAddFacilityOpen] = useState(false)
 
@@ -952,27 +956,37 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
 
     <div>
 
-      <Title level={3} style={{ marginBottom: 4 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 24, marginBottom: 16 }}>
 
-        Facilities
+        <div style={{ minWidth: 0 }}>
 
-      </Title>
+          <Title level={3} style={{ marginBottom: 4 }}>
 
-      <Text type="secondary" style={{ display: 'block', marginBottom: 16, maxWidth: 720 }}>
+            Facilities
 
-        Find all facilities you target at one place. You can research, evaluate solution fit for the solutions you offer
+          </Title>
 
-        and take actions.
+          <Text type="secondary" style={{ display: 'block', maxWidth: 720 }}>
 
-      </Text>
+            Find all facilities you target at one place. You can research, evaluate solution fit for the solutions you offer
 
-      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
+            and take actions.
 
-        <Button type="primary" onClick={() => setAddFacilityOpen(true)}>
+          </Text>
 
-          + Add Facility
+        </div>
 
-        </Button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+
+          <AskButton onClick={() => setPortfolioAskOpen(true)} />
+
+          <Button type="primary" onClick={() => setAddFacilityOpen(true)}>
+
+            + Add Facility
+
+          </Button>
+
+        </div>
 
       </div>
 
@@ -1053,6 +1067,18 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
           if (!plan) await refreshPlanContext()
 
         }}
+
+      />
+
+      <AskAutomatisorPanel
+
+        open={portfolioAskOpen}
+
+        onClose={() => setPortfolioAskOpen(false)}
+
+        topic={CHAT_TOPIC.FACILITIES}
+
+        titleSuffix="Facilities"
 
       />
 

@@ -1,20 +1,27 @@
 import { getAskContext } from '../api/askContext.js'
+import { getFacilitiesAskContext } from '../api/facilitiesAskContext.js'
 import { getIcpAskContext } from '../api/icpAskContext.js'
 import { getSolution } from '../api/solution.js'
 import {
   CHAT_TOPIC,
+  SOLUTION_STALE_TOPICS,
   appendMessages,
+  createFacilitiesPortfolioSession,
   createFacilityReportSession,
   findOrCreateChatSession,
   getSessionDetails,
   getSessionMessages,
+  isFacilitiesPortfolioTopic,
   listAskContextSessions,
   listFacilityReportSessions,
+  openFacilitiesPortfolioSession,
   openFacilityReportSession,
 } from '../api/abmChat.js'
 import systemPromptTemplate from '../prompts/ask-automatisor.md?raw'
 import icpPromptTemplate from '../prompts/icp/ask.md?raw'
 import facilityPromptTemplate from '../prompts/ask-automatisor-facility.md?raw'
+import facilitiesPromptTemplate from '../prompts/ask-automatisor-facilities.md?raw'
+import askRulebook from '../prompts/ask-rulebook.md?raw'
 import { serializeContextTier, SCOPE_LABEL } from '../utils/contextSerialize.js'
 import { createChatCompletion, getAssistantContent } from '../lib/openaiClient.js'
 import { DEFAULT_OPENAI_MODEL } from '../lib/openaiModel.js'
@@ -48,12 +55,14 @@ export function isFacilityReportTopic(topic) {
   return topic === CHAT_TOPIC.FACILITY_REPORT
 }
 
+export { isFacilitiesPortfolioTopic }
+
 export function isMessagingTopic(topic) {
   return topic === CHAT_TOPIC.MESSAGING_SIGNALS || topic === CHAT_TOPIC.MESSAGING_STRATEGY
 }
 
 export function supportsSessionHistory(topic) {
-  return isFacilityReportTopic(topic)
+  return SOLUTION_STALE_TOPICS.includes(topic)
 }
 
 function isSingleFacilityIcpAsk(signalMeta, icpContext) {
@@ -279,6 +288,16 @@ function serializeContext(contextData) {
   }
 }
 
+function buildFacilitiesPortfolioSystemPrompt(facilityResearch, solution) {
+  const solutionStr =
+    (solution && String(solution).trim()) ||
+    'No solution description is on file. Do not claim a site is or is not a fit for a specific offering — answer only what the research supports, and say that the offering has not been defined.'
+
+  return facilitiesPromptTemplate
+    .replaceAll('{{FACILITY_RESEARCH}}', facilityResearch || 'No facilities are in this portfolio yet.')
+    .replaceAll('{{SOLUTION}}', solutionStr)
+}
+
 function buildFacilitySystemPrompt(contextData, signalMeta, solution) {
   const { high, all } = serializeContext(contextData)
   const facilityLabel =
@@ -419,6 +438,17 @@ export async function openAskSession({
 }
 
 async function openAskSessionNow(identity) {
+  if (isFacilitiesPortfolioTopic(identity.topic)) {
+    const { session, sessions, messages } = await openFacilitiesPortfolioSession()
+    return {
+      sessionId: session.sessionId,
+      messages,
+      session,
+      sessions,
+      archived: !!session.archived,
+    }
+  }
+
   if (isFacilityReportTopic(identity.topic)) {
     const { session, sessions, messages } = await openFacilityReportSession(identity)
     return {
@@ -461,12 +491,21 @@ export async function listAskSessions({
   if (isFacilityReportTopic(topic)) {
     return listFacilityReportSessions(identity)
   }
+  if (isFacilitiesPortfolioTopic(topic)) {
+    return listAskContextSessions({ topic: CHAT_TOPIC.FACILITIES })
+  }
   return listAskContextSessions(identity)
 }
 
 /** List facility report chats for History UI. */
 export async function listFacilityAskSessions({ accountId, contextScope, siteRef, siteId }) {
   return listFacilityReportSessions({ accountId, siteRef: siteId || siteRef })
+}
+
+/** Start a brand-new portfolio chat (Facilities page New Chat). */
+export async function createFacilitiesAskSession({ title } = {}) {
+  const session = await createFacilitiesPortfolioSession({ title })
+  return { sessionId: session.sessionId, messages: [], session }
 }
 
 /** Start a brand-new facility report chat (New Chat). */
@@ -504,11 +543,18 @@ export async function sendAskMessage({
   icpSiteIds = null,
   history: priorHistory = null,
 }) {
-  const history = sessionId
-    ? await getSessionMessages(sessionId)
-    : Array.isArray(priorHistory)
+  let history
+  if (sessionId) {
+    const details = await getSessionDetails(sessionId)
+    if (details.archived) {
+      throw new Error('This conversation is archived and read-only.')
+    }
+    history = details.messages
+  } else {
+    history = Array.isArray(priorHistory)
       ? priorHistory.filter((m) => m.role === 'user' || m.role === 'assistant')
       : []
+  }
   const isFirstReply = !history.some((m) => m.role === 'assistant')
   const effectiveIcpPass = icpPass || (isFirstReply ? 'initial' : 'follow_up')
 
@@ -519,7 +565,13 @@ export async function sendAskMessage({
   }
 
   let systemPrompt
-  if (isFacilityReportTopic(topic)) {
+  if (isFacilitiesPortfolioTopic(topic)) {
+    const [facilityResearch, solution] = await Promise.all([
+      getFacilitiesAskContext(userText),
+      getSolution(accountId).catch(() => ''),
+    ])
+    systemPrompt = buildFacilitiesPortfolioSystemPrompt(facilityResearch, solution)
+  } else if (isFacilityReportTopic(topic)) {
     const [contextData, solution] = await Promise.all([
       getAskContext(accountId, contextScope),
       getSolution(accountId).catch(() => ''),
@@ -561,7 +613,7 @@ export async function sendAskMessage({
   const recentHistory = history.slice(-MAX_HISTORY)
 
   const apiMessages = [
-    { role: 'system', content: systemPrompt },
+    { role: 'system', content: `${askRulebook.trim()}\n\n---\n\n${systemPrompt.trim()}` },
     ...recentHistory
       .filter((m) => (m.role === 'user' || m.role === 'assistant') && m.content)
       .map((m) => ({ role: m.role, content: m.content })),

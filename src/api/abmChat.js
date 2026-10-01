@@ -1,6 +1,7 @@
 import { supabase } from '../lib/supabaseClient.js'
 import { getCurrentAbmUser } from '../lib/abmUser.js'
 import { getTeamId } from '../lib/teamId.js'
+import { liveSessionRows, publicChatMessages, selectSessionsToArchive } from '../lib/chatArchive.js'
 
 export const CHAT_TOPIC = {
   ACCOUNT_SIGNALS: 'Account signals',
@@ -11,6 +12,8 @@ export const CHAT_TOPIC = {
   MESSAGING_SIGNALS: 'messaging signals',
   MESSAGING_STRATEGY: 'messaging strategy',
   FACILITY_REPORT: 'facility report',
+  /** Facilities page: one chat across the whole portfolio. */
+  FACILITIES: 'facilities',
   /** Geo warehouse site finder (`src/services/discovery/`). */
   DISCOVERY: 'discovery',
 }
@@ -27,11 +30,11 @@ export const SOLUTION_STALE_TOPICS = [
   CHAT_TOPIC.MESSAGING_SIGNALS,
   CHAT_TOPIC.MESSAGING_STRATEGY,
   CHAT_TOPIC.FACILITY_REPORT,
+  CHAT_TOPIC.FACILITIES,
 ]
 
 const SESSION_SELECT =
-  'session_id, title, created_at, updated_at, topic, site_id, account_id, icp_id, signal, messages'
-const SESSION_META_ROLE = 'session_meta'
+  'session_id, title, created_at, updated_at, topic, site_id, account_id, icp_id, signal, messages, archived_at, archive_reason'
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -53,7 +56,16 @@ function asUuid(value) {
 }
 
 function publicMessages(messages) {
-  return (Array.isArray(messages) ? messages : []).filter((msg) => msg?.role !== SESSION_META_ROLE)
+  return publicChatMessages(messages)
+}
+
+function throwIfMissingArchiveColumn(error, action) {
+  const message = String(error?.message || '')
+  if (/archived_at|archive_reason/i.test(message) && /does not exist|schema cache/i.test(message)) {
+    throw new Error(
+      `Chat archive is not set up (${action}). Run supabase/migrate_chatbot_archive.sql in the Supabase SQL editor.`,
+    )
+  }
 }
 
 function formatSessionTitle(row) {
@@ -80,14 +92,18 @@ function mapSession(row) {
     updatedAt: row.updated_at,
     topic: row.topic,
     topicRef: '',
-    archivedAt: null,
-    archiveReason: null,
-    archived: false,
+    archivedAt: row.archived_at || null,
+    archiveReason: row.archive_reason || null,
+    archived: !!row.archived_at,
   }
 }
 
 export function isFacilityReportTopic(topic) {
   return topic === CHAT_TOPIC.FACILITY_REPORT
+}
+
+export function isFacilitiesPortfolioTopic(topic) {
+  return topic === CHAT_TOPIC.FACILITIES
 }
 
 export function chatIdentity({
@@ -119,6 +135,7 @@ export function chatIdentityReady(ident) {
     return !!account_id
   }
   if (topic === CHAT_TOPIC.FACILITY_REPORT) return !!account_id
+  if (topic === CHAT_TOPIC.FACILITIES) return true
   return false
 }
 
@@ -152,6 +169,9 @@ function applyIdentityLookup(query, ident) {
     query = query.eq('account_id', ident.account_id)
     if (ident.site_id) query = query.eq('site_id', ident.site_id)
     return query
+  }
+  if (ident.topic === CHAT_TOPIC.FACILITIES) {
+    return query.is('account_id', null).is('site_id', null).is('icp_id', null)
   }
   return query
 }
@@ -192,9 +212,10 @@ function updateOwnedSessions(owner, patch) {
 }
 
 function pickSession(rows, ident) {
-  if (!rows?.length) return null
-  if (ident.topic === CHAT_TOPIC.FACILITY_REPORT) return rows[0]
-  const ranked = [...rows].sort((a, b) => {
+  const live = liveSessionRows(rows)
+  if (!live.length) return null
+  if (ident.topic === CHAT_TOPIC.FACILITY_REPORT || ident.topic === CHAT_TOPIC.FACILITIES) return live[0]
+  const ranked = [...live].sort((a, b) => {
     const delta = publicMessages(b.messages).length - publicMessages(a.messages).length
     return delta
   })
@@ -207,7 +228,10 @@ async function listSessionsByIdentity(owner, ident) {
     { ascending: false },
   )
   const { data, error } = await query
-  if (error) throw error
+  if (error) {
+    throwIfMissingArchiveColumn(error, 'loading chats')
+    throw error
+  }
   return data || []
 }
 
@@ -239,11 +263,40 @@ function isUniqueViolation(error) {
 }
 
 /**
- * Archive is not stored on the simplified chatbot table. Keep the Settings hook
- * from throwing; solution change still regenerates research.
+ * Freeze open Ask threads whose answers depend on the team solution.
+ * Empty threads are left live. The next open creates a new session.
+ * Ideal facility profile chats are not in SOLUTION_STALE_TOPICS.
  */
 export async function archiveSolutionStaleChatSessions() {
-  return { archivedCount: 0 }
+  const owner = await resolveChatOwner()
+  const topics = [...new Set(SOLUTION_STALE_TOPICS.flatMap((topic) => topicsToSearch(topic)))]
+  const { data, error } = await selectOwnedSessions(owner, 'session_id, messages, archived_at, topic')
+    .in('topic', topics)
+    .is('archived_at', null)
+
+  if (error) {
+    throwIfMissingArchiveColumn(error, 'archiving chats')
+    throw new Error(`Failed to list chats to archive: ${error.message}`)
+  }
+
+  const ids = selectSessionsToArchive(data || []).map((row) => row.session_id)
+  if (!ids.length) return { archivedCount: 0 }
+
+  const now = new Date().toISOString()
+  const chunkSize = 100
+  for (let i = 0; i < ids.length; i += chunkSize) {
+    const slice = ids.slice(i, i + chunkSize)
+    const { error: updateError } = await updateOwnedSessions(owner, {
+      archived_at: now,
+      archive_reason: ARCHIVE_REASON.SOLUTION_CHANGE,
+    }).in('session_id', slice)
+    if (updateError) {
+      throwIfMissingArchiveColumn(updateError, 'archiving chats')
+      throw new Error(`Failed to archive chats: ${updateError.message}`)
+    }
+  }
+
+  return { archivedCount: ids.length }
 }
 
 const inflightByIdentity = new Map()
@@ -306,9 +359,13 @@ async function findOrCreateChatSessionNow(ident) {
       const raced = await listSessionsByIdentity(owner, ident)
       const racedMatch = pickSession(raced, ident)
       if (racedMatch?.session_id) return racedMatch.session_id
-      if (isUniqueViolation(createError) && racedMatch?.session_id) return racedMatch.session_id
-    } catch {
-      /* fall through */
+      if (isUniqueViolation(createError) && raced.some((row) => row.archived_at)) {
+        throw new Error(
+          'Could not start a new chat because an older thread still holds this slot. Run supabase/migrate_chatbot_archive.sql so an archived chat no longer blocks a new session.',
+        )
+      }
+    } catch (err) {
+      if (/migrate_chatbot_archive/.test(String(err?.message || ''))) throw err
     }
     throw new Error(`Session create failed: ${createError.message}`)
   }
@@ -349,15 +406,48 @@ export async function createFacilityReportSession(input) {
   return mapSession(data)
 }
 
+export async function createFacilitiesPortfolioSession(input = {}) {
+  const ident = chatIdentity({ topic: CHAT_TOPIC.FACILITIES })
+  const owner = await resolveChatOwner()
+
+  const { data, error } = await supabase
+    .from('automatisor_chatbot')
+    .insert(insertPayload(owner, ident, { title: input.title || null, messages: [] }))
+    .select(SESSION_SELECT)
+    .single()
+
+  if (error) throw new Error(`Failed to create chat session: ${error.message}`)
+  return mapSession(data)
+}
+
+export async function listFacilitiesPortfolioSessions() {
+  return listAskContextSessions({ topic: CHAT_TOPIC.FACILITIES })
+}
+
+function firstLiveSession(sessions) {
+  return (sessions || []).find((session) => !session?.archived) || null
+}
+
+export async function openFacilitiesPortfolioSession() {
+  const sessions = await listFacilitiesPortfolioSessions()
+  const latest = firstLiveSession(sessions)
+  if (latest) {
+    const messages = await getSessionMessages(latest.sessionId)
+    return { session: latest, sessions, messages }
+  }
+  const created = await createFacilitiesPortfolioSession()
+  return { session: created, sessions: [created, ...sessions], messages: [] }
+}
+
 export async function openFacilityReportSession(input) {
   const sessions = await listFacilityReportSessions(input)
-  if (sessions.length) {
-    const latest = sessions[0]
+  const latest = firstLiveSession(sessions)
+  if (latest) {
     const messages = await getSessionMessages(latest.sessionId)
     return { session: latest, sessions, messages }
   }
   const created = await createFacilityReportSession(input)
-  return { session: created, sessions: [created], messages: [] }
+  return { session: created, sessions: [created, ...sessions], messages: [] }
 }
 
 export async function getSessionDetails(sessionId) {
@@ -366,7 +456,10 @@ export async function getSessionDetails(sessionId) {
     .eq('session_id', sessionId)
     .maybeSingle()
 
-  if (error) throw new Error(`Failed to load session: ${error.message}`)
+  if (error) {
+    throwIfMissingArchiveColumn(error, 'loading chats')
+    throw new Error(`Failed to load session: ${error.message}`)
+  }
   if (!data) throw new Error('Chat session not found or access denied')
 
   return {
@@ -380,13 +473,19 @@ export async function getSessionMessages(sessionId) {
   return details.messages
 }
 
+const ARCHIVED_WRITE_ERROR = 'This conversation is archived and read-only.'
+
 export async function appendMessages(sessionId, newMessages) {
   const owner = await resolveChatOwner()
-  const { data: row, error: loadError } = await selectOwnedSessions(owner, 'messages, title')
+  const { data: row, error: loadError } = await selectOwnedSessions(owner, 'messages, title, archived_at')
     .eq('session_id', sessionId)
     .maybeSingle()
-  if (loadError) throw new Error(`Failed to load messages: ${loadError.message}`)
+  if (loadError) {
+    throwIfMissingArchiveColumn(loadError, 'saving a message')
+    throw new Error(`Failed to load messages: ${loadError.message}`)
+  }
   if (!row) throw new Error('Chat session not found or access denied')
+  if (row.archived_at) throw new Error(ARCHIVED_WRITE_ERROR)
 
   const current = publicMessages(row.messages)
   const updatedPublic = [...current, ...newMessages]
@@ -410,11 +509,15 @@ export async function appendMessages(sessionId, newMessages) {
 export async function setMessageFeedback(sessionId, messageIndex, feedback) {
   const owner = await resolveChatOwner()
   const normalizedFeedback = feedback === 'up' || feedback === 'down' ? feedback : null
-  const { data: row, error: loadError } = await selectOwnedSessions(owner, 'messages')
+  const { data: row, error: loadError } = await selectOwnedSessions(owner, 'messages, archived_at')
     .eq('session_id', sessionId)
     .maybeSingle()
-  if (loadError) throw new Error(`Failed to load messages: ${loadError.message}`)
+  if (loadError) {
+    throwIfMissingArchiveColumn(loadError, 'saving feedback')
+    throw new Error(`Failed to load messages: ${loadError.message}`)
+  }
   if (!row) throw new Error('Chat session not found or access denied')
+  if (row.archived_at) throw new Error(ARCHIVED_WRITE_ERROR)
 
   const current = publicMessages(row.messages)
   if (messageIndex < 0 || messageIndex >= current.length) {

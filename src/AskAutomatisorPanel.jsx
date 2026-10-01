@@ -13,7 +13,9 @@ import {
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import {
+  createFacilitiesAskSession,
   createFacilityAskSession,
+  isFacilitiesPortfolioTopic,
   isFacilityReportTopic,
   isIcpTopic,
   listAskSessions,
@@ -36,16 +38,22 @@ import { capture } from './lib/analytics.js'
 const { Text } = Typography
 const { TextArea } = Input
 
+const PORTFOLIO_STARTERS = [
+  'Recommend the top 3 facilities I should focus on right now',
+  'Which facilities should I set aside, and why?',
+]
+
 // Module-level guard so React StrictMode double-mount cannot seed the same session twice.
 const seededSessionKeys = new Set()
 
-function sessionSeedKey(identity, suffix = '') {
+function sessionSeedKey(identity, sessionId, suffix = '') {
   return [
     identity?.topic || '',
     identity?.account_id || '',
     identity?.site_id || '',
     identity?.icp_id || '',
     identity?.signal || '',
+    sessionId || '',
     suffix || '',
   ].join('|')
 }
@@ -211,10 +219,14 @@ function AskAutomatisorPanel({
     [accountId, contextScope, topic, topicRef, siteRef, identity.icp_id, identity.signal, persist],
   )
   const facilityChat = isFacilityReportTopic(topic)
+  const portfolioChat = isFacilitiesPortfolioTopic(topic)
   const historyChat = supportsSessionHistory(topic)
   const readOnly = sessionArchived
   const archivedSessions = sessions.filter((row) => row.archived)
   const activeSessions = sessions.filter((row) => !row.archived)
+  const showHistory =
+    (historyChat || showChatControls) &&
+    (facilityChat || portfolioChat || showChatControls || archivedSessions.length > 0)
 
   const archiveHintKey = useMemo(() => {
     if (!hasLiveChat || !archivedSessions.length) return ''
@@ -281,7 +293,7 @@ function AskAutomatisorPanel({
           seedKeySuffix: 'generic',
         }
 
-        const seedKey = sessionSeedKey(identity, seedPayload.seedKeySuffix)
+        const seedKey = sessionSeedKey(identity, sid, seedPayload.seedKeySuffix)
         if (seededSessionKeys.has(seedKey)) return
         seededSessionKeys.add(seedKey)
 
@@ -300,7 +312,7 @@ function AskAutomatisorPanel({
             history: msgs,
           })
           setMessages(updated)
-          if (facilityChat && title) {
+          if (historyChat && title) {
             setSessions((prev) =>
               prev.map((s) =>
                 s.sessionId === sid ? { ...s, title, displayLabel: title } : s,
@@ -327,7 +339,8 @@ function AskAutomatisorPanel({
   }, [open, sessionArgs, hasLiveChat, initialQuestion, historyChat, identity, accountId, contextScope, topic, topicRef])
 
   const refreshSessions = async () => {
-    if (!historyChat || !accountId || !contextScope) return
+    if (!historyChat) return
+    if (facilityChat && (!accountId || !contextScope)) return
     const list = await listAskSessions(sessionArgs)
     setSessions(list)
   }
@@ -369,15 +382,19 @@ function AskAutomatisorPanel({
   }, [historyOpen])
 
   const handleNewChat = async () => {
-    if (!facilityChat || !accountId || sending) return
+    if (sending || loading) return
+    if (facilityChat && !accountId) return
+    if (!facilityChat && !portfolioChat) return
     setError(null)
     setHistoryOpen(false)
     setLoading(true)
     try {
-      const { sessionId: sid, messages: msgs, session } = await createFacilityAskSession({
-        accountId,
-        siteRef,
-      })
+      const { sessionId: sid, messages: msgs, session } = facilityChat
+        ? await createFacilityAskSession({
+            accountId,
+            siteRef,
+          })
+        : await createFacilitiesAskSession()
       setSessionId(sid)
       setMessages(msgs)
       setSessionArchived(false)
@@ -438,8 +455,8 @@ function AskAutomatisorPanel({
     }
   }
 
-  const sendQuestion = async () => {
-    const text = question.trim()
+  const sendQuestion = async (preset) => {
+    const text = (typeof preset === 'string' ? preset : question).trim()
     if (!text || sending || readOnly) return
     setQuestion('')
 
@@ -469,7 +486,7 @@ function AskAutomatisorPanel({
         history: prior,
       })
       setMessages(updated)
-      if (facilityChat && title) {
+      if (historyChat && title) {
         setSessions((prev) =>
           prev.map((s) =>
             s.sessionId === sessionId ? { ...s, title, displayLabel: title } : s,
@@ -533,7 +550,7 @@ function AskAutomatisorPanel({
               <SnippetsOutlined />
             </button>
           </Tooltip>
-          {(historyChat || showChatControls) && (
+          {showHistory && (
             <>
               <Tooltip title={archivedSessions.length ? `History (${archivedSessions.length} archived)` : 'History'}>
                 <span style={{ position: 'relative', display: 'inline-flex' }}>
@@ -555,13 +572,13 @@ function AskAutomatisorPanel({
                   ) : null}
                 </span>
               </Tooltip>
-              {facilityChat && (
+              {(facilityChat || portfolioChat) && (
                 <Tooltip title="New Chat">
                   <button
                     type="button"
                     style={{
                       ...iconBtnStyle,
-                      cursor: facilityChat && (sending || loading) ? 'not-allowed' : 'pointer',
+                      cursor: sending || loading ? 'not-allowed' : 'pointer',
                     }}
                     aria-label="New Chat"
                     onClick={handleNewChat}
@@ -602,7 +619,7 @@ function AskAutomatisorPanel({
             </span>
           )}
 
-          {(historyChat || showChatControls) && historyOpen && (
+          {showHistory && historyOpen && (
             <div
               style={{
                 position: 'absolute',
@@ -744,9 +761,11 @@ function AskAutomatisorPanel({
 
           {!loading && messages.length === 0 && !sending && (
             <Text type="secondary" style={{ fontSize: 13 }}>
-              {facilityChat
-                ? 'Ask a question about this facility report to get started.'
-                : 'Ask a question about this signal or account context to get started.'}
+              {portfolioChat
+                ? 'Ask about the facilities in this portfolio.'
+                : facilityChat
+                  ? 'Ask a question about this facility report to get started.'
+                  : 'Ask a question about this signal or account context to get started.'}
             </Text>
           )}
 
@@ -802,13 +821,33 @@ function AskAutomatisorPanel({
           )}
         </div>
 
+        {portfolioChat && !readOnly && !loading && messages.length === 0 && !sending && (
+          <div className="ask-portfolio-starters">
+            {PORTFOLIO_STARTERS.map((prompt) => (
+              <button
+                key={prompt}
+                type="button"
+                className="ask-portfolio-starter"
+                onClick={() => sendQuestion(prompt)}
+                disabled={sending || !sessionId}
+              >
+                {prompt}
+              </button>
+            ))}
+          </div>
+        )}
+
         {!readOnly && (
           <div className="ask-chat-composer-wrap">
             <div className="ask-chat-composer">
               <TextArea
                 className="ask-chat-composer-input"
                 placeholder={
-                  facilityChat ? 'Ask about this facility report…' : 'Ask about this signal or context…'
+                  portfolioChat
+                    ? 'Ask about your facilities…'
+                    : facilityChat
+                      ? 'Ask about this facility report…'
+                      : 'Ask about this signal or context…'
                 }
                 value={question}
                 onChange={(e) => setQuestion(e.target.value)}
@@ -819,7 +858,7 @@ function AskAutomatisorPanel({
               <button
                 type="button"
                 className="ask-chat-composer-send"
-                onClick={sendQuestion}
+                onClick={() => sendQuestion()}
                 disabled={!question.trim() || sending}
                 aria-label="Send message"
               >

@@ -12,10 +12,16 @@
     "facility_sense": "Facilities page — facility discovery and deep research",
     "people_sense": "People page — recommended contacts by department and seniority",
     "discover_geo": "Discover — find warehousing facilities near a location",
-    "qualify_icp": "Qualify — score accounts and facilities against ICP criteria",
+    "qualify_icp": "Qualify — turn ideal facility profiles on or off. The count cap is limits.user_ideal_facility_profiles, not this flag.",
     "prospect": "Prospect page — personalized outreach and ABM campaigns",
     "solution_portfolio": "Settings — My solutions",
     "integrations": "Third-party CRM, list building, and automation connections (not implemented)"
+  },
+  "limit_labels": {
+    "user_accounts": "Accounts the team adds. Seed accounts do not count. The number is how many are processed at once; more can wait in the queue.",
+    "user_facilities": "Facilities the team adds. Seed facilities do not count. Same processing queue as accounts.",
+    "solutions": "Offerings saved in Settings. This is not the ideal facility profile count.",
+    "user_ideal_facility_profiles": "Ideal facility profiles created after setup. Profiles saved during setup do not count. Free Trial is 10 and blocks another one. Starter is null, which means unlimited."
   },
   "plans": [
     {
@@ -30,6 +36,7 @@
         "limits": {
           "user_accounts": 1,
           "user_facilities": 5,
+          "user_ideal_facility_profiles": 10,
           "solutions": 1
         },
         "features": {
@@ -55,7 +62,7 @@
     {
       "plan_id": "starter",
       "name": "Starter",
-      "description": "Individual plan with higher account and facility limits, full People Sense, and list-building and outreach integrations.",
+      "description": "Individual plan with higher account and facility limits, unlimited ideal facility profiles, full People Sense, and list-building and outreach integrations.",
       "active": true,
       "sort_order": 2,
       "trial_days": null,
@@ -68,6 +75,7 @@
         "limits": {
           "user_accounts": 10,
           "user_facilities": 100,
+          "user_ideal_facility_profiles": null,
           "solutions": 3
         },
         "features": {

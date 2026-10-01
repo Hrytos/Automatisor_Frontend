@@ -29,6 +29,7 @@ export async function saveOnboardingIcpSegments(rankResults) {
         segmentName: finalCriteria,
         criteria: finalCriteria,
         matches: savable,
+        source: 'onboarding',
       })
       saved.push(segment)
     }

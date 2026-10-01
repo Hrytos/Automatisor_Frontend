@@ -12,18 +12,57 @@ export async function listOrgsForSuperAdmin() {
   return data || []
 }
 
-/** Prefer a team named Sales; otherwise the org's first team. */
-export async function resolveDefaultTeamForOrg(orgId) {
-  const { data, error } = await supabase
+function personLabel(user) {
+  const full = String(user?.full_name || '').trim()
+  if (full) return full
+  const parts = [user?.first_name, user?.last_name].map((part) => String(part || '').trim()).filter(Boolean)
+  if (parts.length) return parts.join(' ')
+  return String(user?.email || '').trim()
+}
+
+/** Teams for one org, with the earliest member as the person who created the team. */
+export async function listTeamsForOrg(orgId) {
+  const { data: teams, error } = await supabase
     .from('automatisor_team')
-    .select('team_id, name')
+    .select('team_id, name, created_at')
     .eq('org_id', orgId)
     .order('created_at', { ascending: true })
   if (error) throw error
-  if (!data?.length) {
-    throw new Error('No team found for this organization.')
+  if (!teams?.length) return []
+
+  const teamIds = teams.map((team) => team.team_id)
+  const { data: members, error: memberError } = await supabase
+    .from('automatisor_team_member')
+    .select('team_id, user_id, created_at')
+    .in('team_id', teamIds)
+    .order('created_at', { ascending: true })
+  if (memberError) throw memberError
+
+  const earliestByTeam = new Map()
+  for (const member of members || []) {
+    if (!earliestByTeam.has(member.team_id)) earliestByTeam.set(member.team_id, member)
   }
-  return data.find((row) => row.name === 'Sales') || data[0]
+
+  const userIds = [...new Set([...earliestByTeam.values()].map((member) => member.user_id).filter(Boolean))]
+  const usersById = new Map()
+  if (userIds.length) {
+    const { data: users, error: userError } = await supabase
+      .from('automatisor_user')
+      .select('user_id, full_name, first_name, last_name, email')
+      .in('user_id', userIds)
+    if (userError) throw userError
+    for (const user of users || []) usersById.set(user.user_id, user)
+  }
+
+  return teams.map((team) => {
+    const member = earliestByTeam.get(team.team_id)
+    const createdBy = personLabel(member ? usersById.get(member.user_id) : null)
+    return {
+      team_id: team.team_id,
+      name: team.name,
+      created_by: createdBy || null,
+    }
+  })
 }
 
 const SELLER_FALLBACK = 'Your company'

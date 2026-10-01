@@ -356,7 +356,7 @@ export async function saveIcpSegment({ segmentName, criteria, matches }) {
 }
 
 /** Update matches when criteria already exists — avoids duplicate segment rows. */
-export async function saveOrUpdateIcpSegmentByCriteria({ segmentName, criteria, matches }) {
+export async function saveOrUpdateIcpSegmentByCriteria({ segmentName, criteria, matches, source } = {}) {
   const finalCriteria = String(criteria || '').trim()
   const finalName = String(segmentName || finalCriteria).trim()
   if (!finalCriteria) throw new Error('Profile criteria is required')
@@ -375,6 +375,7 @@ export async function saveOrUpdateIcpSegmentByCriteria({ segmentName, criteria, 
     criteria: finalCriteria,
     fitment,
     matches: matchRows,
+    source,
   })
 }
 

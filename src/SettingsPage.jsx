@@ -577,8 +577,9 @@ function SettingsPage() {
             </Text>
             <Text>
               This action will archive all of your open conversations with &apos;Ask Automatisor&apos;
-              about fitment, signals, messaging, and facility reports. New conversation sessions will
-              be created. Ideal facility profile conversations, however, are not affected.
+              about fitment, signals, messaging, facility reports, and the Facilities page. New
+              conversation sessions will be created. Ideal facility profile conversations, however,
+              are not affected.
             </Text>
           </Space>
 

@@ -804,6 +804,40 @@ strong {
   cursor: not-allowed;
 }
 
+.ask-portfolio-starters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+  padding-right: 76px;
+}
+
+.ask-portfolio-starter {
+  margin: 0;
+  padding: 8px 14px;
+  border: 1px solid #d5d7dd;
+  border-radius: 999px;
+  background: #f4f5f8;
+  color: rgba(0, 0, 0, 0.78);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: left;
+  cursor: pointer;
+  max-width: 100%;
+}
+
+.ask-portfolio-starter:hover:not(:disabled) {
+  background: #fff;
+  border-color: #030149;
+  color: #030149;
+}
+
+.ask-portfolio-starter:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
 .ask-automatisor-quick-actions {
   display: flex;
   justify-content: center;

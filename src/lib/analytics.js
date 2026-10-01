@@ -21,7 +21,8 @@ export function initAnalytics() {
     disable_capture_url_hashes: true,
     capture_pageview: 'history_change',
     capture_pageleave: true,
-    autocapture: true,
+    // Named events and pageviews are the activity log. Raw clicks label the wrong element.
+    autocapture: false,
     person_profiles: 'identified_only',
     session_recording: {
       maskAllInputs: true,

@@ -29,6 +29,7 @@ import {
 import { formatRankProgressMessage, startAmbiguityProgressTicker } from './lib/icpProgressMessage.js'
 import { capture } from './lib/analytics.js'
 import { saveIcpSegment } from './services/icpSegments.js'
+import { assertCanCreateIdealFacilityProfile } from './plans/idealFacilityProfiles.js'
 import { logIcpDiscovery } from './api/icpDiscoveryLog.js'
 import { resizableTableComponents, useResizableColumns } from './lib/resizableColumns.jsx'
 import {
@@ -148,7 +149,7 @@ function buildResultColumns(onRemove) {
   ]
 }
 
-function AddIcpSegmentPanel({ onPhaseChange, onCreated }) {
+function AddIcpSegmentPanel({ onPhaseChange, onCreated, createBlocked = false }) {
   const draft = useIcpDraftSession()
   const {
     phase,
@@ -241,6 +242,13 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated }) {
   const startDiscovery = async () => {
     const trimmed = criteria.trim()
     if (!trimmed) return
+    if (createBlocked) return
+    try {
+      await assertCanCreateIdealFacilityProfile()
+    } catch (err) {
+      message.error(err.message || 'This plan cannot add another ideal facility profile')
+      return
+    }
     const id = ++runId.current
     patchIcpDraftSession({
       phase: 'researching',
@@ -637,7 +645,7 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated }) {
             <AskButton
               trackEvent="icp match started"
               onClick={startDiscovery}
-              disabled={matching || !criteria.trim()}
+              disabled={matching || !criteria.trim() || createBlocked}
             />
           </div>
         </div>

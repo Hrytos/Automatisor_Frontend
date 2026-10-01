@@ -17,6 +17,12 @@ import { icpSegmentContextScope } from './api/icpAskContext.js'
 import { useIcpDraftSession } from './lib/icpDraftSession.js'
 import { CHAT_TOPIC, ICP_ASK_INITIAL_QUESTION } from './services/askAutomatisorChat.js'
 import { listIcpSegments } from './services/icpSegments.js'
+import { getTeamPlanContext } from './plans/resolveTeamPlan.js'
+import {
+  countUserIdealFacilityProfiles,
+  idealFacilityProfileCreatedNotice,
+  idealFacilityProfileLimit,
+} from './plans/idealFacilityProfileCount.js'
 import { accountIdsFromIcpMatches, filterIcpMatchesByFitment, segmentIcpId } from './api/icp.js'
 import { createProject, listIcpLinkedProjectIds } from './api/projects.js'
 import SyncedCohortModal from './SyncedCohortModal.jsx'
@@ -61,6 +67,7 @@ function DiscoverPage({
   onOpenCohort,
 }) {
   const [segments, setSegments] = useState([])
+  const [ifpCap, setIfpCap] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [activeTab, setActiveTab] = useState(initialActiveTab)
@@ -76,14 +83,32 @@ function DiscoverPage({
   const icpAnchorAccountId = chatRow?.matches?.[0]?.account_id || null
 
   const loadSegments = useCallback(async () => {
-    const rows = await listIcpSegments()
+    const [rows, plan] = await Promise.all([
+      listIcpSegments(),
+      getTeamPlanContext().catch((err) => {
+        console.warn('[qualify] plan lookup failed:', err.message)
+        return null
+      }),
+    ])
     setSegments(rows)
+    const limit = idealFacilityProfileLimit(plan)
+    const used = countUserIdealFacilityProfiles(rows)
+    const cap =
+      limit == null
+        ? null
+        : {
+            used,
+            limit,
+            atLimit: used >= limit,
+          }
+    setIfpCap(cap)
     try {
       setIcpProjects(await listIcpLinkedProjectIds())
     } catch (err) {
       console.warn('[qualify] ICP cohort lookup failed:', err.message)
       setIcpProjects({})
     }
+    return cap
   }, [])
 
   const handleCreateSyncedCohort = async (fitments) => {
@@ -247,7 +272,15 @@ function DiscoverPage({
           <Title level={3} style={{ margin: 0 }}>
             Ideal Facility Profile
           </Title>
-          <Button type="primary" icon={<PlusOutlined />} onClick={() => setActiveTab('create')}>
+          <Button
+            type="primary"
+            icon={<PlusOutlined />}
+            disabled={Boolean(ifpCap?.atLimit) && !icpDraft.matching}
+            onClick={() => {
+              if (ifpCap?.atLimit && !icpDraft.matching) return
+              setActiveTab('create')
+            }}
+          >
             {icpDraft.matching ? 'Matching in progress…' : 'Create new profile'}
           </Button>
         </div>
@@ -273,11 +306,18 @@ function DiscoverPage({
               account.
             </Text>
             <AddIcpSegmentPanel
+              createBlocked={Boolean(ifpCap?.atLimit) && !icpDraft.matching}
               onPhaseChange={setCreatePhase}
               onCreated={async () => {
                 try {
-                  await loadSegments()
-                  message.success('Ideal facility profile created')
+                  const cap = await loadSegments()
+                  const remaining = cap ? Math.max(0, cap.limit - cap.used) : null
+                  message.success(
+                    remaining == null
+                      ? 'Ideal facility profile created'
+                      : idealFacilityProfileCreatedNotice(remaining),
+                    5,
+                  )
                   setActiveTab('segments')
                 } catch (err) {
                   console.error('Failed to refresh ICP segments', err)

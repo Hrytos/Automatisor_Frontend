@@ -77,7 +77,6 @@ import {
 } from './appRoutes.js'
 import { capture, identifyUser } from './lib/analytics.js'
 import { identifyCrispUser, openCrispChat } from './lib/crisp.js'
-import TrialPlanBanner from './TrialPlanBanner.jsx'
 import { backfillQueuedPortfolioProcessing } from './plans/backfillProcessing.js'
 import { getTeamPlanContext } from './plans/index.js'
 
@@ -890,7 +889,6 @@ function App() {
             .filter(Boolean)
             .join(' ')}
         >
-        <TrialPlanBanner />
         {selectedCohortId && isAnyCampaignJobBusy(Object.values(campaignsByAccountId)) ? (
           <div
             style={{

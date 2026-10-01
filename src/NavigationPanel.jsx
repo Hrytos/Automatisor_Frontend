@@ -16,6 +16,7 @@ import {
 import iconLogo from './assets/automatisor-logo-short.png'
 import wordmarkLogo from './assets/automatisor-wordmark.png'
 import { brandNavy, navPanelTint, accentTint, borderGray } from './tagStyles.js'
+import TrialPlanBanner from './TrialPlanBanner.jsx'
 
 const ICON_HEIGHT = 24
 const WORDMARK_HEIGHT = 16
@@ -195,6 +196,7 @@ function NavigationPanel({
                 />
               ))
             : null}
+          <TrialPlanBanner collapsed={collapsed} />
           {bottomItems.map((item) => (
             <NavItem
               key={item.id}
