@@ -88,6 +88,7 @@ import {
 } from './plans/index.js'
 import { facilityAddressToScope } from './utils/contextSerialize.js'
 import { CHAT_TOPIC } from './services/askAutomatisorChat.js'
+import ProcessingTimeline from './components/ProcessingTimeline.jsx'
 
 
 
@@ -229,7 +230,7 @@ function SortToggleIcon({ direction, onClick }) {
 
 
 
-function ResearchTag({ status, onOpenResearch, onRequest }) {
+function ResearchTag({ status, startedAt, onOpenResearch, onRequest }) {
 
   if (status === 'done') {
 
@@ -249,17 +250,7 @@ function ResearchTag({ status, onOpenResearch, onRequest }) {
 
   if (status === 'running') {
 
-    return (
-
-      <Tag style={{ ...preAssessmentTagStyle, cursor: 'default' }}>
-
-        <LoadingOutlined spin />
-
-        Running
-
-      </Tag>
-
-    )
+    return <ProcessingTimeline startedAt={startedAt} />
 
   }
 
@@ -732,11 +723,14 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
 
       render: (address, row) => {
         const planQueued = row.planQueued ?? isFacilityQueued(row)
-        const iconState = planQueued || row.preAssessmentStatus === 'running'
+        const researchRunning = !planQueued && row.preAssessmentStatus === 'running'
+        const iconState = planQueued
           ? 'processing'
-          : row.researchReady && row.preAssessmentStatus === 'done'
-            ? 'ready'
-            : 'empty'
+          : researchRunning
+            ? 'empty'
+            : row.researchReady && row.preAssessmentStatus === 'done'
+              ? 'ready'
+              : 'empty'
         return (
           <Space size={8} align="center" style={{ maxWidth: '100%' }}>
             <SignalsInsightsIcon
@@ -833,6 +827,7 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
         return (
           <ResearchTag
             status={status}
+            startedAt={row.portfolioCreatedAt}
             onOpenResearch={() => onOpenFacility?.(row)}
             onRequest={() => startResearch(row)}
           />
@@ -870,6 +865,9 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
 
       render: (fitment, row) => {
         const planQueued = row.planQueued ?? isFacilityQueued(row)
+        if (!planQueued && row.preAssessmentStatus === 'running') {
+          return <Text type="secondary">—</Text>
+        }
         const state = isOpenAiCreditsExhausted()
           ? 'error'
           : resolvePortfolioCellState({
@@ -908,6 +906,10 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
       onCell: () => ({ style: { textAlign: 'center' } }),
 
       render: (_, row) => {
+        const planQueued = row.planQueued ?? isFacilityQueued(row)
+        if (!planQueued && row.preAssessmentStatus === 'running') {
+          return <Text type="secondary">—</Text>
+        }
         const counts = computeSiteIcpFitCounts(row.accountId, row.siteId || row.facilityKey, icpSegments)
         const state = isOpenAiCreditsExhausted()
           ? 'error'

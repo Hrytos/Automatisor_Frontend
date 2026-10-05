@@ -96,6 +96,38 @@ export async function linkTeamContactsForAccount(teamId, accountId) {
   }
 }
 
+const contactSyncByTeam = new Map()
+
+/**
+ * One pass over accounts already on the team. Finished research never re-enters
+ * the pipeline, so this is what attaches contacts that arrived after the add click.
+ * Repeated calls in the same session share one run. Already-linked people are skipped.
+ */
+export function syncTeamAccountContacts(teamId) {
+  const tid = String(teamId || '').trim()
+  if (!tid) return Promise.resolve()
+  const existing = contactSyncByTeam.get(tid)
+  if (existing) return existing
+
+  const pending = (async () => {
+    const { data, error } = await supabase
+      .from('automatisor_team_account')
+      .select('account_id')
+      .eq('team_id', tid)
+    if (error) throw new Error(`Failed to load team accounts for contact sync: ${error.message}`)
+    for (const row of data || []) {
+      if (!row.account_id) continue
+      await linkTeamContactsForAccount(tid, row.account_id)
+    }
+  })().catch((err) => {
+    contactSyncByTeam.delete(tid)
+    throw err
+  })
+
+  contactSyncByTeam.set(tid, pending)
+  return pending
+}
+
 async function ensureTeamSite(teamId, accountId, siteId) {
   const { data: exists, error: findErr } = await supabase
     .from('automatisor_team_site')

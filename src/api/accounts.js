@@ -17,7 +17,7 @@ export async function listAccountsForProject(projectId) {
  * Add accounts into the team portfolio (and project if projectId provided).
  * rows: [{ name, domain }]
  */
-export async function addAccounts(rows, { projectId } = {}) {
+export async function addAccounts(rows, { projectId, notify = true } = {}) {
   const { getTeamId } = await import('../lib/teamId.js')
   const teamId = await getTeamId()
   const created = []
@@ -55,10 +55,23 @@ export async function addAccounts(rows, { projectId } = {}) {
       accountId = inserted.account_id
     }
 
+    const { data: existingLink, error: linkReadErr } = await supabase
+      .from('automatisor_team_account')
+      .select('account_id')
+      .eq('team_id', teamId)
+      .eq('account_id', accountId)
+      .maybeSingle()
+    if (linkReadErr) throw linkReadErr
+    const isNewLink = !existingLink
+
     await supabase.from('automatisor_team_account').upsert(
       { team_id: teamId, account_id: accountId },
       { onConflict: 'team_id,account_id' },
     )
+    if (notify && isNewLink) {
+      const { notifyResearchRequest } = await import('../lib/researchNotify.js')
+      await notifyResearchRequest({ accountId })
+    }
     try {
       const { linkTeamContactsForAccount } = await import('../lib/seedTeamPortfolio.js')
       await linkTeamContactsForAccount(teamId, accountId)

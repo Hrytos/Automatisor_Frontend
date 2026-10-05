@@ -23,6 +23,8 @@ import { FitCell, FitCountBars, ICP_FIT_BANDS, SOLUTION_FIT_BANDS } from './FitC
 import { comparePortfolioFitRowsAsc, DEFAULT_FIT_SORT_DIR, fitSortSign } from './lib/fitSort.js'
 import PortfolioMetricCell from './PortfolioMetricCell.jsx'
 import IfpColumnTitle from './components/IfpColumnTitle.jsx'
+import ProcessingTimeline from './components/ProcessingTimeline.jsx'
+import { hasAccountContext } from './lib/facilityResearchState.js'
 import { getCurrentAbmUser } from './lib/abmUser.js'
 import {
   buildAccountProcessingFlags,
@@ -80,6 +82,17 @@ function FacilitiesCell({ row, onOpen, planQueued }) {
     processing: row.processing,
     planQueued,
   })
+  const awaitingResearch = !planQueued && !hasAccountContext(row.accountResearchRow)
+  if (awaitingResearch && state === 'processing') {
+    if ((row.facilitiesCount ?? 0) > 0) {
+      return (
+        <span style={{ cursor: 'pointer' }} onClick={onOpen}>
+          <FacilitiesCountLabel row={row} />
+        </span>
+      )
+    }
+    return <Text type="secondary">—</Text>
+  }
   return (
     <PortfolioMetricCell state={state} kind="facilities" showEmptyHint>
       <span style={{ cursor: 'pointer' }} onClick={onOpen}>
@@ -348,12 +361,15 @@ function AccountsPage({
               processing: row.processing,
               planQueued: isPlanQueued(row.id),
             })
+        const awaitingResearch = !isPlanQueued(row.id) && !hasAccountContext(row.accountResearchRow)
         const iconState =
           signalState === 'ready'
             ? 'ready'
-            : signalState === 'processing' || signalState === 'queued'
-              ? 'processing'
-              : 'empty'
+            : awaitingResearch
+              ? 'empty'
+              : signalState === 'processing' || signalState === 'queued'
+                ? 'processing'
+                : 'empty'
         return (
           <Space size={8} align="center">
             <SignalsInsightsIcon
@@ -404,6 +420,9 @@ function AccountsPage({
               processing: row.processing,
               planQueued: isPlanQueued(row.id),
             })
+        if (state === 'processing' && !hasAccountContext(row.accountResearchRow)) {
+          return <ProcessingTimeline startedAt={row.portfolioCreatedAt} />
+        }
         return (
           <PortfolioMetricCell
             state={state}
@@ -429,6 +448,7 @@ function AccountsPage({
       onCell: () => ({ style: { textAlign: 'center' } }),
       render: (_, row) => {
         const counts = row.icpFitCounts || {}
+        const awaitingResearch = !isPlanQueued(row.id) && !hasAccountContext(row.accountResearchRow)
         const state = aiPaused
           ? 'error'
           : resolvePortfolioCellState({
@@ -438,6 +458,9 @@ function AccountsPage({
               hasIcpSegments: segments.length > 0,
               planQueued: isPlanQueued(row.id),
             })
+        if (!aiPaused && awaitingResearch && state === 'processing') {
+          return <Text type="secondary">—</Text>
+        }
         return (
           <PortfolioMetricCell
             state={state}
@@ -458,12 +481,23 @@ function AccountsPage({
       key: 'people',
       render: (_, row) => {
         const count = row.peopleCount ?? row.people?.length ?? 0
+        const awaitingResearch = !isPlanQueued(row.id) && !hasAccountContext(row.accountResearchRow)
         const state = resolvePortfolioCellState({
           kind: 'people',
           row,
           processing: row.processing,
           planQueued: isPlanQueued(row.id),
         })
+        if (awaitingResearch && state === 'processing') {
+          if (count > 0) {
+            return (
+              <PeopleCountCell onClick={() => onOpenPeople?.(row.name, matchingSegmentIds(row))}>
+                {count}
+              </PeopleCountCell>
+            )
+          }
+          return <Text type="secondary">—</Text>
+        }
         return (
           <PortfolioMetricCell state={state} kind="people" showEmptyHint>
             <PeopleCountCell onClick={() => onOpenPeople?.(row.name, matchingSegmentIds(row))}>

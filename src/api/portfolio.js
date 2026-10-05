@@ -25,6 +25,7 @@ import {
   isSeedAccount,
 } from '../plans/index.js'
 import { isSolutionReady } from './solution.js'
+import { syncTeamAccountContacts } from '../lib/seedTeamPortfolio.js'
 
 const AVATAR_COLORS = ['#fa8c16', '#4C6FFF', '#13c2c2', '#eb2f96', '#722ed1', '#52c41a']
 
@@ -147,6 +148,9 @@ function accountSolutionFitCounts(siteRows, { solutionReady = false } = {}) {
  */
 export async function listTeamAccounts(teamId) {
   const tid = teamId || (await getTeamId())
+  await syncTeamAccountContacts(tid).catch((err) => {
+    console.warn('[accounts] Failed to sync contacts for existing accounts', err)
+  })
   const solutionReady = await isSolutionReady()
 
   const { data: links, error } = await supabase
@@ -157,6 +161,7 @@ export async function listTeamAccounts(teamId) {
   if (error) throw new Error(`Failed to load team accounts: ${error.message}`)
 
   const accountIds = (links || []).map((l) => l.account_id)
+  const createdAtByAccount = new Map((links || []).map((l) => [l.account_id, l.created_at]))
   if (!accountIds.length) return []
 
   const [
@@ -279,6 +284,7 @@ export async function listTeamAccounts(teamId) {
       return {
         id: account.account_id,
         accountId: account.account_id,
+        portfolioCreatedAt: createdAtByAccount.get(accountId) || null,
         name: account.company_name,
         domain,
         logo: resolveAccountLogo(null, domain) || logoUrlForDomain(domain),
@@ -419,7 +425,14 @@ export async function listProjectAccounts(projectId) {
 
 function mapAccountSiteToFacilityRow(
   site,
-  { accountId, researchRow, inPortfolio, catalogBrowse = false, solutionReady = false } = {},
+  {
+    accountId,
+    researchRow,
+    inPortfolio,
+    catalogBrowse = false,
+    solutionReady = false,
+    portfolioCreatedAt = null,
+  } = {},
 ) {
   const address =
     site.full_address || [site.street, site.city, site.state, site.zip].filter(Boolean).join(', ')
@@ -463,6 +476,7 @@ function mapAccountSiteToFacilityRow(
     icpScoredAt: catalogBrowse && !inPortfolio ? null : (meta.icpScoredAt ?? null),
     icpProcessing: catalogBrowse && !inPortfolio ? false : !!meta.icpProcessing,
     inPortfolio: !!inPortfolio,
+    portfolioCreatedAt: portfolioCreatedAt || null,
   }
 }
 
@@ -500,7 +514,7 @@ export async function listAccountSiteCatalog(accountId, teamId) {
   ] = await Promise.all([
     supabase
       .from('automatisor_team_site')
-      .select('site_id')
+      .select('site_id, created_at')
       .eq('team_id', tid)
       .eq('account_id', aid)
       .in('site_id', siteIds),
@@ -536,6 +550,7 @@ export async function listAccountSiteCatalog(accountId, teamId) {
   }
 
   const portfolioSiteIds = new Set((teamLinks || []).map((row) => row.site_id))
+  const createdAtBySite = new Map((teamLinks || []).map((row) => [row.site_id, row.created_at]))
   const accountResearch = flattenAccountResearchNested(accountResearchRow)
   const researchBySiteId = buildTeamSiteResearchBySiteId(researchRows, new Map([[aid, accountResearch]]))
 
@@ -546,6 +561,7 @@ export async function listAccountSiteCatalog(accountId, teamId) {
       inPortfolio: portfolioSiteIds.has(site.site_id),
       catalogBrowse: true,
       solutionReady,
+      portfolioCreatedAt: createdAtBySite.get(site.site_id) || null,
     }),
   )
 }
@@ -624,6 +640,7 @@ export async function listTeamFacilities(teamId, { accountId } = {}) {
         researchRow: researchBySiteId.get(link.site_id),
         inPortfolio: true,
         solutionReady,
+        portfolioCreatedAt: link.created_at || null,
       })
       return {
         ...row,
@@ -642,6 +659,9 @@ export async function listTeamFacilities(teamId, { accountId } = {}) {
  */
 export async function listTeamPeople(teamId) {
   const tid = teamId || (await getTeamId())
+  await syncTeamAccountContacts(tid).catch((err) => {
+    console.warn('[people] Failed to sync contacts for existing accounts', err)
+  })
 
   const { data: links, error } = await supabase
     .from('automatisor_team_contact')

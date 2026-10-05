@@ -1234,3 +1234,41 @@ strong {
   font-size: 13px;
   line-height: 1.5;
 }
+
+.processing-timeline {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 118px;
+  height: 22px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: #edeef2;
+  border: 1px solid #d5d7dd;
+  box-sizing: border-box;
+  vertical-align: middle;
+}
+
+.processing-timeline-liquid {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  overflow: hidden;
+  background: linear-gradient(180deg, #d5def8 0%, #b7c6f3 55%, #9aafef 100%);
+}
+
+.processing-timeline-label {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+  color: rgba(0, 0, 0, 0.88);
+  text-shadow: none;
+}
+

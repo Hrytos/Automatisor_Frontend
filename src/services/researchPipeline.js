@@ -20,6 +20,7 @@ import {
   saveTeamSiteSignals,
 } from '../api/teamResearch.js'
 import { getTeamId } from '../lib/teamId.js'
+import { linkTeamContactsForAccount } from '../lib/seedTeamPortfolio.js'
 import { supabase } from '../lib/supabaseClient.js'
 import {
   DEFAULT_SOLUTION_KEY,
@@ -49,6 +50,22 @@ const ICP_SITE_MATCH_CONCURRENCY = 1
 
 function sitePipelineKey(accountId, siteId) {
   return `${accountId}:${siteId}`
+}
+
+/**
+ * Contacts for a new company often land while research is still running.
+ * The add click links whoever is already in `contacts`; this pass picks up
+ * people that appear once account or facility research is present.
+ * Already-linked rows are skipped.
+ */
+async function linkContactsForProcessedAccount(accountId) {
+  if (!accountId) return
+  try {
+    const teamId = await getTeamId()
+    await linkTeamContactsForAccount(teamId, accountId)
+  } catch (err) {
+    console.warn('[pipeline] Failed to link contacts after processing', accountId, err)
+  }
 }
 
 export function shouldDeferIcpRetry(skipped) {
@@ -153,6 +170,8 @@ export async function processAccountPipeline(accountId, { force = false } = {}) 
     return { status: 'waiting_for_context' }
   }
 
+  await linkContactsForProcessedAccount(accountId)
+
   if (!force && hasAccountSignals(accountRow) && hasAccountInsights(accountRow)) {
     return { status: 'complete' }
   }
@@ -236,6 +255,8 @@ export async function processSitePipeline(accountId, siteId, { address, force = 
   if (!hasSiteContext(row)) {
     return { status: 'waiting_for_context' }
   }
+
+  await linkContactsForProcessedAccount(accountId)
 
   const needsSignals = force || !hasSiteSignals(row)
   if ((needsSignals || !hasAccountSignals(row)) && !(await isSolutionReady())) {

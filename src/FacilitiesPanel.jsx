@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Table, Tag, Button, Switch, Input, Tooltip, Typography, Alert, message } from 'antd'
 import {
-  LoadingOutlined,
   CaretRightFilled,
   EyeOutlined,
   CheckCircleFilled,
@@ -24,6 +23,7 @@ import {
 import { facilityAddressToScope } from './utils/contextSerialize.js'
 import { CHAT_TOPIC } from './services/askAutomatisorChat.js'
 import { formatRequestSiteSuccess, refreshTeamPlanContext } from './plans/index.js'
+import ProcessingTimeline from './components/ProcessingTimeline.jsx'
 
 function displayFitment(fitment) {
   return hasFitmentVerdict(fitment) ? fitment : null
@@ -93,7 +93,7 @@ function FitmentDecision({ fitment, onChange }) {
 /**
  * Research state lives on each facility as preAssessmentStatus in Supabase
  * (shared with Facilities page via runFacilityResearch):
- *   '' | 'running' | 'done'  →  Request → Running → View
+ *   '' | 'running' | 'done'  →  Request → Processing timeline → View
  *
  * View only when facility_level_signals + site_level_context exist for that address
  * (signals on team_site_data; context on site_research).
@@ -377,12 +377,7 @@ function FacilitiesPanel({ accountId, projectId, onCohortChange, onOpenResearch,
           )
         }
         if (status === 'running') {
-          return (
-            <Tag style={{ ...preAssessmentTagStyle, cursor: 'default' }}>
-              <LoadingOutlined spin />
-              Running
-            </Tag>
-          )
+          return <ProcessingTimeline startedAt={row.portfolioCreatedAt} />
         }
         return (
           <Tag style={preAssessmentTagStyle} onClick={() => startResearch(row)}>
@@ -405,7 +400,7 @@ function FacilitiesPanel({ accountId, projectId, onCohortChange, onOpenResearch,
       ),
       render: (fitment, row) => {
         if (row.preAssessmentStatus === 'running' && !isResearchPlanQueued(row, catalogMode)) {
-          return <LoadingOutlined spin style={{ color: brandOrange }} />
+          return <Text>-</Text>
         }
         if (!row.researchReady || row.preAssessmentStatus !== 'done' || !hasFitmentVerdict(fitment)) {
           return <Text>-</Text>

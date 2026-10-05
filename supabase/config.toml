@@ -17,3 +17,6 @@ verify_jwt = true
 
 [functions.provision-signup-team]
 verify_jwt = true
+
+[functions.notify-research-request]
+verify_jwt = true

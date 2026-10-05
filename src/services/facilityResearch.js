@@ -287,10 +287,16 @@ export async function runFacilityResearch(accountId, facilityKey, { catalogMode 
   const researchReady = !!target?.researchReady
   let promoted = false
 
+  const notifySiteRequest = async () => {
+    const { notifyResearchRequest } = await import('../lib/researchNotify.js')
+    await notifyResearchRequest({ accountId, siteId })
+  }
+
   if (!target?.inPortfolio) {
     await promoteSiteToTeamPortfolio(accountId, siteId, { siteAddress: target?.address })
     promoted = true
     if (platformDone) {
+      await notifySiteRequest()
       return { promoted: true, started: false }
     }
   } else if (platformDone && (researchReady || displayDone)) {
@@ -299,6 +305,7 @@ export async function runFacilityResearch(accountId, facilityKey, { catalogMode 
 
   const processGate = await loadCanProcessSiteResearch(accountId, siteId, { refresh: true })
   if (!processGate.allowed) {
+    if (promoted) await notifySiteRequest()
     return { promoted, started: false }
   }
 
@@ -307,6 +314,7 @@ export async function runFacilityResearch(accountId, facilityKey, { catalogMode 
   void processSitePipeline(accountId, facilityKey, { address: target?.address }).catch((err) => {
     console.error('[research] Site pipeline failed (status stays running):', err)
   })
+  await notifySiteRequest()
   return { promoted, started: true }
 }
 

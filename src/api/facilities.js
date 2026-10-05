@@ -298,6 +298,7 @@ export async function listFacilities(accountId, { projectId } = {}) {
       icpScoredAt: r.icpScoredAt ?? null,
       icpProcessing: !!r.icpProcessing,
       inCohort: cohortSiteIds ? cohortSiteIds.has(r.siteId) : false,
+      portfolioCreatedAt: r.portfolioCreatedAt || null,
     }))
 }
 
@@ -363,7 +364,7 @@ export async function addFacilityForCustomer({
   if (!trimmedAddress) throw new Error('Facility address is required')
 
   const teamId = await getTeamId()
-  const created = await addAccounts([{ name, domain: normalizedDomain }])
+  const created = await addAccounts([{ name, domain: normalizedDomain }], { notify: false })
   const accountId = created[0]?.id
   if (!accountId) throw new Error('Failed to resolve account')
 
@@ -382,6 +383,8 @@ export async function addFacilityForCustomer({
       console.warn('[facilities] Failed to promote existing site to portfolio', err)
     }
     await startSitePipeline(accountId, duplicate.site_id, trimmedAddress)
+    const { notifyResearchRequest } = await import('../lib/researchNotify.js')
+    await notifyResearchRequest({ accountId, siteId: duplicate.site_id })
     return {
       status: 'already_exists',
       accountId,
@@ -421,6 +424,9 @@ export async function addFacilityForCustomer({
   }
 
   await startSitePipeline(accountId, inserted.site_id, trimmedAddress)
+
+  const { notifyResearchRequest } = await import('../lib/researchNotify.js')
+  await notifyResearchRequest({ accountId, siteId: inserted.site_id })
 
   return {
     status: hadSites ? 'created' : 'account_created',
