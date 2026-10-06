@@ -1,31 +1,39 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Table, Select, Checkbox, Button, Space, Typography, Spin, Alert } from 'antd'
-import { LinkedinFilled } from '@ant-design/icons'
+import { ArrowDownOutlined, LinkedinFilled } from '@ant-design/icons'
 import { listPeople, listPeopleForCohort, updatePerson, updatePersonInCohort } from './api/people.js'
+import { brandOrange } from './tagStyles.js'
 import AddPeopleModal from './AddPeopleModal.jsx'
 
 const { Text } = Typography
 
-const DEPARTMENT_OPTIONS = [
-  'Fulfillment',
-  'Distribution',
-  'Operations',
-  'Supply Chain',
-  'IT',
-  'Transportation',
-  'HR',
-  'C-Suite',
-  'Others',
-]
+function distinctLabels(values) {
+  return [...new Set(values.map((value) => String(value || '').trim()).filter(Boolean))].sort((a, b) =>
+    a.localeCompare(b),
+  )
+}
 
-const SENIORITY_OPTIONS = ['C-Suite', 'Functional Leadership', 'Mid-level Management', 'Execution']
+function selectOptions(labels, current) {
+  const values = distinctLabels([...(labels || []), current])
+  return values.map((option) => ({ value: option, label: option }))
+}
+
+function columnFilter(options) {
+  return {
+    filters: options.map((option) => ({ text: option, value: option })),
+    filterMultiple: true,
+    filterIcon: (filtered) => (
+      <ArrowDownOutlined style={{ color: filtered ? brandOrange : undefined }} />
+    ),
+  }
+}
 
 function PeoplePanel({ accountId, projectId, onChanged }) {
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
-  const [departmentFilter, setDepartmentFilter] = useState('All')
-  const [seniorityFilter, setSeniorityFilter] = useState('All')
+  const [departmentFilters, setDepartmentFilters] = useState([])
+  const [seniorityFilters, setSeniorityFilters] = useState([])
   const [addPeopleOpen, setAddPeopleOpen] = useState(false)
 
   useEffect(() => {
@@ -74,14 +82,17 @@ function PeoplePanel({ accountId, projectId, onChanged }) {
     }
   }
 
+  const departmentOptions = useMemo(() => distinctLabels(rows.map((row) => row.department)), [rows])
+  const seniorityOptions = useMemo(() => distinctLabels(rows.map((row) => row.seniority)), [rows])
+
   const filteredRows = useMemo(
     () =>
       rows.filter((row) => {
-        if (departmentFilter !== 'All' && row.department !== departmentFilter) return false
-        if (seniorityFilter !== 'All' && row.seniority !== seniorityFilter) return false
+        if (departmentFilters.length && !departmentFilters.includes(row.department)) return false
+        if (seniorityFilters.length && !seniorityFilters.includes(row.seniority)) return false
         return true
       }),
-    [rows, departmentFilter, seniorityFilter],
+    [rows, departmentFilters, seniorityFilters],
   )
 
   const columns = [
@@ -107,12 +118,15 @@ function PeoplePanel({ accountId, projectId, onChanged }) {
       title: 'Department',
       dataIndex: 'department',
       key: 'department',
+      ...columnFilter(departmentOptions),
+      filteredValue: departmentFilters,
+      onFilter: (value, row) => row.department === value,
       render: (department, row) => (
         <Select
           value={department}
           size="small"
           style={{ width: 160 }}
-          options={DEPARTMENT_OPTIONS.map((option) => ({ value: option, label: option }))}
+          options={selectOptions(departmentOptions, department)}
           onChange={(value) => updateRow(row.key, { department: value })}
         />
       ),
@@ -121,12 +135,15 @@ function PeoplePanel({ accountId, projectId, onChanged }) {
       title: 'Seniority',
       dataIndex: 'seniority',
       key: 'seniority',
+      ...columnFilter(seniorityOptions),
+      filteredValue: seniorityFilters,
+      onFilter: (value, row) => row.seniority === value,
       render: (seniority, row) => (
         <Select
           value={seniority}
           size="small"
           style={{ width: 180 }}
-          options={SENIORITY_OPTIONS.map((option) => ({ value: option, label: option }))}
+          options={selectOptions(seniorityOptions, seniority)}
           onChange={(value) => updateRow(row.key, { seniority: value })}
         />
       ),
@@ -152,34 +169,17 @@ function PeoplePanel({ accountId, projectId, onChanged }) {
         </Button>
       </div>
 
-      <Space size="middle">
-        <Space size={8}>
-          <Text strong>Department</Text>
-          <Select
-            value={departmentFilter}
-            onChange={setDepartmentFilter}
-            style={{ minWidth: 180 }}
-            options={[
-              { value: 'All', label: 'All' },
-              ...DEPARTMENT_OPTIONS.map((option) => ({ value: option, label: option })),
-            ]}
-          />
-        </Space>
-        <Space size={8}>
-          <Text strong>Seniority</Text>
-          <Select
-            value={seniorityFilter}
-            onChange={setSeniorityFilter}
-            style={{ minWidth: 200 }}
-            options={[
-              { value: 'All', label: 'All' },
-              ...SENIORITY_OPTIONS.map((option) => ({ value: option, label: option })),
-            ]}
-          />
-        </Space>
-      </Space>
-
-      <Table columns={columns} dataSource={filteredRows} rowKey="key" pagination={false} size="small" />
+      <Table
+        columns={columns}
+        dataSource={filteredRows}
+        rowKey="key"
+        pagination={false}
+        size="small"
+        onChange={(_pagination, filters) => {
+          setDepartmentFilters(filters.department || [])
+          setSeniorityFilters(filters.seniority || [])
+        }}
+      />
 
       <AddPeopleModal
         open={addPeopleOpen}

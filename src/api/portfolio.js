@@ -23,6 +23,7 @@ import {
   getTeamPlanContext,
   isAccountPeopleVisible,
   isSeedAccount,
+  isSeedSite,
 } from '../plans/index.js'
 import { isSolutionReady } from './solution.js'
 import { syncTeamAccountContacts } from '../lib/seedTeamPortfolio.js'
@@ -241,7 +242,19 @@ export async function listTeamAccounts(teamId) {
     siteIds: new Set(plan.seedPortfolio?.siteIds || []),
   }
   const eligibleAccountIds = new Set(plan.processing?.eligibleAccountIds || [])
+  const eligibleSiteIds = new Set(plan.processing?.eligibleSiteIds || [])
   const applyProcessingLimits = Boolean(plan.processing?.applyLimits)
+  const queuedSiteIds = new Set()
+  if (applyProcessingLimits) {
+    for (const [linkedAccountId, linkedSiteIds] of siteIdsByAccount) {
+      for (const siteId of linkedSiteIds) {
+        const sid = String(siteId)
+        if (isSeedSite(sid, seedSets)) continue
+        const accountEligible = eligibleAccountIds.has(String(linkedAccountId))
+        if (!accountEligible || !eligibleSiteIds.has(sid)) queuedSiteIds.add(sid)
+      }
+    }
+  }
 
   const byId = new Map((accounts || []).map((a) => [a.account_id, a]))
 
@@ -264,7 +277,7 @@ export async function listTeamAccounts(teamId) {
         siteIdsByAccount.get(accountId) || [],
         siteMetaById,
         research.sites,
-        { solutionReady },
+        { solutionReady, queuedSiteIds },
       )
       const planQueued = Boolean(
         applyProcessingLimits &&

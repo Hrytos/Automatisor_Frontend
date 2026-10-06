@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Typography, Table, Select, Avatar, Space, Tooltip, Button, Spin, Alert, message, Tag } from 'antd'
-import { FileTextOutlined, LinkedinFilled, StarOutlined, StarFilled, SyncOutlined } from '@ant-design/icons'
+import { ArrowDownOutlined, FileTextOutlined, LinkedinFilled, StarOutlined, StarFilled, SyncOutlined } from '@ant-design/icons'
 import { brandOrange } from './tagStyles.js'
 import { listPeopleDirectory, updatePerson } from './api/people.js'
 import { accountIdsForSegmentNames, listIcpSegments } from './api/icp.js'
@@ -12,21 +12,28 @@ import { capture } from './lib/analytics.js'
 
 const { Title, Text } = Typography
 
-const DEPARTMENT_OPTIONS = [
-  'Fulfillment',
-  'Distribution',
-  'Operations',
-  'Supply Chain',
-  'IT',
-  'Transportation',
-  'HR',
-  'C-Suite',
-  'Others',
-]
-
-const SENIORITY_OPTIONS = ['C-Suite', 'Functional Leadership', 'Mid-level Management', 'Execution']
-
 const SCOPE_OPTIONS = ['Corporate/HQ', 'Regional/ Multi-Site', 'Site']
+
+function distinctLabels(values) {
+  return [...new Set(values.map((value) => String(value || '').trim()).filter(Boolean))].sort((a, b) =>
+    a.localeCompare(b),
+  )
+}
+
+function selectOptions(labels, current) {
+  const values = distinctLabels([...(labels || []), current])
+  return values.map((option) => ({ value: option, label: option }))
+}
+
+function columnFilter(options) {
+  return {
+    filters: options.map((option) => ({ text: option, value: option })),
+    filterMultiple: true,
+    filterIcon: (filtered) => (
+      <ArrowDownOutlined style={{ color: filtered ? brandOrange : undefined }} />
+    ),
+  }
+}
 
 function PersonActions({ onNotes }) {
   const [starred, setStarred] = useState(false)
@@ -55,6 +62,9 @@ function PeoplePage({ filter, onClearFilter }) {
   const [notesAccountId, setNotesAccountId] = useState(null)
   const [segments, setSegments] = useState([])
   const [planContext, setPlanContext] = useState(null)
+  const [departmentFilters, setDepartmentFilters] = useState([])
+  const [accountFilters, setAccountFilters] = useState([])
+  const [seniorityFilters, setSeniorityFilters] = useState([])
 
   const loadPeople = useCallback(async () => {
     const rows = await listPeopleDirectory()
@@ -115,6 +125,19 @@ function PeoplePage({ filter, onClearFilter }) {
   if (filter?.accountName) {
     filteredPeople = filteredPeople.filter((person) => person.account?.name === filter.accountName)
   }
+  if (departmentFilters.length) {
+    filteredPeople = filteredPeople.filter((person) => departmentFilters.includes(person.department))
+  }
+  if (accountFilters.length) {
+    filteredPeople = filteredPeople.filter((person) => accountFilters.includes(person.account?.name))
+  }
+  if (seniorityFilters.length) {
+    filteredPeople = filteredPeople.filter((person) => seniorityFilters.includes(person.seniority))
+  }
+
+  const departmentOptions = distinctLabels(people.map((person) => person.department))
+  const accountOptions = distinctLabels(people.map((person) => person.account?.name))
+  const seniorityOptions = distinctLabels(people.map((person) => person.seniority))
 
   const columns = [
     {
@@ -158,6 +181,9 @@ function PeoplePage({ filter, onClearFilter }) {
       dataIndex: 'account',
       key: 'account',
       width: '12%',
+      ...columnFilter(accountOptions),
+      filteredValue: accountFilters,
+      onFilter: (value, row) => row.account?.name === value,
       render: (account) => (
         <Space size={8} align="center">
           {account?.logo ? (
@@ -175,12 +201,15 @@ function PeoplePage({ filter, onClearFilter }) {
       title: 'Department',
       key: 'department',
       width: '13%',
+      ...columnFilter(departmentOptions),
+      filteredValue: departmentFilters,
+      onFilter: (value, row) => row.department === value,
       render: (_, row) => (
         <Select
           value={row.department}
           size="small"
           style={{ width: '100%' }}
-          options={DEPARTMENT_OPTIONS.map((option) => ({ value: option, label: option }))}
+          options={selectOptions(departmentOptions, row.department)}
           onChange={(value) => updateRow(row.key, { department: value })}
         />
       ),
@@ -189,12 +218,15 @@ function PeoplePage({ filter, onClearFilter }) {
       title: 'Seniority',
       key: 'seniority',
       width: '14%',
+      ...columnFilter(seniorityOptions),
+      filteredValue: seniorityFilters,
+      onFilter: (value, row) => row.seniority === value,
       render: (_, row) => (
         <Select
           value={row.seniority}
           size="small"
           style={{ width: '100%' }}
-          options={SENIORITY_OPTIONS.map((option) => ({ value: option, label: option }))}
+          options={selectOptions(seniorityOptions, row.seniority)}
           onChange={(value) => updateRow(row.key, { seniority: value })}
         />
       ),
@@ -263,6 +295,11 @@ function PeoplePage({ filter, onClearFilter }) {
           columns={columns}
           dataSource={filteredPeople}
           rowKey="key"
+          onChange={(_pagination, filters) => {
+            setDepartmentFilters(filters.department || [])
+            setAccountFilters(filters.account || [])
+            setSeniorityFilters(filters.seniority || [])
+          }}
           pagination={{ defaultPageSize: 20, showSizeChanger: true, pageSizeOptions: [20, 50, 100] }}
           bordered
           locale={{ emptyText: 'No people yet. Add people to an account to see them here.' }}

@@ -348,19 +348,6 @@ function FacilitiesPanel({ accountId, projectId, onCohortChange, onOpenResearch,
       dataIndex: 'preAssessmentStatus',
       key: 'preAssessment',
       render: (status, row) => {
-        if (status === 'done') {
-          return (
-            <Tooltip title="View site report">
-              <Tag
-                style={{ ...preAssessmentTagStyle, cursor: 'pointer' }}
-                onClick={() => onOpenResearch?.(row)}
-              >
-                <EyeOutlined />
-                View
-              </Tag>
-            </Tooltip>
-          )
-        }
         if (isResearchPlanQueued(row, catalogMode)) {
           return (
             <Tooltip
@@ -372,6 +359,19 @@ function FacilitiesPanel({ accountId, projectId, onCohortChange, onOpenResearch,
             >
               <Tag style={{ ...preAssessmentTagStyle, cursor: 'default', opacity: 0.72 }}>
                 Queued
+              </Tag>
+            </Tooltip>
+          )
+        }
+        if (status === 'done') {
+          return (
+            <Tooltip title="View site report">
+              <Tag
+                style={{ ...preAssessmentTagStyle, cursor: 'pointer' }}
+                onClick={() => onOpenResearch?.(row)}
+              >
+                <EyeOutlined />
+                View
               </Tag>
             </Tooltip>
           )
@@ -399,7 +399,10 @@ function FacilitiesPanel({ accountId, projectId, onCohortChange, onOpenResearch,
         <ArrowDownOutlined style={{ color: filtered ? brandOrange : undefined }} />
       ),
       render: (fitment, row) => {
-        if (row.preAssessmentStatus === 'running' && !isResearchPlanQueued(row, catalogMode)) {
+        if (isResearchPlanQueued(row, catalogMode)) {
+          return <Text>-</Text>
+        }
+        if (row.preAssessmentStatus === 'running') {
           return <Text>-</Text>
         }
         if (!row.researchReady || row.preAssessmentStatus !== 'done' || !hasFitmentVerdict(fitment)) {

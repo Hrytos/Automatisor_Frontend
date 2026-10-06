@@ -723,14 +723,8 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
 
       render: (address, row) => {
         const planQueued = row.planQueued ?? isFacilityQueued(row)
-        const researchRunning = !planQueued && row.preAssessmentStatus === 'running'
-        const iconState = planQueued
-          ? 'processing'
-          : researchRunning
-            ? 'empty'
-            : row.researchReady && row.preAssessmentStatus === 'done'
-              ? 'ready'
-              : 'empty'
+        const iconState =
+          !planQueued && row.researchReady && row.preAssessmentStatus === 'done' ? 'ready' : 'empty'
         return (
           <Space size={8} align="center" style={{ maxWidth: '100%' }}>
             <SignalsInsightsIcon

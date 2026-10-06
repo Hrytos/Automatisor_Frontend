@@ -218,5 +218,92 @@ ok(
   formatAccountFacilitiesLabel({ facilitiesCount: 0, siteActivity: { done: 0 } }) === '0',
 )
 
+ok(
+  'queued site with saved research does not count as a processed facility',
+  (() => {
+    const summary = summarizeAccountSiteActivity(
+      ['site-1', 'site-2'],
+      new Map([
+        ['site-1', { preAssessmentStatus: 'done' }],
+        ['site-2', { preAssessmentStatus: 'done' }],
+      ]),
+      [
+        {
+          site_id: 'site-1',
+          site_level_context: { summary: 'site ready' },
+          account_level_context: { summary: 'account ready' },
+          solution_fit: {},
+        },
+        {
+          site_id: 'site-2',
+          site_level_context: { summary: 'site ready' },
+          account_level_context: { summary: 'account ready' },
+          solution_fit: { fitment: 'Yes' },
+        },
+      ],
+      { solutionReady: true, queuedSiteIds: new Set(['site-1']) },
+    )
+    return summary.done === 1 && summary.queued === 1 && summary.pendingFit === 0
+  })(),
+)
+
+ok(
+  'account solution fit stays queued when every site is waiting on a slot',
+  buildAccountProcessingFlags({
+    accountResearchRow: { account_level_context: { summary: 'x' }, account_level_signals: { a: 1 } },
+    accountSignals: ['Signal A'],
+    facilitiesCount: 2,
+    solutionFitCounts: {},
+    icpFitCounts: {},
+    siteActivity: { running: 0, pendingFit: 0, pendingIcp: 0, icpProcessing: 0, done: 1, queued: 2, queuedDone: 1, total: 2 },
+    hasIcpSegments: true,
+    planQueued: false,
+  }).solutionFitProcessing === false &&
+    buildAccountProcessingFlags({
+      accountResearchRow: { account_level_context: { summary: 'x' }, account_level_signals: { a: 1 } },
+      accountSignals: ['Signal A'],
+      facilitiesCount: 2,
+      solutionFitCounts: {},
+      icpFitCounts: {},
+      siteActivity: { running: 0, pendingFit: 0, pendingIcp: 0, icpProcessing: 0, done: 1, queued: 2, queuedDone: 1, total: 2 },
+      hasIcpSegments: true,
+      planQueued: false,
+    }).sitesBlockedByQueue === true,
+)
+
+ok(
+  'solution fit cell is empty when sites are outside the plan slot',
+  resolvePortfolioCellState({
+    kind: 'solutionFit',
+    row: { facilitiesCount: 2, portfolioFacilitiesCount: 2, solutionFitCounts: {} },
+    processing: { solutionFitProcessing: false, accountSignalsProcessing: false, sitesBlockedByQueue: true },
+    planQueued: false,
+  }) === CELL_STATE.EMPTY,
+)
+
+ok(
+  'ifp cell is empty when sites are outside the plan slot',
+  resolvePortfolioCellState({
+    kind: 'icpFit',
+    row: { facilitiesCount: 2, portfolioFacilitiesCount: 2, icpFitCounts: {} },
+    processing: {
+      accountSignalsProcessing: false,
+      icpFitProcessing: false,
+      solutionFitProcessing: false,
+      sitesBlockedByQueue: true,
+    },
+    hasIcpSegments: true,
+    planQueued: false,
+  }) === CELL_STATE.EMPTY,
+)
+
+ok(
+  'queued facility hides an existing solution fit verdict',
+  resolvePortfolioCellState({
+    kind: 'facilitySolutionFit',
+    row: { planQueued: true, preAssessmentStatus: 'done', fitment: 'Yes', researchReady: true },
+  }) === CELL_STATE.QUEUED,
+)
+
 console.log(`\n${passed} passed, ${failed} failed`)
 if (failed > 0) process.exit(1)

@@ -65,7 +65,7 @@ export function summarizeAccountSiteActivity(
   siteIds,
   siteMetaById,
   siteResearchRows,
-  { solutionReady = false } = {},
+  { solutionReady = false, queuedSiteIds = null } = {},
 ) {
   const researchBySiteId = new Map((siteResearchRows || []).map((row) => [row.site_id, row]))
   const summary = {
@@ -74,14 +74,26 @@ export function summarizeAccountSiteActivity(
     pendingIcp: 0,
     icpProcessing: 0,
     done: 0,
+    queued: 0,
+    queuedDone: 0,
+    total: 0,
   }
 
   for (const siteId of siteIds || []) {
+    summary.total += 1
     const meta = siteMetaById?.get(siteId) || {}
     const researchRow = researchBySiteId.get(siteId)
     const status = resolvePreAssessmentStatus(meta.preAssessmentStatus, researchRow, {
       platformFitment: meta.fitment,
     })
+    const queued = queuedSiteIds?.has(String(siteId)) ?? false
+
+    // Outside the plan slot the report stays closed, so saved research does not
+    // count as a processed facility.
+    if (queued) {
+      summary.queued += 1
+      continue
+    }
 
     if (status === 'running') {
       summary.running += 1
@@ -145,14 +157,22 @@ export function buildAccountProcessingFlags({
 
   const hasSolutionFit = hasBandCounts(solutionFitCounts, SOLUTION_FIT_BANDS)
   const hasIcpFit = hasBandCounts(icpFitCounts, ICP_FIT_BANDS)
+  const sitesBlockedByQueue =
+    (siteActivity.total || 0) > 0 && (siteActivity.queued || 0) === siteActivity.total
   const sitesBusy =
     siteActivity.running > 0 || siteActivity.pendingFit > 0 || siteActivity.icpProcessing > 0
+  const actionableDone = Math.max(0, (siteActivity.done || 0) - (siteActivity.queuedDone || 0))
 
   const solutionFitProcessing =
-    !planQueued && facilitiesCount > 0 && !hasSolutionFit && (sitesBusy || siteActivity.done > 0)
+    !planQueued &&
+    !sitesBlockedByQueue &&
+    facilitiesCount > 0 &&
+    !hasSolutionFit &&
+    (sitesBusy || actionableDone > 0)
 
   const icpFitProcessing =
     !planQueued &&
+    !sitesBlockedByQueue &&
     facilitiesCount > 0 &&
     hasIcpSegments &&
     !hasIcpFit &&
@@ -162,6 +182,7 @@ export function buildAccountProcessingFlags({
     accountSignalsProcessing,
     solutionFitProcessing,
     icpFitProcessing,
+    sitesBlockedByQueue,
     planQueued,
   }
 }
@@ -196,6 +217,7 @@ export function resolvePortfolioCellState({
     case 'solutionFit': {
       if (queued) return CELL_STATE.QUEUED
       if (hasBandCounts(row.solutionFitCounts || {}, SOLUTION_FIT_BANDS)) return CELL_STATE.READY
+      if (flags.sitesBlockedByQueue) return CELL_STATE.EMPTY
       if (flags.solutionFitProcessing || flags.accountSignalsProcessing) return CELL_STATE.PROCESSING
       if ((row.portfolioFacilitiesCount ?? row.facilitiesCount ?? 0) === 0) return CELL_STATE.EMPTY
       return CELL_STATE.PROCESSING
@@ -204,6 +226,7 @@ export function resolvePortfolioCellState({
       if (queued) return CELL_STATE.QUEUED
       if (hasBandCounts(row.icpFitCounts || {}, ICP_FIT_BANDS)) return CELL_STATE.READY
       if (!hasIcpSegments) return CELL_STATE.EMPTY
+      if (flags.sitesBlockedByQueue) return CELL_STATE.EMPTY
       if (flags.icpFitProcessing || flags.solutionFitProcessing) return CELL_STATE.PROCESSING
       if ((row.portfolioFacilitiesCount ?? row.facilitiesCount ?? 0) === 0) return CELL_STATE.EMPTY
       return CELL_STATE.PROCESSING
@@ -221,7 +244,6 @@ export function resolvePortfolioCellState({
       if (row.preAssessmentStatus === 'running') return CELL_STATE.PROCESSING
       if (row.preAssessmentStatus === 'done' && hasFitmentVerdict(row.fitment)) return CELL_STATE.READY
       if (row.researchReady && row.preAssessmentStatus === 'done') return CELL_STATE.PROCESSING
-      if (row.preAssessmentStatus === 'running') return CELL_STATE.PROCESSING
       return CELL_STATE.EMPTY
     }
     case 'facilityIcpFit': {

@@ -1,5 +1,14 @@
 import { supabase } from '../lib/supabaseClient.js'
 import { clearProcessingEligibilityCache, isAccountProcessingEligible } from '../plans/processingEligibility.js'
+import { normalizeDomain } from '../utils/domain.js'
+
+/** Fill an empty domain, or replace a full URL with the same host. Leave a different host alone. */
+function domainToStore(stored, normalized) {
+  if (!normalized) return null
+  const current = normalizeDomain(stored)
+  if (!current || current === normalized) return normalized
+  return null
+}
 
 /** Team portfolio accounts (Accounts page + default list). */
 export async function listAccounts() {
@@ -26,24 +35,32 @@ export async function addAccounts(rows, { projectId, notify = true } = {}) {
   for (const r of rows || []) {
     const name = String(r.name || '').trim()
     if (!name) continue
-    const domain = r.domain || null
+    const domain = normalizeDomain(r.domain) || null
 
     let accountId = null
+    let storedDomain = null
     if (domain) {
       const { data: existing } = await supabase
         .from('accounts')
-        .select('account_id')
-        .ilike('account_domain', `%${String(domain).replace(/^www\./i, '')}%`)
-        .limit(1)
-      accountId = existing?.[0]?.account_id || null
+        .select('account_id, account_domain')
+        .ilike('account_domain', `%${domain}%`)
+        .limit(20)
+      const match = (existing || []).find((row) => normalizeDomain(row.account_domain) === domain)
+      if (match) {
+        accountId = match.account_id
+        storedDomain = match.account_domain
+      }
     }
     if (!accountId) {
       const { data: byName } = await supabase
         .from('accounts')
-        .select('account_id')
+        .select('account_id, account_domain')
         .ilike('company_name', name)
         .limit(1)
-      accountId = byName?.[0]?.account_id || null
+      if (byName?.[0]) {
+        accountId = byName[0].account_id
+        storedDomain = byName[0].account_domain
+      }
     }
     if (!accountId) {
       const { data: inserted, error: insErr } = await supabase
@@ -53,6 +70,15 @@ export async function addAccounts(rows, { projectId, notify = true } = {}) {
         .single()
       if (insErr) throw insErr
       accountId = inserted.account_id
+    } else {
+      const nextDomain = domainToStore(storedDomain, domain)
+      if (nextDomain && String(storedDomain || '').trim().toLowerCase() !== nextDomain) {
+        const { error: domainErr } = await supabase
+          .from('accounts')
+          .update({ account_domain: nextDomain })
+          .eq('account_id', accountId)
+        if (domainErr) throw domainErr
+      }
     }
 
     const { data: existingLink, error: linkReadErr } = await supabase
