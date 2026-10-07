@@ -18,11 +18,8 @@ import {
 
   StarFilled,
 
-  ClusterOutlined,
 
-  ArrowUpOutlined,
-
-  ArrowDownOutlined,
+  FilterOutlined,
 
   CheckCircleFilled,
 
@@ -42,6 +39,7 @@ import NotesPanel from './NotesPanel.jsx'
 
 import AccountIcpFitPanel from './AccountIcpFitPanel.jsx'
 import IfpColumnTitle from './components/IfpColumnTitle.jsx'
+import SortToggleIcon from './components/SortToggleIcon.jsx'
 
 import FacilityLevelSignalsPanel from './FacilityLevelSignalsPanel.jsx'
 
@@ -204,29 +202,6 @@ function researchRank(status) {
 
 
 
-function SortToggleIcon({ direction, onClick }) {
-
-  const Icon = direction === 'asc' ? ArrowUpOutlined : ArrowDownOutlined
-
-  return (
-
-    <Icon
-
-      style={{ cursor: 'pointer', marginLeft: 6, color: direction ? brandOrange : undefined }}
-
-      onClick={(e) => {
-
-        e.stopPropagation()
-
-        onClick()
-
-      }}
-
-    />
-
-  )
-
-}
 
 
 
@@ -250,7 +225,13 @@ function ResearchTag({ status, startedAt, onOpenResearch, onRequest }) {
 
   if (status === 'running') {
 
-    return <ProcessingTimeline startedAt={startedAt} />
+    return (
+      <ProcessingTimeline
+        startedAt={startedAt}
+        eta
+        tooltip="Your facility is processing"
+      />
+    )
 
   }
 
@@ -338,7 +319,6 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
 
   const [addFacilityOpen, setAddFacilityOpen] = useState(false)
 
-  const [groupByAccount, setGroupByAccount] = useState(false)
 
   const [researchSortDir, setResearchSortDir] = useState(null)
 
@@ -642,13 +622,18 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
 
   }
 
+  const hiddenByQueue = (row) => Boolean(row.planQueued ?? isFacilityQueued(row))
+
   if (researchSortDir) {
 
     const sign = researchSortDir === 'asc' ? -1 : 1
 
     displayedFacilities = [...displayedFacilities].sort(
 
-      (a, b) => sign * (researchRank(a.preAssessmentStatus) - researchRank(b.preAssessmentStatus)),
+      (a, b) =>
+        sign *
+        (researchRank(hiddenByQueue(a) ? '' : a.preAssessmentStatus) -
+          researchRank(hiddenByQueue(b) ? '' : b.preAssessmentStatus)),
 
     )
 
@@ -657,29 +642,31 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
   displayedFacilities = [...displayedFacilities].sort((a, b) => {
     if (solutionFitSortDir) {
       const sign = fitSortSign(solutionFitSortDir)
-      const fitCmp = sign * compareSolutionFitAsc(a.fitment, b.fitment)
+      const fitA = hiddenByQueue(a) ? null : a.fitment
+      const fitB = hiddenByQueue(b) ? null : b.fitment
+      const fitCmp = sign * compareSolutionFitAsc(fitA, fitB)
       if (fitCmp !== 0) return fitCmp
     }
     if (icpFitSortDir) {
       const sign = fitSortSign(icpFitSortDir)
-      const pctCmp = sign * ((icpFitFor(b) ?? -1) - (icpFitFor(a) ?? -1))
+      const pctA = hiddenByQueue(a) ? null : icpFitFor(a)
+      const pctB = hiddenByQueue(b) ? null : icpFitFor(b)
+      const pctCmp = sign * ((pctB ?? -1) - (pctA ?? -1))
       if (pctCmp !== 0) return pctCmp
-      const countsA = computeSiteIcpFitCounts(a.accountId, a.siteId || a.facilityKey, icpSegments)
-      const countsB = computeSiteIcpFitCounts(b.accountId, b.siteId || b.facilityKey, icpSegments)
+      const countsA = hiddenByQueue(a)
+        ? {}
+        : computeSiteIcpFitCounts(a.accountId, a.siteId || a.facilityKey, icpSegments)
+      const countsB = hiddenByQueue(b)
+        ? {}
+        : computeSiteIcpFitCounts(b.accountId, b.siteId || b.facilityKey, icpSegments)
       return sign * compareBandCountsAsc(countsA, countsB, ICP_FIT_BANDS)
     }
     return 0
   })
 
-  if (groupByAccount) {
-
-    displayedFacilities = [...displayedFacilities].sort((a, b) =>
-
-      (a.account?.name || '').localeCompare(b.account?.name || ''),
-
-    )
-
-  }
+  const accountFilterOptions = [...new Set(displayedFacilities.map((row) => row.account?.name).filter(Boolean))].sort(
+    (a, b) => a.localeCompare(b),
+  )
 
 
 
@@ -744,29 +731,25 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
 
     {
 
-      title: (
-
-        <span>
-
-          Account
-
-          <ClusterOutlined
-
-            style={{ cursor: 'pointer', marginLeft: 6, color: groupByAccount ? brandOrange : undefined }}
-
-            onClick={() => setGroupByAccount((prev) => !prev)}
-
-          />
-
-        </span>
-
-      ),
+      title: 'Account',
 
       dataIndex: 'account',
 
       key: 'account',
 
       width: 200,
+
+      filters: accountFilterOptions.map((name) => ({ text: name, value: name })),
+
+      filterMultiple: true,
+
+      filterIcon: (filtered) => (
+
+        <FilterOutlined style={{ color: filtered ? brandOrange : undefined }} />
+
+      ),
+
+      onFilter: (value, row) => row.account?.name === value,
 
       render: (account) => (
 
@@ -853,7 +836,7 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
 
       filterIcon: (filtered) => (
 
-        <ArrowDownOutlined style={{ color: filtered ? brandOrange : undefined }} />
+        <FilterOutlined style={{ color: filtered ? brandOrange : undefined }} />
 
       ),
 

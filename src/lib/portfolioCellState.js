@@ -160,12 +160,20 @@ export function buildAccountProcessingFlags({
   const sitesBlockedByQueue =
     (siteActivity.total || 0) > 0 && (siteActivity.queued || 0) === siteActivity.total
   const sitesBusy =
-    siteActivity.running > 0 || siteActivity.pendingFit > 0 || siteActivity.icpProcessing > 0
+    siteActivity.pendingFit > 0 || siteActivity.icpProcessing > 0
   const actionableDone = Math.max(0, (siteActivity.done || 0) - (siteActivity.queuedDone || 0))
+  // Research countdown is not fitment. A dash until a site is actually done.
+  const researchWindowOnly =
+    (siteActivity.running || 0) > 0 &&
+    actionableDone === 0 &&
+    (siteActivity.pendingFit || 0) === 0 &&
+    (siteActivity.pendingIcp || 0) === 0 &&
+    (siteActivity.icpProcessing || 0) === 0
 
   const solutionFitProcessing =
     !planQueued &&
     !sitesBlockedByQueue &&
+    !researchWindowOnly &&
     facilitiesCount > 0 &&
     !hasSolutionFit &&
     (sitesBusy || actionableDone > 0)
@@ -173,16 +181,18 @@ export function buildAccountProcessingFlags({
   const icpFitProcessing =
     !planQueued &&
     !sitesBlockedByQueue &&
+    !researchWindowOnly &&
     facilitiesCount > 0 &&
     hasIcpSegments &&
     !hasIcpFit &&
-    (siteActivity.pendingIcp > 0 || siteActivity.icpProcessing > 0 || siteActivity.running > 0)
+    (siteActivity.pendingIcp > 0 || siteActivity.icpProcessing > 0)
 
   return {
     accountSignalsProcessing,
     solutionFitProcessing,
     icpFitProcessing,
     sitesBlockedByQueue,
+    researchWindowOnly,
     planQueued,
   }
 }
@@ -216,17 +226,17 @@ export function resolvePortfolioCellState({
     }
     case 'solutionFit': {
       if (queued) return CELL_STATE.QUEUED
+      if (flags.sitesBlockedByQueue || flags.researchWindowOnly) return CELL_STATE.EMPTY
       if (hasBandCounts(row.solutionFitCounts || {}, SOLUTION_FIT_BANDS)) return CELL_STATE.READY
-      if (flags.sitesBlockedByQueue) return CELL_STATE.EMPTY
       if (flags.solutionFitProcessing || flags.accountSignalsProcessing) return CELL_STATE.PROCESSING
       if ((row.portfolioFacilitiesCount ?? row.facilitiesCount ?? 0) === 0) return CELL_STATE.EMPTY
       return CELL_STATE.PROCESSING
     }
     case 'icpFit': {
       if (queued) return CELL_STATE.QUEUED
+      if (flags.sitesBlockedByQueue || flags.researchWindowOnly) return CELL_STATE.EMPTY
       if (hasBandCounts(row.icpFitCounts || {}, ICP_FIT_BANDS)) return CELL_STATE.READY
       if (!hasIcpSegments) return CELL_STATE.EMPTY
-      if (flags.sitesBlockedByQueue) return CELL_STATE.EMPTY
       if (flags.icpFitProcessing || flags.solutionFitProcessing) return CELL_STATE.PROCESSING
       if ((row.portfolioFacilitiesCount ?? row.facilitiesCount ?? 0) === 0) return CELL_STATE.EMPTY
       return CELL_STATE.PROCESSING

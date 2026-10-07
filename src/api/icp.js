@@ -338,7 +338,12 @@ function relevantSegmentsForAccount(accountId, segments, icpIds = []) {
   })
 }
 
-export function computeAccountIcpFitPercent(accountId, segments, icpIds = []) {
+function siteExcludedFromPlan(siteId, excludeSiteIds) {
+  if (!excludeSiteIds || !siteId) return false
+  return excludeSiteIds.has(String(siteId))
+}
+
+export function computeAccountIcpFitPercent(accountId, segments, icpIds = [], excludeSiteIds = null) {
   const relevant = relevantSegmentsForAccount(accountId, segments, icpIds)
   if (!relevant.length) return null
 
@@ -348,7 +353,7 @@ export function computeAccountIcpFitPercent(accountId, segments, icpIds = []) {
       if (!matchAccountId(match, accountId)) continue
       const siteId = icpMatchSiteId(match)
       const score = icpMatchScore(match)
-      if (!siteId || score == null) continue
+      if (!siteId || score == null || siteExcludedFromPlan(siteId, excludeSiteIds)) continue
       if (!scoresBySite.has(siteId)) scoresBySite.set(siteId, [])
       scoresBySite.get(siteId).push(score)
     }
@@ -359,10 +364,13 @@ export function computeAccountIcpFitPercent(accountId, segments, icpIds = []) {
 }
 
 /** High / Medium / Low counts for (segment × site) matches on one account. */
-export function computeAccountIcpFitCounts(accountId, segments, icpIds = []) {
+export function computeAccountIcpFitCounts(accountId, segments, icpIds = [], excludeSiteIds = null) {
   const relevant = relevantSegmentsForAccount(accountId, segments, icpIds)
   const matches = relevant.flatMap((seg) =>
-    (seg.matches || []).filter((match) => matchAccountId(match, accountId)),
+    (seg.matches || []).filter((match) => {
+      if (!matchAccountId(match, accountId)) return false
+      return !siteExcludedFromPlan(icpMatchSiteId(match), excludeSiteIds)
+    }),
   )
   return icpFitmentCounts(matches)
 }

@@ -1,7 +1,21 @@
 const SOLUTION_FIT_LABELS = new Set(['Yes', 'No', 'Maybe'])
 
+function asObject(value) {
+  if (typeof value === 'string') {
+    try {
+      const parsed = JSON.parse(value)
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null
+    } catch {
+      return null
+    }
+  }
+  if (value && typeof value === 'object' && !Array.isArray(value)) return value
+  return null
+}
+
 function isNonEmptyObject(value) {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length > 0
+  const obj = asObject(value)
+  return Boolean(obj && Object.keys(obj).length > 0)
 }
 
 /** Normalize the JSON stored in automatisor_team_site_data.solution_fit. */
@@ -86,19 +100,29 @@ export function buildTeamSiteResearchBySiteId(researchRows, accountResearchByAcc
   )
 }
 
-export function resolvePreAssessmentStatus(storedStatus, researchRow, { platformFitment } = {}) {
-  const stored = storedStatus || ''
-  const pipelineComplete = isFacilityPipelineComplete(researchRow)
+function hasSavedSiteResearch(researchRow) {
+  if (!researchRow?.site_id) return false
+  return isNonEmptyObject(researchRow.site_level_context) || isNonEmptyObject(researchRow.site_report)
+}
+
+function hasSavedAccountResearch(researchRow) {
+  return isNonEmptyObject(researchRow?.account_level_context) || isNonEmptyObject(researchRow?.account_report)
+}
+
+/** Report is already stored, so the Research column should be View, not the ETA clock. */
+export function isResearchReadyToView(researchRow, { platformFitment } = {}) {
   const teamFit = parseSolutionFit(researchRow?.solution_fit).fitment
   const hasFit = hasFitmentVerdict(teamFit) || hasFitmentVerdict(platformFitment)
-  const siteReady = hasSiteContext(researchRow)
+  if (isFacilityPipelineComplete(researchRow)) return true
+  if (hasSiteContext(researchRow) && (hasFit || hasAccountContext(researchRow))) return true
+  if (!researchRow && hasFit) return true
+  return hasSavedSiteResearch(researchRow) && (hasSavedAccountResearch(researchRow) || hasFit)
+}
 
-  if (stored === 'done') {
-    if (pipelineComplete) return 'done'
-    if (siteReady && (hasFit || hasAccountContext(researchRow))) return 'done'
-    if (!researchRow && hasFit) return 'done'
-    return 'running'
+export function resolvePreAssessmentStatus(storedStatus, researchRow, { platformFitment } = {}) {
+  const stored = storedStatus || ''
+  if (stored === 'done' || stored === 'running') {
+    return isResearchReadyToView(researchRow, { platformFitment }) ? 'done' : 'running'
   }
-  if (stored === 'running') return pipelineComplete ? 'done' : 'running'
   return stored
 }

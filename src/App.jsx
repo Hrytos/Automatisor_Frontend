@@ -664,8 +664,6 @@ function App() {
     navigate(facilityPath(siteId))
   }
 
-  const handleOpenPeopleForSegmentOnly = (segment) => handleOpenPeopleForAccount(undefined, [segment])
-
   const handleOpenCohort = (projectId) => {
     setAccountsRefreshToken((t) => t + 1)
     setProspectRefreshToken((t) => t + 1)
@@ -936,7 +934,6 @@ function App() {
             initialActiveTab={qualifyInitialTab}
             onOpenAccountsForSegment={handleOpenAccountsForSegment}
             onOpenFacilitiesForSegment={handleOpenFacilitiesForSegmentOnly}
-            onOpenPeopleForSegment={handleOpenPeopleForSegmentOnly}
             onOpenCohort={handleOpenCohort}
           />
         </NavKeepAlive>

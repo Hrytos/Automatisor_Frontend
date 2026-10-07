@@ -43,17 +43,35 @@ ok(
 )
 
 ok(
-  'solution fit processing when sites are running',
-  buildAccountProcessingFlags({
-    accountResearchRow: null,
-    accountSignals: ['Signal A'],
-    facilitiesCount: 2,
-    solutionFitCounts: {},
-    icpFitCounts: {},
-    siteActivity: { running: 1, pendingFit: 0, pendingIcp: 0, icpProcessing: 0, done: 0 },
-    hasIcpSegments: true,
-    planQueued: false,
-  }).solutionFitProcessing === true,
+  'solution fit stays empty while research is still in the ETA window',
+  (() => {
+    const flags = buildAccountProcessingFlags({
+      accountResearchRow: { account_level_context: { summary: 'x' } },
+      accountSignals: ['Signal A'],
+      facilitiesCount: 3,
+      solutionFitCounts: {},
+      icpFitCounts: {},
+      siteActivity: { running: 1, pendingFit: 0, pendingIcp: 0, icpProcessing: 0, done: 0, queued: 2, total: 3 },
+      hasIcpSegments: true,
+      planQueued: false,
+    })
+    return (
+      flags.solutionFitProcessing === false &&
+      flags.icpFitProcessing === false &&
+      flags.researchWindowOnly === true &&
+      resolvePortfolioCellState({
+        kind: 'solutionFit',
+        row: { facilitiesCount: 3, portfolioFacilitiesCount: 3, solutionFitCounts: {} },
+        processing: flags,
+      }) === CELL_STATE.EMPTY &&
+      resolvePortfolioCellState({
+        kind: 'icpFit',
+        row: { facilitiesCount: 3, portfolioFacilitiesCount: 3, icpFitCounts: {} },
+        processing: flags,
+        hasIcpSegments: true,
+      }) === CELL_STATE.EMPTY
+    )
+  })(),
 )
 
 ok(
@@ -139,6 +157,29 @@ ok(
     site_level_context: { summary: 'site ready' },
     account_level_context: { summary: 'account ready' },
   }) === 'done',
+)
+
+ok(
+  'running site with saved site and account research resolves to done',
+  resolvePreAssessmentStatus('running', {
+    site_id: 'site-1',
+    site_level_context: { summary: 'site ready' },
+    account_level_context: { summary: 'account ready' },
+  }) === 'done' &&
+    resolvePreAssessmentStatus('running', {
+      site_id: 'site-1',
+      site_report: { operations: 'picking' },
+      account_report: { overview: 'account' },
+    }) === 'done',
+)
+
+ok(
+  'running site without research stays running',
+  resolvePreAssessmentStatus('running', {
+    site_id: 'site-1',
+    site_level_context: {},
+    account_level_context: {},
+  }) === 'running',
 )
 
 ok(
@@ -275,7 +316,7 @@ ok(
   'solution fit cell is empty when sites are outside the plan slot',
   resolvePortfolioCellState({
     kind: 'solutionFit',
-    row: { facilitiesCount: 2, portfolioFacilitiesCount: 2, solutionFitCounts: {} },
+    row: { facilitiesCount: 2, portfolioFacilitiesCount: 2, solutionFitCounts: { Yes: 1, Maybe: 0, No: 0 } },
     processing: { solutionFitProcessing: false, accountSignalsProcessing: false, sitesBlockedByQueue: true },
     planQueued: false,
   }) === CELL_STATE.EMPTY,
@@ -285,7 +326,7 @@ ok(
   'ifp cell is empty when sites are outside the plan slot',
   resolvePortfolioCellState({
     kind: 'icpFit',
-    row: { facilitiesCount: 2, portfolioFacilitiesCount: 2, icpFitCounts: {} },
+    row: { facilitiesCount: 2, portfolioFacilitiesCount: 2, icpFitCounts: { High: 1, Medium: 0, Low: 2 } },
     processing: {
       accountSignalsProcessing: false,
       icpFitProcessing: false,

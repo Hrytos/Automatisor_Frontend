@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Table, Select, Checkbox, Button, Space, Typography, Spin, Alert } from 'antd'
-import { ArrowDownOutlined, LinkedinFilled } from '@ant-design/icons'
+import { FilterOutlined, LinkedinFilled } from '@ant-design/icons'
 import { listPeople, listPeopleForCohort, updatePerson, updatePersonInCohort } from './api/people.js'
 import { brandOrange } from './tagStyles.js'
 import AddPeopleModal from './AddPeopleModal.jsx'
@@ -23,7 +23,7 @@ function columnFilter(options) {
     filters: options.map((option) => ({ text: option, value: option })),
     filterMultiple: true,
     filterIcon: (filtered) => (
-      <ArrowDownOutlined style={{ color: filtered ? brandOrange : undefined }} />
+      <FilterOutlined style={{ color: filtered ? brandOrange : undefined }} />
     ),
   }
 }

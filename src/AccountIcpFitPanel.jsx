@@ -5,7 +5,6 @@ import AskAutomatisorPanel from './AskAutomatisorPanel.jsx'
 import { icpFacilityContextScope } from './api/icpAskContext.js'
 import { listIcpSiteRowsForAccount, normalizeSiteIdFilter } from './api/icp.js'
 import { CHAT_TOPIC, ICP_ASK_SITE_INITIAL_QUESTION } from './services/askAutomatisorChat.js'
-import { ICP_FIT_FILTERS } from './FitCountBars.jsx'
 import { icpFitmentColumnSorter, sortRowsByIcpFitmentDesc } from './lib/fitSort.js'
 
 const { Text } = Typography
@@ -86,9 +85,6 @@ function AccountIcpFitPanel({
       dataIndex: 'fitment',
       key: 'fitment',
       width: 160,
-      filters: ICP_FIT_FILTERS,
-      onFilter: (value, row) => row.fitment === value,
-      filterMultiple: true,
       ...icpFitmentColumnSorter,
       render: (fitment, row) => (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>

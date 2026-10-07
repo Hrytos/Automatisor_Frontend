@@ -12,7 +12,6 @@ import { brandOrange } from './tagStyles.js'
 import AddIcpSegmentPanel from './AddIcpSegmentPanel.jsx'
 import AskTag from './AskTag.jsx'
 import AskAutomatisorPanel from './AskAutomatisorPanel.jsx'
-import PeopleCountCell from './PeopleCountCell.jsx'
 import { icpSegmentContextScope } from './api/icpAskContext.js'
 import { useIcpDraftSession } from './lib/icpDraftSession.js'
 import { CHAT_TOPIC, ICP_ASK_INITIAL_QUESTION } from './services/askAutomatisorChat.js'
@@ -63,7 +62,6 @@ function DiscoverPage({
   initialActiveTab = 'create',
   onOpenAccountsForSegment,
   onOpenFacilitiesForSegment,
-  onOpenPeopleForSegment,
   onOpenCohort,
 }) {
   const [segments, setSegments] = useState([])
@@ -171,7 +169,7 @@ function DiscoverPage({
 
   const columns = [
     {
-      title: 'Ideal facility profile',
+      title: 'Ideal Facility Profile',
       dataIndex: 'segment',
       key: 'segment',
       width: 320,
@@ -218,16 +216,6 @@ function DiscoverPage({
         <span style={{ cursor: 'pointer' }} onClick={() => onOpenFacilitiesForSegment?.(row.segment)}>
           {row.facilitiesActive} of {row.facilitiesTotal}
         </span>
-      ),
-    },
-    {
-      title: 'People',
-      key: 'people',
-      width: 110,
-      render: (_, row) => (
-        <PeopleCountCell onClick={() => onOpenPeopleForSegment?.(row.segment)}>
-          {row.peopleActive} of {row.peopleTotal}
-        </PeopleCountCell>
       ),
     },
     {
@@ -292,7 +280,7 @@ function DiscoverPage({
         >
           <div className={isExpandedPhase ? undefined : 'ask-automatisor-content'}>
             <Title level={1} style={{ marginBottom: 16 }}>
-              Qualify ideal facility profiles
+              Qualify Ideal Facility Profiles
             </Title>
             <Text
               style={{

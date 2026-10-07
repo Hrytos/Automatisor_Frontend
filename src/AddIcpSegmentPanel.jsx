@@ -274,8 +274,7 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated, createBlocked = false })
         corpusSites: cachedCorpus.sites.length,
         corpusAccounts: cachedCorpus.accounts.length,
       })
-      const segmentLabel =
-        trimmed.length > 72 ? `${trimmed.slice(0, 72).trim()}…` : trimmed
+      const segmentLabel = trimmed
       const stopTicker = startAmbiguityProgressTicker(cachedCorpus.sites, {
         segmentLabel,
         onTick: (message) => {
@@ -428,9 +427,9 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated, createBlocked = false })
     return (
       <div>
         <IcpCriteriaCard title="Criteria" text={criteria} />
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <LoadingOutlined spin />
-          <Text style={{ color: 'rgba(0,0,0,0.7)' }}>
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
+          <LoadingOutlined spin style={{ marginTop: 4 }} />
+          <Text style={{ color: 'rgba(0,0,0,0.7)', whiteSpace: 'normal' }}>
             {progressStatus ||
               (corpusSites
                 ? `Loading facility research — ${corpusSites} facilities across ${corpusAccounts} accounts`
@@ -517,9 +516,9 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated, createBlocked = false })
           title={resolvedCriteria ? 'Finalised criteria' : 'Criteria'}
           text={resolvedCriteria || criteria}
         />
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 28 }}>
-          {matching ? <LoadingOutlined spin /> : null}
-          <Text style={{ color: 'rgba(0,0,0,0.72)' }}>
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, minHeight: 28 }}>
+          {matching ? <LoadingOutlined spin style={{ marginTop: 4 }} /> : null}
+          <Text style={{ color: 'rgba(0,0,0,0.72)', whiteSpace: 'normal' }}>
             {progressStatus || 'Working…'}
           </Text>
         </div>

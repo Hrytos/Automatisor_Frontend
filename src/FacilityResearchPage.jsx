@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Typography, Breadcrumb, Table, Switch, Space, Tag, Spin, Alert } from 'antd'
+import { FilterOutlined } from '@ant-design/icons'
+import { brandOrange } from './tagStyles.js'
 import { getReportUiMeta, reportMetadataToFields } from './facilityResearch.js'
 import {
   getFacilityReportMetadata,
@@ -51,7 +53,7 @@ function buildTableRows(filteredFields) {
 
 function FacilityResearchPage({ accountId, accountName, address, siteId, onBackToFacilities }) {
   const [confidenceHighOnly, setConfidenceHighOnly] = useState(false)
-  const [scopeIsSite, setScopeIsSite] = useState(true)
+  const [scopeFilters, setScopeFilters] = useState([])
   const [reportMetadata, setReportMetadata] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -88,10 +90,10 @@ function FacilityResearchPage({ accountId, accountName, address, siteId, onBackT
     }
   }, [accountId, address])
 
-  const filteredFields = reportMetadataToFields(reportMetadata, {
-    scopeIsSite,
-    confidenceHighOnly,
-  })
+  const allFields = reportMetadataToFields(reportMetadata, { confidenceHighOnly })
+  const filteredFields = scopeFilters.length
+    ? allFields.filter((row) => scopeFilters.includes(row.scope))
+    : allFields
   const tableRows = buildTableRows(filteredFields)
 
   const hideValueCols = (row) => (row.isSectionHeader || row.isGroupHeader ? { colSpan: 0 } : {})
@@ -102,7 +104,7 @@ function FacilityResearchPage({ accountId, accountName, address, siteId, onBackT
       dataIndex: 'field',
       key: 'field',
       onCell: (row) => {
-        if (row.isSectionHeader || row.isGroupHeader) return { colSpan: 4 }
+        if (row.isSectionHeader || row.isGroupHeader) return { colSpan: 5 }
         return {}
       },
       render: (field, row) => {
@@ -129,6 +131,23 @@ function FacilityResearchPage({ accountId, accountName, address, siteId, onBackT
         }
         return field
       },
+    },
+    {
+      title: 'Scope',
+      dataIndex: 'scope',
+      key: 'scope',
+      width: 120,
+      filters: [
+        { text: 'Site', value: 'Site' },
+        { text: 'Account', value: 'Account' },
+      ],
+      filterMultiple: true,
+      filteredValue: scopeFilters,
+      filterIcon: (filtered) => (
+        <FilterOutlined style={{ color: filtered ? brandOrange : undefined }} />
+      ),
+      onCell: hideValueCols,
+      render: (scope) => scope || null,
     },
     { title: 'Value', dataIndex: 'value', key: 'value', onCell: hideValueCols },
     { title: 'Description', dataIndex: 'description', key: 'description', onCell: hideValueCols },
@@ -171,26 +190,14 @@ function FacilityResearchPage({ accountId, accountName, address, siteId, onBackT
         </div>
       </div>
 
-      <Space size={24} style={{ marginBottom: 16 }}>
-        <Space size={8} align="center">
-          <Text strong>Confidence</Text>
-          <Switch
-            checkedChildren="High"
-            unCheckedChildren="All"
-            checked={confidenceHighOnly}
-            onChange={setConfidenceHighOnly}
-          />
-        </Space>
-        <Space size={8} align="center">
-          <Text strong>Scope</Text>
-          <Switch
-            className="scope-switch"
-            checkedChildren="Site"
-            unCheckedChildren="Account"
-            checked={scopeIsSite}
-            onChange={setScopeIsSite}
-          />
-        </Space>
+      <Space size={8} align="center" style={{ marginBottom: 16 }}>
+        <Text strong>Confidence</Text>
+        <Switch
+          checkedChildren="High"
+          unCheckedChildren="All"
+          checked={confidenceHighOnly}
+          onChange={setConfidenceHighOnly}
+        />
       </Space>
 
       {loading ? (
@@ -211,6 +218,9 @@ function FacilityResearchPage({ accountId, accountName, address, siteId, onBackT
             if (row.isSectionHeader) return 'research-section-header-row'
             if (row.isGroupHeader) return 'research-group-header-row'
             return ''
+          }}
+          onChange={(_pagination, filters) => {
+            setScopeFilters(filters.scope || [])
           }}
           locale={{ emptyText: 'No fields match the selected scope / confidence.' }}
         />

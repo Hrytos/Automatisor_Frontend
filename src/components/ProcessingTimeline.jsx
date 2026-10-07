@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
+import { Tooltip } from 'antd'
 import { ClockCircleOutlined } from '@ant-design/icons'
 import { formatResearchWindowLeft, researchWindowRemaining } from '../lib/researchWindow.js'
 
-export default function ProcessingTimeline({ startedAt }) {
+export default function ProcessingTimeline({ startedAt, eta = false, tooltip }) {
   const [now, setNow] = useState(() => Date.now())
 
   useEffect(() => {
@@ -12,14 +13,22 @@ export default function ProcessingTimeline({ startedAt }) {
 
   const percent = researchWindowRemaining(startedAt, now) * 100
   const timeLeft = formatResearchWindowLeft(startedAt, now)
+  const label = eta ? `ETA: ${timeLeft}` : timeLeft
 
-  return (
-    <span className="processing-timeline" role="status" aria-label={`${timeLeft} left`}>
-        <span className="processing-timeline-liquid" style={{ width: `${percent}%` }} aria-hidden />
+  const capsule = (
+    <span
+      className={eta ? 'processing-timeline processing-timeline-eta' : 'processing-timeline'}
+      role="status"
+      aria-label={tooltip ? `${tooltip}. ${label}` : `${timeLeft} left`}
+    >
+      <span className="processing-timeline-liquid" style={{ width: `${percent}%` }} aria-hidden />
       <span className="processing-timeline-label">
-        <ClockCircleOutlined />
-        {timeLeft}
+        {eta ? null : <ClockCircleOutlined />}
+        {label}
       </span>
     </span>
   )
+
+  if (!tooltip) return capsule
+  return <Tooltip title={tooltip}>{capsule}</Tooltip>
 }

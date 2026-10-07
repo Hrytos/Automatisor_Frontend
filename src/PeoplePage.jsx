@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Typography, Table, Select, Avatar, Space, Tooltip, Button, Spin, Alert, message, Tag } from 'antd'
-import { ArrowDownOutlined, FileTextOutlined, LinkedinFilled, StarOutlined, StarFilled, SyncOutlined } from '@ant-design/icons'
+import { FilterOutlined, FileTextOutlined, LinkedinFilled, StarOutlined, StarFilled, SyncOutlined } from '@ant-design/icons'
 import { brandOrange } from './tagStyles.js'
 import { listPeopleDirectory, updatePerson } from './api/people.js'
 import { accountIdsForSegmentNames, listIcpSegments } from './api/icp.js'
@@ -11,8 +11,6 @@ import { getTeamPlanContext, hasIntegration } from './plans/index.js'
 import { capture } from './lib/analytics.js'
 
 const { Title, Text } = Typography
-
-const SCOPE_OPTIONS = ['Corporate/HQ', 'Regional/ Multi-Site', 'Site']
 
 function distinctLabels(values) {
   return [...new Set(values.map((value) => String(value || '').trim()).filter(Boolean))].sort((a, b) =>
@@ -30,7 +28,7 @@ function columnFilter(options) {
     filters: options.map((option) => ({ text: option, value: option })),
     filterMultiple: true,
     filterIcon: (filtered) => (
-      <ArrowDownOutlined style={{ color: filtered ? brandOrange : undefined }} />
+      <FilterOutlined style={{ color: filtered ? brandOrange : undefined }} />
     ),
   }
 }
@@ -228,20 +226,6 @@ function PeoplePage({ filter, onClearFilter }) {
           style={{ width: '100%' }}
           options={selectOptions(seniorityOptions, row.seniority)}
           onChange={(value) => updateRow(row.key, { seniority: value })}
-        />
-      ),
-    },
-    {
-      title: 'Scope',
-      key: 'scope',
-      width: '11%',
-      render: (_, row) => (
-        <Select
-          value={row.scope}
-          size="small"
-          style={{ width: '100%' }}
-          options={SCOPE_OPTIONS.map((option) => ({ value: option, label: option }))}
-          onChange={(value) => updateRow(row.key, { scope: value })}
         />
       ),
     },

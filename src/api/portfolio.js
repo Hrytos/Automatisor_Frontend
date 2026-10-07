@@ -125,8 +125,13 @@ function signalTitles(rows, key) {
   return signalTitlesFromRows(rows, key)
 }
 
-function accountSolutionFitPercent(siteRows, totalSites) {
+function siteOutsidePlan(row, queuedSiteIds) {
+  return Boolean(queuedSiteIds?.has(String(row?.site_id)))
+}
+
+function accountSolutionFitPercent(siteRows, totalSites, queuedSiteIds = null) {
   const scores = (siteRows || [])
+    .filter((row) => !siteOutsidePlan(row, queuedSiteIds))
     .map((row) => parseSolutionFit(row.solution_fit).score)
     .filter((score) => score != null)
   if (!scores.length) return null
@@ -134,10 +139,11 @@ function accountSolutionFitPercent(siteRows, totalSites) {
   return Math.round((scores.reduce((sum, score) => sum + score, 0) / denominator) * 100)
 }
 
-function accountSolutionFitCounts(siteRows, { solutionReady = false } = {}) {
+function accountSolutionFitCounts(siteRows, { solutionReady = false, queuedSiteIds = null } = {}) {
   const counts = { Yes: 0, Maybe: 0, No: 0 }
   if (!solutionReady) return counts
   for (const row of siteRows || []) {
+    if (siteOutsidePlan(row, queuedSiteIds)) continue
     const fitment = parseSolutionFit(row.solution_fit).fitment
     if (counts[fitment] != null) counts[fitment] += 1
   }
@@ -272,7 +278,13 @@ export async function listTeamAccounts(teamId) {
         research.account ? [research.account] : [],
         'account_level_signals',
       )
-      const solutionFitCounts = accountSolutionFitCounts(research.sites, { solutionReady })
+      const linkedSiteIds = siteIdsByAccount.get(accountId) || []
+      const accountQueuedSiteIds = linkedSiteIds.filter((siteId) => queuedSiteIds.has(String(siteId)))
+      const inPlanFacilitiesCount = Math.max(0, portfolioFacilitiesCount - accountQueuedSiteIds.length)
+      const solutionFitCounts = accountSolutionFitCounts(research.sites, {
+        solutionReady,
+        queuedSiteIds,
+      })
       const siteActivity = summarizeAccountSiteActivity(
         siteIdsByAccount.get(accountId) || [],
         siteMetaById,
@@ -313,9 +325,10 @@ export async function listTeamAccounts(teamId) {
         accountLevelBuyingSignals: accountSignals,
         facilityLevelBuyingSignals: signalTitles(research.sites, 'facility_level_signals'),
         solutionFit: solutionReady
-          ? accountSolutionFitPercent(research.sites, portfolioFacilitiesCount)
+          ? accountSolutionFitPercent(research.sites, inPlanFacilitiesCount, queuedSiteIds)
           : null,
         solutionFitCounts,
+        queuedSiteIds: accountQueuedSiteIds,
         siteActivity,
         processing,
         accountResearchRow: research.account,
@@ -667,6 +680,24 @@ export async function listTeamFacilities(teamId, { accountId } = {}) {
     .filter(Boolean)
 }
 
+/** PostgREST sends `.in()` on the URL. A few hundred ids makes that request 400. */
+const IN_CHUNK = 80
+
+async function selectInChunks(table, columns, column, ids) {
+  const unique = [...new Set((ids || []).filter(Boolean))]
+  if (!unique.length) return []
+  const chunks = []
+  for (let i = 0; i < unique.length; i += IN_CHUNK) chunks.push(unique.slice(i, i + IN_CHUNK))
+  const pages = await Promise.all(
+    chunks.map(async (chunk) => {
+      const { data, error } = await supabase.from(table).select(columns).in(column, chunk)
+      if (error) throw error
+      return data || []
+    }),
+  )
+  return pages.flat()
+}
+
 /**
  * People page — team_contact → contacts + accounts.
  */
@@ -687,15 +718,16 @@ export async function listTeamPeople(teamId) {
   const contactIds = links.map((l) => l.contact_id)
   const accountIds = [...new Set(links.map((l) => l.account_id))]
 
-  const [{ data: contacts, error: cErr }, { data: accounts, error: aErr }] = await Promise.all([
-    supabase
-      .from('contacts')
-      .select('id, account_id, full_name, job_title, location, linkedin_url')
-      .in('id', contactIds),
-    supabase.from('accounts').select('account_id, company_name, account_domain').in('account_id', accountIds),
-  ])
-  if (cErr) throw new Error(cErr.message)
-  if (aErr) throw new Error(aErr.message)
+  let contacts
+  let accounts
+  try {
+    ;[contacts, accounts] = await Promise.all([
+      selectInChunks('contacts', 'id, account_id, full_name, job_title, location, linkedin_url', 'id', contactIds),
+      selectInChunks('accounts', 'account_id, company_name, account_domain', 'account_id', accountIds),
+    ])
+  } catch (err) {
+    throw new Error(err.message)
+  }
 
   const contactById = new Map((contacts || []).map((c) => [c.id, c]))
   const acctById = new Map((accounts || []).map((a) => [a.account_id, a]))

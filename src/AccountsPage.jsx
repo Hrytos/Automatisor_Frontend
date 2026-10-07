@@ -5,8 +5,6 @@ import {
   StarOutlined,
   StarFilled,
   SyncOutlined,
-  ArrowUpOutlined,
-  ArrowDownOutlined,
 } from '@ant-design/icons'
 import { brandOrange } from './tagStyles.js'
 import { listAccounts } from './api/accounts.js'
@@ -23,6 +21,7 @@ import { FitCell, FitCountBars, ICP_FIT_BANDS, SOLUTION_FIT_BANDS } from './FitC
 import { comparePortfolioFitRowsAsc, DEFAULT_FIT_SORT_DIR, fitSortSign } from './lib/fitSort.js'
 import PortfolioMetricCell from './PortfolioMetricCell.jsx'
 import IfpColumnTitle from './components/IfpColumnTitle.jsx'
+import SortToggleIcon from './components/SortToggleIcon.jsx'
 import ProcessingTimeline from './components/ProcessingTimeline.jsx'
 import { hasAccountContext } from './lib/facilityResearchState.js'
 import { getCurrentAbmUser } from './lib/abmUser.js'
@@ -102,19 +101,6 @@ function FacilitiesCell({ row, onOpen, planQueued }) {
   )
 }
 
-function SortToggleIcon({ direction, onClick }) {
-  const Icon = direction === 'asc' ? ArrowUpOutlined : ArrowDownOutlined
-  return (
-    <Icon
-      style={{ cursor: 'pointer', marginLeft: 6, color: direction ? brandOrange : undefined }}
-      onClick={(e) => {
-        e.stopPropagation()
-        onClick()
-      }}
-    />
-  )
-}
-
 function AccountActions({ onNotes }) {
   const [starred, setStarred] = useState(false)
 
@@ -162,7 +148,8 @@ function AccountsPage({
   segmentsRef.current = segments
 
   const enrichAccountRow = useCallback((row, segs, plan, onboarding) => {
-    const icpFitCounts = computeAccountIcpFitCounts(row.id, segs, row.icpIds)
+    const queuedSites = new Set((row.queuedSiteIds || []).map(String))
+    const icpFitCounts = computeAccountIcpFitCounts(row.id, segs, row.icpIds, queuedSites)
     const eligibleAccountIds = new Set(plan?.processing?.eligibleAccountIds || [])
     const planQueued = Boolean(
       onboarding && plan && !isSeedAccount(row.id) && !eligibleAccountIds.has(String(row.id)),
@@ -179,7 +166,7 @@ function AccountsPage({
     })
     return {
       ...row,
-      icpFit: computeAccountIcpFitPercent(row.id, segs, row.icpIds),
+      icpFit: computeAccountIcpFitPercent(row.id, segs, row.icpIds, queuedSites),
       icpFitCounts,
       processing,
     }
@@ -319,10 +306,16 @@ function AccountsPage({
     const ids = new Set((seg?.matches || []).map((m) => m.account_id).filter(Boolean))
     if (ids.size) sortedAccounts = sortedAccounts.filter((row) => ids.has(row.id))
   }
+  const fitRowForSort = (row) =>
+    row.processing?.sitesBlockedByQueue
+      ? { ...row, solutionFit: null, solutionFitCounts: {}, icpFit: null, icpFitCounts: {} }
+      : row
   sortedAccounts = [...sortedAccounts].sort((a, b) => {
+    const left = fitRowForSort(a)
+    const right = fitRowForSort(b)
     if (solutionFitSortDir) {
       const sign = fitSortSign(solutionFitSortDir)
-      const cmp = sign * comparePortfolioFitRowsAsc(a, b, {
+      const cmp = sign * comparePortfolioFitRowsAsc(left, right, {
         percentKey: 'solutionFit',
         countsKey: 'solutionFitCounts',
         bands: SOLUTION_FIT_BANDS,
@@ -331,7 +324,7 @@ function AccountsPage({
     }
     if (icpFitSortDir) {
       const sign = fitSortSign(icpFitSortDir)
-      return sign * comparePortfolioFitRowsAsc(a, b, {
+      return sign * comparePortfolioFitRowsAsc(left, right, {
         percentKey: 'icpFit',
         countsKey: 'icpFitCounts',
         bands: ICP_FIT_BANDS,

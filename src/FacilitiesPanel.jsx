@@ -4,13 +4,13 @@ import {
   CaretRightFilled,
   EyeOutlined,
   CheckCircleFilled,
-  ArrowUpOutlined,
-  ArrowDownOutlined,
+  FilterOutlined,
 } from '@ant-design/icons'
 import { pillTagStyle, brandOrange } from './tagStyles.js'
 import { SOLUTION_FIT_FILTERS, SOLUTION_FIT_TAG } from './FitCountBars.jsx'
 import AskTag from './AskTag.jsx'
 import AskAutomatisorPanel from './AskAutomatisorPanel.jsx'
+import SortToggleIcon from './components/SortToggleIcon.jsx'
 import { listAccountSiteCatalogForPanel, listFacilities, updateFacility } from './api/facilities.js'
 import AppSpin from './AppSpin.jsx'
 import { hasFitmentVerdict } from './services/fitment.js'
@@ -53,19 +53,6 @@ function researchRank(status) {
   if (status === 'done') return 0
   if (status === 'running') return 1
   return 2
-}
-
-function SortToggleIcon({ direction, onClick }) {
-  const Icon = direction === 'asc' ? ArrowUpOutlined : ArrowDownOutlined
-  return (
-    <Icon
-      style={{ cursor: 'pointer', marginLeft: 6, color: direction ? brandOrange : undefined }}
-      onClick={(e) => {
-        e.stopPropagation()
-        onClick()
-      }}
-    />
-  )
 }
 
 function FitmentDecision({ fitment, onChange }) {
@@ -298,7 +285,9 @@ function FacilitiesPanel({ accountId, projectId, onCohortChange, onOpenResearch,
       : facilityAddressToScope(chatRow.address) || 'account'
     : undefined
 
-  let displayedRows = sortRowsBySolutionFitDesc(rows)
+  let displayedRows = sortRowsBySolutionFitDesc(rows, (row) =>
+    isResearchPlanQueued(row, catalogMode) ? null : row.fitment,
+  )
   if (researchSortDir) {
     const sign = researchSortDir === 'asc' ? -1 : 1
     displayedRows = [...displayedRows].sort(
@@ -377,7 +366,13 @@ function FacilitiesPanel({ accountId, projectId, onCohortChange, onOpenResearch,
           )
         }
         if (status === 'running') {
-          return <ProcessingTimeline startedAt={row.portfolioCreatedAt} />
+          return (
+            <ProcessingTimeline
+              startedAt={row.portfolioCreatedAt}
+              eta
+              tooltip="Your facility is processing"
+            />
+          )
         }
         return (
           <Tag style={preAssessmentTagStyle} onClick={() => startResearch(row)}>
@@ -396,7 +391,7 @@ function FacilitiesPanel({ accountId, projectId, onCohortChange, onOpenResearch,
       filterMultiple: true,
       onFilter: (value, row) => row.fitment === value,
       filterIcon: (filtered) => (
-        <ArrowDownOutlined style={{ color: filtered ? brandOrange : undefined }} />
+        <FilterOutlined style={{ color: filtered ? brandOrange : undefined }} />
       ),
       render: (fitment, row) => {
         if (isResearchPlanQueued(row, catalogMode)) {

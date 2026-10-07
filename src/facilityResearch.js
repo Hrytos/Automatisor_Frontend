@@ -233,34 +233,59 @@ function collectTables(subsection) {
   return [subsection]
 }
 
+function rowsForTable(reportMetadata, table, scopeKey, band) {
+  const tableType = table.table_type || 'key_value'
+  if (tableType === 'operational_snapshot') {
+    return rowsFromOperationalSnapshot(reportMetadata, table, scopeKey, band)
+  }
+  if (tableType === 'records') {
+    return rowsFromRecordsTable(reportMetadata, table, scopeKey, band)
+  }
+  return rowsFromKeyValueTable(reportMetadata, table, scopeKey, band)
+}
+
+/** Site row, then the matching Account row, then any Account-only fields. */
+function mergeScopeRows(siteRows, accountRows) {
+  const accountByField = new Map()
+  for (const row of accountRows) {
+    const list = accountByField.get(row.field) || []
+    list.push(row)
+    accountByField.set(row.field, list)
+  }
+  const seen = new Set()
+  const out = []
+  for (const row of siteRows) {
+    if (seen.has(row.field)) continue
+    seen.add(row.field)
+    out.push(...siteRows.filter((item) => item.field === row.field).map((item) => ({ ...item, scope: 'Site' })))
+    out.push(...(accountByField.get(row.field) || []).map((item) => ({ ...item, scope: 'Account' })))
+  }
+  for (const row of accountRows) {
+    if (seen.has(row.field)) continue
+    out.push({ ...row, scope: 'Account' })
+  }
+  return out
+}
+
 /**
  * @param {object|null|undefined} reportMetadata
- * @param {{ scopeIsSite?: boolean, confidenceHighOnly?: boolean }} options
+ * @param {{ confidenceHighOnly?: boolean }} options
  * @returns {Array<{ section, sectionId, group, field, value, description, scope, confidence }>}
  */
-export function reportMetadataToFields(reportMetadata, { scopeIsSite = false, confidenceHighOnly = false } = {}) {
+export function reportMetadataToFields(reportMetadata, { confidenceHighOnly = false } = {}) {
   if (!isPlainObject(reportMetadata) || !Object.keys(reportMetadata).length) return []
 
-  const scopeKey = scopeIsSite ? 'site' : 'account'
   const band = confidenceHighOnly ? 'high' : 'all'
-  const scopeLabel = scopeIsSite ? 'Site' : 'Account'
   const confidenceLabel = confidenceHighOnly ? 'High' : 'All'
-
   const rows = []
 
   for (const section of reportStructure.sections || []) {
     for (const subsection of section.subsections || []) {
       for (const table of collectTables(subsection)) {
-        const tableType = table.table_type || 'key_value'
-        let fieldRows = []
-        if (tableType === 'operational_snapshot') {
-          fieldRows = rowsFromOperationalSnapshot(reportMetadata, table, scopeKey, band)
-        } else if (tableType === 'records') {
-          fieldRows = rowsFromRecordsTable(reportMetadata, table, scopeKey, band)
-        } else {
-          fieldRows = rowsFromKeyValueTable(reportMetadata, table, scopeKey, band)
-        }
-
+        const fieldRows = mergeScopeRows(
+          rowsForTable(reportMetadata, table, 'site', band),
+          rowsForTable(reportMetadata, table, 'account', band),
+        )
         const groupTitle = table.title || subsection.title
         for (const fr of fieldRows) {
           if (!fr.value && !fr.description) continue
@@ -272,7 +297,7 @@ export function reportMetadataToFields(reportMetadata, { scopeIsSite = false, co
             field: fr.field,
             value: fr.value || '',
             description: fr.description || '',
-            scope: scopeLabel,
+            scope: fr.scope,
             confidence: confidenceLabel,
           })
         }

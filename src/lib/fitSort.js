@@ -1,3 +1,5 @@
+import { columnSortIcon } from '../components/SortToggleIcon.jsx'
+
 /** Shared fitment ordering — best (High / Yes) first when sorting ascending rank. */
 
 export const SOLUTION_FIT_RANK = { Yes: 0, Maybe: 1, No: 2 }
@@ -77,9 +79,11 @@ export function fitSortSign(direction) {
 export const icpFitmentColumnSorter = {
   sorter: (a, b) => compareIcpFitmentAsc(a.fitment, b.fitment),
   defaultSortOrder: 'ascend',
+  sortIcon: columnSortIcon,
 }
 
 export const solutionFitColumnSorter = {
   sorter: (a, b) => compareSolutionFitAsc(a.fitment, b.fitment),
   defaultSortOrder: 'ascend',
+  sortIcon: columnSortIcon,
 }
