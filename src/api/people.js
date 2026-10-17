@@ -47,60 +47,39 @@ export async function listPeople(accountId) {
 }
 
 /**
- * People for an account inside a cohort — Target reflects membership in this cohort only.
+ * Cohort People UI: roster from automatisor_team_contact; isTarget from automatisor_project_contact
+ * (rows appear only after the user selects them in People / Edit, or adds someone with projectId).
  */
 export async function listPeopleForCohort(projectId, accountId) {
-  if (!projectId || !accountId) return []
-  const [tid, plan] = await Promise.all([getTeamId(), getTeamPlanContext()])
+  if (!accountId) return []
+  const [tid, teamRows] = await Promise.all([getTeamId(), listTeamPeople()])
 
-  const [{ data: cohortLinks, error: linkErr }, { data: teamLinks, error: teamErr }] = await Promise.all([
-    supabase
+  let inCohortIds = new Set()
+  if (projectId) {
+    const { data: cohortLinks, error: linkErr } = await supabase
       .from('automatisor_project_contact')
       .select('team_contact_id')
       .eq('project_id', projectId)
       .eq('team_id', tid)
-      .eq('account_id', accountId),
-    supabase
-      .from('automatisor_team_contact')
-      .select('id, contact_id, department, seniority, metadata')
-      .eq('team_id', tid)
-      .eq('account_id', accountId),
-  ])
-  if (linkErr) throw new Error(`Failed to load cohort contacts: ${linkErr.message}`)
-  if (teamErr) throw new Error(`Failed to load team contacts: ${teamErr.message}`)
-  if (!teamLinks?.length) return []
+      .eq('account_id', accountId)
+    if (linkErr) throw new Error(`Failed to load cohort contacts: ${linkErr.message}`)
+    inCohortIds = new Set((cohortLinks || []).map((row) => row.team_contact_id).filter(Boolean))
+  }
 
-  const inCohortIds = new Set((cohortLinks || []).map((row) => row.team_contact_id).filter(Boolean))
-  const contactIds = teamLinks.map((row) => row.contact_id)
-  const { data: contacts, error: cErr } = await supabase
-    .from('contacts')
-    .select('id, full_name, job_title, location, linkedin_url')
-    .in('id', contactIds)
-  if (cErr) throw cErr
-
-  const contactById = new Map((contacts || []).map((c) => [c.id, c]))
-  const rows = (teamLinks || [])
-    .map((team) => {
-      if (!isPlanVisibleTeamContact(team, plan)) return null
-      const person = contactById.get(team.contact_id)
-      if (!person) return null
-      const meta = team.metadata && typeof team.metadata === 'object' ? team.metadata : {}
-      return {
-        key: team.contact_id,
-        teamContactId: team.id,
-        name: person.full_name || '',
-        designation: person.job_title || '',
-        location: person.location || '',
-        linkedinUrl: person.linkedin_url || '',
-        department: readDepartment(team),
-        seniority: team.seniority || meta.seniority || DEFAULT_SENIORITY,
-        isTarget: inCohortIds.has(team.id),
-        cohorts: Number.isFinite(Number(meta.cohorts)) ? Number(meta.cohorts) : 0,
-      }
-    })
-    .filter(Boolean)
-
-  return rows
+  return teamRows
+    .filter((row) => row.accountId === accountId)
+    .map((row) => ({
+      key: row.contactId || row.personKey,
+      teamContactId: row.teamContactId,
+      name: row.name,
+      designation: row.designation,
+      location: row.location,
+      linkedinUrl: row.linkedinUrl,
+      department: row.department,
+      seniority: row.seniority,
+      isTarget: inCohortIds.has(row.teamContactId),
+      cohorts: row.cohorts,
+    }))
 }
 
 /**
@@ -190,7 +169,8 @@ async function setPersonCohortMembership({ projectId, accountId, teamContactId, 
 }
 
 /**
- * Add all plan-visible team contacts for the given accounts into a cohort.
+ * Bulk-add plan-visible team contacts into project_contact (maintenance / scripts only).
+ * Normal cohort flow: show team_contact roster; user Target toggles write project_contact.
  */
 export async function addPeopleToProject(projectId, accountIds) {
   if (!projectId || !accountIds?.length) return

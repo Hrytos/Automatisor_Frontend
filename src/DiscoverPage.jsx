@@ -23,7 +23,7 @@ import {
   idealFacilityProfileLimit,
 } from './plans/idealFacilityProfileCount.js'
 import { accountIdsFromIcpMatches, filterIcpMatchesByFitment, segmentIcpId } from './api/icp.js'
-import { createProject, listIcpLinkedProjectIds } from './api/projects.js'
+import { createSyncedCampaignsFromIfp, listIcpLinkedProjectIds } from './api/projects.js'
 import SyncedCohortModal from './SyncedCohortModal.jsx'
 import { resizableTableComponents, useResizableColumns } from './lib/resizableColumns.jsx'
 import { capture } from './lib/analytics.js'
@@ -109,7 +109,7 @@ function DiscoverPage({
     return cap
   }, [])
 
-  const handleCreateSyncedCohort = async (fitments) => {
+  const handleCreateSyncedCohort = async ({ fitments, name: campaignName }) => {
     if (!syncSegment) return
     const linkedIcpId = segmentIcpId(syncSegment)
     if (!linkedIcpId) {
@@ -124,26 +124,34 @@ function DiscoverPage({
     }
     setCreatingCohort(true)
     try {
-      const row = await createProject({
-        name: syncSegment.segment,
-        accountIds,
+      const baseName = String(campaignName || syncSegment.segment || '').trim()
+      if (!baseName) {
+        message.error('Campaign name is required.')
+        return
+      }
+      const { projects, primaryId } = await createSyncedCampaignsFromIfp({
+        segmentName: baseName,
         icpId: linkedIcpId,
         icpFitments: fitments,
-        sites: scoped.map((match) => ({
-          accountId: match.account_id,
-          siteId: match.site_id,
-        })),
+        scopedMatches: scoped,
       })
-      setIcpProjects((prev) => ({ ...prev, [linkedIcpId]: row.id }))
+      if (primaryId) {
+        setIcpProjects((prev) => ({ ...prev, [linkedIcpId]: primaryId }))
+      }
       setSyncSegment(null)
       capture('cohort created', {
         source: 'icp',
         icp_id: linkedIcpId,
         account_count: accountIds.length,
+        campaign_count: projects.length,
         fitments,
       })
-      message.success(`Created campaign "${row.name}"`)
-      onOpenCohort?.(row.id)
+      if (projects.length === 1) {
+        message.success(`Created campaign "${projects[0].name}"`)
+      } else {
+        message.success(`Created ${projects.length} campaigns (one per account)`)
+      }
+      if (primaryId) onOpenCohort?.(primaryId)
     } catch (err) {
       console.error('Failed to create synced cohort', err)
       message.error(err.message || 'Failed to create campaign')

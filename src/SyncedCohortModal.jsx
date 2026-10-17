@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Modal, Checkbox, Button, Space, Typography, Tag } from 'antd'
+import { Modal, Checkbox, Button, Space, Typography, Tag, Input } from 'antd'
 import { icpFitmentCounts } from './api/icp.js'
 
 const { Text } = Typography
@@ -15,10 +15,13 @@ function defaultSelection(counts) {
 function SyncedCohortModal({ open, segment, creating, onCancel, onCreate }) {
   const counts = useMemo(() => icpFitmentCounts(segment?.matches), [segment])
   const [selected, setSelected] = useState([])
+  const [campaignName, setCampaignName] = useState('')
 
   useEffect(() => {
-    if (open) setSelected(defaultSelection(counts))
-  }, [open, counts])
+    if (!open) return
+    setSelected(defaultSelection(counts))
+    setCampaignName(String(segment?.segment || '').trim())
+  }, [open, counts, segment?.segment])
 
   const toggle = (fitment, checked) => {
     setSelected((prev) => {
@@ -28,7 +31,8 @@ function SyncedCohortModal({ open, segment, creating, onCancel, onCreate }) {
   }
 
   const includedSites = selected.reduce((sum, fitment) => sum + (counts[fitment] || 0), 0)
-  const canCreate = includedSites > 0 && !creating
+  const nameOk = Boolean(campaignName.trim())
+  const canCreate = includedSites > 0 && nameOk && !creating
 
   return (
     <Modal
@@ -39,11 +43,27 @@ function SyncedCohortModal({ open, segment, creating, onCancel, onCreate }) {
         <Button key="cancel" onClick={onCancel}>
           Cancel
         </Button>,
-        <Button key="create" type="primary" loading={creating} disabled={!canCreate} onClick={() => onCreate(selected)}>
+        <Button
+          key="create"
+          type="primary"
+          loading={creating}
+          disabled={!canCreate}
+          onClick={() => onCreate({ fitments: selected, name: campaignName.trim() })}
+        >
           Create Campaign
         </Button>,
       ]}
     >
+      <Text strong style={{ display: 'block', marginBottom: 8 }}>
+        Campaign name
+      </Text>
+      <Input
+        value={campaignName}
+        onChange={(e) => setCampaignName(e.target.value)}
+        placeholder="Name this campaign"
+        maxLength={200}
+        style={{ marginBottom: 20 }}
+      />
       <Text style={{ display: 'block', marginBottom: 16 }}>Add sites by fitment</Text>
       <Space orientation="vertical" size={12} style={{ width: '100%' }}>
         {FITMENTS.map((fitment) => (

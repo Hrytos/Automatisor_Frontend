@@ -21,6 +21,8 @@ export const PATH = {
   facilities: '/facilities',
 }
 
+const LEGACY_PROSPECT_PREFIX = '/prospect-2'
+
 const AUTH_PATHS = new Set([PATH.login, PATH.signup, PATH.confirmEmail, PATH.resetPassword])
 
 const NAV_TO_PATH = {
@@ -46,11 +48,20 @@ export function isAuthPath(pathname) {
   return AUTH_PATHS.has(normalizePath(pathname))
 }
 
+function isProspectPath(path) {
+  return (
+    path === PATH.prospect ||
+    path.startsWith(`${PATH.prospect}/`) ||
+    path === LEGACY_PROSPECT_PREFIX ||
+    path.startsWith(`${LEGACY_PROSPECT_PREFIX}/`)
+  )
+}
+
 export function navIdFromPathname(pathname) {
   const path = normalizePath(pathname)
   if (path === PATH.discover) return 'discovery'
   if (path === PATH.users) return 'requests'
-  if (path === PATH.prospect || path.startsWith(`${PATH.prospect}/`)) return 'prospect'
+  if (isProspectPath(path)) return 'prospect'
   if (path === PATH.facilities || path.startsWith(`${PATH.facilities}/`)) return 'facilities'
   if (path === PATH.gettingStarted) return 'getting-started'
   if (path === PATH.qualify) return 'qualify'
@@ -67,8 +78,22 @@ export function pathForNav(navId) {
 
 export function projectIdFromPathname(pathname) {
   const path = normalizePath(pathname)
-  const match = path.match(/^\/prospect\/([^/]+)$/)
-  return match ? decodeURIComponent(match[1]) : null
+  for (const prefix of [PATH.prospect, LEGACY_PROSPECT_PREFIX]) {
+    const escaped = prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const match = path.match(new RegExp(`^${escaped}/([^/]+)$`))
+    if (match) return decodeURIComponent(match[1])
+  }
+  return null
+}
+
+/** Canonical `/prospect` URL for legacy `/prospect-2` bookmarks. */
+export function legacyProspectRedirectPath(pathname) {
+  const path = normalizePath(pathname)
+  if (path === LEGACY_PROSPECT_PREFIX) return PATH.prospect
+  if (path.startsWith(`${LEGACY_PROSPECT_PREFIX}/`)) {
+    return `${PATH.prospect}${path.slice(LEGACY_PROSPECT_PREFIX.length)}`
+  }
+  return null
 }
 
 export function siteIdFromPathname(pathname) {
@@ -78,7 +103,8 @@ export function siteIdFromPathname(pathname) {
 }
 
 export function prospectPath(projectId) {
-  return `/prospect/${encodeURIComponent(projectId)}`
+  if (!projectId) return PATH.prospect
+  return `${PATH.prospect}/${encodeURIComponent(projectId)}`
 }
 
 export function facilityPath(siteId) {

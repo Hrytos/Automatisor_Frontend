@@ -10,6 +10,11 @@ import {
   getTeamPlanContext,
   refreshTeamPlanContext,
 } from './plans/index.js'
+import {
+  CAMPAIGN_MULTI_ACCOUNT_PLAN_MESSAGE,
+  formatCampaignAccountCapMessage,
+  getCampaignAccountsPerProjectLimit,
+} from './features/prospect/planCampaign.js'
 
 const { Text } = Typography
 
@@ -71,11 +76,37 @@ function AddAccountModal({ open, onClose, onAdded, projectId }) {
   const [loadingAccounts, setLoadingAccounts] = useState(false)
   const [accountsError, setAccountsError] = useState(null)
   const [capacityHint, setCapacityHint] = useState(null)
+  const [campaignLinkedCount, setCampaignLinkedCount] = useState(0)
+  const [campaignAccountLimit, setCampaignAccountLimit] = useState(null)
 
   useEffect(() => {
-    if (!open || isCohortMode) {
+    if (!open) {
       setCapacityHint(null)
       return undefined
+    }
+    if (isCohortMode) {
+      let cancelled = false
+      Promise.all([listAccountsForProject(projectId), getTeamPlanContext()])
+        .then(([cohortRows, plan]) => {
+          if (cancelled) return
+          const limit = getCampaignAccountsPerProjectLimit(plan)
+          const linked = (cohortRows || []).length
+          setCampaignLinkedCount(linked)
+          setCampaignAccountLimit(limit)
+          if (limit != null && linked >= limit) {
+            setCapacityHint(CAMPAIGN_MULTI_ACCOUNT_PLAN_MESSAGE)
+          } else if (limit === 1) {
+            setCapacityHint(formatCampaignAccountCapMessage(plan))
+          } else {
+            setCapacityHint(null)
+          }
+        })
+        .catch(() => {
+          if (!cancelled) setCapacityHint(null)
+        })
+      return () => {
+        cancelled = true
+      }
     }
     let cancelled = false
     getTeamPlanContext()
@@ -143,6 +174,17 @@ function AddAccountModal({ open, onClose, onAdded, projectId }) {
         message.warning('Select at least one account')
         return
       }
+      if (selectedKeys.length > 1 && campaignAccountLimit === 1) {
+        message.error(CAMPAIGN_MULTI_ACCOUNT_PLAN_MESSAGE)
+        return
+      }
+      if (
+        campaignAccountLimit != null &&
+        campaignLinkedCount + selectedKeys.length > campaignAccountLimit
+      ) {
+        message.error(CAMPAIGN_MULTI_ACCOUNT_PLAN_MESSAGE)
+        return
+      }
       setSubmitting(true)
       try {
         await addAccountsToProject(projectId, selectedKeys)
@@ -152,7 +194,7 @@ function AddAccountModal({ open, onClose, onAdded, projectId }) {
         reset()
         onAdded?.()
       } catch (err) {
-        message.error(`Failed to add accounts: ${err.message}`)
+        message.error(err.message || CAMPAIGN_MULTI_ACCOUNT_PLAN_MESSAGE)
       } finally {
         setSubmitting(false)
       }
@@ -281,7 +323,11 @@ function AddAccountModal({ open, onClose, onAdded, projectId }) {
           key="submit"
           type="primary"
           loading={submitting}
-          disabled={isCohortMode && !selectedKeys.length}
+          disabled={
+            isCohortMode &&
+            (!selectedKeys.length ||
+              (campaignAccountLimit != null && campaignLinkedCount >= campaignAccountLimit))
+          }
           onClick={handleSubmit}
         >
           {isCohortMode ? 'Add to Campaign' : 'Add Accounts'}
@@ -293,6 +339,9 @@ function AddAccountModal({ open, onClose, onAdded, projectId }) {
           <Text type="secondary" style={{ display: 'block', marginBottom: 16 }}>
             Select accounts from your team portfolio to add to this campaign.
           </Text>
+          {capacityHint ? (
+            <Alert type="warning" showIcon title={capacityHint} style={{ marginBottom: 16 }} />
+          ) : null}
           {loadingAccounts ? (
             <div style={{ display: 'flex', justifyContent: 'center', padding: 32 }}>
               <Spin />
@@ -306,7 +355,25 @@ function AddAccountModal({ open, onClose, onAdded, projectId }) {
               columns={cohortAccountColumns}
               dataSource={availableAccounts}
               rowKey="id"
-              rowSelection={{ selectedRowKeys: selectedKeys, onChange: setSelectedKeys }}
+              rowSelection={{
+                type: campaignAccountLimit === 1 ? 'radio' : 'checkbox',
+                selectedRowKeys: selectedKeys,
+                onChange: (keys) => {
+                  if (campaignAccountLimit === 1 && keys.length > 1) {
+                    message.warning(CAMPAIGN_MULTI_ACCOUNT_PLAN_MESSAGE)
+                    setSelectedKeys([keys[keys.length - 1]])
+                    return
+                  }
+                  if (
+                    campaignAccountLimit != null &&
+                    campaignLinkedCount + keys.length > campaignAccountLimit
+                  ) {
+                    message.warning(CAMPAIGN_MULTI_ACCOUNT_PLAN_MESSAGE)
+                    return
+                  }
+                  setSelectedKeys(keys)
+                },
+              }}
               pagination={false}
               bordered
               scroll={{ y: 360 }}

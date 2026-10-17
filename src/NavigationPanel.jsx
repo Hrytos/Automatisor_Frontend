@@ -35,9 +35,11 @@ const opportunityItems = [
   { id: 'discovery', label: 'Discover', icon: <FileSearchOutlined /> },
   { id: 'qualify', label: 'Qualify', icon: <CheckSquareOutlined /> },
   { id: 'prospect', label: 'Prospect', icon: <MailOutlined /> },
-  //{ id: 'expand', label: 'Expand', icon: <FullscreenOutlined /> },
-  //{ id: 'retain', label: 'Retain', icon: <BorderOuterOutlined /> },
 ]
+
+function opportunityNavItems() {
+  return opportunityItems
+}
 
 const gettingStartedItems = [
   { id: 'getting-started', label: 'Getting Started', icon: <PlayCircleOutlined /> },
@@ -99,6 +101,7 @@ function NavigationPanel({
   const adminItems = superAdmin ? [{ id: 'requests', label: 'Users', icon: <UserAddOutlined /> }] : []
   const startItems = showGettingStarted ? gettingStartedItems : []
 
+  const opportunityItems = opportunityNavItems()
   const activeItem = [...startItems, ...mainNavItems, ...opportunityItems, ...adminItems, ...bottomItems]
     .filter((item) => !item.opensSupport)
     .find((item) => item.id === activeNavId)

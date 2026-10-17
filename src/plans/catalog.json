@@ -21,7 +21,8 @@
     "user_accounts": "Accounts the team adds. Seed accounts do not count. The number is how many are processed at once; more can wait in the queue.",
     "user_facilities": "Facilities the team adds. Seed facilities do not count. Same processing queue as accounts.",
     "solutions": "Offerings saved in Settings. This is not the ideal facility profile count.",
-    "user_ideal_facility_profiles": "Ideal facility profiles created after setup. Profiles saved during setup do not count. Free Trial is 10 and blocks another one. Starter is null, which means unlimited."
+    "user_ideal_facility_profiles": "Ideal facility profiles created after setup. Profiles saved during setup do not count. Free Trial is 10 and blocks another one. Starter is null, which means unlimited.",
+    "campaign_accounts_per_project": "Accounts linked to one Prospect campaign (project). Free Trial and Starter allow 1. Higher plans may allow more."
   },
   "plans": [
     {
@@ -37,9 +38,11 @@
           "user_accounts": 1,
           "user_facilities": 5,
           "user_ideal_facility_profiles": 10,
-          "solutions": 1
+          "solutions": 1,
+          "campaign_accounts_per_project": 1
         },
         "features": {
+          "campaign_department_picker": false,
           "account_sense": true,
           "facility_sense": true,
           "people_sense": true,
@@ -76,9 +79,11 @@
           "user_accounts": 10,
           "user_facilities": 100,
           "user_ideal_facility_profiles": null,
-          "solutions": 3
+          "solutions": 3,
+          "campaign_accounts_per_project": 1
         },
         "features": {
+          "campaign_department_picker": false,
           "account_sense": true,
           "facility_sense": true,
           "people_sense": true,

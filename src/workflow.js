@@ -104,6 +104,7 @@ export function isDiscoveringPeople(stage) {
 /** EditPanel funnel steps (session-only; persisted on AccountsTable while app is open). */
 export const EDIT_STEP = {
   GOALS: 'goals',
+  PEOPLE: 'people',
   MESSAGING: 'messaging',
   CAMPAIGN: 'campaign',
   LAUNCHED: 'launched',

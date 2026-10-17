@@ -88,10 +88,10 @@ async function classifyIcpFitment(input) {
 }
 
 function aggregateFitment(matches) {
+  if (!matches?.length) return 'Low'
   if (matches.some((m) => m.fitment === 'High')) return 'High'
   if (matches.some((m) => m.fitment === 'Medium')) return 'Medium'
-  if (matches.length) return 'Low'
-  return 'Medium'
+  return 'Low'
 }
 
 function buildIcpCandidate(researchRow, account, siteId) {
@@ -260,7 +260,7 @@ export async function matchSiteAgainstExistingIcpSegments(accountId, siteId, { a
       JSON.stringify(nextMatches) !== JSON.stringify(segment.matches || [])
     if (!changed) continue
 
-    await updateIcpSegmentMatches(segment.icpId, {
+    const result = await updateIcpSegmentMatches(segment.icpId, {
       matches: nextMatches,
       fitment: aggregateFitment(nextMatches),
       metadata: segment.metadata,
@@ -270,7 +270,7 @@ export async function matchSiteAgainstExistingIcpSegments(accountId, siteId, { a
       icpId: segment.icpId,
       segment: segment.segment,
       fitment: storedRow?.fitment || null,
-      action: storedRow ? 'upserted' : 'removed',
+      action: result ? (storedRow ? 'upserted' : 'removed') : 'deleted',
     })
   }
 
@@ -343,6 +343,9 @@ export async function findIcpMatches(criteria) {
  */
 export async function saveIcpSegment({ segmentName, criteria, matches }) {
   const matchRows = (matches || []).map((m) => toStoredIcpMatch(m))
+  if (!matchRows.length) {
+    throw new Error('At least one facility match is required to save an ideal facility profile')
+  }
 
   const fitment = aggregateFitment(matchRows)
   const segment = await createIcpSegment({
@@ -362,10 +365,17 @@ export async function saveOrUpdateIcpSegmentByCriteria({ segmentName, criteria, 
   if (!finalCriteria) throw new Error('Profile criteria is required')
 
   const matchRows = (matches || []).map((m) => toStoredIcpMatch(m))
-  const fitment = aggregateFitment(matchRows)
   const existing = await listIcpSegments()
   const prior = existing.find((row) => row.criteria.trim().toLowerCase() === finalCriteria.toLowerCase())
 
+  if (!matchRows.length) {
+    if (prior) {
+      await updateIcpSegmentMatches(prior.icpId, { matches: [] })
+    }
+    return null
+  }
+
+  const fitment = aggregateFitment(matchRows)
   if (prior) {
     return updateIcpSegmentMatches(prior.icpId, { matches: matchRows, fitment })
   }

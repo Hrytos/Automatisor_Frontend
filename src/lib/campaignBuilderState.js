@@ -1,6 +1,12 @@
-import { DEPARTMENTS } from '../constants/campaign.js'
+import {
+  ACCOUNT_MESSAGING_KEY,
+  DEPARTMENTS,
+  derivePersonalisationLevel,
+  isAccountLevelMessagingContent,
+  normalizePersonalisationSettings,
+} from '../constants/campaign.js'
 
-import { EDIT_STEP } from '../workflow.js'
+import { EDIT_STEP, STAGE, canOpenCampaignBuilder, stageIndex } from '../workflow.js'
 
 
 
@@ -48,6 +54,8 @@ export function hasCompleteMessaging(content) {
 
   if (!content || typeof content !== 'object') return false
 
+  if (isAccountLevelMessagingContent(content)) return true
+
   return DEPARTMENTS.every(
 
     (d) =>
@@ -64,6 +72,130 @@ export function hasCompleteMessaging(content) {
 
 
 
+/** Messaging exists but campaign.goal no longer matches metadata.builder.goalSnapshot. */
+export function isMessagingStale(campaign, messagingContent, goalText) {
+  const content =
+    messagingContent !== undefined ? messagingContent : campaign?.messagingContent
+  if (!hasCompleteMessaging(content)) return false
+  const snapshot = normalizeCampaignMetadata(campaign?.metadata).builder.goalSnapshot
+  const current = String(
+    goalText !== undefined ? goalText : campaign?.goal ?? '',
+  ).trim()
+  if (!snapshot) return false
+  return current !== String(snapshot).trim()
+}
+
+function normalizeSequenceSelectionForFingerprint(raw) {
+  const min = Number(raw?.min ?? 3)
+  const max = Number(raw?.max ?? 5)
+  const lo = Number.isFinite(min) ? min : 3
+  const hi = Number.isFinite(max) ? max : 5
+  return { min: Math.min(lo, hi), max: Math.max(lo, hi) }
+}
+
+function fingerprintRelevantSignal(row) {
+  if (!row || typeof row !== 'object') return null
+  const scope = row.scope === 'Site' || row.facility ? 'Site' : 'Account'
+  const signal = String(row.signal || row.title || '').trim()
+  const description = String(row.description || '').trim()
+  if (!signal && !description) return null
+  return {
+    signal,
+    scope,
+    risk: String(row.risk || 'Medium').trim(),
+    description,
+    costOfNotAutomating: String(row.costOfNotAutomating || '').trim(),
+    confidence: String(row.confidence || 'Medium').trim(),
+  }
+}
+
+function messagingBlockFingerprint(block) {
+  if (!block || typeof block !== 'object') return ''
+  const strategy = String(block.strategy || '').trim()
+  const signals = (Array.isArray(block.relevantSignals) ? block.relevantSignals : [])
+    .map(fingerprintRelevantSignal)
+    .filter(Boolean)
+    .sort((a, b) => a.signal.localeCompare(b.signal) || a.description.localeCompare(b.description))
+  return JSON.stringify({ strategy, signals })
+}
+
+/** Stable hash of strategy + relevant signals (account or all departments). */
+export function messagingInputsFingerprint(content) {
+  if (!content || typeof content !== 'object') return ''
+  if (isAccountLevelMessagingContent(content)) {
+    return messagingBlockFingerprint(content[ACCOUNT_MESSAGING_KEY])
+  }
+  return DEPARTMENTS.map((d) => `${d}:${messagingBlockFingerprint(content[d])}`).join('|')
+}
+
+export function sequenceBuildFingerprint({
+  goal,
+  messagingContent,
+  sequenceSelection,
+  targetPeopleKeys,
+} = {}) {
+  const goalPart = String(goal || '').trim()
+  const messagingPart = messagingInputsFingerprint(messagingContent)
+  const { min, max } = normalizeSequenceSelectionForFingerprint(sequenceSelection)
+  const targetsPart = String(targetPeopleKeys || '').trim()
+  return [goalPart, messagingPart, `${min}-${max}`, targetsPart].join('::')
+}
+
+function storedMessagingSequenceFingerprint(builder) {
+  if (!builder || typeof builder !== 'object') return null
+  if (builder.messagingSequenceFingerprint) return builder.messagingSequenceFingerprint
+  const full = builder.sequenceBuildFingerprint
+  if (!full || typeof full !== 'string') return null
+  const parts = full.split('::')
+  return parts.length >= 2 ? parts[1] : null
+}
+
+/** Sequences were generated (in snapshot, metadata, or campaign status). */
+export function campaignHasGeneratedSequences(campaign) {
+  if (hasCampaignSequenceBundle(campaign?.campaignSequence)) return true
+  const meta = normalizeCampaignMetadata(campaign?.metadata).builder
+  if (meta.sequencesGenerated) return true
+  const status = String(campaign?.status || CAMPAIGN_STATUS.ACTIVE)
+  return status === CAMPAIGN_STATUS.READY || status === CAMPAIGN_STATUS.LAUNCHED
+}
+
+/**
+ * Sequences in DB still match current messaging (signals/strategy).
+ * Pace and target-people changes do not force regeneration.
+ */
+export function isSequenceBuildCurrent(
+  campaign,
+  { messagingContent, goalText } = {},
+) {
+  const content =
+    messagingContent !== undefined ? messagingContent : campaign?.messagingContent
+  const goal = String(
+    goalText !== undefined ? goalText : campaign?.goal ?? '',
+  ).trim()
+  if (isMessagingStale(campaign, content, goal)) return false
+  if (!hasCompleteMessaging(content)) return false
+  if (!campaignHasGeneratedSequences(campaign)) return false
+
+  const currentMessagingFp = messagingInputsFingerprint(content)
+  const builder = normalizeCampaignMetadata(campaign?.metadata).builder
+  const storedMessagingFp = storedMessagingSequenceFingerprint(builder)
+  if (storedMessagingFp) return storedMessagingFp === currentMessagingFp
+
+  return messagingInputsFingerprint(campaign?.messagingContent) === currentMessagingFp
+}
+
+/** People step marked complete in builder, or downstream work already started. */
+export function isPeopleStepCompleted(campaign, messagingContent) {
+  const content =
+    messagingContent !== undefined ? messagingContent : campaign?.messagingContent
+  if (hasCompleteMessaging(content)) return true
+  if (hasCampaignSequenceBundle(campaign?.campaignSequence)) return true
+  const meta = normalizeCampaignMetadata(campaign?.metadata)
+  return Boolean(meta.builder.peopleStepCompleted)
+}
+
+
+
 export function hasCampaignSequenceBundle(raw) {
 
   if (!raw || typeof raw !== 'object') return false
@@ -72,6 +204,65 @@ export function hasCampaignSequenceBundle(raw) {
 
   return false
 
+}
+
+
+
+/** Saved campaign row — user already started or finished builder work. */
+export function hasPersistedCampaignBuilderWork(campaign) {
+  if (!campaign || isCampaignArchived(campaign)) return false
+  const status = String(campaign.status || CAMPAIGN_STATUS.ACTIVE)
+  if (
+    status === CAMPAIGN_STATUS.READY ||
+    status === CAMPAIGN_STATUS.LAUNCHED ||
+    status === CAMPAIGN_STATUS.FAILED ||
+    status === CAMPAIGN_STATUS.FORMULATING ||
+    status === CAMPAIGN_STATUS.CREATING
+  ) {
+    return true
+  }
+  if (String(campaign.goal || '').trim()) return true
+  if (hasCompleteMessaging(campaign.messagingContent)) return true
+  if (hasCampaignSequenceBundle(campaign.campaignSequence)) return true
+  const meta = normalizeCampaignMetadata(campaign?.metadata)
+  return Boolean(meta.builder.peopleStepCompleted)
+}
+
+
+
+/** Minimum workflow stage implied by a persisted campaign (session stage sync). */
+export function inferCampaignWorkflowStageFromRecord(campaign) {
+  if (!hasPersistedCampaignBuilderWork(campaign)) return null
+  const status = String(campaign.status || '')
+  if (status === CAMPAIGN_STATUS.LAUNCHED) return STAGE.LAUNCH_CAMPAIGN
+  if (status === CAMPAIGN_STATUS.READY || hasCampaignSequenceBundle(campaign.campaignSequence)) {
+    return STAGE.LAUNCH_CAMPAIGN
+  }
+  return STAGE.PEOPLE_READY
+}
+
+
+
+/** Create / Edit panel — session stage or persisted campaign. */
+export function canAccessCampaignBuilder({ stage, campaign } = {}) {
+  if (canOpenCampaignBuilder(stage)) return true
+  return hasPersistedCampaignBuilderWork(campaign)
+}
+
+
+
+function maxWorkflowStage(a, b) {
+  if (!a) return b
+  if (!b) return a
+  return stageIndex(a) >= stageIndex(b) ? a : b
+}
+
+
+
+/** Merge portfolio inference with saved campaign progress. */
+export function resolveAccountWorkflowStage({ portfolioStage, campaign }) {
+  const fromCampaign = inferCampaignWorkflowStageFromRecord(campaign)
+  return maxWorkflowStage(portfolioStage, fromCampaign)
 }
 
 
@@ -98,6 +289,14 @@ export function normalizeCampaignMetadata(raw) {
 
       error: builder.error ?? null,
 
+      peopleStepCompleted: Boolean(builder.peopleStepCompleted),
+
+      sequenceBuildFingerprint: builder.sequenceBuildFingerprint ?? null,
+
+      messagingSequenceFingerprint: builder.messagingSequenceFingerprint ?? null,
+
+      sequencesGenerated: Boolean(builder.sequencesGenerated),
+
     },
 
     preferences: {
@@ -109,6 +308,10 @@ export function normalizeCampaignMetadata(raw) {
       riskHighOnly: Boolean(preferences.riskHighOnly),
 
       confidenceHighOnly: Boolean(preferences.confidenceHighOnly),
+
+      personalisationLevel: preferences.personalisationLevel ?? 'Account',
+
+      personalisationSettings: preferences.personalisationSettings ?? null,
 
     },
 
@@ -141,6 +344,8 @@ function editStepToTab(step) {
   if (step === EDIT_STEP.MESSAGING) return 'messaging'
 
   if (step === EDIT_STEP.CAMPAIGN || step === EDIT_STEP.LAUNCHED) return 'campaign'
+
+  if (step === EDIT_STEP.PEOPLE) return 'people'
 
   return 'goals'
 
@@ -199,6 +404,11 @@ export function inferEditStep(campaign) {
   if (hasCampaignSequenceBundle(campaign?.campaignSequence)) return EDIT_STEP.CAMPAIGN
 
   if (hasCompleteMessaging(campaign?.messagingContent)) return EDIT_STEP.MESSAGING
+
+  if (isPeopleStepCompleted(campaign)) return EDIT_STEP.MESSAGING
+
+  const goal = String(campaign?.goal || '').trim()
+  if (goal) return EDIT_STEP.PEOPLE
 
   return EDIT_STEP.GOALS
 
@@ -276,6 +486,8 @@ export function resolveCampaignPanelFromCampaign(campaign) {
 
     preferences: meta.preferences,
 
+    peopleStepCompleted: isPeopleStepCompleted(campaign),
+
   }
 
 }
@@ -286,6 +498,48 @@ export function isAnyCampaignJobBusy(campaigns) {
 
   return (campaigns || []).some(isCampaignJobBusy)
 
+}
+
+/** Stable key for cohort poll + EditPanel — ignores object identity / latestUpdate-only noise. */
+export function campaignBuilderSyncRevision(campaign) {
+  if (!campaign) return ''
+  const meta = normalizeCampaignMetadata(campaign.metadata)
+  const builder = meta.builder || {}
+  let messagingKey = ''
+  let sequenceKey = ''
+  try {
+    messagingKey = JSON.stringify(campaign.messagingContent || {})
+  } catch {
+    messagingKey = ''
+  }
+  try {
+    sequenceKey = JSON.stringify(campaign.campaignSequence ?? campaign.campaign_sequence ?? null)
+  } catch {
+    sequenceKey = ''
+  }
+  return [
+    campaign.campaignId,
+    campaign.status,
+    String(campaign.goal || '').trim(),
+    builder.jobStartedAt,
+    builder.error,
+    builder.activeTab,
+    builder.peopleStepCompleted,
+    builder.goalSnapshot,
+    builder.messagingSequenceFingerprint,
+    builder.sequencesGenerated,
+    messagingKey,
+    sequenceKey,
+    JSON.stringify(campaign.sequenceSelection || null),
+  ].join('|')
+}
+
+export function campaignsByAccountRevision(byAccount) {
+  if (!byAccount || typeof byAccount !== 'object') return ''
+  return Object.keys(byAccount)
+    .sort()
+    .map((id) => `${id}:${campaignBuilderSyncRevision(byAccount[id])}`)
+    .join(';')
 }
 
 
@@ -304,6 +558,24 @@ export function indexCampaignsByAccountId(campaigns) {
     if (accountId) map[String(accountId)] = campaign
   }
   return map
+}
+
+export function getCampaignPersonalisationLevel(campaign) {
+  const meta = normalizeCampaignMetadata(campaign?.metadata)
+  const settings = normalizePersonalisationSettings(
+    meta.preferences.personalisationSettings,
+    meta.preferences.personalisationLevel,
+  )
+  return derivePersonalisationLevel(settings) || 'Account'
+}
+
+export function getCohortPersonalisationLevel(campaigns) {
+  const rows = campaigns || []
+  if (!rows.length) return 'Account'
+  const levels = rows.map(getCampaignPersonalisationLevel)
+  const unique = [...new Set(levels)]
+  if (unique.length === 1) return unique[0]
+  return 'Mixed'
 }
 
 function applyCohortHeader(row, { projectName = '', cohortContext = null } = {}) {
@@ -333,6 +605,7 @@ export function summarizeCohortCampaigns(campaigns, { projectName = '', cohortCo
         projectId: null,
         name: projectName || 'Cohort',
         status: CAMPAIGN_STATUS.ACTIVE,
+        personalisationLevel: 'Account',
         tags: [],
         teamName: '',
         team: [],
@@ -349,11 +622,21 @@ export function summarizeCohortCampaigns(campaigns, { projectName = '', cohortCo
     )
   }
 
-  const base = applyCohortHeader({ ...rows[0] }, headerOpts)
+  const cohortPersonalisationLevel = getCohortPersonalisationLevel(rows)
+
+  const base = applyCohortHeader(
+    { ...rows[0], personalisationLevel: cohortPersonalisationLevel },
+    headerOpts,
+  )
   const busy = rows.find((c) => isCampaignJobBusy(c))
   if (busy) {
     return applyCohortHeader(
-      { ...base, status: busy.status, latestUpdate: busy.latestUpdate || base.latestUpdate },
+      {
+        ...base,
+        status: busy.status,
+        latestUpdate: busy.latestUpdate || base.latestUpdate,
+        personalisationLevel: cohortPersonalisationLevel,
+      },
       headerOpts,
     )
   }
@@ -368,6 +651,7 @@ export function summarizeCohortCampaigns(campaigns, { projectName = '', cohortCo
         ...base,
         status: CAMPAIGN_STATUS.FAILED,
         latestUpdate: errors[0] || base.latestUpdate,
+        personalisationLevel: cohortPersonalisationLevel,
         metadata: {
           ...base.metadata,
           builder: {
@@ -381,7 +665,12 @@ export function summarizeCohortCampaigns(campaigns, { projectName = '', cohortCo
   }
 
   const allLaunched = rows.every((c) => String(c.status) === CAMPAIGN_STATUS.LAUNCHED)
-  if (allLaunched) return applyCohortHeader({ ...base, status: CAMPAIGN_STATUS.LAUNCHED }, headerOpts)
+  if (allLaunched) {
+    return applyCohortHeader(
+      { ...base, status: CAMPAIGN_STATUS.LAUNCHED, personalisationLevel: cohortPersonalisationLevel },
+      headerOpts,
+    )
+  }
 
   const ready = rows.filter(
     (c) => String(c.status) === CAMPAIGN_STATUS.READY || String(c.status) === CAMPAIGN_STATUS.LAUNCHED,
@@ -392,11 +681,12 @@ export function summarizeCohortCampaigns(campaigns, { projectName = '', cohortCo
         ...base,
         status: ready.length === rows.length ? CAMPAIGN_STATUS.READY : CAMPAIGN_STATUS.ACTIVE,
         latestUpdate: ready[0].latestUpdate || base.latestUpdate,
+        personalisationLevel: cohortPersonalisationLevel,
       },
       headerOpts,
     )
   }
 
-  return applyCohortHeader(base, headerOpts)
+  return applyCohortHeader({ ...base, personalisationLevel: cohortPersonalisationLevel }, headerOpts)
 }
 

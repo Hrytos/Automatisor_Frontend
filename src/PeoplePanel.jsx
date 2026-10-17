@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Table, Select, Checkbox, Button, Space, Typography, Spin, Alert } from 'antd'
 import { FilterOutlined, LinkedinFilled } from '@ant-design/icons'
 import { listPeople, listPeopleForCohort, updatePerson, updatePersonInCohort } from './api/people.js'
@@ -28,13 +28,23 @@ function columnFilter(options) {
   }
 }
 
-function PeoplePanel({ accountId, projectId, onChanged }) {
+function PeoplePanel({
+  accountId,
+  projectId,
+  onChanged,
+  hideAddButton = false,
+  dense = false,
+  addPeopleOpen: addPeopleOpenProp,
+  onAddPeopleOpenChange,
+}) {
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [departmentFilters, setDepartmentFilters] = useState([])
   const [seniorityFilters, setSeniorityFilters] = useState([])
-  const [addPeopleOpen, setAddPeopleOpen] = useState(false)
+  const [addPeopleOpenLocal, setAddPeopleOpenLocal] = useState(false)
+  const addPeopleOpen = addPeopleOpenProp ?? addPeopleOpenLocal
+  const setAddPeopleOpen = onAddPeopleOpenChange ?? setAddPeopleOpenLocal
 
   useEffect(() => {
     let cancelled = false
@@ -95,6 +105,49 @@ function PeoplePanel({ accountId, projectId, onChanged }) {
     [rows, departmentFilters, seniorityFilters],
   )
 
+  const targetHeaderState = useMemo(() => {
+    if (!filteredRows.length) return { checked: false, indeterminate: false }
+    const targetedCount = filteredRows.filter((row) => row.isTarget).length
+    if (targetedCount === 0) return { checked: false, indeterminate: false }
+    if (targetedCount === filteredRows.length) return { checked: true, indeterminate: false }
+    return { checked: false, indeterminate: true }
+  }, [filteredRows])
+
+  const [bulkTargetUpdating, setBulkTargetUpdating] = useState(false)
+
+  const setAllTargets = useCallback(
+    async (checked) => {
+      const keysInView = new Set(filteredRows.map((row) => row.key))
+      const toUpdate = filteredRows.filter((row) => !!row.isTarget !== checked)
+      if (!toUpdate.length) return
+
+      setRows((prev) =>
+        prev.map((row) => (keysInView.has(row.key) ? { ...row, isTarget: checked } : row)),
+      )
+
+      if (!projectId) return
+
+      setBulkTargetUpdating(true)
+      try {
+        await Promise.all(
+          toUpdate.map((row) => updatePersonInCohort(projectId, accountId, row.key, { isTarget: checked })),
+        )
+        onChanged?.()
+      } catch (err) {
+        console.error('Failed to update targets', err)
+        setRows((prev) =>
+          prev.map((row) => {
+            const match = toUpdate.find((u) => u.key === row.key)
+            return match ? { ...row, isTarget: !checked } : row
+          }),
+        )
+      } finally {
+        setBulkTargetUpdating(false)
+      }
+    },
+    [accountId, filteredRows, onChanged, projectId],
+  )
+
   const columns = [
     {
       title: 'Name',
@@ -149,11 +202,26 @@ function PeoplePanel({ accountId, projectId, onChanged }) {
       ),
     },
     {
-      title: 'Target',
+      title: projectId ? (
+        <Checkbox
+          checked={targetHeaderState.checked}
+          indeterminate={targetHeaderState.indeterminate}
+          disabled={bulkTargetUpdating || !filteredRows.length}
+          onChange={(e) => setAllTargets(e.target.checked)}
+        >
+          Target
+        </Checkbox>
+      ) : (
+        'Target'
+      ),
       dataIndex: 'isTarget',
       key: 'target',
       render: (isTarget, row) => (
-        <Checkbox checked={isTarget} onChange={(e) => updateRow(row.key, { isTarget: e.target.checked })} />
+        <Checkbox
+          checked={isTarget}
+          disabled={bulkTargetUpdating}
+          onChange={(e) => updateRow(row.key, { isTarget: e.target.checked })}
+        />
       ),
     },
   ]
@@ -162,12 +230,14 @@ function PeoplePanel({ accountId, projectId, onChanged }) {
   if (error) return <Alert type="error" title={error} />
 
   return (
-    <Space orientation="vertical" size={16} style={{ width: '100%' }}>
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-        <Button type="primary" onClick={() => setAddPeopleOpen(true)}>
-          + Add People
-        </Button>
-      </div>
+    <Space orientation="vertical" size={dense ? 8 : 16} style={{ width: '100%' }}>
+      {!hideAddButton ? (
+        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+          <Button type="primary" onClick={() => setAddPeopleOpen(true)}>
+            + Add People
+          </Button>
+        </div>
+      ) : null}
 
       <Table
         columns={columns}

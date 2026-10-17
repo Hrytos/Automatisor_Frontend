@@ -31,7 +31,7 @@ export async function saveOnboardingIcpSegments(rankResults) {
         matches: savable,
         source: 'onboarding',
       })
-      saved.push(segment)
+      if (segment) saved.push(segment)
     }
     return saved
   })()

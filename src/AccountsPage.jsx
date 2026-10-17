@@ -30,6 +30,7 @@ import {
   accountFacilitiesCountParts,
   resolvePortfolioCellState,
 } from './lib/portfolioCellState.js'
+import FacilitiesCountLabel from './components/FacilitiesCountLabel.jsx'
 import {
   getTeamPlanContext,
   hasIntegration,
@@ -63,17 +64,6 @@ function accountNeedsPolling(row, segments) {
   return false
 }
 
-function FacilitiesCountLabel({ row }) {
-  const { processed, total } = accountFacilitiesCountParts(row)
-  if (total <= 0) return '0'
-  return (
-    <span style={{ fontVariantNumeric: 'tabular-nums' }}>
-      <span style={{ fontSize: '1.15em', fontWeight: 600, lineHeight: 1 }}>{processed}</span>
-      <span style={{ fontWeight: 500 }}>/{total}</span>
-    </span>
-  )
-}
-
 function FacilitiesCell({ row, onOpen, planQueued }) {
   const state = resolvePortfolioCellState({
     kind: 'facilities',
@@ -86,7 +76,7 @@ function FacilitiesCell({ row, onOpen, planQueued }) {
     if ((row.facilitiesCount ?? 0) > 0) {
       return (
         <span style={{ cursor: 'pointer' }} onClick={onOpen}>
-          <FacilitiesCountLabel row={row} />
+          <FacilitiesCountLabel {...accountFacilitiesCountParts(row)} />
         </span>
       )
     }
@@ -95,7 +85,7 @@ function FacilitiesCell({ row, onOpen, planQueued }) {
   return (
     <PortfolioMetricCell state={state} kind="facilities" showEmptyHint>
       <span style={{ cursor: 'pointer' }} onClick={onOpen}>
-        <FacilitiesCountLabel row={row} />
+        <FacilitiesCountLabel {...accountFacilitiesCountParts(row)} />
       </span>
     </PortfolioMetricCell>
   )

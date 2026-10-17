@@ -130,6 +130,14 @@ export function formatAccountFacilitiesLabel(row) {
   return `${processed}/${total}`
 }
 
+/** Prospect cohort table — project-linked sites vs account portfolio total. */
+export function cohortFacilitiesCountParts(row) {
+  const processed = row?.cohortFacilitiesCount ?? row?.facilitiesCount ?? 0
+  const total =
+    row?.facilitiesDenominator ?? row?.portfolioFacilitiesCount ?? processed
+  return { processed, total }
+}
+
 /** Research done but Solution Fit verdict never written (matches facilitySolutionFit PROCESSING cell). */
 export function siteNeedsFitmentBackfill(row) {
   if (!row) return false

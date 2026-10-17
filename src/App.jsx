@@ -1,12 +1,8 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { Alert, Breadcrumb, Button, Spin } from 'antd'
-import { ExclamationCircleOutlined, LoadingOutlined } from '@ant-design/icons'
-import { brandNavy } from './tagStyles.js'
-import AccountsTable from './AccountsTable.jsx'
-import CampaignCard from './CampaignCard.jsx'
+import { Alert, Button, Spin } from 'antd'
 import NavigationPanel from './NavigationPanel.jsx'
-import ProspectPage from './ProspectPage.jsx'
+import { CampaignListPage, CampaignDetailPage } from './features/prospect/index.js'
 import FacilitiesPage from './FacilitiesPage.jsx'
 import FacilityResearchPage from './FacilityResearchPage.jsx'
 // import AskAutomatisorPage from './AskAutomatisorPage.jsx'
@@ -25,24 +21,6 @@ import SignupRequestsPage from './SignupRequestsPage.jsx'
 import SetupWizardScreen from './SetupWizardScreen.jsx'
 import { listFacilitiesDirectory } from './api/facilities.js'
 import { getSession, onAuthStateChange, signOut } from './api/auth.js'
-import { getProject } from './api/projects.js'
-import {
-  getCohortHeaderContext,
-  indexCampaignsByAccountId,
-  listCampaignsForProject,
-  summarizeCohortCampaigns,
-} from './api/campaigns.js'
-import {
-  hasAnyFailedCampaign,
-  isAnyCampaignJobBusy,
-  mergeCampaignMetadata,
-} from './lib/campaignBuilderState.js'
-import {
-  getCampaignBuilderSnapshot,
-  reconcileAllCampaignBuilderStates,
-  setCampaignBuilderSnapshot,
-  subscribeCampaignBuilder,
-} from './services/campaignBuilder.js'
 import { provisionSignupTeam } from './api/signup.js'
 import {
   GETTING_STARTED_NAV_ID,
@@ -63,6 +41,10 @@ import { isSuperAdmin } from './lib/superAdmin.js'
 import { getSelectedWorkspace, clearSelectedWorkspace } from './lib/workspaceContext.js'
 import { clearTeamIdCache, getTeamId } from './lib/teamId.js'
 import {
+  readRecentProspectCampaign,
+  writeRecentProspectCampaign,
+} from './lib/recentProspectCampaign.js'
+import {
   PATH,
   facilityPath,
   isAuthPath,
@@ -71,6 +53,7 @@ import {
   normalizePath,
   pathForNav,
   projectIdFromPathname,
+  legacyProspectRedirectPath,
   prospectPath,
   resolveRequiredPath,
   siteIdFromPathname,
@@ -142,16 +125,12 @@ function App() {
   const activeNavId = navIdFromPathname(pathname) || 'qualify'
   const selectedCohortId = projectIdFromPathname(pathname)
   const routeSiteId = siteIdFromPathname(pathname)
+  const legacyProspectRedirect = legacyProspectRedirectPath(pathname)
 
   const [accountsRefreshToken, setAccountsRefreshToken] = useState(0)
   const [prospectRefreshToken, setProspectRefreshToken] = useState(0)
-  const [cohortDetailRefreshToken, setCohortDetailRefreshToken] = useState(0)
+  const [recentProspectProjectId, setRecentProspectProjectId] = useState(null)
   const [qualifyInitialTab, setQualifyInitialTab] = useState('create')
-  const [selectedCohort, setSelectedCohort] = useState(null)
-  const [selectedCampaign, setSelectedCampaign] = useState(null)
-  const [cohortHeaderContext, setCohortHeaderContext] = useState(null)
-  const [campaignsByAccountId, setCampaignsByAccountId] = useState({})
-  const [cohortLoading, setCohortLoading] = useState(false)
   const [selectedFacility, setSelectedFacility] = useState(null)
   const [facilitiesFilter, setFacilitiesFilter] = useState(null)
   const [peopleFilter, setPeopleFilter] = useState(null)
@@ -214,121 +193,36 @@ function App() {
   }, [])
 
   useEffect(() => {
-    if (!selectedCohortId) {
-      setSelectedCohort(null)
-      setSelectedCampaign(null)
-      setCohortHeaderContext(null)
-      setCampaignsByAccountId({})
-      return
-    }
+    if (!legacyProspectRedirect) return undefined
+    navigate(legacyProspectRedirect, { replace: true })
+    return undefined
+  }, [legacyProspectRedirect, navigate])
+
+  useEffect(() => {
     let cancelled = false
-    setCohortLoading(true)
-    Promise.all([getProject(selectedCohortId), getCohortHeaderContext(selectedCohortId)])
-      .then(async ([project, headerContext]) => {
-        if (cancelled) return
-        setSelectedCohort(project)
-        setCohortHeaderContext(headerContext)
-        await reconcileAllCampaignBuilderStates(selectedCohortId)
-        const campaigns = await listCampaignsForProject(selectedCohortId)
-        if (cancelled) return
-        for (const row of campaigns) {
-          const accountId = mergeCampaignMetadata(row.metadata, {}).builder.contextAccountId
-          if (accountId) setCampaignBuilderSnapshot(selectedCohortId, accountId, row, { silent: true })
-        }
-        setCampaignsByAccountId(indexCampaignsByAccountId(campaigns))
-        setSelectedCampaign(
-          summarizeCohortCampaigns(campaigns, {
-            projectName: project?.name,
-            cohortContext: headerContext,
-          }),
-        )
+    getTeamId()
+      .then((teamId) => {
+        if (!cancelled) setRecentProspectProjectId(readRecentProspectCampaign(teamId))
       })
-      .catch((err) => {
-        console.error('Failed to load cohort', err)
-        if (!cancelled) {
-          setSelectedCohort(null)
-          setSelectedCampaign(null)
-          setCampaignsByAccountId({})
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setCohortLoading(false)
-      })
+      .catch(() => {})
     return () => {
       cancelled = true
     }
-  }, [selectedCohortId, cohortDetailRefreshToken])
+  }, [prospectRefreshToken])
 
-  // Mirror in-memory builder snapshots into React state (no network).
   useEffect(() => {
-    if (!selectedCohortId) return undefined
-
-    const unsub = subscribeCampaignBuilder(() => {
-      setCampaignsByAccountId((prev) => {
-        const next = { ...prev }
-        let changed = false
-        for (const id of Object.keys(prev)) {
-          const snap = getCampaignBuilderSnapshot(selectedCohortId, id)
-          if (snap && snap !== prev[id]) {
-            next[id] = snap
-            changed = true
-          }
-        }
-        if (changed) {
-          setSelectedCampaign(
-            summarizeCohortCampaigns(Object.values(next), {
-              projectName: selectedCohort?.name,
-              cohortContext: cohortHeaderContext,
-            }),
-          )
-        }
-        return changed ? next : prev
-      })
+    if (!selectedCohortId || activeNavId !== 'prospect') return undefined
+    const projectId = String(selectedCohortId)
+    let cancelled = false
+    getTeamId().then((teamId) => {
+      if (cancelled) return
+      writeRecentProspectCampaign(teamId, projectId)
+      setRecentProspectProjectId(projectId)
     })
-
-    return unsub
-  }, [selectedCohortId, selectedCohort?.name, cohortHeaderContext])
-
-  // Poll server only while a campaign job is running (3s interval).
-  const anyCampaignBusy = isAnyCampaignJobBusy(Object.values(campaignsByAccountId))
-  useEffect(() => {
-    if (!selectedCohortId || !anyCampaignBusy) return undefined
-
-    let cancelled = false
-    const refreshFromServer = async () => {
-      const campaigns = await listCampaignsForProject(selectedCohortId)
-      if (cancelled) return campaigns
-      const byAccount = indexCampaignsByAccountId(campaigns)
-      setCampaignsByAccountId(byAccount)
-      setSelectedCampaign(
-        summarizeCohortCampaigns(campaigns, {
-          projectName: selectedCohort?.name,
-          cohortContext: cohortHeaderContext,
-        }),
-      )
-      for (const [accountId, row] of Object.entries(byAccount)) {
-        setCampaignBuilderSnapshot(selectedCohortId, accountId, row, { silent: true })
-      }
-      return campaigns
-    }
-
-    refreshFromServer().catch((err) => console.error('Failed to poll campaign builder', err))
-
-    const intervalId = window.setInterval(() => {
-      refreshFromServer()
-        .then((campaigns) => {
-          if (!cancelled && !isAnyCampaignJobBusy(campaigns)) {
-            setAccountsRefreshToken((t) => t + 1)
-          }
-        })
-        .catch((err) => console.error('Failed to poll campaign builder', err))
-    }, 3000)
-
     return () => {
       cancelled = true
-      window.clearInterval(intervalId)
     }
-  }, [selectedCohortId, selectedCohort?.name, anyCampaignBusy, cohortHeaderContext])
+  }, [selectedCohortId, activeNavId])
 
   useEffect(() => {
     if (!session) {
@@ -667,50 +561,17 @@ function App() {
   const handleOpenCohort = (projectId) => {
     setAccountsRefreshToken((t) => t + 1)
     setProspectRefreshToken((t) => t + 1)
+    const id = String(projectId)
+    setRecentProspectProjectId(id)
+    getTeamId()
+      .then((teamId) => writeRecentProspectCampaign(teamId, id))
+      .catch(() => {})
     capture('cohort opened', { project_id: projectId })
     navigate(prospectPath(projectId))
   }
 
-  const handleCohortUpdated = ({ name, latestUpdate, status }) => {
-    if (status) {
-      setSelectedCohort((prev) => (prev ? { ...prev, status } : prev))
-      setSelectedCampaign((prev) => (prev ? { ...prev, status, latestUpdate: latestUpdate || prev.latestUpdate } : prev))
-      setProspectRefreshToken((t) => t + 1)
-    }
-    if (name) {
-      setSelectedCohort((prev) => (prev ? { ...prev, name } : prev))
-      setCohortHeaderContext((prev) =>
-        prev
-          ? {
-              ...prev,
-              projectName: name,
-              latestUpdate: latestUpdate || prev.latestUpdate,
-            }
-          : prev,
-      )
-      setSelectedCampaign((prev) =>
-        prev ? { ...prev, name, latestUpdate: latestUpdate || prev.latestUpdate } : prev,
-      )
-      setProspectRefreshToken((t) => t + 1)
-    }
-  }
-
-  const handleCampaignAccountChange = (accountId, campaign) => {
-    if (!selectedCohortId || !accountId || !campaign) return
-    setCampaignBuilderSnapshot(selectedCohortId, accountId, campaign)
-    setCampaignsByAccountId((prev) => {
-      const next = { ...prev, [String(accountId)]: campaign }
-      setSelectedCampaign(
-        summarizeCohortCampaigns(Object.values(next), {
-          projectName: selectedCohort?.name,
-          cohortContext: cohortHeaderContext,
-        }),
-      )
-      return next
-    })
-  }
-
-  const showCohortList = activeNavId === 'prospect' && !selectedCohortId
+  const showProspectList = activeNavId === 'prospect' && !selectedCohortId
+  const showProspectDetail = activeNavId === 'prospect' && Boolean(selectedCohortId)
 
   const sessionEmail = session?.user?.email || ''
   const authEmailConfirmed = Boolean(session?.user?.email_confirmed_at)
@@ -887,43 +748,6 @@ function App() {
             .filter(Boolean)
             .join(' ')}
         >
-        {selectedCohortId && isAnyCampaignJobBusy(Object.values(campaignsByAccountId)) ? (
-          <div
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 8,
-              marginBottom: 12,
-              color: brandNavy,
-              fontWeight: 600,
-              fontSize: 14,
-              lineHeight: 1.4,
-            }}
-          >
-            <LoadingOutlined spin style={{ fontSize: 15, color: brandNavy }} />
-            <span>Campaign creation in progress — messaging or sequences are being generated.</span>
-          </div>
-        ) : null}
-        {selectedCohortId && hasAnyFailedCampaign(Object.values(campaignsByAccountId)) ? (
-          <div
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 8,
-              marginBottom: 12,
-              color: '#cf1322',
-              fontWeight: 600,
-              fontSize: 14,
-              lineHeight: 1.4,
-            }}
-          >
-            <ExclamationCircleOutlined style={{ fontSize: 15 }} />
-            <span>
-              {mergeCampaignMetadata(selectedCampaign?.metadata, {}).builder.error ||
-                'Campaign needs attention — open Create on that account row to retry.'}
-            </span>
-          </div>
-        ) : null}
         {/* Ask Automatisor page disabled until feature-ready:
             activeNavId === 'ask' ? <AskAutomatisorPage /> : ... */}
         <NavKeepAlive active={activeNavId === GETTING_STARTED_NAV_ID} preventScroll>
@@ -970,11 +794,12 @@ function App() {
         <NavKeepAlive active={activeNavId === 'settings'}>
           <SettingsPage />
         </NavKeepAlive>
-        <NavKeepAlive active={showCohortList}>
-          <ProspectPage
+        <NavKeepAlive active={showProspectList}>
+          <CampaignListPage
             onOpenCohort={handleOpenCohort}
-            isActive={showCohortList}
+            isActive={showProspectList}
             refreshToken={prospectRefreshToken}
+            recentProjectId={recentProspectProjectId}
           />
         </NavKeepAlive>
         <NavKeepAlive active={activeNavId === 'facilities' && !routeSiteId}>
@@ -1005,47 +830,19 @@ function App() {
             </div>
           )}
         </NavKeepAlive>
-        <NavKeepAlive active={activeNavId === 'prospect' && Boolean(selectedCohortId)}>
-          {cohortLoading ? (
-            <div style={{ display: 'flex', justifyContent: 'center', padding: 48 }}>
-              <Spin />
-            </div>
-          ) : (
-            <>
-              {selectedCohort && (
-                <Breadcrumb
-                  items={[
-                    { title: <a onClick={() => navigate(PATH.prospect)}>Prospect</a> },
-                    { title: selectedCohort.name },
-                  ]}
-                />
-              )}
-              <CampaignCard
-                campaign={selectedCampaign}
-                projectId={selectedCohortId}
-                cohortStatus={selectedCohort?.status}
-                syncedToIcp={Boolean(selectedCohort?.icpId)}
-                onAccountAdded={() => setAccountsRefreshToken((t) => t + 1)}
-                onCohortUpdated={handleCohortUpdated}
-                onCohortArchived={() => {
-                  setSelectedCohort(null)
-                  setSelectedCampaign(null)
-                  setCampaignsByAccountId({})
-                  setProspectRefreshToken((t) => t + 1)
-                  navigate(PATH.prospect)
-                }}
-              />
-              <AccountsTable
-                refreshToken={accountsRefreshToken}
-                projectId={selectedCohortId}
-                cohortStatus={selectedCohort?.status}
-                campaignsByAccountId={campaignsByAccountId}
-                onCampaignChange={handleCampaignAccountChange}
-                onOpenFacilityResearch={handleOpenFacilityResearch}
-                isActive={activeNavId === 'prospect' && Boolean(selectedCohortId)}
-              />
-            </>
-          )}
+        <NavKeepAlive active={showProspectDetail}>
+          <CampaignDetailPage
+            projectId={selectedCohortId}
+            refreshToken={prospectRefreshToken}
+            accountsRefreshToken={accountsRefreshToken}
+            onAccountsRefresh={() => setAccountsRefreshToken((t) => t + 1)}
+            onOpenFacilityResearch={handleOpenFacilityResearch}
+            isActive={showProspectDetail}
+            onCohortArchived={() => {
+              setProspectRefreshToken((t) => t + 1)
+              navigate(PATH.prospect)
+            }}
+          />
         </NavKeepAlive>
         </div>
       </div>

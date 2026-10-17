@@ -274,6 +274,14 @@ strong {
   font-weight: 600;
   white-space: normal;
   vertical-align: bottom;
+  text-align: left !important;
+  padding: 10px 16px 14px !important;
+  border-left: 1px solid transparent;
+  border-right: 1px solid transparent;
+}
+
+.accounts-table .ant-table-thead > tr > th .ant-table-column-title {
+  text-align: left;
 }
 
 .accounts-table .ant-table-tbody > tr {
@@ -285,6 +293,7 @@ strong {
   vertical-align: middle;
   overflow: hidden;
   padding: 20px 16px !important;
+  text-align: left !important;
   border-top: 1px solid #D0D0D0;
   border-bottom: 1px solid #D0D0D0;
 }
@@ -1283,5 +1292,378 @@ strong {
   font-variant-numeric: tabular-nums;
   color: rgba(0, 0, 0, 0.88);
   text-shadow: none;
+}
+
+.prospect-campaign-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.prospect-campaign-detail__breadcrumb {
+  margin-bottom: 8px !important;
+}
+
+.prospect-campaign-detail__header {
+  margin-bottom: 0;
+}
+
+.prospect-campaign-detail .prospect-campaign-header__main {
+  gap: 8px;
+}
+
+.prospect-campaign-detail .prospect-campaign-header__field-label {
+  margin-bottom: 2px;
+}
+
+.prospect-campaign-detail .prospect-campaign-accounts {
+  margin-top: 6px;
+}
+
+.prospect-campaign-detail .prospect-campaign-accounts .ant-table-thead > tr > th {
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+.prospect-campaign-detail .prospect-campaign-accounts .ant-table-tbody > tr > td {
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+
+.cohort-facility-addresses__tag .anticon {
+  margin-top: 3px;
+  flex-shrink: 0;
+  font-size: 12px;
+  color: #030149;
+  opacity: 0.75;
+}
+
+.cohort-facility-addresses__tag > span:last-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.prospect-campaign-accounts .ant-table-cell:has(.cohort-facility-addresses) {
+  overflow: visible;
+  white-space: normal;
+}
+
+/* Account pickers: keep selection on radio/checkbox only — no row fill. */
+.prospect-campaign-accounts .ant-table-tbody > tr.ant-table-row-selected > td,
+.account-picker-table .ant-table-tbody > tr.ant-table-row-selected > td {
+  background: #fff !important;
+}
+
+.prospect-campaign-accounts .ant-table-tbody > tr.ant-table-row-selected:hover > td,
+.account-picker-table .ant-table-tbody > tr.ant-table-row-selected:hover > td {
+  background: #fafafa !important;
+}
+
+.account-picker-table .ant-table-tbody > tr.ant-table-row-selected {
+  background: transparent !important;
+}
+
+.prospect-campaign-accounts .ant-table colgroup col {
+  min-width: 0;
+}
+
+.prospect-campaign-accounts .ant-table-thead > tr > th,
+.prospect-campaign-accounts .ant-table-tbody > tr > td {
+  box-sizing: border-box;
+}
+
+.prospect-campaign-header__layout {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+}
+
+.prospect-campaign-header__main {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+
+.prospect-campaign-header__title-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.prospect-campaign-header__title-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.prospect-campaign-header__title-actions-top {
+  display: flex;
+  justify-content: flex-end;
+  width: 100%;
+}
+
+.prospect-campaign-header__title-actions-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 12px 16px;
+}
+
+.prospect-campaign-secondary-toolbar {
+  font-size: 16px;
+  color: rgba(0, 0, 0, 0.88);
+}
+
+.prospect-campaign-header__meta-band {
+  width: 100%;
+  max-width: 100%;
+}
+
+.prospect-campaign-header__fields {
+  display: grid;
+  grid-template-columns: minmax(120px, auto) minmax(72px, auto) minmax(112px, auto) minmax(96px, auto) minmax(
+      200px,
+      1fr
+    );
+  column-gap: 32px;
+  row-gap: 0;
+  align-items: start;
+  min-width: 0;
+}
+
+@media (max-width: 900px) {
+  .prospect-campaign-header__fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 24px;
+    row-gap: 12px;
+  }
+
+  .prospect-campaign-header__field--wide {
+    grid-column: 1 / -1;
+  }
+}
+
+.prospect-campaign-header__field {
+  min-width: 0;
+}
+
+.prospect-campaign-header__field-label {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.prospect-campaign-header__field-value {
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.prospect-campaign-header__field-value .ant-typography {
+  margin: 0;
+}
+
+.prospect-campaign-header__add-account-wrap {
+  display: inline-block;
+}
+
+.edit-panel-people-tab {
+  width: 100%;
+  margin-top: -8px;
+}
+
+.edit-panel-people-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 20px;
+  width: 100%;
+  margin-bottom: 8px;
+}
+
+.edit-panel-people-toolbar__scopes {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.edit-panel-people-toolbar__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 12px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.edit-panel-campaign-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  width: 100%;
+}
+
+.edit-panel-campaign-toolbar__filters {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.edit-panel-campaign-toolbar__launch {
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.edit-panel-campaign-toolbar__scopes {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.edit-panel-campaign-toolbar__launch-inner {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.plan-upgrade-hint__wrap {
+  display: inline-flex;
+  vertical-align: middle;
+  line-height: 0;
+}
+
+.plan-upgrade-hint--icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fff4ed;
+  color: #f25c19;
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+.plan-upgrade-hint--tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px 2px 6px;
+  border-radius: 999px;
+  background: #fff4ed;
+  color: #f25c19;
+  border: 1px solid rgba(242, 92, 25, 0.35);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.plan-upgrade-hint__glyph {
+  font-size: 10px;
+}
+
+.plan-upgrade-select-dropdown .ant-select-item-option-disabled {
+  cursor: not-allowed;
+}
+
+.plan-upgrade-select-dropdown .ant-select-item-option-disabled .plan-upgrade-select-option__label {
+  color: rgba(0, 0, 0, 0.45);
+}
+
+.plan-upgrade-select-dropdown .ant-select-item-option-disabled .plan-upgrade-hint,
+.plan-upgrade-select-dropdown .ant-select-item-option-disabled .plan-upgrade-hint__wrap {
+  opacity: 1 !important;
+  filter: none !important;
+  color: #f25c19;
+}
+
+.plan-upgrade-select-dropdown .ant-select-item-option-disabled .plan-upgrade-select-option {
+  opacity: 1;
+}
+
+.plan-upgrade-select-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+}
+
+.plan-upgrade-select-option__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.campaign-type-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px 2px 8px;
+  border-radius: 999px;
+  background: #e8ebf7;
+  color: #030149;
+  border: 1px solid #aeb8de;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.campaign-type-tag__icon {
+  font-size: 12px;
+  color: #030149;
+  opacity: 0.85;
+}
+
+.campaign-type-tag__text {
+  line-height: 1.2;
+}
+
+.plan-gated-field__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+  font-size: 13px;
+  color: rgba(0, 0, 0, 0.45);
+}
+
+/* Prospect — campaign list account logos (stacked circles) */
+.campaign-linked-accounts.ant-avatar-group {
+  display: inline-flex;
+  align-items: center;
+}
+
+.campaign-linked-accounts.ant-avatar-group .ant-avatar {
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 1px rgba(3, 1, 73, 0.06);
+}
+
+.campaign-linked-accounts.ant-avatar-group .ant-avatar:not(:first-child) {
+  margin-inline-start: -10px;
+}
+
+.campaign-linked-accounts.ant-avatar-group .ant-avatar-image img {
+  object-fit: cover;
+}
+
+.campaign-linked-accounts--empty {
+  font-size: 13px;
 }
 

@@ -3,6 +3,7 @@ import { getTeamId } from '../lib/teamId.js'
 import { filterPeopleByDepartment, getTeamPlanContext, isAccountPeopleVisible } from '../plans/index.js'
 import { normalizeIcpSegmentId } from './icp.js'
 import { ensureCampaignForProject } from './campaigns.js'
+import { logoUrlForDomain } from '../utils/logo.js'
 
 function displayUserName(user) {
   return (
@@ -28,6 +29,33 @@ async function resolveOwnerName(explicit) {
 const PROJECT_SELECT =
   'project_id, team_id, name, status, owner_name, description, created_at, icp_id, icp_fitments'
 const PROJECT_SELECT_LEGACY = 'project_id, team_id, name, status, owner_name, description, created_at'
+
+/** Secondary IFP-split campaigns (no icp_id column) — encoded in description. */
+const IFP_SOURCE_DESC_RE = /^ifp_source:([0-9a-f-]{36})(?:\|(.*?))?$/i
+
+export function encodeIcpSourceDescription(sourceIcpId, note = '') {
+  const id = normalizeIcpSegmentId(sourceIcpId)
+  if (!id) return String(note || '').trim()
+  const noteTrim = String(note || '').trim()
+  return noteTrim ? `ifp_source:${id}|${noteTrim}` : `ifp_source:${id}`
+}
+
+export function parseIcpSourceDescription(description) {
+  const raw = String(description || '').trim()
+  const match = raw.match(IFP_SOURCE_DESC_RE)
+  if (!match) return null
+  return {
+    sourceIcpId: normalizeIcpSegmentId(match[1]),
+    note: match[2] || '',
+  }
+}
+
+/** Display + UI sync tag: primary icp_id or ifp_source description marker. */
+export function resolveProjectIcpId(row) {
+  const primary = normalizeIcpSegmentId(row?.icp_id ?? row?.icpId)
+  if (primary) return primary
+  return parseIcpSourceDescription(row?.description)?.sourceIcpId || null
+}
 
 function isMissingIcpColumn(error) {
   return /icp_id|icp_fitments/i.test(error?.message || '')
@@ -104,13 +132,42 @@ export async function listProjects(teamId) {
   const contactCounts = countBy(contacts.data)
 
   const accountIdsByProject = new Map()
+  const accountOrderByProject = new Map()
   const cohortAccountIds = new Set()
   for (const row of accounts.data || []) {
     if (!row.project_id || !row.account_id) continue
     cohortAccountIds.add(row.account_id)
     if (!accountIdsByProject.has(row.project_id)) accountIdsByProject.set(row.project_id, new Set())
     accountIdsByProject.get(row.project_id).add(row.account_id)
+    if (!accountOrderByProject.has(row.project_id)) accountOrderByProject.set(row.project_id, [])
+    const ordered = accountOrderByProject.get(row.project_id)
+    if (!ordered.includes(row.account_id)) ordered.push(row.account_id)
   }
+
+  const accountMetaById = new Map()
+  if (cohortAccountIds.size) {
+    const { data: platformAccounts, error: platformAcctErr } = await supabase
+      .from('accounts')
+      .select('account_id, company_name, account_domain')
+      .in('account_id', [...cohortAccountIds])
+    if (platformAcctErr) {
+      console.warn('[projects] account metadata load failed', platformAcctErr.message)
+    } else {
+      for (const account of platformAccounts || []) {
+        if (!account?.account_id) continue
+        accountMetaById.set(account.account_id, {
+          id: account.account_id,
+          name: account.company_name || 'Account',
+          logo: logoUrlForDomain(account.account_domain),
+        })
+      }
+    }
+  }
+
+  const linkedAccountsForProject = (projectId) =>
+    (accountOrderByProject.get(projectId) || [])
+      .map((accountId) => accountMetaById.get(accountId))
+      .filter(Boolean)
 
   const teamPeopleByAccount = new Map()
   const teamSitesByAccount = new Map()
@@ -168,13 +225,14 @@ export async function listProjects(teamId) {
       name: p.name,
       status: p.status || 'Active',
       accounts: acctCounts.get(p.project_id) || 0,
+      linkedAccounts: linkedAccountsForProject(p.project_id),
       facilitiesActive,
       facilitiesTotal: Math.max(facilitiesActive, facilitiesTotalByProject.get(p.project_id) || facilitiesActive),
       peopleActive,
       peopleTotal: Math.max(peopleActive, peopleTotal),
       owner: p.owner_name || '—',
       description: p.description || '',
-      icpId: p.icp_id || null,
+      icpId: resolveProjectIcpId(p),
       icpFitments: Array.isArray(p.icp_fitments) ? p.icp_fitments : [],
     }
   })
@@ -258,7 +316,7 @@ export async function getProject(projectId) {
     status: data.status || 'Active',
     owner: data.owner_name || '—',
     description: data.description || '',
-    icpId: data.icp_id || null,
+    icpId: resolveProjectIcpId(data),
     icpFitments: Array.isArray(data.icp_fitments) ? data.icp_fitments : [],
   }
 }
@@ -301,6 +359,7 @@ export async function createProject({
   icpId,
   icp_id,
   icpFitments,
+  sourceIcpId,
   sites = [],
 } = {}) {
   const trimmedName = String(name || '').trim()
@@ -308,11 +367,18 @@ export async function createProject({
 
   const tid = await getTeamId()
   const linkedIcpId = normalizeIcpSegmentId(icpId ?? icp_id)
+  const secondaryIcpId = linkedIcpId ? null : normalizeIcpSegmentId(sourceIcpId)
   const fitments = [...new Set((icpFitments || []).map((value) => String(value || '').trim()).filter(Boolean))]
   if (fitments.length && !linkedIcpId) {
     throw new Error('Ideal facility profile id is required to create a synced campaign.')
   }
   const ids = [...new Set((accountIds || []).map((id) => String(id || '').trim()).filter(Boolean))]
+
+  if (ids.length) {
+    const plan = await getTeamPlanContext(tid)
+    const { assertCampaignAccountLinksAllowed } = await import('../features/prospect/planCampaign.js')
+    assertCampaignAccountLinksAllowed(plan, { currentLinked: 0, addCount: ids.length })
+  }
 
   // Linking is idempotent, so an ICP cohort left incomplete by an earlier failure is filled in here.
   const linkCohortContents = async (projectId) => {
@@ -343,7 +409,7 @@ export async function createProject({
     name: trimmedName,
     status: 'Active',
     owner_name: owner,
-    description: '',
+    description: secondaryIcpId ? encodeIcpSourceDescription(secondaryIcpId) : '',
   }
   if (linkedIcpId) {
     payload.icp_id = linkedIcpId
@@ -397,7 +463,89 @@ export async function createProject({
     peopleTotal: 0,
     owner,
     description: '',
-    icpId: linkedIcpId,
+    icpId: linkedIcpId || secondaryIcpId,
     icpFitments: linkedIcpId ? fitments : [],
   }
+}
+
+/**
+ * Create Prospect campaign(s) from an IFP fitment selection.
+ * When the plan allows only one account per project, creates one project per account
+ * (first project retains icp_id for Qualify “Open campaign”; others are cohort-only links).
+ */
+export async function createSyncedCampaignsFromIfp({
+  segmentName,
+  icpId,
+  icpFitments,
+  scopedMatches,
+} = {}) {
+  const trimmedSegmentName = String(segmentName || '').trim()
+  if (!trimmedSegmentName) throw new Error('Cohort name is required.')
+
+  const linkedIcpId = normalizeIcpSegmentId(icpId)
+  if (!linkedIcpId) {
+    throw new Error('Ideal facility profile id is required to create a synced campaign.')
+  }
+
+  const {
+    accountDisplayNameFromIcpMatches,
+    groupIcpMatchesByAccount,
+    icpMatchesToProjectSites,
+  } = await import('./icp.js')
+
+  const groups = groupIcpMatchesByAccount(scopedMatches)
+  const accountIds = [...groups.keys()]
+  if (!accountIds.length) {
+    throw new Error('No accounts in the selected fitment levels.')
+  }
+
+  const tid = await getTeamId()
+  const plan = await getTeamPlanContext(tid)
+  const { getCampaignAccountsPerProjectLimit } = await import('../features/prospect/planCampaign.js')
+  const perProjectLimit = getCampaignAccountsPerProjectLimit(plan)
+  const splitPerAccount =
+    perProjectLimit != null && perProjectLimit <= 1 && accountIds.length > 1
+
+  if (!splitPerAccount) {
+    const row = await createProject({
+      name: trimmedSegmentName,
+      accountIds,
+      icpId: linkedIcpId,
+      icpFitments,
+      sites: icpMatchesToProjectSites(scopedMatches),
+    })
+    return { projects: [row], primaryId: row.id }
+  }
+
+  const sortedAccountIds = [...accountIds].sort((a, b) =>
+    accountDisplayNameFromIcpMatches(groups.get(a), a).localeCompare(
+      accountDisplayNameFromIcpMatches(groups.get(b), b),
+    ),
+  )
+
+  const existingIcpProject = await getProjectByIcpId(linkedIcpId, tid)
+  const projects = []
+
+  for (let i = 0; i < sortedAccountIds.length; i++) {
+    const accountId = sortedAccountIds[i]
+    const accountMatches = groups.get(accountId) || []
+    const accountLabel = accountDisplayNameFromIcpMatches(accountMatches, accountId)
+    const name =
+      sortedAccountIds.length === 1
+        ? trimmedSegmentName
+        : `${trimmedSegmentName} — ${accountLabel}`
+    const linkIcpToProject = !existingIcpProject && i === 0
+
+    const row = await createProject({
+      name,
+      accountIds: [accountId],
+      icpId: linkIcpToProject ? linkedIcpId : undefined,
+      icpFitments: linkIcpToProject ? icpFitments : undefined,
+      sourceIcpId: linkIcpToProject ? undefined : linkedIcpId,
+      sites: icpMatchesToProjectSites(accountMatches),
+    })
+    projects.push(row)
+  }
+
+  return { projects, primaryId: projects[0]?.id }
 }

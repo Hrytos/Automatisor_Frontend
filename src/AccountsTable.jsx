@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
+import { useState, useEffect, useCallback, useRef, useMemo, forwardRef, useImperativeHandle } from 'react'
 import { Table, Tag, Avatar, Button, Progress, Space, Typography, Alert, Card, Modal, message } from 'antd'
 import Drawer from './AppDrawer.jsx'
 import {
@@ -7,6 +7,7 @@ import {
   InboxOutlined,
   LoadingOutlined,
 } from '@ant-design/icons'
+import CohortFacilityAddresses from './components/CohortFacilityAddresses.jsx'
 import PeopleCountCell from './PeopleCountCell.jsx'
 import { primaryTagStyle, brandOrange, circleTagStyle } from './tagStyles.js'
 import { listAccounts, listAccountsForProject } from './api/accounts.js'
@@ -39,7 +40,13 @@ import {
 } from './workflow.js'
 import PortfolioMetricCell from './PortfolioMetricCell.jsx'
 import { resolvePortfolioCellState } from './lib/portfolioCellState.js'
-import { CAMPAIGN_STATUS, inferCampaignTableAction, isCohortArchived } from './lib/campaignBuilderState.js'
+import {
+  CAMPAIGN_STATUS,
+  canAccessCampaignBuilder,
+  inferCampaignTableAction,
+  isCohortArchived,
+  resolveAccountWorkflowStage,
+} from './lib/campaignBuilderState.js'
 import { archiveCampaignForProjectAccount, ensureCampaignForProjectAccount } from './api/campaigns.js'
 
 const { Title, Text } = Typography
@@ -114,28 +121,45 @@ function facilitiesCountForRow(row, projectId) {
   return row.portfolioFacilitiesCount ?? row.facilitiesCount ?? 0
 }
 
-function inferWorkflowStage(row, projectId) {
-  const hasPeople = (row.peopleCount ?? 0) > 0
+function facilitiesDenominatorForRow(row, projectId) {
+  if (projectId != null) {
+    return row.facilitiesDenominator ?? row.portfolioFacilitiesCount ?? facilitiesCountForRow(row, projectId)
+  }
+  return row.portfolioFacilitiesCount ?? row.facilitiesCount ?? 0
+}
+
+function inferWorkflowStage(row, projectId, campaign) {
+  const hasPeople =
+    (row.teamPeopleCount ?? row.peopleCount ?? 0) > 0 ||
+    (row.cohortTargetCount ?? row.cohortLinkedCount ?? 0) > 0
   const hasFacilitySignals = (row.facilityLevelBuyingSignals?.length ?? 0) > 0
   const hasAccountSignals = (row.accountLevelBuyingSignals?.length ?? 0) > 0
   const hasFacilities = facilitiesCountForRow(row, projectId) > 0
 
-  if (hasPeople && hasFacilitySignals) return STAGE.PEOPLE_READY
-  if (hasFacilitySignals) return STAGE.FACILITY_SIGNALS_READY
-  if (hasAccountSignals) return STAGE.ACCOUNT_SIGNALS_READY
-  if (hasFacilities) return STAGE.FACILITIES_READY
-  return STAGE.NEW_ACCOUNT
+  let fromPortfolio = STAGE.NEW_ACCOUNT
+  if (hasPeople && hasFacilitySignals) fromPortfolio = STAGE.PEOPLE_READY
+  else if (hasFacilitySignals) fromPortfolio = STAGE.FACILITY_SIGNALS_READY
+  else if (hasAccountSignals) fromPortfolio = STAGE.ACCOUNT_SIGNALS_READY
+  else if (hasFacilities) fromPortfolio = STAGE.FACILITIES_READY
+
+  return resolveAccountWorkflowStage({ portfolioStage: fromPortfolio, campaign })
 }
 
-function AccountsTable({
-  refreshToken,
-  projectId,
-  cohortStatus,
-  campaignsByAccountId = {},
-  onCampaignChange,
-  onOpenFacilityResearch,
-  isActive = true,
-}) {
+const AccountsTable = forwardRef(function AccountsTable(
+  {
+    refreshToken,
+    projectId,
+    cohortStatus,
+    campaignsByAccountId = {},
+    onCampaignChange,
+    onOpenFacilityResearch,
+    isActive = true,
+    hideRowActions = false,
+    selectedAccountId,
+    onSelectedAccountChange,
+  },
+  ref,
+) {
   const cohortArchived = isCohortArchived(cohortStatus)
   const [accounts, setAccounts] = useState([])
 
@@ -153,6 +177,7 @@ function AccountsTable({
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [stages, setStages] = useState({})
   const timersRef = useRef({})
+  const autoDiscoverAttemptRef = useRef(new Set())
   const stagesRef = useRef(stages)
   stagesRef.current = stages
 
@@ -228,7 +253,8 @@ function AccountsTable({
       let changed = false
       const next = { ...prev }
       for (const row of accounts) {
-        const inferred = inferWorkflowStage(row, projectId)
+        const campaign = campaignsByAccountId[row.id] || null
+        const inferred = inferWorkflowStage(row, projectId, campaign)
         const current = next[row.id]
         if (!current || stageIndex(inferred) > stageIndex(current)) {
           next[row.id] = inferred
@@ -237,7 +263,7 @@ function AccountsTable({
       }
       return changed ? next : prev
     })
-  }, [accounts])
+  }, [accounts, campaignsByAccountId])
 
   useEffect(() => {
     if (refreshToken === 0) return
@@ -270,7 +296,8 @@ function AccountsTable({
   const campaignForRow = (recordId) => campaignsByAccountId[String(recordId)] || null
 
   const openCampaignBuilder = async (record) => {
-    if (!canOpenCampaignBuilder(getStage(record.id))) return
+    const rowCampaign = campaignForRow(record.id)
+    if (!canAccessCampaignBuilder({ stage: getStage(record.id), campaign: rowCampaign })) return
     if (projectId) {
       try {
         const ensured = await ensureCampaignForProjectAccount(projectId, record.id)
@@ -283,29 +310,93 @@ function AccountsTable({
     openPanel('Edit', record)
   }
 
-  const startDiscoverFacilities = (record) => {
-    const accountId = record.id
-    if (getStage(accountId) !== STAGE.NEW_ACCOUNT) return
+  useImperativeHandle(
+    ref,
+    () => ({
+      openPanel,
+      openCampaignBuilder,
+      getStage,
+      campaignForRow,
+      getAccountRow: (id) => visibleAccounts.find((row) => row.id === id) || null,
+      getVisibleAccounts: () => visibleAccounts,
+    }),
+    [openPanel, openCampaignBuilder, getStage, campaignForRow, visibleAccounts],
+  )
 
-    clearAccountTimers(accountId)
-    setStage(accountId, STAGE.DISCOVERING_FACILITIES)
+  useEffect(() => {
+    if (!projectId || !onSelectedAccountChange || !visibleAccounts.length) return
+    if (selectedAccountId && visibleAccounts.some((row) => row.id === selectedAccountId)) return
+    if (visibleAccounts.length === 1) {
+      onSelectedAccountChange(visibleAccounts[0])
+    }
+  }, [projectId, onSelectedAccountChange, selectedAccountId, visibleAccounts])
 
-    schedule(accountId, async () => {
-      try {
+  const kickDiscoverFacilities = useCallback(
+    (record, { force = false } = {}) => {
+      const accountId = record.id
+      const stage = getStage(accountId)
+      if (isDiscoveringFacilities(stage)) return
+      if (!force && stage !== STAGE.NEW_ACCOUNT) return
+
+      clearAccountTimers(accountId)
+      setStage(accountId, STAGE.DISCOVERING_FACILITIES)
+
+      schedule(accountId, async () => {
         try {
-          await runFitmentForAccount(accountId)
-        } catch (fitmentErr) {
-          console.error('[fitment] Fitment classification failed (facilities will still surface):', fitmentErr)
+          try {
+            await runFitmentForAccount(accountId)
+          } catch (fitmentErr) {
+            console.error('[fitment] Fitment classification failed (facilities will still surface):', fitmentErr)
+          }
+          const updated = await loadAccountRows()
+          setAccounts(updated)
+          setStage(accountId, STAGE.FACILITIES_READY)
+        } catch (err) {
+          console.error('Failed to discover facilities', err)
+          setStage(accountId, STAGE.NEW_ACCOUNT)
         }
-        const updated = await loadAccountRows()
-        setAccounts(updated)
-        setStage(accountId, STAGE.FACILITIES_READY)
-      } catch (err) {
-        console.error('Failed to discover facilities', err)
-        setStage(accountId, STAGE.NEW_ACCOUNT)
+      }, DISCOVER_FACILITIES_DELAY_MS)
+    },
+    [clearAccountTimers, getStage, loadAccountRows, schedule, setStage],
+  )
+
+  const startDiscoverFacilities = (record) => kickDiscoverFacilities(record)
+
+  useEffect(() => {
+    if (refreshToken) autoDiscoverAttemptRef.current.clear()
+  }, [refreshToken])
+
+  // Prospect 2: discover facilities when an account is selected (no manual "Discover Facilities" click).
+  useEffect(() => {
+    if (!projectId || !hideRowActions || !isActive) return
+
+    const targets = selectedAccountId
+      ? visibleAccounts.filter((row) => row.id === selectedAccountId)
+      : visibleAccounts.length === 1
+        ? visibleAccounts
+        : []
+
+    for (const row of targets) {
+      if (autoDiscoverAttemptRef.current.has(row.id)) continue
+      const facilityCount = facilitiesCountForRow(row, projectId)
+      if (facilityCount > 0) {
+        autoDiscoverAttemptRef.current.add(row.id)
+        continue
       }
-    }, DISCOVER_FACILITIES_DELAY_MS)
-  }
+      const stage = stagesRef.current[row.id] || inferWorkflowStage(row, projectId)
+      if (isDiscoveringFacilities(stage)) continue
+
+      autoDiscoverAttemptRef.current.add(row.id)
+      kickDiscoverFacilities(row, { force: true })
+    }
+  }, [
+    projectId,
+    hideRowActions,
+    isActive,
+    selectedAccountId,
+    visibleAccounts,
+    kickDiscoverFacilities,
+  ])
 
   const startPostSelectionDiscovery = useCallback(
     (accountId) => {
@@ -392,10 +483,13 @@ function AccountsTable({
     {
       title: 'Facilities',
       key: 'facilities',
-      width: 160,
+      width: 220,
       onCell: (record) => {
         const stage = getStage(record.id)
-        if (canShowFacilities(stage)) {
+        const facilityTotal = facilitiesDenominatorForRow(record, projectId)
+        const canOpenFacilities =
+          canShowFacilities(stage) || (projectId != null && facilityTotal > 0)
+        if (canOpenFacilities) {
           return {
             onClick: () => openPanel('Facilities', record),
             style: { cursor: 'pointer' },
@@ -408,7 +502,11 @@ function AccountsTable({
         let main = null
         if (isDiscoveringFacilities(stage)) {
           main = <PortfolioMetricCell state="processing" kind="facilities" label="Discovering" />
-        } else if (stage === STAGE.NEW_ACCOUNT && !record.processing?.accountSignalsProcessing) {
+        } else if (
+          projectId == null &&
+          stage === STAGE.NEW_ACCOUNT &&
+          !record.processing?.accountSignalsProcessing
+        ) {
           main = (
             <Tag
               style={{ ...primaryTagStyle, cursor: 'pointer' }}
@@ -420,6 +518,20 @@ function AccountsTable({
               Discover Facilities
             </Tag>
           )
+        } else if (projectId != null) {
+          const facilityCount = facilitiesCountForRow(record, projectId)
+          const state = resolvePortfolioCellState({
+            kind: 'facilities',
+            row: { ...record, facilitiesCount: facilityCount },
+            processing: record.processing,
+          })
+          if (state === 'processing' || state === 'queued') {
+            main = (
+              <PortfolioMetricCell state={state} kind="facilities" label="Processing" showEmptyHint />
+            )
+          } else {
+            main = <CohortFacilityAddresses addresses={record.cohortFacilityAddresses} />
+          }
         } else {
           const facilityCount = facilitiesCountForRow(record, projectId)
           const state = resolvePortfolioCellState({
@@ -607,8 +719,9 @@ function AccountsTable({
       width: 110,
       render: (_, record) => {
         const stage = getStage(record.id)
-        const canEdit = canOpenCampaignBuilder(stage) && !cohortArchived
         const rowCampaign = campaignForRow(record.id)
+        const canEdit =
+          canAccessCampaignBuilder({ stage, campaign: rowCampaign }) && !cohortArchived
         const campaignArchived =
           cohortArchived || String(rowCampaign?.status || '') === CAMPAIGN_STATUS.ARCHIVED
         const canArchiveCampaign = Boolean(projectId) && !cohortArchived && !campaignArchived
@@ -673,7 +786,39 @@ function AccountsTable({
         )
       },
     },
-  ]
+  ].filter((col) => !(hideRowActions && (col.key === 'actions' || col.key === 'campaign')))
+
+  const isProspectCohortTable = Boolean(hideRowActions && projectId)
+  const prospectColumnWidths = {
+    accounts: '14%',
+    facilities: '22%',
+    accountLevelBuyingSignals: '24%',
+    facilityLevelBuyingSignals: '24%',
+    people: '16%',
+  }
+  const tableColumns = columns.map((col) => ({
+    ...col,
+    align: 'left',
+    ...(isProspectCohortTable && prospectColumnWidths[col.key]
+      ? { width: prospectColumnWidths[col.key] }
+      : {}),
+  }))
+
+  const useProspectAccountPicker =
+    projectId && onSelectedAccountChange && hideRowActions && visibleAccounts.length > 1
+
+  const rowSelection = useProspectAccountPicker
+    ? {
+        type: 'radio',
+        selectedRowKeys: selectedAccountId ? [selectedAccountId] : [],
+        onChange: (keys) => {
+          const id = keys[0]
+          const record = visibleAccounts.find((row) => row.id === id) || null
+          onSelectedAccountChange(record)
+        },
+        columnWidth: 40,
+      }
+    : undefined
 
   if (error) {
     return <Alert type="error" title="Failed to load accounts" description={error} />
@@ -682,8 +827,10 @@ function AccountsTable({
   return (
     <>
       <Card
-        className="accounts-table"
-        styles={{ body: { padding: 12 } }}
+        className={['accounts-table', hideRowActions && projectId ? 'prospect-campaign-accounts' : null]
+          .filter(Boolean)
+          .join(' ')}
+        styles={{ body: { padding: isProspectCohortTable ? '8px 12px 10px' : 12 } }}
         style={{
           width: '100%',
           borderRadius: 12,
@@ -691,13 +838,14 @@ function AccountsTable({
         }}
       >
         <Table
-          columns={columns}
+          columns={tableColumns}
           dataSource={visibleAccounts}
           rowKey="id"
           tableLayout="fixed"
           loading={loading}
           size="middle"
           pagination={false}
+          rowSelection={rowSelection}
         />
       </Card>
       <Drawer
@@ -757,6 +905,6 @@ function AccountsTable({
       </Drawer>
     </>
   )
-}
+})
 
 export default AccountsTable

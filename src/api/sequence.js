@@ -39,6 +39,12 @@ function pickSequence(unwrapped, department, seniority) {
   return { list: unwrapped.list, campaignKey: null }
 }
 
+/** Pick sequence nodes from an in-memory campaign_sequence bundle (no fetch). */
+export function pickCampaignSequenceFromBundle(campaignSequence, { department, seniority } = {}) {
+  const unwrapped = unwrapSequence(campaignSequence)
+  return pickSequence(unwrapped, department, seniority).list
+}
+
 function wrapSequence(unwrapped, list, campaignKey) {
   const { kind, wrapper, nestedKey } = unwrapped
   if (kind === 'bundle' && wrapper) {
@@ -79,7 +85,30 @@ export async function updateSequenceDays(
   })
 }
 
+export async function updateSequenceEmail(
+  projectId,
+  accountId,
+  sequenceKey,
+  { subject, body },
+  { department, seniority } = {},
+) {
+  const campaign = await getCampaignForProjectAccount(projectId, accountId)
+  const unwrapped = unwrapSequence(campaign.campaignSequence)
+  const { list, campaignKey } = pickSequence(unwrapped, department, seniority)
+  const updated = list.map((n) => {
+    if (n.key !== sequenceKey || n.type !== 'email') return n
+    return {
+      ...n,
+      subject: String(subject ?? n.subject ?? '').trim(),
+      body: String(body ?? n.body ?? ''),
+    }
+  })
+  await patchCampaignForProjectAccount(projectId, accountId, {
+    campaign_sequence: wrapSequence(unwrapped, updated, campaignKey),
+  })
+}
+
 /** Replace campaign_sequence with a { default, campaigns[] } bundle. */
-export async function setCampaignSequenceBundle(projectId, accountId, bundle) {
-  await patchCampaignForProjectAccount(projectId, accountId, { campaign_sequence: bundle })
+export async function setCampaignSequenceBundle(projectId, accountId, bundle, options = {}) {
+  await patchCampaignForProjectAccount(projectId, accountId, { campaign_sequence: bundle }, options)
 }

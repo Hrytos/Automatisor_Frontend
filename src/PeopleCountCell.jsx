@@ -3,10 +3,10 @@ import { UsergroupAddOutlined } from '@ant-design/icons'
 
 const { Text } = Typography
 
-export default function PeopleCountCell({ children, onClick }) {
+export default function PeopleCountCell({ children, onClick, icon: Icon = UsergroupAddOutlined }) {
   const content = (
     <Space size={6} align="center">
-      <UsergroupAddOutlined />
+      <Icon />
       <Text>{children}</Text>
     </Space>
   )

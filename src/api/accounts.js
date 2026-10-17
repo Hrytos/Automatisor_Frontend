@@ -129,11 +129,6 @@ export async function addAccounts(rows, { projectId, notify = true } = {}) {
     }
   }
 
-  if (projectId && linkedAccountIds.length) {
-    const { addPeopleToProject } = await import('./people.js')
-    await addPeopleToProject(projectId, linkedAccountIds)
-  }
-
   return created
 }
 
@@ -141,20 +136,32 @@ export async function addAccounts(rows, { projectId, notify = true } = {}) {
 export async function addAccountsToProject(projectId, accountIds) {
   if (!projectId || !accountIds?.length) return
   const { getTeamId } = await import('../lib/teamId.js')
+  const { getTeamPlanContext } = await import('../plans/index.js')
+  const { assertCampaignAccountLinksAllowed } = await import('../features/prospect/planCampaign.js')
   const teamId = await getTeamId()
-  const linkedIds = []
-  for (const accountId of accountIds) {
+  const uniqueIds = [...new Set((accountIds || []).map((id) => String(id || '').trim()).filter(Boolean))]
+  if (!uniqueIds.length) return
+
+  const { data: existingRows, error: countErr } = await supabase
+    .from('automatisor_project_account')
+    .select('account_id')
+    .eq('project_id', projectId)
+  if (countErr) throw new Error(`Failed to check campaign accounts: ${countErr.message}`)
+
+  const existingIds = new Set((existingRows || []).map((row) => row.account_id).filter(Boolean))
+  const toAdd = uniqueIds.filter((id) => !existingIds.has(id))
+  const plan = await getTeamPlanContext(teamId)
+  if (toAdd.length) {
+    assertCampaignAccountLinksAllowed(plan, { currentLinked: existingIds.size, addCount: toAdd.length })
+  }
+
+  for (const accountId of uniqueIds) {
     const id = String(accountId || '').trim()
     if (!id) continue
     await supabase.from('automatisor_project_account').upsert(
       { project_id: projectId, team_id: teamId, account_id: id },
       { onConflict: 'project_id,account_id' },
     )
-    linkedIds.push(id)
-  }
-  if (linkedIds.length) {
-    const { addPeopleToProject } = await import('./people.js')
-    await addPeopleToProject(projectId, linkedIds)
   }
 }
 

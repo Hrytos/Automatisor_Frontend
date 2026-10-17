@@ -1,30 +1,14 @@
-import { useEffect, useState } from 'react'
-import { Typography, Card, Table, Tag, Tooltip, Space, Avatar, Button, Spin, Alert, message, Modal } from 'antd'
-import {
-  SelectOutlined,
-  StarOutlined,
-  StarFilled,
-  InboxOutlined,
-} from '@ant-design/icons'
-import { brandOrange, syncedIcpTagStyle } from './tagStyles.js'
-import { archiveProject, listProjects, createProject } from './api/projects.js'
-import { CAMPAIGN_STATUS } from './lib/campaignBuilderState.js'
-import NewCohortModal from './NewCohortModal.jsx'
-import PeopleCountCell from './PeopleCountCell.jsx'
-import { capture } from './lib/analytics.js'
-
-function OwnerCell({ name }) {
-  const label = name && name !== '—' ? name : '—'
-  if (label === '—') return <span>—</span>
-  return (
-    <Space size={8} align="center">
-      <Avatar size={24} style={{ backgroundColor: '#fa8c16', color: '#fff', fontSize: 12 }}>
-        {label.charAt(0)}
-      </Avatar>
-      <span>{label}</span>
-    </Space>
-  )
-}
+import { useEffect, useMemo, useState } from 'react'
+import { Typography, Card, Table, Tag, Tooltip, Button, Spin, Alert, message, Modal, Space } from 'antd'
+import { SelectOutlined, StarOutlined, StarFilled, InboxOutlined } from '@ant-design/icons'
+import { brandOrange, syncedIcpTagStyle } from '../../tagStyles.js'
+import { archiveProject, listProjects, createProject } from '../../api/projects.js'
+import { CAMPAIGN_STATUS } from '../../lib/campaignBuilderState.js'
+import CreateCampaignModal from './CreateCampaignModal.jsx'
+import CampaignTypeTag from '../../components/CampaignTypeTag.jsx'
+import CampaignLinkedAccounts from '../../components/CampaignLinkedAccounts.jsx'
+import PeopleCountCell from '../../PeopleCountCell.jsx'
+import { capture } from '../../lib/analytics.js'
 
 const { Title, Text } = Typography
 
@@ -79,7 +63,8 @@ function CohortActions({ row, onArchived }) {
   )
 }
 
-function ProspectPage({ onOpenCohort, isActive = true, refreshToken = 0 }) {
+function CampaignListPage({ onOpenCohort, isActive = true, refreshToken = 0, recentProjectId = null }) {
+  const recentId = recentProjectId != null ? String(recentProjectId) : null
   const [projects, setProjects] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -113,6 +98,13 @@ function ProspectPage({ onOpenCohort, isActive = true, refreshToken = 0 }) {
     return loadProjects()
   }, [isActive, refreshToken])
 
+  const sortedProjects = useMemo(() => {
+    if (!recentId || !projects.length) return projects
+    const recent = projects.find((p) => String(p.id) === recentId)
+    if (!recent) return projects
+    return [recent, ...projects.filter((p) => String(p.id) !== recentId)]
+  }, [projects, recentId])
+
   const handleCreateCohort = async ({ name, accounts }) => {
     setCreatingCohort(true)
     try {
@@ -141,6 +133,7 @@ function ProspectPage({ onOpenCohort, isActive = true, refreshToken = 0 }) {
         <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, minWidth: 0, flex: 1 }}>
             <Text className="wrap-cell">{name}</Text>
+            <CampaignTypeTag accountCount={row.accounts} />
             {row.icpId ? <Tag style={syncedIcpTagStyle}>Synced to ideal facility profile</Tag> : null}
           </div>
           <Tooltip title="Open campaign">
@@ -161,8 +154,9 @@ function ProspectPage({ onOpenCohort, isActive = true, refreshToken = 0 }) {
     },
     {
       title: 'Accounts',
-      dataIndex: 'accounts',
       key: 'accounts',
+      width: 120,
+      render: (_, row) => <CampaignLinkedAccounts accounts={row.linkedAccounts} />,
     },
     {
       title: 'Facilities',
@@ -179,19 +173,10 @@ function ProspectPage({ onOpenCohort, isActive = true, refreshToken = 0 }) {
       ),
     },
     {
-      title: 'Owner',
-      dataIndex: 'owner',
-      key: 'owner',
-      render: (owner) => <OwnerCell name={owner} />,
-    },
-    {
       title: 'Actions',
       key: 'actions',
       render: (_, row) => (
-        <CohortActions
-          row={row}
-          onArchived={(id) => setProjects((prev) => prev.filter((p) => p.id !== id))}
-        />
+        <CohortActions row={row} onArchived={(id) => setProjects((prev) => prev.filter((p) => p.id !== id))} />
       ),
     },
   ]
@@ -227,7 +212,7 @@ function ProspectPage({ onOpenCohort, isActive = true, refreshToken = 0 }) {
             className="app-table-bordered"
             size="middle"
             columns={columns}
-            dataSource={projects}
+            dataSource={sortedProjects}
             rowKey="id"
             pagination={{ defaultPageSize: 20, showSizeChanger: true, pageSizeOptions: [10, 20, 50] }}
             bordered
@@ -235,7 +220,7 @@ function ProspectPage({ onOpenCohort, isActive = true, refreshToken = 0 }) {
           />
         )}
       </Card>
-      <NewCohortModal
+      <CreateCampaignModal
         open={newCohortOpen}
         onClose={() => setNewCohortOpen(false)}
         onCreate={handleCreateCohort}
@@ -245,4 +230,4 @@ function ProspectPage({ onOpenCohort, isActive = true, refreshToken = 0 }) {
   )
 }
 
-export default ProspectPage
+export default CampaignListPage

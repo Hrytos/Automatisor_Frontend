@@ -1,13 +1,19 @@
-import { useEffect, useState } from 'react'
-import { Modal, Steps, Input, Button, Typography, Table, Space, Avatar, Tag, Alert, ConfigProvider, Spin } from 'antd'
+import { useEffect, useMemo, useState } from 'react'
+import { Modal, Steps, Input, Button, Typography, Table, Space, Avatar, Tag, Alert, ConfigProvider, Spin, message } from 'antd'
 import { CloseOutlined } from '@ant-design/icons'
-import PeopleCountCell from './PeopleCountCell.jsx'
-import { primaryTagStyle, circleTagStyle, brandOrange, borderGray } from './tagStyles.js'
-import { listAccounts } from './api/accounts.js'
-import { computeAccountIcpFitCounts, listIcpSegments } from './api/icp.js'
-import { FitCountBars, hasFitCounts, ICP_FIT_BANDS } from './FitCountBars.jsx'
-import IfpColumnTitle from './components/IfpColumnTitle.jsx'
-import { useCaptureOpen } from './lib/analytics.js'
+import PeopleCountCell from '../../PeopleCountCell.jsx'
+import { primaryTagStyle, circleTagStyle, brandOrange, borderGray } from '../../tagStyles.js'
+import { listAccounts } from '../../api/accounts.js'
+import { computeAccountIcpFitCounts, listIcpSegments } from '../../api/icp.js'
+import { FitCountBars, hasFitCounts, ICP_FIT_BANDS } from '../../FitCountBars.jsx'
+import IfpColumnTitle from '../../components/IfpColumnTitle.jsx'
+import { useCaptureOpen } from '../../lib/analytics.js'
+import { getTeamPlanContext } from '../../plans/index.js'
+import {
+  CAMPAIGN_MULTI_ACCOUNT_PLAN_MESSAGE,
+  formatCampaignAccountCapMessage,
+  getCampaignAccountsPerProjectLimit,
+} from './planCampaign.js'
 
 const MODAL_WIDTH = 900
 const MODAL_BODY_MAX_HEIGHT = 560
@@ -116,7 +122,7 @@ const accountColumns = [
   },
 ]
 
-function NewCohortModal({ open, onClose, onCreate, creating = false }) {
+function CreateCampaignModal({ open, onClose, onCreate, creating = false }) {
   useCaptureOpen(open, { name: 'New Campaign' })
   const [step, setStep] = useState(0)
   const [name, setName] = useState('')
@@ -124,15 +130,21 @@ function NewCohortModal({ open, onClose, onCreate, creating = false }) {
   const [accounts, setAccounts] = useState([])
   const [loadingAccounts, setLoadingAccounts] = useState(false)
   const [accountsError, setAccountsError] = useState(null)
+  const [planContext, setPlanContext] = useState(null)
+
+  const accountLimit = getCampaignAccountsPerProjectLimit(planContext)
+  const singleAccountMode = accountLimit === 1
+  const capMessage = formatCampaignAccountCapMessage(planContext)
 
   useEffect(() => {
     if (!open) return
     let cancelled = false
     setLoadingAccounts(true)
     setAccountsError(null)
-    Promise.all([listAccounts(), listIcpSegments()])
-      .then(([rows, segments]) => {
+    Promise.all([listAccounts(), listIcpSegments(), getTeamPlanContext()])
+      .then(([rows, segments, plan]) => {
         if (cancelled) return
+        setPlanContext(plan)
         setAccounts(rows.map((row) => mapAccountRow(row, segments)))
       })
       .catch((err) => {
@@ -162,7 +174,34 @@ function NewCohortModal({ open, onClose, onCreate, creating = false }) {
 
   const removeAccount = (key) => setSelectedKeys((prev) => prev.filter((k) => k !== key))
 
+  const rowSelection = useMemo(() => {
+    const onChange = (keys) => {
+      if (singleAccountMode) {
+        if (keys.length > 1) {
+          message.warning(CAMPAIGN_MULTI_ACCOUNT_PLAN_MESSAGE)
+        }
+        setSelectedKeys(keys.length ? [keys[keys.length - 1]] : [])
+        return
+      }
+      if (accountLimit != null && keys.length > accountLimit) {
+        message.warning(CAMPAIGN_MULTI_ACCOUNT_PLAN_MESSAGE)
+        setSelectedKeys(keys.slice(0, accountLimit))
+        return
+      }
+      setSelectedKeys(keys)
+    }
+    return {
+      type: singleAccountMode ? 'radio' : 'checkbox',
+      selectedRowKeys: selectedKeys,
+      onChange,
+    }
+  }, [selectedKeys, singleAccountMode, accountLimit])
+
   const handleCreate = async () => {
+    if (accountLimit === 1 && selectedAccounts.length > 1) {
+      message.error(CAMPAIGN_MULTI_ACCOUNT_PLAN_MESSAGE)
+      return
+    }
     try {
       await onCreate({ name, accounts: selectedAccounts })
       handleClose()
@@ -170,6 +209,8 @@ function NewCohortModal({ open, onClose, onCreate, creating = false }) {
       // Parent shows error; keep modal open for retry.
     }
   }
+
+  const canAdvanceFromAccounts = selectedKeys.length > 0
 
   return (
     <Modal
@@ -210,20 +251,26 @@ function NewCohortModal({ open, onClose, onCreate, creating = false }) {
 
       {step === 1 && (
         <div>
-          <Alert type="info" showIcon title={`Select accounts for campaign: ${name}`} style={{ marginBottom: 16 }} />
+          <Alert
+            type="info"
+            showIcon
+            title={`Select accounts for campaign: ${name}`}
+            description={capMessage || undefined}
+            style={{ marginBottom: 16 }}
+          />
           {loadingAccounts ? (
             <Spin />
           ) : accountsError ? (
             <Alert type="error" showIcon title={accountsError} />
           ) : (
             <Table
-              className="app-table-bordered"
+              className="app-table-bordered account-picker-table"
               size="middle"
               tableLayout="fixed"
               columns={accountColumns}
               dataSource={accounts}
               rowKey="key"
-              rowSelection={{ selectedRowKeys: selectedKeys, onChange: setSelectedKeys }}
+              rowSelection={rowSelection}
               pagination={false}
               bordered
               scroll={{ y: 320 }}
@@ -231,8 +278,8 @@ function NewCohortModal({ open, onClose, onCreate, creating = false }) {
             />
           )}
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 16 }}>
-            <Button type="primary" onClick={() => setStep(2)}>
-              Select Accounts
+            <Button type="primary" disabled={!canAdvanceFromAccounts} onClick={() => setStep(2)}>
+              Review
             </Button>
           </div>
         </div>
@@ -276,12 +323,14 @@ function NewCohortModal({ open, onClose, onCreate, creating = false }) {
                   )}
                   <Text>{account.name}</Text>
                 </Space>
-                <CloseOutlined style={{ cursor: 'pointer' }} onClick={() => removeAccount(account.key)} />
+                {!singleAccountMode ? (
+                  <CloseOutlined style={{ cursor: 'pointer' }} onClick={() => removeAccount(account.key)} />
+                ) : null}
               </div>
             ))}
           </Space>
           <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-            <Button type="primary" loading={creating} onClick={handleCreate}>
+            <Button type="primary" loading={creating} disabled={!selectedAccounts.length} onClick={handleCreate}>
               Create Campaign
             </Button>
           </div>
@@ -291,4 +340,4 @@ function NewCohortModal({ open, onClose, onCreate, creating = false }) {
   )
 }
 
-export default NewCohortModal
+export default CreateCampaignModal

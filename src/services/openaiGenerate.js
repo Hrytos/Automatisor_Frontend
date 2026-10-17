@@ -5,11 +5,22 @@ import { setMessagingContent } from '../api/messaging.js'
 import { setCampaignSequenceBundle } from '../api/sequence.js'
 import { getCampaignForProjectAccount } from '../api/campaigns.js'
 import { listProjectPeople } from '../api/people.js'
-import { DEPARTMENTS, SENIORITIES, allDepartmentSeniorityPairs } from '../constants/campaign.js'
+import {
+  ACCOUNT_MESSAGING_KEY,
+  DEPARTMENTS,
+  SENIORITIES,
+  allDepartmentSeniorityPairs,
+  isAccountLevelMessagingContent,
+  resolveMessagingDepartmentBlock,
+} from '../constants/campaign.js'
+import { getTeamPlanContext } from '../plans/index.js'
+import { hasCampaignDepartmentPicker } from '../features/prospect/planCampaign.js'
 import { createChatCompletion, getAssistantContent } from '../lib/openaiClient.js'
 import { DEFAULT_OPENAI_MODEL, REASONING_MODELS } from '../lib/openaiModel.js'
 import formulateMessagingPrompt from '../prompts/formulate-messaging.md?raw'
+import formulateMessagingAccountPrompt from '../prompts/formulate-messaging-account.md?raw'
 import createCampaignPrompt from '../prompts/create-campaign.md?raw'
+import createCampaignAccountPrompt from '../prompts/create-campaign-account.md?raw'
 
 const MODEL = DEFAULT_OPENAI_MODEL
 const CAMPAIGN_MODEL = DEFAULT_OPENAI_MODEL
@@ -59,6 +70,18 @@ function normalizeMessaging(raw) {
     out[department] = { relevantSignals, strategy }
   }
   return out
+}
+
+function normalizeAccountMessaging(raw) {
+  const block = raw?.[ACCOUNT_MESSAGING_KEY] && typeof raw[ACCOUNT_MESSAGING_KEY] === 'object' ? raw[ACCOUNT_MESSAGING_KEY] : raw
+  const strategy = String(block?.strategy || '').trim()
+  const relevantSignals = (Array.isArray(block?.relevantSignals) ? block.relevantSignals : [])
+    .map(normalizeRelevantSignal)
+    .filter((s) => s.signal && s.description)
+  if (!strategy || relevantSignals.length === 0) {
+    throw new Error('Account messaging incomplete')
+  }
+  return { [ACCOUNT_MESSAGING_KEY]: { relevantSignals, strategy } }
 }
 
 const EMAIL_SIGNATURE = 'Best Regards,\n[Your Name]'
@@ -254,6 +277,50 @@ function findCampaignForSeniority(list, seniority, sequenceSelection = null) {
   return matches.find((c) => hasUsableSequence(c)) || matches[0] || null
 }
 
+function accountLevelEmailCountRule(selection, forceExactEmailCount) {
+  if (forceExactEmailCount != null) {
+    return `CRITICAL: The sequence MUST contain exactly ${forceExactEmailCount} email steps (type "email"). Wait steps do not count. The goal outcome must be explicit in every email. Use plain business punctuation.`
+  }
+  return `CRITICAL: The sequence MUST contain between ${selection.min} and ${selection.max} email steps inclusive (type "email" only; waits do not count). Choose the count from how many distinct, grounded angles the messagingStrategy and relevantSignals support for this account. The goal outcome must be explicit in every email. Use plain business punctuation.`
+}
+
+function extractAccountLevelSequence(parsed) {
+  if (Array.isArray(parsed?.sequence) && parsed.sequence.length > 0) return parsed.sequence
+  const list = extractCampaignList(parsed)
+  const first = list.find((c) => hasUsableSequence(c))
+  if (first) return coerceSequenceSteps(first.sequence)
+  return null
+}
+
+async function generateAccountLevelSequence({
+  accountName,
+  sellerName,
+  goal,
+  messaging,
+  sequenceSelection,
+  forceExactEmailCount = null,
+}) {
+  const selection = normalizeSequenceSelection(sequenceSelection)
+  const parsed = await chatJson(
+    createCampaignAccountPrompt,
+    JSON.stringify({
+      buyer: accountName,
+      seller: String(sellerName || '').trim() || 'Your company',
+      goal,
+      sequence_selection: selection,
+      messagingStrategy: messaging.strategy,
+      relevantSignals: messaging.relevantSignals,
+      mergeFieldRule:
+        'Every email body must start with Hi {{first_name}}, — never use real names; each send is 1:1. Do not reference job title, department, or seniority.',
+      note: accountLevelEmailCountRule(selection, forceExactEmailCount),
+    }),
+    CAMPAIGN_MODEL,
+  )
+  const raw = extractAccountLevelSequence(parsed)
+  if (!raw) throw new Error('OpenAI did not return an account-level sequence')
+  return raw
+}
+
 async function generateSequencesForDepartment({
   accountName,
   sellerName,
@@ -364,6 +431,38 @@ async function ensureInRangeSequencesForDepartment({
   return bySeniority
 }
 
+async function ensureAccountLevelSequence({
+  accountName,
+  sellerName,
+  goal,
+  messaging,
+  sequenceSelection,
+}) {
+  const selection = normalizeSequenceSelection(sequenceSelection)
+  const targetEmails = Math.round((selection.min + selection.max) / 2)
+  const baseArgs = {
+    accountName,
+    sellerName,
+    goal,
+    messaging,
+    sequenceSelection: selection,
+  }
+
+  for (let attempt = 0; attempt <= 6; attempt++) {
+    const forceExact = attempt > 0 ? targetEmails : null
+    const raw = await generateAccountLevelSequence({
+      ...baseArgs,
+      forceExactEmailCount: forceExact,
+    })
+    const normalized = tryNormalizeSequence(raw, ACCOUNT_MESSAGING_KEY, selection)
+    if (normalized) return normalized
+  }
+
+  throw new Error(
+    `Could not generate a ${selection.min}-${selection.max} email account campaign after retries. Try Create Campaign again.`,
+  )
+}
+
 /**
  * Formulate per-department messaging from goal + account/facility signals (not insights).
  */
@@ -383,14 +482,31 @@ async function loadAccountCampaignContext(accountId, projectId) {
         : {},
     campaign_sequence: campaign.campaignSequence || null,
     sequence_selection: campaign.sequenceSelection || null,
+    campaign,
   }
 }
 
-export async function formulateMessaging(accountId, { projectId } = {}) {
-  const row = await loadAccountCampaignContext(accountId, projectId)
-  const goal = String(row.goal || '').trim()
-  if (!goal) throw new Error('Add a campaign goal before formulating messaging')
+async function formulateMessagingAccountLevel(accountId, projectId, row, goal) {
+  const [accountSignals, facilityGroups] = await Promise.all([
+    listAccountLevelSignals(accountId),
+    listFacilityLevelSignals(accountId, { inCohortOnly: true, projectId }),
+  ])
+  const facilitySignals = facilityGroups.flatMap((g) => g.rows || [])
 
+  const parsed = await chatJson(
+    formulateMessagingAccountPrompt,
+    JSON.stringify({
+      account: row.account_name,
+      goal,
+      accountLevelSignals: accountSignals,
+      facilityLevelSignals: facilitySignals,
+    }),
+  )
+
+  return normalizeAccountMessaging(parsed)
+}
+
+async function formulateMessagingByDepartment(accountId, projectId, row, goal) {
   const [accountSignals, facilityGroups] = await Promise.all([
     listAccountLevelSignals(accountId),
     listFacilityLevelSignals(accountId, { inCohortOnly: true, projectId }),
@@ -410,8 +526,22 @@ export async function formulateMessaging(accountId, { projectId } = {}) {
     }),
   )
 
-  const messaging = normalizeMessaging(parsed)
-  await setMessagingContent(projectId, accountId, messaging)
+  return normalizeMessaging(parsed)
+}
+
+export async function formulateMessaging(accountId, { projectId } = {}) {
+  const row = await loadAccountCampaignContext(accountId, projectId)
+  const goal = String(row.goal || '').trim()
+  if (!goal) throw new Error('Add a campaign goal before formulating messaging')
+
+  const plan = await getTeamPlanContext()
+  const useDepartmentMessaging = hasCampaignDepartmentPicker(plan)
+
+  const messaging = useDepartmentMessaging
+    ? await formulateMessagingByDepartment(accountId, projectId, row, goal)
+    : await formulateMessagingAccountLevel(accountId, projectId, row, goal)
+
+  await setMessagingContent(projectId, accountId, messaging, { knownCampaign: row.campaign })
   return messaging
 }
 
@@ -425,9 +555,20 @@ export async function createAllCampaigns(accountId, { sequenceSelection, project
   const selection = normalizeSequenceSelection(sequenceSelection ?? row.sequence_selection)
 
   const messaging = row.messaging_content && typeof row.messaging_content === 'object' ? row.messaging_content : {}
-  for (const department of DEPARTMENTS) {
-    if (!messaging[department]?.strategy || !Array.isArray(messaging[department]?.relevantSignals)) {
-      throw new Error('Formulate messaging for all departments before creating campaigns')
+  const plan = await getTeamPlanContext()
+  const accountLevelSequences =
+    !hasCampaignDepartmentPicker(plan) || isAccountLevelMessagingContent(messaging)
+
+  if (accountLevelSequences) {
+    const block = messaging[ACCOUNT_MESSAGING_KEY]
+    if (!block?.strategy || !Array.isArray(block.relevantSignals) || !block.relevantSignals.length) {
+      throw new Error('Formulate messaging before creating campaigns')
+    }
+  } else {
+    for (const department of DEPARTMENTS) {
+      if (!messaging[department]?.strategy || !Array.isArray(messaging[department]?.relevantSignals)) {
+        throw new Error('Formulate messaging for all departments before creating campaigns')
+      }
     }
   }
 
@@ -438,7 +579,52 @@ export async function createAllCampaigns(accountId, { sequenceSelection, project
   const sellerName = await getOrgCompanyNameForActiveTeam()
   const campaigns = []
 
+  if (accountLevelSequences) {
+    const block = messaging[ACCOUNT_MESSAGING_KEY]
+    const recipients = people
+      .filter((p) => p.isTarget)
+      .map((p) => ({ name: p.name, designation: p.designation }))
+    if (!recipients.length) {
+      throw new Error('Add targeted people to this cohort before creating campaigns')
+    }
+
+    const sequence = await ensureAccountLevelSequence({
+      accountName: row.account_name,
+      sellerName,
+      goal: row.goal,
+      messaging: block,
+      recipients,
+      sequenceSelection: selection,
+    })
+    const emailCount = sequence.filter((n) => n.type === 'email').length
+    const waitDays = sequence.filter((n) => n.type === 'wait').reduce((sum, n) => sum + (n.days || 0), 0)
+    campaigns.push({
+      key: `${ACCOUNT_MESSAGING_KEY}::${ACCOUNT_MESSAGING_KEY}`,
+      name: 'Account',
+      department: ACCOUNT_MESSAGING_KEY,
+      seniority: ACCOUNT_MESSAGING_KEY,
+      status: 'ready',
+      strategy: block.strategy,
+      sequence,
+      totalDays: waitDays,
+      emailCount,
+      recipients,
+      recipientCount: recipients.length,
+      createdAt: new Date().toISOString(),
+    })
+
+    const bundle = {
+      default: sequence,
+      campaigns,
+    }
+    await setCampaignSequenceBundle(projectId, accountId, bundle, { knownCampaign: row.campaign })
+    return { campaigns, pairs: 1 }
+  }
+
   for (const department of DEPARTMENTS) {
+    const departmentMessaging = resolveMessagingDepartmentBlock(messaging, department)
+    if (!departmentMessaging?.strategy) continue
+
     const senioritiesForDept = SENIORITIES.map((seniority) => ({
       seniority,
       recipients: people
@@ -451,7 +637,7 @@ export async function createAllCampaigns(accountId, { sequenceSelection, project
       sellerName,
       goal: row.goal,
       department,
-      messaging: messaging[department],
+      messaging: departmentMessaging,
       recipientsBySeniority: senioritiesForDept,
       sequenceSelection: selection,
     })
@@ -472,7 +658,7 @@ export async function createAllCampaigns(accountId, { sequenceSelection, project
         department,
         seniority,
         status: 'ready',
-        strategy: messaging[department].strategy,
+        strategy: departmentMessaging.strategy,
         sequence,
         totalDays: waitDays,
         emailCount,
@@ -493,6 +679,6 @@ export async function createAllCampaigns(accountId, { sequenceSelection, project
     default: defaultSequence,
     campaigns,
   }
-  await setCampaignSequenceBundle(projectId, accountId, bundle)
+  await setCampaignSequenceBundle(projectId, accountId, bundle, { knownCampaign: row.campaign })
   return { campaigns, pairs: allDepartmentSeniorityPairs().length }
 }

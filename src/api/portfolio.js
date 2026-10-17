@@ -409,6 +409,44 @@ export async function listProjectAccounts(projectId) {
     cohortSiteIdsByAccount.get(row.account_id).add(row.site_id)
   }
 
+  const cohortSiteIdList = [...new Set((projectSites || []).map((r) => r.site_id).filter(Boolean))]
+  const siteAddressById = new Map()
+  if (cohortSiteIdList.length) {
+    let { data: siteMetaRows, error: siteMetaErr } = await supabase
+      .from('account_sites')
+      .select('site_id, full_address, street, city, state, zip')
+      .in('site_id', cohortSiteIdList)
+    if (siteMetaErr && /metadata/i.test(siteMetaErr.message)) {
+      ;({ data: siteMetaRows, error: siteMetaErr } = await supabase
+        .from('account_sites')
+        .select('site_id, full_address, street, city, state, zip')
+        .in('site_id', cohortSiteIdList))
+    }
+    if (siteMetaErr) {
+      console.warn('[portfolio] cohort site address load failed', siteMetaErr.message)
+    } else {
+      for (const site of siteMetaRows || []) {
+        if (!site?.site_id) continue
+        const address =
+          site.full_address ||
+          [site.street, site.city, site.state, site.zip].filter(Boolean).join(', ')
+        if (address) siteAddressById.set(site.site_id, address)
+      }
+    }
+  }
+
+  function cohortFacilityAddressesForAccount(accountId) {
+    const seen = new Set()
+    const addresses = []
+    for (const link of projectSites || []) {
+      if (link.account_id !== accountId || !link.site_id || seen.has(link.site_id)) continue
+      seen.add(link.site_id)
+      const address = siteAddressById.get(link.site_id)
+      if (address) addresses.push(address)
+    }
+    return addresses
+  }
+
   const withCohortPeople = rows.map((row) => {
     const teamPeopleCount = teamPeopleByAccount.get(row.id) ?? row.peopleCount ?? 0
     const cohortLinkedCount = peopleByAccount.get(row.id) || 0
@@ -417,6 +455,7 @@ export async function listProjectAccounts(projectId) {
     const research = researchByAccount.get(row.id) || { account: null, sites: [] }
     const cohortSiteRows = (research.sites || []).filter((site) => cohortSiteIds.has(site.site_id))
     const cohortFacilitiesCount = cohortSiteIds.size
+    const facilitiesDenominator = row.portfolioFacilitiesCount ?? 0
     return {
       ...row,
       peopleCount: teamPeopleCount,
@@ -426,10 +465,12 @@ export async function listProjectAccounts(projectId) {
       peopleDenominator,
       cohortLinkedCount,
       cohortFacilitiesCount,
+      facilitiesDenominator,
       // Prospect cohort table: show sites in this project, not full account catalog.
       facilitiesCount: cohortFacilitiesCount,
       facilities: cohortFacilitiesCount ? String(cohortFacilitiesCount) : null,
       facilityLevelBuyingSignals: signalTitles(cohortSiteRows, 'facility_level_signals'),
+      cohortFacilityAddresses: cohortFacilityAddressesForAccount(row.id),
     }
   })
 

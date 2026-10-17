@@ -134,7 +134,9 @@ function mapCampaignRow(data, projectId, { teamName = '', team = [], projectName
 const CAMPAIGN_SELECT =
   'campaign_id, project_id, team_id, name, status, goal, messaging_content, campaign_sequence, sequence_selection, engagement_heatmap, tags, started_on, latest_update, metadata'
 
-async function loadProjectContext(projectId) {
+const projectContextCache = new Map()
+
+async function loadProjectContextUncached(projectId) {
   const { data: project } = await supabase
     .from('automatisor_project')
     .select('name, created_at, team_id, owner_name')
@@ -150,6 +152,21 @@ async function loadProjectContext(projectId) {
   const startedOn = project?.created_at ? String(project.created_at).slice(0, 10) : null
   const latestUpdate = projectName ? `Cohort "${projectName}" created` : 'Cohort created'
   return { projectId, projectName, teamId, teamName, team, startedOn, latestUpdate }
+}
+
+async function loadProjectContext(projectId) {
+  if (!projectId) return loadProjectContextUncached(projectId)
+  if (projectContextCache.has(projectId)) {
+    return projectContextCache.get(projectId)
+  }
+  const context = await loadProjectContextUncached(projectId)
+  projectContextCache.set(projectId, context)
+  return context
+}
+
+/** Call when cohort name/team display must refresh (e.g. after rename). */
+export function invalidateProjectCampaignContext(projectId) {
+  if (projectId) projectContextCache.delete(projectId)
 }
 
 /** Cohort card header fields (team, dates) independent of campaign rows. */
@@ -245,9 +262,12 @@ export async function ensureCampaignForProjectAccount(projectId, accountId, { co
   if (existing.campaignId) {
     const contextId = getCampaignContextAccountId(existing)
     if (!contextId) {
-      return patchCampaignForProjectAccount(projectId, accountId, {
-        metadata: { builder: { contextAccountId: accountId } },
-      })
+      return patchCampaignForProjectAccount(
+        projectId,
+        accountId,
+        { metadata: { builder: { contextAccountId: accountId } } },
+        { knownCampaign: existing },
+      )
     }
     return existing
   }
@@ -335,14 +355,18 @@ export async function archiveCampaignForProjectAccount(projectId, accountId) {
     return applyProjectDefaults(mapCampaignRow(data, projectId, context), context)
   }
 
-  return patchCampaignForProjectAccount(projectId, accountId, {
-    status: CAMPAIGN_STATUS.ARCHIVED,
-    latest_update: latestUpdate,
-  })
+  return patchCampaignForProjectAccount(
+    projectId,
+    accountId,
+    { status: CAMPAIGN_STATUS.ARCHIVED, latest_update: latestUpdate },
+    { knownCampaign: campaign },
+  )
 }
 
-export async function patchCampaignForProjectAccount(projectId, accountId, patch) {
-  const campaign = await ensureCampaignForProjectAccount(projectId, accountId)
+export async function patchCampaignForProjectAccount(projectId, accountId, patch, options = {}) {
+  const campaign = options.knownCampaign?.campaignId
+    ? options.knownCampaign
+    : await ensureCampaignForProjectAccount(projectId, accountId)
   const mapped = {}
   if (patch.goal !== undefined) mapped.goal = String(patch.goal || '')
   if (patch.messaging_content !== undefined) mapped.messaging_content = patch.messaging_content

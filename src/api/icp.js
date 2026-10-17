@@ -149,7 +149,19 @@ export async function listIcpSegments(teamId) {
     .eq('team_id', tid)
     .order('created_at', { ascending: false })
   if (error) throw error
-  return (data || []).map(toDiscoverRow)
+
+  const rows = data || []
+  const emptyIds = rows
+    .filter((row) => !normalizeIcpMatches(row.matches).length)
+    .map((row) => row.icp_id)
+    .filter(Boolean)
+  if (emptyIds.length) {
+    await Promise.all(emptyIds.map((id) => deleteIcpSegment(id, tid)))
+  }
+  const kept = emptyIds.length
+    ? rows.filter((row) => !emptyIds.includes(row.icp_id))
+    : rows
+  return kept.map(toDiscoverRow)
 }
 
 export async function getIcpSegment(icpId) {
@@ -204,6 +216,14 @@ export async function listAccountsForIcpMatching() {
   })
 }
 
+export async function deleteIcpSegment(icpId, teamId) {
+  const id = String(icpId || '').trim()
+  if (!id) return
+  const tid = teamId || (await getTeamId())
+  const { error } = await supabase.from(ICP_TABLE).delete().eq('icp_id', id).eq('team_id', tid)
+  if (error) throw error
+}
+
 export async function createIcpSegment({
   segmentName,
   criteria,
@@ -214,6 +234,11 @@ export async function createIcpSegment({
 }) {
   const name = String(segmentName || '').trim()
   if (!name) throw new Error('Segment name is required')
+
+  const storedMatches = normalizeIcpMatches(matches).map(toStoredIcpMatch)
+  if (!storedMatches.length) {
+    throw new Error('At least one facility match is required to save an ideal facility profile')
+  }
 
   const tid = teamId || (await getTeamId())
   const onboardingDefault = source === 'onboarding'
@@ -226,8 +251,8 @@ export async function createIcpSegment({
     segment_name: name,
     criteria: String(criteria || '').trim(),
     fitment: normalizeFitment(fitment),
-    matches: normalizeIcpMatches(matches).map(toStoredIcpMatch),
-    metadata: icpMetadataWithSiteIds(matches, onboardingDefault ? { source: 'onboarding' } : {}),
+    matches: storedMatches,
+    metadata: icpMetadataWithSiteIds(storedMatches, onboardingDefault ? { source: 'onboarding' } : {}),
   }
 
   const { data, error } = await supabase.from(ICP_TABLE).insert(payload).select('*').single()
@@ -238,6 +263,10 @@ export async function createIcpSegment({
 /** Replace matches (+ optional rollup fitment) on an existing segment. */
 export async function updateIcpSegmentMatches(icpId, { matches, fitment, metadata } = {}) {
   const nextMatches = normalizeIcpMatches(matches).map(toStoredIcpMatch)
+  if (!nextMatches.length) {
+    await deleteIcpSegment(icpId)
+    return null
+  }
   const { data: current, error: readErr } = await supabase
     .from(ICP_TABLE)
     .select('metadata')
@@ -494,6 +523,35 @@ export function filterIcpMatchesByFitment(matches, fitments) {
 
 export function accountIdsFromIcpMatches(matches) {
   return [...new Set(normalizeIcpMatches(matches).map((match) => match.account_id).filter(Boolean))]
+}
+
+/** Group IFP matches by platform account_id (stable Map iteration order = first-seen). */
+export function groupIcpMatchesByAccount(matches) {
+  const map = new Map()
+  for (const match of normalizeIcpMatches(matches)) {
+    const id = match.account_id
+    if (!id) continue
+    if (!map.has(id)) map.set(id, [])
+    map.get(id).push(match)
+  }
+  return map
+}
+
+export function accountDisplayNameFromIcpMatches(matches, accountId) {
+  const id = String(accountId || '').trim()
+  const row = normalizeIcpMatches(matches).find((m) => m.account_id === id)
+  const name = row?.account_name || row?.account?.name || ''
+  const trimmed = String(name).trim()
+  return trimmed || 'Account'
+}
+
+export function icpMatchesToProjectSites(matches) {
+  return normalizeIcpMatches(matches)
+    .map((match) => ({
+      accountId: match.account_id,
+      siteId: match.site_id,
+    }))
+    .filter((row) => row.accountId && row.siteId)
 }
 
 const ICP_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i

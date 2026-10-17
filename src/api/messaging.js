@@ -8,6 +8,11 @@ export async function getMessagingContent(projectId, accountId) {
     : {}
 }
 
-export async function setMessagingContent(projectId, accountId, messagingContent) {
-  await patchCampaignForProjectAccount(projectId, accountId, { messaging_content: messagingContent })
+export async function setMessagingContent(projectId, accountId, messagingContent, options = {}) {
+  await patchCampaignForProjectAccount(
+    projectId,
+    accountId,
+    { messaging_content: messagingContent },
+    options,
+  )
 }

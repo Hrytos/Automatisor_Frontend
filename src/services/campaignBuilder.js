@@ -22,7 +22,15 @@ import {
 
   isCampaignJobBusy,
 
+  campaignHasGeneratedSequences,
+
+  isSequenceBuildCurrent,
+
   mergeCampaignMetadata,
+
+  messagingInputsFingerprint,
+
+  sequenceBuildFingerprint,
 
 } from '../lib/campaignBuilderState.js'
 
@@ -162,13 +170,12 @@ export async function reconcileCampaignBuilderState(projectId, accountId) {
 
   if (campaign.status === CAMPAIGN_STATUS.FORMULATING && hasCompleteMessaging(campaign.messagingContent)) {
 
-    campaign = await patchCampaignForProjectAccount(projectId, accountId, {
-
-      status: CAMPAIGN_STATUS.ACTIVE,
-
-      metadata: { builder: { ...meta.builder, error: null } },
-
-    })
+    campaign = await patchAccountCampaign(
+      projectId,
+      accountId,
+      { status: CAMPAIGN_STATUS.ACTIVE, metadata: { builder: { ...meta.builder, error: null } } },
+      campaign,
+    )
 
     setCampaignBuilderSnapshot(projectId, accountId, campaign)
 
@@ -180,13 +187,15 @@ export async function reconcileCampaignBuilderState(projectId, accountId) {
 
   if (campaign.status === CAMPAIGN_STATUS.CREATING && hasCampaignSequenceBundle(campaign.campaignSequence)) {
 
-    campaign = await patchCampaignForProjectAccount(projectId, accountId, {
-
-      status: CAMPAIGN_STATUS.READY,
-
-      metadata: { builder: { ...meta.builder, error: null, activeTab: 'campaign' } },
-
-    })
+    campaign = await patchAccountCampaign(
+      projectId,
+      accountId,
+      {
+        status: CAMPAIGN_STATUS.READY,
+        metadata: { builder: { ...meta.builder, error: null, activeTab: 'campaign' } },
+      },
+      campaign,
+    )
 
     setCampaignBuilderSnapshot(projectId, accountId, campaign)
 
@@ -196,23 +205,20 @@ export async function reconcileCampaignBuilderState(projectId, accountId) {
 
 
 
-  campaign = await patchCampaignForProjectAccount(projectId, accountId, {
-
-    status: CAMPAIGN_STATUS.FAILED,
-
-    metadata: {
-
-      builder: {
-
-        ...meta.builder,
-
-        error: 'Previous job was interrupted. Open Create and try again.',
-
+  campaign = await patchAccountCampaign(
+    projectId,
+    accountId,
+    {
+      status: CAMPAIGN_STATUS.FAILED,
+      metadata: {
+        builder: {
+          ...meta.builder,
+          error: 'Previous job was interrupted. Open Create and try again.',
+        },
       },
-
     },
-
-  })
+    campaign,
+  )
 
   setCampaignBuilderSnapshot(projectId, accountId, campaign)
 
@@ -252,7 +258,7 @@ export async function saveCampaignPreferences(projectId, accountId, preferences,
 
   if (sequenceSelection) patch.sequence_selection = sequenceSelection
 
-  const updated = await patchCampaignForProjectAccount(projectId, accountId, patch)
+  const updated = await patchAccountCampaign(projectId, accountId, patch, campaign)
 
   setCampaignBuilderSnapshot(projectId, accountId, updated)
 
@@ -269,6 +275,14 @@ async function ensureSnapshot(projectId, accountId) {
   if (cached?.campaignId) return cached
 
   return refreshCampaignBuilder(projectId, accountId)
+
+}
+
+async function patchAccountCampaign(projectId, accountId, patch, campaign) {
+
+  const base = campaign?.campaignId ? campaign : await ensureSnapshot(projectId, accountId)
+
+  return patchCampaignForProjectAccount(projectId, accountId, patch, { knownCampaign: base })
 
 }
 
@@ -310,33 +324,25 @@ export async function startFormulateMessaging(projectId, accountId, { goal, pref
 
   const jobStartedAt = new Date().toISOString()
 
-  let updated = await patchCampaignForProjectAccount(projectId, accountId, {
-
-    goal: trimmed,
-
-    status: CAMPAIGN_STATUS.FORMULATING,
-
-    metadata: {
-
-      builder: {
-
-        goalSnapshot: trimmed,
-
-        contextAccountId: accountId,
-
-        jobStartedAt,
-
-        error: null,
-
-        activeTab: 'goals',
-
+  let updated = await patchAccountCampaign(
+    projectId,
+    accountId,
+    {
+      goal: trimmed,
+      status: CAMPAIGN_STATUS.FORMULATING,
+      metadata: {
+        builder: {
+          goalSnapshot: trimmed,
+          contextAccountId: accountId,
+          jobStartedAt,
+          error: null,
+          activeTab: 'messaging',
+        },
+        preferences,
       },
-
-      preferences,
-
     },
-
-  })
+    campaign,
+  )
 
   setCampaignBuilderSnapshot(projectId, accountId, updated)
 
@@ -348,33 +354,32 @@ export async function startFormulateMessaging(projectId, accountId, { goal, pref
 
     try {
 
-      await formulateMessaging(accountId, { projectId })
+      const messaging = await formulateMessaging(accountId, { projectId })
 
-      updated = await patchCampaignForProjectAccount(projectId, accountId, {
-
-        status: CAMPAIGN_STATUS.ACTIVE,
-
-        metadata: {
-
-          builder: {
-
-            goalSnapshot: trimmed,
-
-            contextAccountId: accountId,
-
-            jobStartedAt,
-
-            error: null,
-
-            activeTab: 'messaging',
-
+      updated = await patchAccountCampaign(
+        projectId,
+        accountId,
+        {
+          status: CAMPAIGN_STATUS.ACTIVE,
+          metadata: {
+            builder: {
+              goalSnapshot: trimmed,
+              contextAccountId: accountId,
+              jobStartedAt,
+              error: null,
+              activeTab: 'messaging',
+            },
+            preferences,
           },
-
-          preferences,
-
         },
+        updated,
+      )
 
-      })
+      updated = {
+        ...updated,
+        messagingContent:
+          messaging && typeof messaging === 'object' ? messaging : updated.messagingContent,
+      }
 
       setCampaignBuilderSnapshot(projectId, accountId, updated)
 
@@ -382,31 +387,24 @@ export async function startFormulateMessaging(projectId, accountId, { goal, pref
 
     } catch (err) {
 
-      updated = await patchCampaignForProjectAccount(projectId, accountId, {
-
-        status: CAMPAIGN_STATUS.FAILED,
-
-        metadata: {
-
-          builder: {
-
-            goalSnapshot: trimmed,
-
-            contextAccountId: accountId,
-
-            jobStartedAt,
-
-            error: err.message || 'Failed to formulate messaging',
-
-            activeTab: 'goals',
-
+      updated = await patchAccountCampaign(
+        projectId,
+        accountId,
+        {
+          status: CAMPAIGN_STATUS.FAILED,
+          metadata: {
+            builder: {
+              goalSnapshot: trimmed,
+              contextAccountId: accountId,
+              jobStartedAt,
+              error: err.message || 'Failed to formulate messaging',
+              activeTab: 'goals',
+            },
+            preferences,
           },
-
-          preferences,
-
         },
-
-      })
+        updated,
+      )
 
       setCampaignBuilderSnapshot(projectId, accountId, updated)
 
@@ -430,15 +428,29 @@ export async function startFormulateMessaging(projectId, accountId, { goal, pref
 
 
 
-export async function startCreateCampaigns(projectId, accountId, { sequenceSelection, preferences = {} }) {
+export async function startCreateCampaigns(
+  projectId,
+  accountId,
+  { sequenceSelection, preferences = {}, messagingContent, targetPeopleKeys } = {},
+) {
 
-  const campaign = await ensureSnapshot(projectId, accountId)
+  let campaign = await ensureSnapshot(projectId, accountId)
 
   guardNotBusy(projectId, accountId, campaign)
 
+  if (
+    !hasCampaignSequenceBundle(campaign.campaignSequence) &&
+    campaignHasGeneratedSequences(campaign)
+  ) {
+    campaign = await refreshCampaignBuilder(projectId, accountId)
+  }
 
+  const content =
+    messagingContent && typeof messagingContent === 'object'
+      ? messagingContent
+      : campaign.messagingContent
 
-  if (!hasCompleteMessaging(campaign.messagingContent)) {
+  if (!hasCompleteMessaging(content)) {
 
     throw new Error('Formulate messaging before creating campaigns')
 
@@ -456,37 +468,78 @@ export async function startCreateCampaigns(projectId, accountId, { sequenceSelec
 
   }
 
+  const messagingSequenceFingerprint = messagingInputsFingerprint(content)
+  const buildFingerprint = sequenceBuildFingerprint({
+    goal: currentGoal,
+    messagingContent: content,
+    sequenceSelection,
+    targetPeopleKeys,
+  })
+
+  const builderMetaOnSuccess = {
+    goalSnapshot: goalSnapshot || currentGoal,
+    contextAccountId: accountId,
+    error: null,
+    activeTab: 'campaign',
+    messagingSequenceFingerprint,
+    sequencesGenerated: true,
+    sequenceBuildFingerprint: buildFingerprint,
+  }
+
+  if (
+    isSequenceBuildCurrent(campaign, {
+      messagingContent: content,
+      goalText: currentGoal,
+    })
+  ) {
+    const meta = mergeCampaignMetadata(campaign.metadata, {})
+    let updated = await patchAccountCampaign(
+      projectId,
+      accountId,
+      {
+        status: CAMPAIGN_STATUS.READY,
+        sequence_selection: sequenceSelection,
+        metadata: {
+          builder: {
+            ...meta.builder,
+            ...builderMetaOnSuccess,
+            jobStartedAt: meta.builder.jobStartedAt ?? null,
+          },
+          preferences,
+        },
+      },
+      campaign,
+    )
+    if (!hasCampaignSequenceBundle(updated.campaignSequence)) {
+      updated = await refreshCampaignBuilder(projectId, accountId)
+    }
+    setCampaignBuilderSnapshot(projectId, accountId, updated)
+    return { skipped: true, campaign: updated }
+  }
+
 
 
   const jobStartedAt = new Date().toISOString()
 
-  let updated = await patchCampaignForProjectAccount(projectId, accountId, {
-
-    sequence_selection: sequenceSelection,
-
-    status: CAMPAIGN_STATUS.CREATING,
-
-    metadata: {
-
-      builder: {
-
-        goalSnapshot: goalSnapshot || currentGoal,
-
-        contextAccountId: accountId,
-
-        jobStartedAt,
-
-        error: null,
-
-        activeTab: 'messaging',
-
+  let updated = await patchAccountCampaign(
+    projectId,
+    accountId,
+    {
+      sequence_selection: sequenceSelection,
+      status: CAMPAIGN_STATUS.CREATING,
+      metadata: {
+        builder: {
+          goalSnapshot: goalSnapshot || currentGoal,
+          contextAccountId: accountId,
+          jobStartedAt,
+          error: null,
+          activeTab: 'messaging',
+        },
+        preferences,
       },
-
-      preferences,
-
     },
-
-  })
+    campaign,
+  )
 
   setCampaignBuilderSnapshot(projectId, accountId, updated)
 
@@ -500,63 +553,53 @@ export async function startCreateCampaigns(projectId, accountId, { sequenceSelec
 
       await createAllCampaigns(accountId, { sequenceSelection, projectId })
 
-      updated = await patchCampaignForProjectAccount(projectId, accountId, {
+      const refreshed = await refreshCampaignBuilder(projectId, accountId)
 
-        status: CAMPAIGN_STATUS.READY,
-
-        metadata: {
-
-          builder: {
-
-            goalSnapshot: goalSnapshot || currentGoal,
-
-            contextAccountId: accountId,
-
-            jobStartedAt,
-
-            error: null,
-
-            activeTab: 'campaign',
-
+      updated = await patchAccountCampaign(
+        projectId,
+        accountId,
+        {
+          status: CAMPAIGN_STATUS.READY,
+          sequence_selection: sequenceSelection,
+          metadata: {
+            builder: {
+              goalSnapshot: goalSnapshot || currentGoal,
+              contextAccountId: accountId,
+              jobStartedAt,
+              error: null,
+              activeTab: 'campaign',
+              ...builderMetaOnSuccess,
+            },
+            preferences,
           },
-
-          preferences,
-
         },
-
-      })
+        refreshed,
+      )
 
       setCampaignBuilderSnapshot(projectId, accountId, updated)
 
-      return updated
+      return { skipped: false, campaign: updated }
 
     } catch (err) {
 
-      updated = await patchCampaignForProjectAccount(projectId, accountId, {
-
-        status: CAMPAIGN_STATUS.FAILED,
-
-        metadata: {
-
-          builder: {
-
-            goalSnapshot: goalSnapshot || currentGoal,
-
-            contextAccountId: accountId,
-
-            jobStartedAt,
-
-            error: err.message || 'Failed to create campaigns',
-
-            activeTab: 'messaging',
-
+      updated = await patchAccountCampaign(
+        projectId,
+        accountId,
+        {
+          status: CAMPAIGN_STATUS.FAILED,
+          metadata: {
+            builder: {
+              goalSnapshot: goalSnapshot || currentGoal,
+              contextAccountId: accountId,
+              jobStartedAt,
+              error: err.message || 'Failed to create campaigns',
+              activeTab: 'messaging',
+            },
+            preferences,
           },
-
-          preferences,
-
         },
-
-      })
+        updated,
+      )
 
       setCampaignBuilderSnapshot(projectId, accountId, updated)
 
@@ -592,19 +635,18 @@ export async function startLaunchCampaign(projectId, accountId) {
 
   const meta = mergeCampaignMetadata(campaign.metadata, {})
 
-  const updated = await patchCampaignForProjectAccount(projectId, accountId, {
-
-    status: CAMPAIGN_STATUS.LAUNCHED,
-
-    started_on: campaign.startedOn || today,
-
-    metadata: {
-
-      builder: { ...meta.builder, contextAccountId: accountId, error: null, activeTab: 'campaign' },
-
+  const updated = await patchAccountCampaign(
+    projectId,
+    accountId,
+    {
+      status: CAMPAIGN_STATUS.LAUNCHED,
+      started_on: campaign.startedOn || today,
+      metadata: {
+        builder: { ...meta.builder, contextAccountId: accountId, error: null, activeTab: 'campaign' },
+      },
     },
-
-  })
+    campaign,
+  )
 
   setCampaignBuilderSnapshot(projectId, accountId, updated)
 
@@ -620,11 +662,34 @@ export async function patchCampaignBuilderTab(projectId, accountId, activeTab) {
 
   const meta = mergeCampaignMetadata(campaign.metadata, {})
 
-  const updated = await patchCampaignForProjectAccount(projectId, accountId, {
+  const updated = await patchAccountCampaign(
+    projectId,
+    accountId,
+    { metadata: { builder: { ...meta.builder, contextAccountId: accountId, activeTab } } },
+    campaign,
+  )
 
-    metadata: { builder: { ...meta.builder, contextAccountId: accountId, activeTab } },
+  setCampaignBuilderSnapshot(projectId, accountId, updated)
 
-  })
+  return updated
+
+}
+
+
+
+export async function patchCampaignBuilderFunnel(projectId, accountId, { activeTab, peopleStepCompleted } = {}) {
+
+  const campaign = await ensureSnapshot(projectId, accountId)
+
+  const meta = mergeCampaignMetadata(campaign.metadata, {})
+
+  const builder = { ...meta.builder, contextAccountId: accountId }
+
+  if (activeTab != null) builder.activeTab = activeTab
+
+  if (peopleStepCompleted != null) builder.peopleStepCompleted = Boolean(peopleStepCompleted)
+
+  const updated = await patchAccountCampaign(projectId, accountId, { metadata: { builder } }, campaign)
 
   setCampaignBuilderSnapshot(projectId, accountId, updated)
 
