@@ -3,6 +3,7 @@ import { Input, Button, Typography, Space, Alert, message } from 'antd'
 import Drawer from './AppDrawer.jsx'
 import GoogleAddressPicker from './GoogleAddressPicker.jsx'
 import { addFacilityForCustomer } from './api/facilities.js'
+import { normalizeDomain, resolveAccountCompanyName } from './utils/domain.js'
 import { capture } from './lib/analytics.js'
 import {
   formatAddFacilitySuccess,
@@ -16,7 +17,6 @@ const { Text } = Typography
 function AddFacilityPanel({ open, onClose, onAdded }) {
   const [accountName, setAccountName] = useState('')
   const [website, setWebsite] = useState('')
-  const [addressInput, setAddressInput] = useState('')
   const [resolved, setResolved] = useState(null)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState(null)
@@ -43,7 +43,6 @@ function AddFacilityPanel({ open, onClose, onAdded }) {
   const reset = () => {
     setAccountName('')
     setWebsite('')
-    setAddressInput('')
     setResolved(null)
     setSubmitting(false)
     setError(null)
@@ -55,20 +54,29 @@ function AddFacilityPanel({ open, onClose, onAdded }) {
   }
 
   const canSubmit =
-    !!accountName.trim() && !!website.trim() && !!(resolved?.full_address || addressInput.trim())
+    !!normalizeDomain(website) &&
+    !!resolveAccountCompanyName({ domain: website }) &&
+    !!resolved?.full_address
 
   const handleSubmit = async () => {
     if (!canSubmit || submitting) return
     setSubmitting(true)
     setError(null)
     try {
-      const address = (resolved?.full_address || addressInput).trim()
+      const address = resolved.full_address.trim()
       const result = await addFacilityForCustomer({
         accountName: accountName.trim(),
         domain: website.trim(),
         address,
-        placeId: resolved?.place_id || null,
-        googleMapUrl: resolved?.google_map_url || null,
+        placeId: resolved.place_id || null,
+        googleMapUrl: resolved.google_map_url || null,
+        addressParts: {
+          street: resolved.street,
+          city: resolved.city,
+          state: resolved.state,
+          zip: resolved.zip,
+          country: resolved.country,
+        },
       })
       const plan = await refreshTeamPlanContext()
       const successMessage = formatAddFacilitySuccess(plan, {
@@ -92,10 +100,10 @@ function AddFacilityPanel({ open, onClose, onAdded }) {
       <Space orientation="vertical" size={20} style={{ width: '100%' }}>
         <div>
           <Text strong style={{ display: 'block', marginBottom: 8 }}>
-            Account Name
+            Account name (optional)
           </Text>
           <Input
-            placeholder="Target"
+            placeholder="Derived from website when left blank"
             value={accountName}
             onChange={(e) => setAccountName(e.target.value)}
           />
@@ -117,11 +125,7 @@ function AddFacilityPanel({ open, onClose, onAdded }) {
             Facility Address
           </Text>
           {open ? (
-            <GoogleAddressPicker
-              key="add-facility-map"
-              onInputChange={setAddressInput}
-              onResolved={setResolved}
-            />
+            <GoogleAddressPicker key="add-facility-map" onResolved={setResolved} />
           ) : null}
           <Text type="secondary" style={{ display: 'block', marginTop: 8, fontSize: 12 }}>
             Pick a suggestion (or drag the pin) so the address is saved cleanly.

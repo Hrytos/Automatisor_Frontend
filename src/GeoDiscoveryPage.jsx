@@ -253,7 +253,7 @@ function GeoDiscoveryPage({ isActive = true }) {
   const [activeCardKey, setActiveCardKey] = useState('')
   const [domainModal, setDomainModal] = useState(null)
   const [domainDraft, setDomainDraft] = useState('')
-  const [adding, setAdding] = useState(false)
+  const [addingSiteKey, setAddingSiteKey] = useState('')
   const [expandedReasons, setExpandedReasons] = useState(() => new Set())
   const [historyOpen, setHistoryOpen] = useState(false)
   const [historyLoading, setHistoryLoading] = useState(false)
@@ -585,7 +585,8 @@ function GeoDiscoveryPage({ isActive = true }) {
   }
 
   const addSite = async (site, domainOverride = '') => {
-    setAdding(true)
+    const key = siteKey(site)
+    setAddingSiteKey(key)
     try {
       const result = await addDiscoverySiteToPortfolio(site, { domainOverride })
       const plan = await refreshTeamPlanContext()
@@ -609,7 +610,7 @@ function GeoDiscoveryPage({ isActive = true }) {
         message.error(err.message || 'Could not add facility')
       }
     } finally {
-      setAdding(false)
+      setAddingSiteKey((current) => (current === key ? '' : current))
     }
   }
 
@@ -657,7 +658,7 @@ function GeoDiscoveryPage({ isActive = true }) {
                       type="primary"
                       size="small"
                       icon={<PlusOutlined />}
-                      loading={adding}
+                      loading={addingSiteKey === key}
                       style={{ marginTop: 9 }}
                       onClick={(e) => {
                         e.stopPropagation()
@@ -899,7 +900,7 @@ function GeoDiscoveryPage({ isActive = true }) {
         />
         <Button
           type="primary"
-          loading={adding}
+          loading={!!domainModal && addingSiteKey === siteKey(domainModal.site)}
           disabled={!domainDraft.trim()}
           onClick={() => domainModal && addSite(domainModal.site, domainDraft.trim())}
         >

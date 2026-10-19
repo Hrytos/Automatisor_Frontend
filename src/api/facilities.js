@@ -1,8 +1,15 @@
 import { supabase } from '../lib/supabaseClient.js'
 import { getTeamId } from '../lib/teamId.js'
-import { normalizeDomain } from '../utils/domain.js'
+import { normalizeDomain, resolveAccountCompanyName } from '../utils/domain.js'
 import { facilitiesAddressMatch } from '../utils/facilityAddress.js'
-import { buildGoogleMapsSearchLink } from '../lib/googleMaps.js'
+import {
+  canonicalFullAddress,
+  googleMapsUrisMatch,
+  isAccountSitesColumnError,
+  normalizeGooglePlaceId,
+  placeIdsMatch,
+} from '../utils/placeAddress.js'
+import { resolveGoogleMapsUri } from '../lib/googleMaps.js'
 import {
   ensureTeamSiteResearchRow,
   hasFitmentVerdict,
@@ -342,6 +349,180 @@ export async function applyFacilityFitments(accountId, fitmentsByKey) {
   )
 }
 
+function siteMetaPlaceId(siteRow) {
+  const meta = asMeta(siteRow?.metadata)
+  return normalizeGooglePlaceId(meta.place_id)
+}
+
+function siteMapsUri(siteRow) {
+  const meta = asMeta(siteRow?.metadata)
+  return String(siteRow?.google_maps_uri || meta.google_map_url || '').trim()
+}
+
+function findDuplicateAccountSite(sites, { placeId, googleMapsUri, fullAddress }) {
+  const normPlace = normalizeGooglePlaceId(placeId)
+  const normUri = String(googleMapsUri || '').trim()
+
+  for (const site of sites || []) {
+    if (normPlace && placeIdsMatch(normPlace, siteMetaPlaceId(site))) return site
+    if (normUri && googleMapsUrisMatch(normUri, siteMapsUri(site))) return site
+  }
+  return (sites || []).find((s) => facilitiesAddressMatch(s.full_address, fullAddress)) || null
+}
+
+async function listAccountSitesForAccount(accountId) {
+  let { data, error } = await supabase
+    .from('account_sites')
+    .select('site_id, full_address, street, city, state, zip, country, google_maps_uri, metadata')
+    .eq('account_id', accountId)
+  if (!error) return data || []
+  if (isAccountSitesColumnError(error)) {
+    ;({ data, error } = await supabase
+      .from('account_sites')
+      .select('site_id, full_address, metadata')
+      .eq('account_id', accountId))
+    if (error) throw error
+    return data || []
+  }
+  throw error
+}
+
+function buildAccountSiteRecord({
+  accountId,
+  formattedAddress,
+  addressParts = {},
+  placeId = null,
+  googleMapUrl = null,
+  domain = null,
+}) {
+  const trimmedFormatted = String(formattedAddress || '').trim()
+  const full_address = canonicalFullAddress(trimmedFormatted, addressParts)
+  const mapsUri = resolveGoogleMapsUri({
+    googleMapsUri: googleMapUrl,
+    placeId,
+    address: full_address || trimmedFormatted,
+  })
+  const normalizedPlaceId = normalizeGooglePlaceId(placeId) || null
+  const street = addressParts.street ? String(addressParts.street).trim() : null
+  const city = addressParts.city ? String(addressParts.city).trim() : null
+  const state = addressParts.state ? String(addressParts.state).trim() : null
+  const zip = addressParts.zip ? String(addressParts.zip).trim() : null
+  const country = addressParts.country ? String(addressParts.country).trim() : null
+
+  const company_name = resolveAccountCompanyName({ domain }) || null
+
+  return {
+    account_id: accountId,
+    full_address,
+    street,
+    city,
+    state,
+    zip,
+    country,
+    company_name,
+    google_maps_uri: mapsUri || null,
+    metadata: {
+      notes: '',
+      preAssessmentStatus: '',
+      place_id: normalizedPlaceId,
+      google_map_url: mapsUri || null,
+      company_name,
+    },
+  }
+}
+
+/** Fill empty structured fields on an existing row without overwriting populated values. */
+function buildAccountSiteInsertAttempts(record) {
+  const { metadata, google_maps_uri, street, city, state, zip, country, company_name, ...core } = record
+  const structured = { street, city, state, zip, country, company_name }
+  return [
+    record,
+    { ...core, ...structured, google_maps_uri, metadata },
+    { ...core, ...structured, google_maps_uri },
+    { ...core, ...structured, metadata },
+    { ...core, ...structured },
+    { ...core, company_name, google_maps_uri, metadata },
+    { ...core, company_name, metadata },
+    { ...core, metadata },
+    { ...core },
+  ]
+}
+
+async function backfillAccountSiteFields(siteId, record) {
+  let { data: existing, error } = await supabase
+    .from('account_sites')
+    .select('full_address, street, city, state, zip, country, company_name, google_maps_uri, metadata')
+    .eq('site_id', siteId)
+    .maybeSingle()
+  if (error && isAccountSitesColumnError(error)) {
+    ;({ data: existing, error } = await supabase
+      .from('account_sites')
+      .select('full_address, metadata')
+      .eq('site_id', siteId)
+      .maybeSingle())
+  }
+  if (error || !existing) return
+
+  const meta = asMeta(existing.metadata)
+  const patch = {}
+  if (!existing.street && record.street) patch.street = record.street
+  if (!existing.city && record.city) patch.city = record.city
+  if (!existing.state && record.state) patch.state = record.state
+  if (!existing.zip && record.zip) patch.zip = record.zip
+  if (!existing.country && record.country) patch.country = record.country
+  const existingCompany =
+    existing.company_name || String(asMeta(existing.metadata).company_name || '').trim() || null
+  if (!existingCompany && record.company_name) patch.company_name = record.company_name
+  if (!existing.google_maps_uri && record.google_maps_uri) patch.google_maps_uri = record.google_maps_uri
+
+  const metaPatch = { ...meta }
+  let metaChanged = false
+  if (!meta.place_id && record.metadata?.place_id) {
+    metaPatch.place_id = record.metadata.place_id
+    metaChanged = true
+  }
+  if (!meta.google_map_url && record.metadata?.google_map_url) {
+    metaPatch.google_map_url = record.metadata.google_map_url
+    metaChanged = true
+  }
+  if (!meta.company_name && record.metadata?.company_name) {
+    metaPatch.company_name = record.metadata.company_name
+    metaChanged = true
+  }
+  if (metaChanged) patch.metadata = metaPatch
+
+  if (!Object.keys(patch).length) return
+
+  const attempts = [patch]
+  if (patch.metadata) attempts.push({ metadata: patch.metadata })
+  for (const payload of attempts) {
+    const { error: updateErr } = await supabase.from('account_sites').update(payload).eq('site_id', siteId)
+    if (!updateErr) return
+    if (!isAccountSitesColumnError(updateErr)) {
+      console.warn('[facilities] Failed to backfill account_sites fields', updateErr)
+      return
+    }
+  }
+}
+
+async function insertAccountSite(record) {
+  const attempts = buildAccountSiteInsertAttempts(record)
+  let lastErr = null
+  for (const payload of attempts) {
+    const { data: inserted, error: insertErr } = await supabase
+      .from('account_sites')
+      .insert(payload)
+      .select('site_id')
+      .single()
+    if (!insertErr) return inserted
+    lastErr = insertErr
+    if (!isAccountSitesColumnError(insertErr) && !/metadata/i.test(String(insertErr.message || ''))) {
+      throw insertErr
+    }
+  }
+  throw lastErr || new Error('Failed to insert account site')
+}
+
 /**
  * Upsert a facility onto the team portfolio:
  *   accounts + account_sites + automatisor_team_account + automatisor_team_site
@@ -354,35 +535,48 @@ export async function addFacilityForCustomer({
   address,
   placeId = null,
   googleMapUrl = null,
+  addressParts = null,
 }) {
-  const name = String(accountName || '').trim()
   const normalizedDomain = normalizeDomain(domain)
   const trimmedAddress = String(address || '').trim()
+  const parts = addressParts && typeof addressParts === 'object' ? addressParts : {}
+  const name = resolveAccountCompanyName({ name: accountName, domain: normalizedDomain })
 
-  if (!name) throw new Error('Account name is required')
   if (!normalizedDomain) throw new Error('Account website / domain is required')
+  if (!name) throw new Error('Could not resolve a company name from that domain')
   if (!trimmedAddress) throw new Error('Facility address is required')
 
-  const teamId = await getTeamId()
-  const created = await addAccounts([{ name, domain: normalizedDomain }], { notify: false })
+  const created = await addAccounts([{ name: accountName, domain: normalizedDomain }], { notify: false })
   const accountId = created[0]?.id
   if (!accountId) throw new Error('Failed to resolve account')
 
-  const { data: sites, error: siteErr } = await supabase
-    .from('account_sites')
-    .select('site_id, full_address')
-    .eq('account_id', accountId)
-  if (siteErr) throw siteErr
-  const hadSites = (sites || []).length > 0
+  const siteRecord = buildAccountSiteRecord({
+    accountId,
+    formattedAddress: trimmedAddress,
+    addressParts: parts,
+    placeId,
+    googleMapUrl,
+    domain: normalizedDomain,
+  })
+  const siteAddress = siteRecord.full_address
 
-  const duplicate = (sites || []).find((s) => facilitiesAddressMatch(s.full_address, trimmedAddress))
+  const sites = await listAccountSitesForAccount(accountId)
+  const hadSites = sites.length > 0
+
+  const duplicate = findDuplicateAccountSite(sites, {
+    placeId,
+    googleMapsUri: siteRecord.google_maps_uri,
+    fullAddress: siteAddress,
+  })
+
   if (duplicate) {
+    await backfillAccountSiteFields(duplicate.site_id, siteRecord)
     try {
-      await promoteSiteToTeamPortfolio(accountId, duplicate.site_id, { siteAddress: trimmedAddress })
+      await promoteSiteToTeamPortfolio(accountId, duplicate.site_id, { siteAddress })
     } catch (err) {
       console.warn('[facilities] Failed to promote existing site to portfolio', err)
     }
-    await startSitePipeline(accountId, duplicate.site_id, trimmedAddress)
+    await startSitePipeline(accountId, duplicate.site_id, siteAddress)
     const { notifyResearchRequest } = await import('../lib/researchNotify.js')
     await notifyResearchRequest({ accountId, siteId: duplicate.site_id })
     return {
@@ -392,38 +586,45 @@ export async function addFacilityForCustomer({
     }
   }
 
-  const mapsUrl = googleMapUrl || buildGoogleMapsSearchLink(trimmedAddress)
-  const sitePayload = {
-    account_id: accountId,
-    full_address: trimmedAddress,
-    metadata: {
-      notes: '',
-      preAssessmentStatus: '',
-      place_id: placeId || null,
-      google_map_url: mapsUrl,
-    },
+  let inserted
+  try {
+    inserted = await insertAccountSite(siteRecord)
+  } catch (insertErr) {
+    if (insertErr?.code === '23505') {
+      const clash =
+        sites.find((s) => s.full_address === siteRecord.full_address) ||
+        (await listAccountSitesForAccount(accountId)).find(
+          (s) => s.full_address === siteRecord.full_address,
+        )
+      if (clash) {
+        await backfillAccountSiteFields(clash.site_id, siteRecord)
+        try {
+          await promoteSiteToTeamPortfolio(accountId, clash.site_id, { siteAddress })
+        } catch (err) {
+          console.warn('[facilities] Failed to promote existing site to portfolio', err)
+        }
+        await startSitePipeline(accountId, clash.site_id, siteAddress)
+        const { notifyResearchRequest } = await import('../lib/researchNotify.js')
+        await notifyResearchRequest({ accountId, siteId: clash.site_id })
+        return {
+          status: 'already_exists',
+          accountId,
+          facilityKey: clash.site_id,
+        }
+      }
+    }
+    throw insertErr
   }
-  let { data: inserted, error: insertErr } = await supabase
-    .from('account_sites')
-    .insert(sitePayload)
-    .select('site_id')
-    .single()
-  if (insertErr && /metadata/i.test(insertErr.message)) {
-    ;({ data: inserted, error: insertErr } = await supabase
-      .from('account_sites')
-      .insert({ account_id: accountId, full_address: trimmedAddress })
-      .select('site_id')
-      .single())
-  }
-  if (insertErr) throw insertErr
+
+  await backfillAccountSiteFields(inserted.site_id, siteRecord)
 
   try {
-    await promoteSiteToTeamPortfolio(accountId, inserted.site_id, { siteAddress: trimmedAddress })
+    await promoteSiteToTeamPortfolio(accountId, inserted.site_id, { siteAddress })
   } catch (err) {
     console.warn('[facilities] Failed to promote new site to portfolio', err)
   }
 
-  await startSitePipeline(accountId, inserted.site_id, trimmedAddress)
+  await startSitePipeline(accountId, inserted.site_id, siteAddress)
 
   const { notifyResearchRequest } = await import('../lib/researchNotify.js')
   await notifyResearchRequest({ accountId, siteId: inserted.site_id })

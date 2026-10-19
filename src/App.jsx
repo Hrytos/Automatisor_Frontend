@@ -598,6 +598,9 @@ function App() {
   const accessShellLocked =
     accessPending && activeNavId !== 'profile' && activeNavId !== GETTING_STARTED_NAV_ID
 
+  const superAdmin = isSuperAdmin(abmUser?.user_id)
+  const routingPlanGate = planGate === 'expired' && superAdmin ? 'ok' : planGate
+
   const requiredPath = resolveRequiredPath({
     pathname,
     session,
@@ -609,7 +612,7 @@ function App() {
     needsEmailVerification: needsEmailVerificationForProduct,
     onboardingDue,
     tenancyState,
-    planGate,
+    planGate: routingPlanGate,
     accessPending,
   })
 
@@ -716,7 +719,7 @@ function App() {
     )
   }
 
-  if (planGate === 'expired') {
+  if (planGate === 'expired' && !superAdmin) {
     return <TrialExpiredPage email={abmUser.email} planName={expiredPlanName} />
   }
 
@@ -728,7 +731,7 @@ function App() {
         onSupportClick={() => {
           if (openCrispChat()) capture('support_opened')
         }}
-        superAdmin={isSuperAdmin(abmUser?.user_id)}
+        superAdmin={superAdmin}
         showGettingStarted={accessPending}
       />
       <div

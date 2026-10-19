@@ -532,7 +532,8 @@ function mapAccountSiteToFacilityRow(
     accountId,
     address,
     notes: meta.notes || '',
-    google_map_url: meta.google_map_url || buildGoogleMapsSearchLink(address),
+    google_map_url:
+      site.google_maps_uri || meta.google_map_url || buildGoogleMapsSearchLink(address),
     preAssessmentStatus,
     storedPreAssessmentStatus,
     researchReady: catalogBrowse && !inPortfolio ? false : researchReady,

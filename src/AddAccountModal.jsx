@@ -60,7 +60,7 @@ function parseCSV(text) {
       const cols = line.split(',').map((c) => c.trim().replace(/^"|"$/g, ''))
       return { companyName: cols[0] ?? '', companyDomain: cols[1] ?? '' }
     })
-    .filter((r) => r.companyName)
+    .filter((r) => r.companyName || r.companyDomain)
   return rows
 }
 
@@ -204,7 +204,7 @@ function AddAccountModal({ open, onClose, onAdded, projectId }) {
     let toInsert = []
 
     if (activeTab === 'manual') {
-      toInsert = rows.filter((r) => r.companyName.trim())
+      toInsert = rows.filter((r) => r.companyName.trim() || r.companyDomain.trim())
     } else if (activeTab === 'csv' && file) {
       try {
         const text = await file.text()
@@ -216,7 +216,7 @@ function AddAccountModal({ open, onClose, onAdded, projectId }) {
     }
 
     if (!toInsert.length) {
-      message.warning('Please enter at least one company name')
+      message.warning('Please enter at least one company domain (name is optional when domain is set)')
       return
     }
 
@@ -246,7 +246,7 @@ function AddAccountModal({ open, onClose, onAdded, projectId }) {
       children: (
         <div className="add-account-manual">
           <div className="add-account-row add-account-row--header">
-            <Text type="secondary">Company name</Text>
+            <Text type="secondary">Company name (optional)</Text>
             <Text type="secondary">Company domain</Text>
             <span aria-hidden />
           </div>

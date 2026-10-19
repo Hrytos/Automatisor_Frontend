@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Typography } from 'antd'
-import { buildGoogleMapsSearchLink, loadGoogleMaps } from './lib/googleMaps.js'
+import { loadGoogleMaps, resolveGoogleMapsUri } from './lib/googleMaps.js'
+import { canonicalFullAddress, parseAddressComponents } from './utils/placeAddress.js'
 
 const { Text } = Typography
 
@@ -16,7 +17,7 @@ function latLngParts(location) {
 
 /**
  * Places API (New) PlaceAutocompleteElement + map pin for Add Facility.
- * onResolved({ full_address, place_id, lat, lng, google_map_url })
+ * onResolved({ full_address, place_id, displayName, lat, lng, google_map_url, street, city, state, zip, country })
  */
 function GoogleAddressPicker({ onResolved, onInputChange }) {
   const hostRef = useRef(null)
@@ -74,20 +75,35 @@ function GoogleAddressPicker({ onResolved, onInputChange }) {
         mapRef.current = map
         markerRef.current = marker
 
-        const publish = ({ full_address, place_id, location }) => {
+        const publish = ({
+          full_address,
+          place_id,
+          displayName,
+          location,
+          google_maps_uri,
+          addressComponents,
+        }) => {
           const coords = latLngParts(location)
           if (!coords || !full_address) return
           marker.setPosition(coords)
           map.panTo(coords)
           map.setZoom(17)
+          const parts = parseAddressComponents(addressComponents)
+          const canonical = canonicalFullAddress(full_address, parts)
           const next = {
-            full_address,
+            full_address: canonical,
             place_id: place_id || null,
+            displayName: displayName ? String(displayName).trim() : null,
             lat: coords.lat,
             lng: coords.lng,
-            google_map_url: buildGoogleMapsSearchLink(full_address),
+            google_map_url: resolveGoogleMapsUri({
+              googleMapsUri: google_maps_uri,
+              placeId: place_id,
+              address: canonical,
+            }),
+            ...parts,
           }
-          onInputChange?.(full_address)
+          onInputChange?.(canonical)
           onResolved?.(next)
         }
 
@@ -117,14 +133,22 @@ function GoogleAddressPicker({ onResolved, onInputChange }) {
             }
             const place = placePrediction.toPlace()
             await place.fetchFields({
-              fields: ['displayName', 'formattedAddress', 'location', 'id'],
+              fields: [
+                'displayName',
+                'formattedAddress',
+                'addressComponents',
+                'googleMapsUri',
+                'location',
+                'id',
+              ],
             })
             if (!place.location) {
               setError('Pick an address from the suggestions list')
               return
             }
             setError(null)
-            const full_address = place.formattedAddress || place.displayName || ''
+            const displayName = place.displayName?.text || place.displayName || ''
+            const full_address = place.formattedAddress || displayName || ''
             try {
               placeAutocomplete.value = full_address
             } catch {
@@ -133,7 +157,10 @@ function GoogleAddressPicker({ onResolved, onInputChange }) {
             publish({
               full_address,
               place_id: place.id || null,
+              displayName,
               location: place.location,
+              google_maps_uri: place.googleMapsUri || '',
+              addressComponents: place.addressComponents,
             })
           } catch (err) {
             console.error(err)
@@ -157,6 +184,7 @@ function GoogleAddressPicker({ onResolved, onInputChange }) {
             full_address,
             place_id: top.place_id || null,
             location: top.geometry.location,
+            addressComponents: top.address_components,
           })
         }
 

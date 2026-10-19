@@ -323,6 +323,24 @@ strong {
   color: rgba(0, 0, 0, 0.88) !important;
 }
 
+/* Table column filters — Ant Design default icon is too faint */
+.ant-table-wrapper .ant-table-filter-trigger {
+  color: rgba(3, 1, 73, 0.78);
+  font-size: 14px;
+}
+
+.ant-table-wrapper .ant-table-filter-trigger .anticon {
+  font-size: 14px;
+}
+
+.ant-table-wrapper .ant-table-filter-trigger:hover {
+  color: rgba(3, 1, 73, 0.95);
+}
+
+.ant-table-wrapper .ant-table-filter-trigger.active {
+  color: #F25C19;
+}
+
 .ant-select-item-option-disabled {
   color: rgba(0, 0, 0, 0.88) !important;
 }

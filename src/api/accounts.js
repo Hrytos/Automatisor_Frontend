@@ -1,6 +1,6 @@
 import { supabase } from '../lib/supabaseClient.js'
 import { clearProcessingEligibilityCache, isAccountProcessingEligible } from '../plans/processingEligibility.js'
-import { normalizeDomain } from '../utils/domain.js'
+import { normalizeDomain, resolveAccountCompanyName } from '../utils/domain.js'
 
 /** Fill an empty domain, or replace a full URL with the same host. Leave a different host alone. */
 function domainToStore(stored, normalized) {
@@ -24,7 +24,7 @@ export async function listAccountsForProject(projectId) {
 
 /**
  * Add accounts into the team portfolio (and project if projectId provided).
- * rows: [{ name, domain }]
+ * rows: [{ name, domain }] — when domain is set, company_name is derived from domain.
  */
 export async function addAccounts(rows, { projectId, notify = true } = {}) {
   const { getTeamId } = await import('../lib/teamId.js')
@@ -33,33 +33,36 @@ export async function addAccounts(rows, { projectId, notify = true } = {}) {
   const linkedAccountIds = []
 
   for (const r of rows || []) {
-    const name = String(r.name || '').trim()
-    if (!name) continue
     const domain = normalizeDomain(r.domain) || null
+    const name = resolveAccountCompanyName({ name: r.name, domain })
+    if (!name) continue
 
     let accountId = null
     let storedDomain = null
+    let storedCompanyName = null
     if (domain) {
       const { data: existing } = await supabase
         .from('accounts')
-        .select('account_id, account_domain')
+        .select('account_id, account_domain, company_name')
         .ilike('account_domain', `%${domain}%`)
         .limit(20)
       const match = (existing || []).find((row) => normalizeDomain(row.account_domain) === domain)
       if (match) {
         accountId = match.account_id
         storedDomain = match.account_domain
+        storedCompanyName = match.company_name
       }
     }
-    if (!accountId) {
+    if (!accountId && !domain) {
       const { data: byName } = await supabase
         .from('accounts')
-        .select('account_id, account_domain')
+        .select('account_id, account_domain, company_name')
         .ilike('company_name', name)
         .limit(1)
       if (byName?.[0]) {
         accountId = byName[0].account_id
         storedDomain = byName[0].account_domain
+        storedCompanyName = byName[0].company_name
       }
     }
     if (!accountId) {
@@ -71,13 +74,20 @@ export async function addAccounts(rows, { projectId, notify = true } = {}) {
       if (insErr) throw insErr
       accountId = inserted.account_id
     } else {
+      const patch = {}
       const nextDomain = domainToStore(storedDomain, domain)
       if (nextDomain && String(storedDomain || '').trim().toLowerCase() !== nextDomain) {
-        const { error: domainErr } = await supabase
+        patch.account_domain = nextDomain
+      }
+      if (domain && !String(storedCompanyName || '').trim()) {
+        patch.company_name = name
+      }
+      if (Object.keys(patch).length) {
+        const { error: patchErr } = await supabase
           .from('accounts')
-          .update({ account_domain: nextDomain })
+          .update(patch)
           .eq('account_id', accountId)
-        if (domainErr) throw domainErr
+        if (patchErr) throw patchErr
       }
     }
 

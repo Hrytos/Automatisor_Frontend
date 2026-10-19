@@ -94,3 +94,24 @@ export function buildGoogleMapsSearchLink(address) {
   if (!q) return ''
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`
 }
+
+/** Canonical Maps link for a place id (Geocoder or Places). */
+export function buildGoogleMapsUriFromPlaceId(placeId) {
+  const id = String(placeId || '')
+    .trim()
+    .replace(/^places\//i, '')
+  if (!id) return ''
+  return `https://www.google.com/maps/search/?api=1&query_place_id=${encodeURIComponent(id)}`
+}
+
+/**
+ * Prefer API-provided URI, then place id, then address search.
+ * @param {{ googleMapsUri?: string, placeId?: string, address?: string }} opts
+ */
+export function resolveGoogleMapsUri({ googleMapsUri, placeId, address } = {}) {
+  const direct = String(googleMapsUri || '').trim()
+  if (direct) return direct
+  const fromPlace = buildGoogleMapsUriFromPlaceId(placeId)
+  if (fromPlace) return fromPlace
+  return buildGoogleMapsSearchLink(address)
+}

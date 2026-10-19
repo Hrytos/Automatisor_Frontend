@@ -43,8 +43,11 @@ const preAssessmentTagStyle = {
 }
 const fitmentOptions = ['Yes', 'No', 'Maybe']
 
-/** Plan FIFO waiting — not actively processing (metadata may still say "running"). */
+/** Plan / account waiting for a slot — not the same as actively processing. */
 function isResearchPlanQueued(row, catalogMode) {
+  const activelyProcessing =
+    row.preAssessmentStatus === 'running' || row.storedPreAssessmentStatus === 'running'
+  if (activelyProcessing) return false
   if (row.planQueued) return true
   return catalogMode && row.inPortfolio && row.canRequestResearch === false
 }
