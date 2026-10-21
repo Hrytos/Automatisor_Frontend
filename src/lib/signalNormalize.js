@@ -38,6 +38,7 @@ export function normalizeExtractedSignals(parsed) {
     const row = normalizeSignalRow(raw)
     if (!row.signal || isPlaceholderTitle(row.signal)) continue
     if (!row.description) continue
+    if (!row.evidenceFields.length) continue
     const key = row.signal.toLowerCase()
     if (seen.has(key)) continue
     seen.add(key)

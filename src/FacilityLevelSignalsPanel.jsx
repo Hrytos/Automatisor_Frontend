@@ -33,9 +33,10 @@ const facilityTitleStyle = {
 }
 
 const insightColumns = [
-  { title: 'Insight', dataIndex: 'field', key: 'field', width: '20%' },
-  { title: 'Value', dataIndex: 'value', key: 'value', width: '20%' },
-  { title: 'Description', dataIndex: 'description', key: 'description', width: '48%' },
+  { title: 'Supporting signal', dataIndex: 'signal', key: 'signal', width: '18%' },
+  { title: 'Insight', dataIndex: 'field', key: 'field', width: '16%' },
+  { title: 'Value', dataIndex: 'value', key: 'value', width: '18%' },
+  { title: 'Description', dataIndex: 'description', key: 'description', width: '36%' },
   {
     title: 'Confidence',
     dataIndex: 'confidence',
@@ -245,6 +246,10 @@ function FacilityLevelSignalsPanel({
     )
   }
 
+  const insightsMissing =
+    signalGroups.some((g) => g.rows?.length) &&
+    !insightGroups.some((g) => g.rows?.length)
+
   const items = [
     {
       key: 'signals',
@@ -314,6 +319,14 @@ function FacilityLevelSignalsPanel({
         <Text strong style={{ fontSize: 15 }}>
           {facilityAddress}
         </Text>
+      ) : null}
+      {insightsMissing ? (
+        <Alert
+          type="warning"
+          showIcon
+          title="Insights are out of date or missing"
+          description="Signals are shown from research, but grounded insight rows were not saved as a pair. Re-run signal extraction (e.g. npm run regenerate:signals) after My Solution is complete."
+        />
       ) : null}
       <Tabs items={items} />
       <AskAutomatisorPanel

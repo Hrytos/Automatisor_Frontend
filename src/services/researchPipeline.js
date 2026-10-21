@@ -5,32 +5,23 @@ import {
   findResearchRow,
   getTeamAccountResearch,
   hasAccountContext,
-  hasAccountInsights,
   hasAccountSignals,
   hasFacilitySignalCoverage,
   hasSiteContext,
-  hasSiteInsights,
-  hasSiteSignals,
   hasSolutionFitScore,
   listTeamResearch,
   needsAccountSignalExtraction,
-  saveTeamAccountInsights,
-  saveTeamAccountSignals,
-  saveTeamSiteInsights,
-  saveTeamSiteSignals,
 } from '../api/teamResearch.js'
 import { getTeamId } from '../lib/teamId.js'
 import { linkTeamContactsForAccount } from '../lib/seedTeamPortfolio.js'
 import { supabase } from '../lib/supabaseClient.js'
-import {
-  DEFAULT_SOLUTION_KEY,
-  flattenSolutionKeyedList,
-  toSolutionKeyedList,
-} from '../lib/solutionKeyedData.js'
 import { classifySiteFitment } from './fitment.js'
 import { matchSiteAgainstExistingIcpSegments } from './icpSegments.js'
-import { extractAccountSignals, extractSiteSignals } from './signalExtraction.js'
-import { extractAccountInsights, extractSiteInsights } from './insightExtraction.js'
+import {
+  accountSignalsInsightsNeedWork,
+  siteSignalsInsightsNeedWork,
+} from '../lib/signalsPairState.js'
+import { runAccountSignalsAndInsights, runSiteSignalsAndInsights } from './signalsInsightsRun.js'
 import { mapWithConcurrency } from '../lib/mapWithConcurrency.js'
 import { isOpenAiPaused } from '../lib/openAiRateLimit.js'
 import {
@@ -172,44 +163,22 @@ export async function processAccountPipeline(accountId, { force = false } = {}) 
 
   await linkContactsForProcessedAccount(accountId)
 
-  if (!force && hasAccountSignals(accountRow) && hasAccountInsights(accountRow)) {
+  if (!force && !accountSignalsInsightsNeedWork(accountRow)) {
     return { status: 'complete' }
   }
 
-  const needsSignals = force || !hasAccountSignals(accountRow)
-  if (needsSignals && !(await isSolutionReady())) {
-    return { status: 'waiting_for_solution' }
+  if (!(await isSolutionReady())) {
+    if (force || accountSignalsInsightsNeedWork(accountRow)) {
+      return { status: 'waiting_for_solution' }
+    }
   }
 
   activeAccountPipelines.add(lockKey)
   try {
-    const solution = needsSignals ? await getSolution(accountId) : null
-    const accountSignals = needsSignals
-      ? await extractAccountSignals({
-          solution,
-          accountContext: accountRow.account_level_context,
-          accountReport: accountRow.account_report,
-        })
-      : flattenSolutionKeyedList(accountRow.account_level_signals, {
-          solutionKey: DEFAULT_SOLUTION_KEY,
-          nestedKey: 'signals',
-        })
-    if (needsSignals) {
-      await saveTeamAccountSignals(
-        accountId,
-        toSolutionKeyedList(accountSignals, DEFAULT_SOLUTION_KEY),
-      )
-    }
-    const accountInsights = extractAccountInsights({
-      signals: accountSignals,
-      accountReport: accountRow.account_report,
-      accountContext: accountRow.account_level_context,
-    })
-    await saveTeamAccountInsights(
-      accountId,
-      toSolutionKeyedList(accountInsights, DEFAULT_SOLUTION_KEY),
-    )
-    return { status: 'complete' }
+    const solution = await getSolution(accountId)
+    const result = await runAccountSignalsAndInsights(accountRow, { solution, force })
+    if (result.status === 'waiting_for_solution') return result
+    return { status: 'complete', signalCount: result.signalCount, insightCount: result.insightCount }
   } catch (err) {
     if (err?.status === 429 || /rate limit|temporarily overloaded/i.test(String(err?.message || ''))) {
       return { status: 'rate_limited' }
@@ -258,8 +227,8 @@ export async function processSitePipeline(accountId, siteId, { address, force = 
 
   await linkContactsForProcessedAccount(accountId)
 
-  const needsSignals = force || !hasSiteSignals(row)
-  if ((needsSignals || !hasAccountSignals(row)) && !(await isSolutionReady())) {
+  const needsSignalWork = force || siteSignalsInsightsNeedWork(row)
+  if (needsSignalWork && !(await isSolutionReady())) {
     // Research itself is finished — only signals, insights and Solution Fit wait for My Solution.
     // ICP still runs: segment criteria are independent of the seller solution.
     await updateFacility(accountId, siteId, { preAssessmentStatus: 'done' })
@@ -273,69 +242,54 @@ export async function processSitePipeline(accountId, siteId, { address, force = 
     return { status: 'waiting_for_solution' }
   }
 
-  if (!hasAccountSignals(row)) {
-    const accountResult = await processAccountPipeline(accountId, { force })
-    if (accountResult.status !== 'complete') {
-      return { status: 'waiting_for_account_signals' }
-    }
-  } else if (force) {
-    const accountResult = await processAccountPipeline(accountId, { force: true })
-    if (accountResult.status !== 'complete' && accountResult.status !== 'in_progress') {
-      return { status: 'waiting_for_account_signals' }
-    }
-  }
-
-  if (!(await isSolutionReady())) {
-    await updateFacility(accountId, siteId, { preAssessmentStatus: 'done' })
-    if (!skipIcp) {
-      try {
-        await runSiteIcpMatching(accountId, siteId, { address })
-      } catch (err) {
-        console.error('[pipeline] ICP segment match for site failed', err)
-      }
-    }
-    return { status: 'waiting_for_solution' }
-  }
-
   // A site with signals but no scored verdict still needs the fitment step — this backfills
   // rows whose Solution Fit predates scoring without re-extracting signals.
-  if (!force && hasSiteSignals(row) && hasSiteInsights(row) && hasSolutionFitScore(row)) {
+  if (!force && !siteSignalsInsightsNeedWork(row) && hasSolutionFitScore(row)) {
     return { status: 'complete' }
   }
 
   activeSitePipelines.add(lockKey)
   try {
-    const solution = needsSignals ? await getSolution(accountId) : null
     const siteLabel = row.site_address || address || `Site ${siteId}`
-    const siteSignals = needsSignals
-      ? await extractSiteSignals({
-          solution,
-          siteContext: row.site_level_context,
-          siteReport: row.site_report,
-          siteLabel,
-        })
-      : flattenSolutionKeyedList(row.facility_level_signals, {
-          solutionKey: DEFAULT_SOLUTION_KEY,
-          nestedKey: 'signals',
-        })
-    if (needsSignals) {
-      await saveTeamSiteSignals(
+
+    if (needsSignalWork && (await isSolutionReady())) {
+      const solution = await getSolution(accountId)
+      const signalResult = await runSiteSignalsAndInsights(row, {
+        solution,
+        siteLabel,
+        force,
         accountId,
         siteId,
-        toSolutionKeyedList(siteSignals, DEFAULT_SOLUTION_KEY),
-      )
+      })
+      if (signalResult.status === 'waiting_for_solution') {
+        return signalResult
+      }
     }
-    const siteInsights = extractSiteInsights({
-      signals: siteSignals,
-      siteReport: row.site_report,
-      siteContext: row.site_level_context,
-      siteLabel,
-    })
-    await saveTeamSiteInsights(
-      accountId,
-      siteId,
-      toSolutionKeyedList(siteInsights, DEFAULT_SOLUTION_KEY),
-    )
+
+    // Fitment needs account + site signals; extraction for each scope can run in parallel elsewhere.
+    if (!hasAccountSignals(row)) {
+      const accountResult = await processAccountPipeline(accountId, { force })
+      if (accountResult.status !== 'complete' && accountResult.status !== 'in_progress') {
+        return { status: 'waiting_for_account_signals' }
+      }
+    } else if (force) {
+      const accountResult = await processAccountPipeline(accountId, { force: true })
+      if (accountResult.status !== 'complete' && accountResult.status !== 'in_progress') {
+        return { status: 'waiting_for_account_signals' }
+      }
+    }
+
+    if (!(await isSolutionReady())) {
+      await updateFacility(accountId, siteId, { preAssessmentStatus: 'done' })
+      if (!skipIcp) {
+        try {
+          await runSiteIcpMatching(accountId, siteId, { address })
+        } catch (err) {
+          console.error('[pipeline] ICP segment match for site failed', err)
+        }
+      }
+      return { status: 'waiting_for_solution' }
+    }
 
     const refreshedRows = await listTeamResearch(accountId)
     const refreshedRow = findResearchRow(refreshedRows, { siteId, address })
@@ -391,7 +345,7 @@ export async function processPendingAccountPipelines(accountIds) {
 }
 
 const ACCOUNT_PIPELINE_CONCURRENCY = 1
-const SITE_PIPELINE_CONCURRENCY = 1
+const SITE_PIPELINE_CONCURRENCY = 3
 
 /** Scan team portfolio for accounts needing account signal extraction. */
 export async function processAllPendingAccountPipelines(teamId) {
@@ -590,35 +544,21 @@ export async function regenerateAllTeamSignals(teamId, { accountIds: onlyAccount
       continue
     }
 
-    const siteSignals = await extractSiteSignals({
+    const siteLabel = address || `Site ${link.site_id}`
+    const siteResult = await runSiteSignalsAndInsights(row, {
       solution,
-      siteContext: row.site_level_context,
-      siteReport: row.site_report,
-      siteLabel: address || `Site ${link.site_id}`,
+      siteLabel,
+      force: true,
+      teamId: tid,
+      accountId: link.account_id,
+      siteId: link.site_id,
     })
-    await saveTeamSiteSignals(
-      link.account_id,
-      link.site_id,
-      toSolutionKeyedList(siteSignals, DEFAULT_SOLUTION_KEY),
-      tid,
-    )
-    const siteInsights = extractSiteInsights({
-      signals: siteSignals,
-      siteReport: row.site_report,
-      siteContext: row.site_level_context,
-      siteLabel: address || `Site ${link.site_id}`,
-    })
-    await saveTeamSiteInsights(
-      link.account_id,
-      link.site_id,
-      toSolutionKeyedList(siteInsights, DEFAULT_SOLUTION_KEY),
-      tid,
-    )
     siteResults.push({
       accountId: link.account_id,
       siteId: link.site_id,
-      status: 'complete',
-      count: siteSignals.length,
+      status: siteResult.status,
+      count: siteResult.signalCount,
+      insightCount: siteResult.insightCount,
     })
   }
 

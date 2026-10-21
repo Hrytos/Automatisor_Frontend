@@ -26,7 +26,8 @@
     "test:plans-matrix": "node scripts/test-plans-matrix.mjs",
     "test:plans-flow": "node scripts/test-plans-flow.mjs",
     "test:portfolio-cell-state": "node scripts/test-portfolio-cell-state.mjs",
-    "test:post-app-nav": "node scripts/test-post-app-nav.mjs"
+    "test:post-app-nav": "node scripts/test-post-app-nav.mjs",
+    "test:signals-insights": "node scripts/test-signals-insights-run.mjs"
   },
   "dependencies": {
     "@ant-design/icons": "^6.3.2",

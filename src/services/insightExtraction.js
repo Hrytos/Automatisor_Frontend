@@ -21,7 +21,9 @@ export function buildInsights(signals, { report, context, scope, facility } = {}
     const tier = signalTier(signal)
     const seenInSignal = new Set()
     for (const label of signal.evidenceFields || []) {
-      const field = getResearchField(pool, label, tier)
+      const field =
+        getResearchField(pool, label, tier) ||
+        getResearchField(pool, label, tier === 'high' ? 'all' : 'high')
       if (!field || seenInSignal.has(field.label.toLowerCase())) continue
       seenInSignal.add(field.label.toLowerCase())
 

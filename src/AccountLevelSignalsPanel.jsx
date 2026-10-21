@@ -21,8 +21,9 @@ const confidenceColor = { High: 'green', Medium: 'gold' }
 const riskColor = { High: 'red', Medium: 'gold', Low: 'green' }
 
 const insightColumns = [
-  { title: 'Insight', dataIndex: 'field', key: 'field' },
-  { title: 'Value', dataIndex: 'value', key: 'value' },
+  { title: 'Supporting signal', dataIndex: 'signal', key: 'signal', width: '22%' },
+  { title: 'Insight', dataIndex: 'field', key: 'field', width: '18%' },
+  { title: 'Value', dataIndex: 'value', key: 'value', width: '18%' },
   { title: 'Description', dataIndex: 'description', key: 'description' },
   {
     title: 'Confidence',
@@ -168,6 +169,8 @@ function AccountLevelSignalsPanel({ accountId }) {
   if (loading) return <AppSpin />
   if (error) return <Alert type="error" title={error} />
 
+  const insightsMissing = signalRows.length > 0 && insights.length === 0
+
   const items = [
     {
       key: 'signals',
@@ -187,6 +190,15 @@ function AccountLevelSignalsPanel({ accountId }) {
 
   return (
     <>
+      {insightsMissing ? (
+        <Alert
+          type="warning"
+          showIcon
+          title="Insights are out of date or missing"
+          description="Account signals exist without matching insight rows. Re-run signal extraction after My Solution is complete."
+          style={{ marginBottom: 12 }}
+        />
+      ) : null}
       <Tabs items={items} />
       <AskAutomatisorPanel
         key={chatKey}

@@ -2,7 +2,7 @@ import { serializeContextTier } from '../utils/contextSerialize.js'
 import { createChatCompletion, getAssistantContent } from '../lib/openaiClient.js'
 import { DEFAULT_OPENAI_MODEL } from '../lib/openaiModel.js'
 import { normalizeExtractedSignals } from '../lib/signalNormalize.js'
-import { buildResearchFieldPool, getResearchField } from '../lib/researchFieldPool.js'
+import { validateEvidenceFields } from '../lib/signalEvidenceValidate.js'
 import accountSignalsPrompt from '../prompts/extract-account-signals.md?raw'
 import siteSignalsPrompt from '../prompts/extract-site-signals.md?raw'
 
@@ -32,55 +32,15 @@ async function callExtractionPrompt(prompt) {
   return normalizeExtractedSignals(JSON.parse(text))
 }
 
-function resolveEvidenceField(pool, requestedLabel, tier) {
-  const exact = getResearchField(pool, requestedLabel, tier)
-  if (exact) return exact
+export { validateEvidenceFields } from '../lib/signalEvidenceValidate.js'
 
-  const prefix = requestedLabel.split(':', 1)[0].trim()
-  const prefixed = getResearchField(pool, prefix, tier)
-  if (prefixed) return prefixed
-
-  const requested = requestedLabel.toLowerCase()
-  for (const field of pool.values()) {
-    if (field.tier !== tier) continue
-    const sourceText = `${field.value} ${field.description}`.toLowerCase()
-    if (
-      field.label.toLowerCase() === requested ||
-      requested.includes(field.value.toLowerCase()) ||
-      requested.includes(field.description.toLowerCase())
-    ) {
-      return field
-    }
-  }
-
-  return null
-}
-
-export function validateEvidenceFields(signals, { report, context, scope } = {}) {
-  const pool = buildResearchFieldPool({ report, context, scope })
-
-  return signals.flatMap((signal) => {
-    const labels = signal.evidenceFields || []
-    if (!labels.length) return []
-
-    const preferredTier = signal.confidence === 'High' ? 'high' : 'all'
-    const fields = labels.map((label) => resolveEvidenceField(pool, label, preferredTier))
-    if (fields.some((field) => !field)) return []
-
-    return [{
-      ...signal,
-      confidence: preferredTier === 'high' ? 'High' : 'Medium',
-      evidenceFields: fields.map((field) => field.label),
-    }]
-  })
-}
-
-export async function extractAccountSignals({ solution, accountContext, accountReport }) {
+export async function extractAccountSignals({ solution, accountContext, accountReport, fieldCatalog = '' }) {
   const pack = unpackContextColumn(accountContext)
   const prompt = accountSignalsPrompt
     .replaceAll('{{SOLUTION}}', textField(solution) || '(no solution provided)')
     .replaceAll('{{CONTEXT_HIGH}}', serializeContextTier(pack.high))
     .replaceAll('{{CONTEXT_ALL}}', serializeContextTier(pack.all))
+    .replaceAll('{{FIELD_CATALOG}}', textField(fieldCatalog) || '(use exact Label strings from context lines above)')
 
   const signals = await callExtractionPrompt(prompt)
   return validateEvidenceFields(signals, {
@@ -90,13 +50,14 @@ export async function extractAccountSignals({ solution, accountContext, accountR
   })
 }
 
-export async function extractSiteSignals({ solution, siteContext, siteReport, siteLabel }) {
+export async function extractSiteSignals({ solution, siteContext, siteReport, siteLabel, fieldCatalog = '' }) {
   const pack = unpackContextColumn(siteContext)
   const prompt = siteSignalsPrompt
     .replaceAll('{{SOLUTION}}', textField(solution) || '(no solution provided)')
     .replaceAll('{{SITE_LABEL}}', textField(siteLabel) || 'Site')
     .replaceAll('{{CONTEXT_HIGH}}', serializeContextTier(pack.high))
     .replaceAll('{{CONTEXT_ALL}}', serializeContextTier(pack.all))
+    .replaceAll('{{FIELD_CATALOG}}', textField(fieldCatalog) || '(use exact Label strings from context lines above)')
 
   const signals = await callExtractionPrompt(prompt)
   const validated = validateEvidenceFields(signals, {

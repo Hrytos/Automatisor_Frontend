@@ -18,6 +18,7 @@ import {
   solutionKeyedListHasItems,
 } from '../lib/solutionKeyedData.js'
 import { dedupeInsightRows } from '../lib/dedupeInsights.js'
+import { accountSignalsInsightsNeedWork } from '../lib/signalsPairState.js'
 
 export {
   buildTeamSiteResearchBySiteId,
@@ -140,16 +141,8 @@ function readSignalsOrInsights(raw, { solutionKey, solutionKeys, solutionLabels,
   return flattenSolutionKeyedList(raw, { solutionKey, solutionKeys, solutionLabels, nestedKey })
 }
 
-function stripSignalEvidenceFields(raw) {
-  const keyed = normalizeSolutionKeyedList(raw, { nestedKey: 'signals' })
-  if (!Object.keys(keyed).length) return {}
-
-  return Object.fromEntries(
-    Object.entries(keyed).map(([solutionKey, signals]) => [
-      solutionKey,
-      signals.map(({ evidenceFields: _evidenceFields, evidence_fields: _legacyEvidenceFields, ...signal }) => signal),
-    ]),
-  )
+function normalizeSignalsPayload(raw) {
+  return normalizeSolutionKeyedList(raw, { nestedKey: 'signals' })
 }
 
 function unwrapAccountBase(dataRow) {
@@ -505,7 +498,7 @@ export function hasSiteInsights(researchRow) {
 
 /** Account context + extracted account signals (independent of sites). */
 export function needsAccountSignalExtraction(researchRow) {
-  return hasAccountContext(researchRow) && !hasAccountSignals(researchRow)
+  return hasAccountContext(researchRow) && accountSignalsInsightsNeedWork(researchRow)
 }
 
 /** ICP scoring eligibility — site + account context on the merged row.
@@ -523,7 +516,12 @@ export function hasSolutionFitScore(researchRow) {
 /** Signals needed by solution-derived work (insights, Solution Fit). */
 export function hasFacilitySignalCoverage(researchRow) {
   if (!researchRow?.site_id) return false
-  return hasSiteContext(researchRow) && hasSiteSignals(researchRow) && hasAccountSignals(researchRow)
+  return (
+    hasSiteContext(researchRow) &&
+    hasSiteSignals(researchRow) &&
+    hasSiteInsights(researchRow) &&
+    hasAccountSignals(researchRow)
+  )
 }
 
 /** @deprecated Use isIcpEligible */
@@ -676,7 +674,26 @@ export async function saveTeamAccountSignals(accountId, accountLevelSignals, tea
   const { error } = await supabase
     .from(ACCOUNT_DATA_TABLE)
     .update({
-      account_level_signals: stripSignalEvidenceFields(accountLevelSignals),
+      account_level_signals: normalizeSignalsPayload(accountLevelSignals),
+      updated_at: new Date().toISOString(),
+    })
+    .eq('team_id', tid)
+    .eq('account_id', accountId)
+  if (error) throw error
+}
+
+export async function saveTeamAccountSignalsAndInsights(
+  accountId,
+  accountLevelSignals,
+  accountLevelInsights,
+  teamId,
+) {
+  const tid = teamId || (await getTeamId())
+  const { error } = await supabase
+    .from(ACCOUNT_DATA_TABLE)
+    .update({
+      account_level_signals: normalizeSignalsPayload(accountLevelSignals),
+      account_level_insights: accountLevelInsights,
       updated_at: new Date().toISOString(),
     })
     .eq('team_id', tid)
@@ -702,7 +719,28 @@ export async function saveTeamSiteSignals(accountId, siteId, facilityLevelSignal
   const { error } = await supabase
     .from(SITE_DATA_TABLE)
     .update({
-      facility_level_signals: stripSignalEvidenceFields(facilityLevelSignals),
+      facility_level_signals: normalizeSignalsPayload(facilityLevelSignals),
+      updated_at: new Date().toISOString(),
+    })
+    .eq('team_id', tid)
+    .eq('account_id', accountId)
+    .eq('site_id', siteId)
+  if (error) throw error
+}
+
+export async function saveTeamSiteSignalsAndInsights(
+  accountId,
+  siteId,
+  facilityLevelSignals,
+  facilityLevelInsights,
+  teamId,
+) {
+  const tid = teamId || (await getTeamId())
+  const { error } = await supabase
+    .from(SITE_DATA_TABLE)
+    .update({
+      facility_level_signals: normalizeSignalsPayload(facilityLevelSignals),
+      facility_level_insights: facilityLevelInsights,
       updated_at: new Date().toISOString(),
     })
     .eq('team_id', tid)
