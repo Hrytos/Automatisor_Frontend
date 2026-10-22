@@ -60,6 +60,10 @@
               "label": "Primary product categories handled"
             },
             {
+              "field": "high_value_goods",
+              "label": "High-value goods handled"
+            },
+            {
               "field": "customer_base",
               "label": "Key Customers"
             }
@@ -79,10 +83,6 @@
               "label": "Building Age/Year"
             },
             {
-              "field": "clear_height",
-              "label": "Estimated clear height"
-            },
-            {
               "field": "dock_door_count",
               "label": "Approximate dock door count"
             },
@@ -91,20 +91,8 @@
               "label": "Yard configuration"
             },
             {
-              "field": "ownership_or_lease_status",
-              "label": "Ownership / lease status"
-            },
-            {
-              "field": "lease_expiry",
-              "label": "Known lease expiry (if leased)"
-            },
-            {
               "field": "recent_building_permits",
               "label": "Recent building permits at this address"
-            },
-            {
-              "field": "satellite_imagery_observations",
-              "label": "Satellite imagery observations"
             }
           ]
         }
@@ -113,7 +101,7 @@
     {
       "section_id": "part_2_operational_intelligence",
       "section_title": "Operational Intelligence",
-      "section_description": "Workforce, labour market, wages, attrition, systems, performance, OSHA, and financial capacity.",
+      "section_description": "Operations, volume, workforce, labour market, wages, hiring, systems, performance, OSHA, and financial capacity.",
       "icon": "activity",
       "show_in_sidebar": true,
       "subsections": [
@@ -170,6 +158,25 @@
           ]
         },
         {
+          "id": "volume_and_throughput",
+          "title": "Volume & Throughput",
+          "data_path": "part_2_operational_intelligence.volume_and_throughput",
+          "rows": [
+            {
+              "field": "order_count",
+              "label": "Order count"
+            },
+            {
+              "field": "sku_count",
+              "label": "SKU count"
+            },
+            {
+              "field": "delivery_time",
+              "label": "Delivery time"
+            }
+          ]
+        },
+        {
           "id": "workforce_and_headcount_profile",
           "title": "Workforce & Headcount",
           "data_path": "part_2_operational_intelligence.workforce_and_headcount_profile",
@@ -179,40 +186,8 @@
               "label": "Total warehouse headcount estimate"
             },
             {
-              "field": "headcount_sources_and_confidence",
-              "label": "Source(s) and confidence level"
-            },
-            {
-              "field": "headcount_breakdown_by_function.forklift_operators",
-              "label": "Headcount \u2014 forklift / MHE operators"
-            },
-            {
-              "field": "headcount_breakdown_by_function.material_handlers",
-              "label": "Headcount \u2014 material handlers"
-            },
-            {
-              "field": "headcount_breakdown_by_function.pickers_packers",
-              "label": "Headcount \u2014 pickers / packers"
-            },
-            {
-              "field": "headcount_breakdown_by_function.receiving_associates",
-              "label": "Headcount \u2014 receiving associates"
-            },
-            {
-              "field": "headcount_breakdown_by_function.supervisors",
-              "label": "Headcount \u2014 supervisors"
-            },
-            {
-              "field": "headcount_breakdown_by_function.other",
-              "label": "Headcount \u2014 other"
-            },
-            {
               "field": "shift_structure",
               "label": "Shift structure"
-            },
-            {
-              "field": "temporary_vs_permanent_ratio",
-              "label": "Temporary vs permanent workforce ratio"
             }
           ]
         },
@@ -222,40 +197,12 @@
           "data_path": "part_2_operational_intelligence.labour_market_conditions",
           "rows": [
             {
-              "field": "msa_or_county",
-              "label": "MSA or county"
-            },
-            {
-              "field": "unemployment_rate.current_rate",
-              "label": "Current unemployment rate (county or MSA)"
-            },
-            {
-              "field": "unemployment_rate.date",
-              "label": "Date of unemployment data"
-            },
-            {
-              "field": "unemployment_rate.national_rate_comparison",
-              "label": "National rate for comparison"
-            },
-            {
               "field": "warehouse_worker_wages_msa",
               "label": "Warehouse worker wages in this MSA"
             },
             {
-              "field": "labour_supply_tightness_signals",
-              "label": "Labour supply tightness signals"
-            },
-            {
-              "field": "job_posts_similar_roles_within_20_miles",
-              "label": "No. of job posts for similar roles within ~20 miles"
-            },
-            {
-              "field": "competing_employers_within_20_miles",
-              "label": "Competing warehouse employers within ~20 miles"
-            },
-            {
-              "field": "warehouses_hiring_same_roles_count",
-              "label": "Warehouses within ~20 miles hiring for the same roles"
+              "field": "union_state",
+              "label": "Site in a union state"
             }
           ]
         },
@@ -264,6 +211,14 @@
           "title": "Wage & Labour Cost Intelligence",
           "data_path": "part_2_operational_intelligence.wage_and_labour_cost_intelligence",
           "rows": [
+            {
+              "field": "current_posted_wage_rates",
+              "label": "Hourly wages - warehouse workers"
+            },
+            {
+              "field": "forklift_driver_wage_rates",
+              "label": "Hourly wages - forklift drivers"
+            },
             {
               "field": "signing_or_retention_bonuses",
               "label": "Signing bonuses or retention bonuses"
@@ -280,40 +235,24 @@
         },
         {
           "id": "attrition_and_hiring_difficulty_signals",
-          "title": "Attrition & Hiring Difficulty",
+          "title": "Hiring & Employee Reviews",
           "data_path": "part_2_operational_intelligence.attrition_and_hiring_difficulty_signals",
           "rows": [
             {
-              "field": "hiring_difficulty",
-              "label": "Hiring Difficulty"
+              "field": "job_posting_frequency.forklift_operator",
+              "label": "Job postings - forklift operator"
             },
             {
-              "field": "attrition_and_culture",
-              "label": "Attrition and Culture"
+              "field": "job_posting_frequency.material_handler",
+              "label": "Job postings - material handler"
             },
             {
-              "field": "employee_experiences",
-              "label": "Employee Experiences"
+              "field": "job_posting_frequency.warehouse_associate",
+              "label": "Job postings - warehouse associate"
             },
             {
-              "field": "employee_tenure",
-              "label": "Employee Tenure"
-            },
-            {
-              "field": "driver_specific_observations",
-              "label": "Driver-specific observations"
-            },
-            {
-              "field": "positive_themes_from_reviews",
-              "label": "Positive themes from reviews"
-            },
-            {
-              "field": "negative_themes_from_reviews",
-              "label": "Negative themes from reviews"
-            },
-            {
-              "field": "workforce_and_operations_review_mention_signal",
-              "label": "Workforce and Operations Review Mention Signal"
+              "field": "employee_reviews_summary.negative_themes",
+              "label": "Employee review negative themes"
             }
           ]
         },
@@ -325,10 +264,6 @@
             {
               "field": "wms.identified_system",
               "label": "WMS identified"
-            },
-            {
-              "field": "wms.tier_assessment",
-              "label": "WMS tier assessment"
             },
             {
               "field": "other_systems.tms",
@@ -364,72 +299,6 @@
           ]
         },
         {
-          "id": "operational_performance_customer_driver",
-          "title": "Operational Performance",
-          "data_path": "part_2_operational_intelligence.operational_performance_signals",
-          "rows": [
-            {
-              "field": "customer_facing_performance_indicators",
-              "label": "Customer-facing performance indicators"
-            },
-            {
-              "field": "driver_and_carrier_reviews",
-              "label": "Key findings from Drivers and Carrier reviews"
-            }
-          ]
-        },
-        {
-          "id": "osha_ita_by_year",
-          "title": "OSHA Injury Tracking",
-          "description": "TRIR and DART by year where ITA data exists.",
-          "data_path": "part_2_operational_intelligence.operational_performance_signals.osha_ita_by_year",
-          "table_type": "records",
-          "hide_confidence": true,
-          "columns": [
-            {
-              "field": "year",
-              "label": "Year"
-            },
-            {
-              "field": "trir",
-              "label": "TRIR"
-            },
-            {
-              "field": "dart_rate",
-              "label": "DART rate"
-            }
-          ]
-        },
-        {
-          "id": "osha_inspection_history",
-          "title": "OSHA Inspection History",
-          "data_path": "part_2_operational_intelligence.operational_performance_signals.osha_inspection_history",
-          "table_type": "records",
-          "hide_confidence": true,
-          "columns": [
-            {
-              "field": "date",
-              "label": "Date"
-            },
-            {
-              "field": "inspection_type",
-              "label": "Type"
-            },
-            {
-              "field": "violations",
-              "label": "Violations"
-            },
-            {
-              "field": "penalty",
-              "label": "Penalty"
-            },
-            {
-              "field": "status",
-              "label": "Status"
-            }
-          ]
-        },
-        {
           "id": "osha_safety_summary",
           "title": "OSHA Summary & Compliance",
           "data_path": "part_2_operational_intelligence.operational_performance_signals",
@@ -441,10 +310,6 @@
             {
               "field": "food_safety_or_regulatory_compliance",
               "label": "Food safety / FDA"
-            },
-            {
-              "field": "epa_environmental_compliance_record",
-              "label": "EPA / environmental compliance"
             }
           ]
         },
@@ -456,6 +321,10 @@
             {
               "field": "revenue_estimate",
               "label": "Revenue estimate"
+            },
+            {
+              "field": "operational_margins",
+              "label": "Operational margins (last 3 years)"
             },
             {
               "field": "private_equity_venture_backed",
@@ -476,32 +345,10 @@
     {
       "section_id": "part_3_pain_and_urgency_signals",
       "section_title": "Pain & Urgency Signals",
-      "section_description": "What is driving potential automation interest now: labour, competition, growth, financial events, and compliance.",
+      "section_description": "What is driving potential automation interest now: labour, growth, financial events, and compliance.",
       "icon": "alert-triangle",
       "show_in_sidebar": true,
       "subsections": [
-        {
-          "id": "chronically_open_roles_table",
-          "title": "Chronically Open Roles",
-          "description": "Roles open >60 days or that reappear quickly \u2014 template table.",
-          "data_path": "part_3_pain_and_urgency_signals.labour_urgency_signals.chronically_open_roles_detail",
-          "table_type": "records",
-          "hide_confidence": true,
-          "columns": [
-            {
-              "field": "role",
-              "label": "Role"
-            },
-            {
-              "field": "estimated_time_open",
-              "label": "Estimated time open"
-            },
-            {
-              "field": "evidence",
-              "label": "Evidence"
-            }
-          ]
-        },
         {
           "id": "labour_urgency_signals",
           "title": "Labour Urgency",
@@ -512,12 +359,20 @@
               "label": "Temp agency dependency"
             },
             {
-              "field": "overtime_signals",
-              "label": "Overtime signals"
-            },
-            {
               "field": "labour_market_trend",
               "label": "Local labour market deterioration"
+            },
+            {
+              "field": "chronically_open_roles",
+              "label": "Chronically open roles"
+            },
+            {
+              "field": "attrition_signals_summary",
+              "label": "Attrition signals"
+            },
+            {
+              "field": "layoffs_or_downsizing",
+              "label": "Layoffs"
             }
           ]
         },
@@ -573,6 +428,10 @@
                 {
                   "field": "network_expansion_signal_business",
                   "label": "Network expansion signal"
+                },
+                {
+                  "field": "hiring_for_new_city_or_new_site",
+                  "label": "Hiring for a new city or site"
                 }
               ]
             },
@@ -663,17 +522,6 @@
               ]
             },
             {
-              "id": "lease_renewal_approaching",
-              "title": "Lease Renewal Approaching",
-              "data_path": "part_3_pain_and_urgency_signals.financial_event_triggers",
-              "rows": [
-                {
-                  "field": "lease_renewal_approaching",
-                  "label": "Lease renewal approaching"
-                }
-              ]
-            },
-            {
               "id": "budget_cycle_timing",
               "title": "Budget Cycle Timing",
               "data_path": "part_3_pain_and_urgency_signals.financial_event_triggers",
@@ -681,6 +529,17 @@
                 {
                   "field": "budget_cycle_timing_raw",
                   "label": "Budget cycle timing"
+                }
+              ]
+            },
+            {
+              "id": "restructuring",
+              "title": "Restructuring",
+              "data_path": "part_3_pain_and_urgency_signals.financial_event_triggers",
+              "rows": [
+                {
+                  "field": "restructuring",
+                  "label": "Restructuring"
                 }
               ]
             }
@@ -696,57 +555,22 @@
               "label": "Active OSHA citation"
             },
             {
-              "field": "employee_injury_mentions",
-              "label": "Employee Injury Mentions"
+              "field": "labor_union_legal_cases",
+              "label": "Legal cases with labour unions"
             },
             {
-              "field": "workers_compensation_signals",
-              "label": "Workers compensation signals"
-            },
-            {
-              "field": "customer_imposed_compliance_requirement",
-              "label": "Customer-imposed compliance requirement"
-            },
-            {
-              "field": "compliance_deadline_or_customer_pressure_date",
-              "label": "Compliance deadline or customer pressure date"
-            },
-            {
-              "field": "retailer_or_ecommerce_compliance_programme",
-              "label": "Retailer or ecommerce compliance programme"
+              "field": "other_legal_proceedings",
+              "label": "Other legal proceedings / penalties"
             }
           ]
         }
       ]
     }
   ],
-  "dashboard_cards": [
-    {
-      "title": "Automation Readiness Score",
-      "field": "automation_readiness_score",
-      "type": "score"
-    },
-    {
-      "title": "Labour Pressure Level",
-      "field": "labour_pressure_level",
-      "type": "badge"
-    },
-    {
-      "title": "Estimated Annual Savings",
-      "field": "estimated_savings_per_year",
-      "type": "currency"
-    },
-    {
-      "title": "Best Solution Fit",
-      "field": "recommended_solution",
-      "type": "tag"
-    }
-  ],
   "recommended_ui_layout": {
     "navigation": "left_sidebar",
     "header_style": "sticky_header",
     "section_layout": "accordion_sections",
-    "summary_cards_position": "top",
     "charts_enabled": true,
     "export_options": [
       "PDF",

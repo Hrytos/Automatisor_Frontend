@@ -40,10 +40,12 @@ function fakeAws({ jobs = [] } = {}) {
         { Name: Names[1], Value: 'service-key' },
       ],
     }),
-    listJobs: async () => ({ jobSummaryList: jobs }),
+    listJobs: async ({ filters }) => ({
+      jobSummaryList: typeof jobs === 'function' ? jobs(filters[0].values[0]) : jobs,
+    }),
     submitJob: async (input) => {
       submitted.push(input)
-      return { jobId: 'job-123' }
+      return { jobId: `job-${submitted.length}` }
     },
   }
 }
@@ -67,7 +69,13 @@ test('account request starts an account run', async () => {
   const { fetchFn } = fakeSupabase()
   const res = await call(createHandler(aws, fetchFn), request({ teamId: TEAM, accountId: ACCOUNT }))
   assert.equal(res.status, 200)
-  assert.deepEqual(res.body, { started: true, jobId: 'job-123', jobName: `sources-account-${ACCOUNT}` })
+  assert.deepEqual(res.body, {
+    started: true,
+    jobId: 'job-1',
+    jobName: `sources-account-${ACCOUNT}`,
+    eventManager: { jobId: 'job-2', jobName: `event-manager-account-${ACCOUNT}` },
+    report: { jobId: 'job-3', jobName: `report-account-${ACCOUNT}` },
+  })
   assert.deepEqual(aws.submitted[0].containerOverrides.command, [
     'account', '--company-name', 'Target Corporation', '--domain', 'target.com',
     '--account-id', ACCOUNT, '--execute',
@@ -161,9 +169,9 @@ test('ids are encoded in Supabase queries', async () => {
 
 const daysAgo = (n) => new Date(Date.now() - n * 86400000).toISOString()
 
-test('sources pushed in the last 30 days skip the run', async () => {
+test('sources pushed in the last 90 days skip the whole chain', async () => {
   const aws = fakeAws()
-  const { fetchFn, calls } = fakeSupabase({ automatisor_source_sites: [{ updated_at: daysAgo(29) }] })
+  const { fetchFn, calls } = fakeSupabase({ automatisor_source_sites: [{ updated_at: daysAgo(89) }] })
   const res = await call(createHandler(aws, fetchFn), request({ teamId: TEAM, accountId: ACCOUNT, siteId: SITE }))
   assert.equal(res.body.reason, 'recently_run')
   assert.equal(aws.submitted.length, 0)
@@ -172,7 +180,7 @@ test('sources pushed in the last 30 days skip the run', async () => {
 
 test('older sources do not block a new run', async () => {
   const aws = fakeAws()
-  const { fetchFn, calls } = fakeSupabase({ automatisor_source_sites: [{ updated_at: daysAgo(31) }] })
+  const { fetchFn, calls } = fakeSupabase({ automatisor_source_sites: [{ updated_at: daysAgo(91) }] })
   const res = await call(createHandler(aws, fetchFn), request({ teamId: TEAM, accountId: ACCOUNT }))
   assert.equal(res.body.started, true)
   assert.ok(calls.some((u) => u.includes('automatisor_source_sites') && u.includes('site_id=is.null')))
@@ -211,8 +219,17 @@ test('site request for a new company also starts the account run', async () => {
   const res = await call(createHandler(aws, fetchFn), request({ teamId: TEAM, accountId: ACCOUNT, siteId: SITE }))
   assert.equal(res.body.started, true)
   assert.equal(res.body.account.started, true)
-  assert.deepEqual(aws.submitted.map((j) => j.jobName), [`sources-site-${SITE}`, `sources-account-${ACCOUNT}`])
+  assert.deepEqual(aws.submitted.map((j) => j.jobName), [
+    `sources-site-${SITE}`, `sources-account-${ACCOUNT}`,
+    `event-manager-account-${ACCOUNT}`, `report-account-${ACCOUNT}`,
+    `event-manager-site-${SITE}`, `report-site-${SITE}`,
+  ])
   assert.equal(aws.submitted[1].containerOverrides.command[0], 'account')
+  // site event manager waits for both sources runs; each report waits for its event manager
+  assert.deepEqual(aws.submitted[4].dependsOn, [{ jobId: 'job-1' }, { jobId: 'job-2' }])
+  assert.deepEqual(aws.submitted[2].dependsOn, [{ jobId: 'job-2' }])
+  assert.deepEqual(aws.submitted[3].dependsOn, [{ jobId: 'job-3' }])
+  assert.deepEqual(aws.submitted[5].dependsOn, [{ jobId: 'job-5' }])
 })
 
 test('site request skips the account run when account sources are recent', async () => {
@@ -221,7 +238,11 @@ test('site request skips the account run when account sources are recent', async
   const res = await call(createHandler(aws, fetchFn), request({ teamId: TEAM, accountId: ACCOUNT, siteId: SITE }))
   assert.equal(res.body.started, true)
   assert.equal(res.body.account.reason, 'recently_run')
-  assert.deepEqual(aws.submitted.map((j) => j.jobName), [`sources-site-${SITE}`])
+  assert.deepEqual(aws.submitted.map((j) => j.jobName), [
+    `sources-site-${SITE}`, `event-manager-site-${SITE}`, `report-site-${SITE}`,
+  ])
+  // nothing to wait for on the account side
+  assert.deepEqual(aws.submitted[1].dependsOn, [{ jobId: 'job-1' }])
 })
 
 test('site request with recent site sources can still start the account run', async () => {
@@ -230,7 +251,10 @@ test('site request with recent site sources can still start the account run', as
   const res = await call(createHandler(aws, fetchFn), request({ teamId: TEAM, accountId: ACCOUNT, siteId: SITE }))
   assert.equal(res.body.reason, 'recently_run')
   assert.equal(res.body.account.started, true)
-  assert.deepEqual(aws.submitted.map((j) => j.jobName), [`sources-account-${ACCOUNT}`])
+  assert.equal(res.body.eventManager, undefined)
+  assert.deepEqual(aws.submitted.map((j) => j.jobName), [
+    `sources-account-${ACCOUNT}`, `event-manager-account-${ACCOUNT}`, `report-account-${ACCOUNT}`,
+  ])
 })
 
 test('account request never adds a second run', async () => {
@@ -238,7 +262,7 @@ test('account request never adds a second run', async () => {
   const { fetchFn } = fakeSupabase()
   const res = await call(createHandler(aws, fetchFn), request({ teamId: TEAM, accountId: ACCOUNT }))
   assert.equal(res.body.account, undefined)
-  assert.equal(aws.submitted.length, 1)
+  assert.deepEqual(aws.submitted.map((j) => j.jobDefinition), ['sources-job', 'event-manager-job', 'report-generator-job'])
 })
 
 test('dry run site request shows both commands and starts nothing', async (t) => {
@@ -252,4 +276,78 @@ test('dry run site request shows both commands and starts nothing', async (t) =>
   assert.equal(res.body.account.command[0], 'account')
   assert.equal(aws.submitted.length, 0)
   assert.deepEqual(lines.map((l) => [l.outcome, l.siteId]), [['dry_run', SITE], ['dry_run', null]])
+})
+
+test('account chain uses the account commands and waits step by step', async () => {
+  const aws = fakeAws()
+  const { fetchFn } = fakeSupabase()
+  await call(createHandler(aws, fetchFn), request({ teamId: TEAM, accountId: ACCOUNT }))
+  const [, em, report] = aws.submitted
+  assert.equal(em.jobQueue, 'event-manager-queue')
+  assert.deepEqual(em.containerOverrides.command, ['--mode', 'account', '--account-id', ACCOUNT])
+  assert.deepEqual(em.dependsOn, [{ jobId: 'job-1' }])
+  assert.deepEqual(report.containerOverrides.command, ['--mode', 'account', '--account-id', ACCOUNT])
+  assert.deepEqual(report.dependsOn, [{ jobId: 'job-2' }])
+})
+
+test('site chain uses the site commands', async () => {
+  const aws = fakeAws()
+  const { fetchFn } = fakeSupabase({ automatisor_source_sites: sourcesFor({ site: [], account: [{ updated_at: daysAgo(3) }] }) })
+  await call(createHandler(aws, fetchFn), request({ teamId: TEAM, accountId: ACCOUNT, siteId: SITE }))
+  assert.deepEqual(aws.submitted[1].containerOverrides.command, ['--site-id', SITE])
+  assert.deepEqual(aws.submitted[2].containerOverrides.command, ['--mode', 'site', '--site-id', SITE])
+})
+
+test('a sources run already going gets no second chain', async () => {
+  const aws = fakeAws({ jobs: [{ jobId: 'live', status: 'RUNNING' }] })
+  const { fetchFn } = fakeSupabase()
+  const res = await call(createHandler(aws, fetchFn), request({ teamId: TEAM, accountId: ACCOUNT }))
+  assert.equal(res.body.reason, 'already_running')
+  assert.equal(res.body.eventManager, undefined)
+  assert.equal(aws.submitted.length, 0)
+})
+
+test('site event manager waits for an account sources run that is already going', async () => {
+  const aws = fakeAws({ jobs: (name) => (name.startsWith('sources-account') ? [{ jobId: 'acct-live', status: 'RUNNING' }] : []) })
+  const { fetchFn } = fakeSupabase()
+  const res = await call(createHandler(aws, fetchFn), request({ teamId: TEAM, accountId: ACCOUNT, siteId: SITE }))
+  assert.equal(res.body.account.reason, 'already_running')
+  assert.deepEqual(aws.submitted.map((j) => j.jobName), [
+    `sources-site-${SITE}`, `event-manager-site-${SITE}`, `report-site-${SITE}`,
+  ])
+  assert.deepEqual(aws.submitted[1].dependsOn, [{ jobId: 'job-1' }, { jobId: 'acct-live' }])
+})
+
+test('dry run shows the whole chain and starts nothing', async () => {
+  process.env.RESEARCH_DRY_RUN = 'true'
+  const aws = fakeAws()
+  const { fetchFn } = fakeSupabase()
+  const res = await call(createHandler(aws, fetchFn), request({ teamId: TEAM, accountId: ACCOUNT, siteId: SITE }))
+  assert.deepEqual(res.body.eventManager.command, ['--site-id', SITE])
+  assert.deepEqual(res.body.report.command, ['--mode', 'site', '--site-id', SITE])
+  assert.deepEqual(res.body.account.eventManager.command, ['--mode', 'account', '--account-id', ACCOUNT])
+  assert.equal(aws.submitted.length, 0)
+})
+
+test('a stored LinkedIn page is passed to the account sources run', async () => {
+  const aws = fakeAws()
+  const { fetchFn, calls } = fakeSupabase({
+    accounts: [{ company_name: 'BRW', account_domain: 'brwnow.com', linkedin_url: ' https://www.linkedin.com/company/br-williams/ ' }],
+  })
+  await call(createHandler(aws, fetchFn), request({ teamId: TEAM, accountId: ACCOUNT }))
+  assert.ok(calls.some((u) => u.includes('select=company_name,account_domain,linkedin_url')))
+  assert.deepEqual(aws.submitted[0].containerOverrides.command, [
+    'account', '--company-name', 'BRW', '--domain', 'brwnow.com', '--account-id', ACCOUNT,
+    '--linkedin-url', 'https://www.linkedin.com/company/br-williams/', '--execute',
+  ])
+})
+
+test('no stored LinkedIn page leaves the command as before', async () => {
+  const aws = fakeAws()
+  const { fetchFn } = fakeSupabase()
+  await call(createHandler(aws, fetchFn), request({ teamId: TEAM, accountId: ACCOUNT, siteId: SITE }))
+  const site = aws.submitted.find((j) => j.jobName.startsWith('sources-site'))
+  const account = aws.submitted.find((j) => j.jobName.startsWith('sources-account'))
+  assert.ok(!site.containerOverrides.command.includes('--linkedin-url'))
+  assert.ok(!account.containerOverrides.command.includes('--linkedin-url'))
 })

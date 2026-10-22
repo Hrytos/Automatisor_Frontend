@@ -137,7 +137,7 @@ function GoogleAddressPicker({ onResolved, onInputChange }) {
                 'displayName',
                 'formattedAddress',
                 'addressComponents',
-                'googleMapsUri',
+                'googleMapsURI',
                 'location',
                 'id',
               ],
@@ -159,7 +159,7 @@ function GoogleAddressPicker({ onResolved, onInputChange }) {
               place_id: place.id || null,
               displayName,
               location: place.location,
-              google_maps_uri: place.googleMapsUri || '',
+              google_maps_uri: place.googleMapsURI || place.googleMapsUri || '',
               addressComponents: place.addressComponents,
             })
           } catch (err) {

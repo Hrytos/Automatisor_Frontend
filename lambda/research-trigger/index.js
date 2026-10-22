@@ -1,7 +1,9 @@
 /**
- * Starts a "sources" research run on AWS Batch when a user requests research.
+ * Starts a research chain on AWS Batch when a user requests research:
+ *   sources-job -> event-manager-job -> report-generator-job
+ * Each step waits for the one before it (Batch dependsOn) and only starts if it succeeded.
  *
- * Browser -> Function URL -> this Lambda -> Batch SubmitJob (sources-job).
+ * Browser -> Function URL -> this Lambda -> Batch SubmitJob.
  * The Lambda's IAM role carries the Batch permission, so no AWS key lives anywhere.
  *
  * Body: { teamId, accountId, siteId? }
@@ -12,10 +14,12 @@
 
 const JOB_QUEUE = process.env.JOB_QUEUE || 'event-manager-queue'
 const JOB_DEFINITION = process.env.JOB_DEFINITION || 'sources-job'
+const EVENT_MANAGER_JOB_DEFINITION = process.env.EVENT_MANAGER_JOB_DEFINITION || 'event-manager-job'
+const REPORT_JOB_DEFINITION = process.env.REPORT_JOB_DEFINITION || 'report-generator-job'
 const SUPABASE_URL_PARAM = process.env.SUPABASE_URL_PARAM || '/event-manager/SUPABASE_URL'
 const SUPABASE_KEY_PARAM = process.env.SUPABASE_KEY_PARAM || '/event-manager/SUPABASE_KEY'
-// Skip a run when the account or site already got source data this recently.
-const COOLDOWN_DAYS = Number(process.env.RESEARCH_COOLDOWN_DAYS || 30)
+// Skip the whole chain when the account or site already got source data this recently.
+const COOLDOWN_DAYS = Number(process.env.RESEARCH_COOLDOWN_DAYS || 90)
 
 // Batch statuses that mean a run is still queued or going.
 const ACTIVE_STATUSES = new Set(['SUBMITTED', 'PENDING', 'RUNNABLE', 'STARTING', 'RUNNING'])
@@ -113,7 +117,7 @@ async function callerCanRequest(db, userId, teamId, accountId) {
 async function buildCommand(db, accountId, siteId) {
   const [account] = await db.select(
     'accounts',
-    `select=company_name,account_domain&account_id=${eq(accountId)}&limit=1`,
+    `select=company_name,account_domain,linkedin_url&account_id=${eq(accountId)}&limit=1`,
   )
   if (!account) return { error: 'Account not found.' }
   const companyName = String(account.company_name || '').trim()
@@ -122,7 +126,10 @@ async function buildCommand(db, accountId, siteId) {
 
   const base = ['--company-name', companyName, '--domain', domain, '--account-id', accountId]
   if (!siteId) {
-    return { jobName: `sources-account-${accountId}`, command: ['account', ...base, '--execute'] }
+    // A stored LinkedIn page saves the collector a search that can miss (e.g. an account named "BRW").
+    const linkedinUrl = String(account.linkedin_url || '').trim()
+    const linkedin = linkedinUrl ? ['--linkedin-url', linkedinUrl] : []
+    return { jobName: `sources-account-${accountId}`, command: ['account', ...base, ...linkedin, '--execute'] }
   }
 
   const [site] = await db.select(
@@ -163,6 +170,7 @@ function logOutcome(body, status, seen) {
   console.log(JSON.stringify({
     tag: 'research-trigger', outcome, status, ...seen,
     jobName: body.jobName, jobId: body.jobId, detail: body.error,
+    eventManagerJobId: body.eventManager?.jobId, reportJobId: body.report?.jobId,
   }))
 }
 
@@ -191,6 +199,59 @@ async function startIfDue(deps, db, plan, accountId, siteId) {
     containerOverrides: { command: plan.command },
   })
   return { started: true, jobId: job.jobId, jobName: plan.jobName }
+}
+
+/** Event manager + report commands for the same account or site as the sources run. */
+function downstreamPlan(accountId, siteId) {
+  if (!siteId) {
+    return {
+      eventManager: {
+        jobName: `event-manager-account-${accountId}`,
+        command: ['--mode', 'account', '--account-id', accountId],
+      },
+      report: {
+        jobName: `report-account-${accountId}`,
+        command: ['--mode', 'account', '--account-id', accountId],
+      },
+    }
+  }
+  return {
+    eventManager: { jobName: `event-manager-site-${siteId}`, command: ['--site-id', siteId] },
+    report: { jobName: `report-site-${siteId}`, command: ['--mode', 'site', '--site-id', siteId] },
+  }
+}
+
+/**
+ * After a sources run is started, queue event manager (after sources, plus *waitFor*)
+ * and the report (after event manager). A skipped or already-running sources run gets
+ * nothing new: recently run means skip the chain; already running means its chain exists.
+ */
+async function startChain(deps, result, accountId, siteId, waitFor = []) {
+  const plan = downstreamPlan(accountId, siteId)
+  if (result.dryRun) {
+    result.eventManager = plan.eventManager
+    result.report = plan.report
+    return result
+  }
+  if (!result.started) return result
+
+  const em = await deps.submitJob({
+    jobName: plan.eventManager.jobName,
+    jobQueue: JOB_QUEUE,
+    jobDefinition: EVENT_MANAGER_JOB_DEFINITION,
+    dependsOn: [result.jobId, ...waitFor].map((jobId) => ({ jobId })),
+    containerOverrides: { command: plan.eventManager.command },
+  })
+  const report = await deps.submitJob({
+    jobName: plan.report.jobName,
+    jobQueue: JOB_QUEUE,
+    jobDefinition: REPORT_JOB_DEFINITION,
+    dependsOn: [{ jobId: em.jobId }],
+    containerOverrides: { command: plan.report.command },
+  })
+  result.eventManager = { jobId: em.jobId, jobName: plan.eventManager.jobName }
+  result.report = { jobId: report.jobId, jobName: plan.report.jobName }
+  return result
 }
 
 function createHandler(deps = awsDeps(), fetchFn = fetch) {
@@ -239,6 +300,14 @@ function createHandler(deps = awsDeps(), fetchFn = fetch) {
       // so its site request starts the account run too.
       if (siteId) {
         result.account = await startIfDue(deps, db, await buildCommand(db, accountId, null), accountId, null)
+        await startChain(deps, result.account, accountId, null)
+        // A site run also reads the account's stored sources, so it waits for those too.
+        const accountSources = result.account.started || result.account.reason === 'already_running'
+          ? [result.account.jobId].filter(Boolean)
+          : []
+        await startChain(deps, result, accountId, siteId, accountSources)
+      } else {
+        await startChain(deps, result, accountId, null)
       }
       return respond(200, result)
     } catch (err) {
