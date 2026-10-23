@@ -143,22 +143,23 @@ export function onAuthStateChange(callback) {
   const {
     data: { subscription },
   } = supabase.auth.onAuthStateChange((event, session) => {
-    if (!session) {
-      if (event === 'SIGNED_OUT') resetAnalytics()
+    // Do not clear tenancy caches on every null session payload — spurious SIGNED_OUT during
+    // sign-in replacement was wiping state after successful token 200. signOut() / signIn() clear explicitly.
+    if (event === 'SIGNED_OUT' && !session) {
+      resetAnalytics()
       resetCrispIfIdentified()
-      clearTenancyCaches()
     }
     callback(session, event)
   })
   return subscription
 }
 
-export async function signOut() {
+export async function signOut(options) {
   capture('user logged out')
   resetAnalytics()
   resetCrispIfIdentified()
   clearTenancyCaches()
   clearPendingPasswordSetup()
-  const { error } = await supabase.auth.signOut()
+  const { error } = await supabase.auth.signOut(options)
   if (error) throw error
 }

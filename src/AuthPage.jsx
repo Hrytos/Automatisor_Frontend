@@ -125,6 +125,7 @@ function AuthPage({
   const [resending, setResending] = useState(false)
   const [resent, setResent] = useState(false)
   const emailVerifiedSyncAttemptedRef = useRef(false)
+  const passwordSignInInFlightRef = useRef(false)
 
   useEffect(() => {
     const next = pathForAuthStep(step)
@@ -191,9 +192,9 @@ function AuthPage({
     }
   }, [step])
 
-  const finishLogin = (user) => {
+  const finishLogin = (user, authSession) => {
     clearPendingConfirmEmail()
-    onAuthenticated?.(user)
+    onAuthenticated?.(user, authSession)
   }
 
   const finishVerifiedSignup = async () => {
@@ -210,14 +211,15 @@ function AuthPage({
     await completeAfterSession()
   }
 
-  const completeAfterSession = async () => {
+  const completeAfterSession = async (authSession) => {
     const user = await refreshCurrentAbmUser()
     if (!user) {
       setError('This login has no Automatisor account. Sign up to continue.')
       onAuthInProgressChange?.(false)
       return
     }
-    finishLogin(user)
+    const session = authSession ?? (await getSession())
+    finishLogin(user, session)
   }
 
   useEffect(() => {
@@ -404,19 +406,21 @@ function AuthPage({
 
   const handleSubmitPassword = async (event) => {
     event?.preventDefault()
+    if (passwordSignInInFlightRef.current) return
     if (!passwordReady) {
       setError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`)
       return
     }
 
+    passwordSignInInFlightRef.current = true
     setSubmitting(true)
     setError(null)
     onAuthInProgressChange?.(true)
     try {
-      const existingSession = await getSession()
-      if (existingSession) await signOut()
-      await signInWithPassword(email.trim(), password)
-      await completeAfterSession()
+      // Do not call signOut() before signIn — global logout can finish after the new
+      // session is created and immediately revoke it (logout?scope=global after token 200).
+      const authSession = await signInWithPassword(email.trim(), password)
+      await completeAfterSession(authSession)
     } catch (err) {
       if (isEmailNotConfirmedError(err)) {
         setError('Confirm your email first. Check your inbox for the confirmation link from Automatisor.')
@@ -427,6 +431,7 @@ function AuthPage({
       setError(err.message)
       onAuthInProgressChange?.(false)
     } finally {
+      passwordSignInInFlightRef.current = false
       setSubmitting(false)
     }
   }
@@ -497,7 +502,7 @@ function AuthPage({
         return
       }
       const existingSession = await getSession()
-      if (existingSession) await signOut()
+      if (existingSession) await signOut({ scope: 'local' })
       await sendPasswordReset(email.trim())
       setResent(false)
       setStep('reset-sent')

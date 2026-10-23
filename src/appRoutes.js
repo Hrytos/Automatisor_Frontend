@@ -187,7 +187,8 @@ export function resolveRequiredPath({
   if (needsEmailVerification) return path === PATH.confirmEmail ? null : PATH.confirmEmail
   if (needsPolicyCompletion) return path === PATH.signup ? null : PATH.signup
 
-  const loggedOut = !session || !abmUser
+  // abmUser alone is enough to enter the app; React `session` can lag behind signInWithPassword.
+  const loggedOut = !abmUser && !session
   const unverified = Boolean(abmUser && !abmUser.user_verified && !needsPolicyCompletion && !showPasswordSetup)
   if (authInProgress && isAuthPath(path)) return null
   if (loggedOut || unverified) {

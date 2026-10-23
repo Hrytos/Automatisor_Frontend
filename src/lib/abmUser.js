@@ -1,3 +1,4 @@
+import { isAuthTokenError, recoverAuthTokenOnce } from './authToken.js'
 import { supabase } from './supabaseClient.js'
 
 let cachedUser = null
@@ -42,6 +43,32 @@ export async function findUsersByEmail(email) {
   return (data || []).map(normalizeAbmUserRow)
 }
 
+function pickBestAbmUserRow(matches, email) {
+  if (!matches.length) return null
+  if (matches.length > 1) {
+    console.warn(
+      `[abmUser] ${matches.length} automatisor_user rows for ${email}; using oldest access-enabled row.`,
+    )
+  }
+  return matches.find((row) => row.access_enabled) || matches.find((row) => row.user_verified) || matches[0]
+}
+
+/** When RLS hides direct SELECT (200 + []), read via SECURITY DEFINER RPC. */
+async function loadCurrentAbmUserViaRpc() {
+  const { data, error } = await supabase.rpc('get_current_automatisor_user')
+  if (error) {
+    if (/Could not find the function|schema cache/i.test(error.message)) {
+      console.warn(
+        '[abmUser] get_current_automatisor_user RPC missing. Run scripts/migrate_get_current_automatisor_user.sql in Supabase.',
+      )
+      return null
+    }
+    throw new Error(`Failed to load automatisor_user: ${error.message}`)
+  }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return null
+  return normalizeAbmUserRow(data)
+}
+
 async function loadCurrentAbmUser() {
   const {
     data: { session },
@@ -56,14 +83,28 @@ async function loadCurrentAbmUser() {
     throw new Error('Not signed in — no auth email on session.')
   }
 
-  const matches = await findUsersByEmail(email)
-  if (!matches.length) return null
-  if (matches.length > 1) {
+  let matches
+  try {
+    matches = await findUsersByEmail(email)
+  } catch (err) {
+    if (!isAuthTokenError(err.message)) throw err
+    if (!(await recoverAuthTokenOnce())) {
+      throw new Error('Session expired. Sign in again.')
+    }
+    matches = await findUsersByEmail(email)
+  }
+  const fromTable = pickBestAbmUserRow(matches, email)
+  if (fromTable) return fromTable
+
+  const fromRpc = await loadCurrentAbmUserViaRpc()
+  if (fromRpc) return fromRpc
+
+  if (matches.length === 0) {
     console.warn(
-      `[abmUser] ${matches.length} automatisor_user rows for ${email}; using oldest access-enabled row.`,
+      `[abmUser] automatisor_user SELECT returned no rows for ${email} (RLS or missing row). lookup_user_access may still show exists=true.`,
     )
   }
-  return matches.find((row) => row.access_enabled) || matches.find((row) => row.user_verified) || matches[0]
+  return null
 }
 
 /**
@@ -130,7 +171,10 @@ export async function lookupUserAccess(email) {
   const normalized = String(email || '').trim().toLowerCase()
   if (!normalized) return null
 
-  const { data, error } = await supabase.rpc('lookup_user_access', { p_email: normalized })
+  let { data, error } = await supabase.rpc('lookup_user_access', { p_email: normalized })
+  if (error && isAuthTokenError(error.message) && (await recoverAuthTokenOnce())) {
+    ;({ data, error } = await supabase.rpc('lookup_user_access', { p_email: normalized }))
+  }
   if (!error && data && typeof data === 'object' && typeof data.exists === 'boolean') {
     return data
   }

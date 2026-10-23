@@ -23,6 +23,11 @@ const base = {
 
 assert.equal(resolveRequiredPath({ ...base, session: undefined, pathname: '/' }), null)
 assert.equal(resolveRequiredPath({ ...base, session: null, abmUser: null, pathname: '/' }), PATH.login)
+assert.equal(
+  resolveRequiredPath({ ...base, session: null, pathname: PATH.login }),
+  PATH.qualify,
+  'abmUser without React session should still leave auth',
+)
 assert.equal(resolveRequiredPath({ ...base, session: null, abmUser: null, pathname: PATH.signup }), null)
 assert.equal(resolveRequiredPath({ ...base, session: null, abmUser: null, pathname: PATH.confirmEmail }), null)
 assert.equal(

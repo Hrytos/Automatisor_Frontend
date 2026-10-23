@@ -21,6 +21,7 @@ import SignupRequestsPage from './SignupRequestsPage.jsx'
 import SetupWizardScreen from './SetupWizardScreen.jsx'
 import { listFacilitiesDirectory } from './api/facilities.js'
 import { getSession, onAuthStateChange, signOut } from './api/auth.js'
+import { supabase } from './lib/supabaseClient.js'
 import { provisionSignupTeam } from './api/signup.js'
 import {
   GETTING_STARTED_NAV_ID,
@@ -91,10 +92,13 @@ function mergeAuthSession(prev, next, event) {
   if (prev === undefined) return next
   if (!next) return null
   if (event === 'TOKEN_REFRESHED') return prev
+  // Fresh sign-in must update React session (new access_token) so user bootstrap re-runs.
+  if (event === 'SIGNED_IN') return next
   const prevId = prev?.user?.id
   const nextId = next.user?.id
-  if (prevId && prevId === nextId && (event === 'SIGNED_IN' || event === 'INITIAL_SESSION')) {
-    return prev
+  if (prevId && prevId === nextId && event === 'INITIAL_SESSION') {
+    if (prev.access_token === next.access_token) return prev
+    return next
   }
   return next
 }
@@ -146,6 +150,10 @@ function App() {
   const [planGate, setPlanGate] = useState('idle')
   const [expiredPlanName, setExpiredPlanName] = useState('Free Trial')
   const loadedAbmAuthIdRef = useRef(null)
+  const sessionRef = useRef(session)
+  sessionRef.current = session
+  const abmUserRef = useRef(abmUser)
+  abmUserRef.current = abmUser
   const planGateKeyRef = useRef(null)
   const [teamProvision, setTeamProvision] = useState({ status: 'idle', error: '' })
   const [teamProvisionAttempt, setTeamProvisionAttempt] = useState(0)
@@ -178,6 +186,27 @@ function App() {
         consumePendingPasswordSetup()
       ) {
         enterPasswordSetupMode(s, { fromRecoveryEvent: false })
+      }
+      // Replacing an old session can emit SIGNED_OUT before SIGNED_IN; verify storage
+      // before clearing React state (avoids login loop after successful token 200).
+      if (event === 'SIGNED_OUT' && !s && supabase) {
+        void supabase.auth.getUser().then(({ data: { user } }) => {
+          if (cancelled) return
+          if (user) {
+            void getSession().then((still) => {
+              if (cancelled) return
+              if (still) setSession((prev) => mergeAuthSession(prev, still, 'SIGNED_IN'))
+            })
+            return
+          }
+          clearPendingPasswordSetup()
+          setPasswordRecovery(false)
+          setPasswordRecoveryEvent(false)
+          setAbmUser(null)
+          loadedAbmAuthIdRef.current = null
+          setSession(null)
+        })
+        return
       }
       if (!s) {
         clearPendingPasswordSetup()
@@ -226,14 +255,17 @@ function App() {
 
   useEffect(() => {
     if (!session) {
-      loadedAbmAuthIdRef.current = null
-      setAbmUser(null)
-      setAbmUserLoading(false)
-      setTenancyState('loading')
+      if (!abmUserRef.current) {
+        loadedAbmAuthIdRef.current = null
+        setAbmUser(null)
+        setAbmUserLoading(false)
+        setTenancyState('loading')
+      }
       return undefined
     }
 
     const authUserId = session.user?.id
+    const loadAccessToken = session.access_token
     if (loadedAbmAuthIdRef.current === authUserId && abmUser) {
       return undefined
     }
@@ -242,14 +274,16 @@ function App() {
     setAbmUserLoading(true)
     refreshCurrentAbmUser()
       .then((user) => {
-        if (!cancelled) {
-          loadedAbmAuthIdRef.current = authUserId
-          setAbmUser(user)
-        }
+        if (cancelled) return
+        if (sessionRef.current?.access_token !== loadAccessToken) return
+        loadedAbmAuthIdRef.current = authUserId
+        setAbmUser(user)
       })
       .catch((err) => {
         console.error('Failed to load user', err)
-        if (!cancelled) setAbmUser(null)
+        if (cancelled) return
+        if (sessionRef.current?.access_token !== loadAccessToken) return
+        setAbmUser(null)
       })
       .finally(() => {
         if (!cancelled) setAbmUserLoading(false)
@@ -481,8 +515,16 @@ function App() {
     }
   }, [abmUser?.access_enabled, activeNavId, navigate])
 
-  const handleAuthenticated = (user) => {
-    if (user) setAbmUser(user)
+  const handleAuthenticated = (user, authSession) => {
+    if (authSession) {
+      setSession(authSession)
+      sessionRef.current = authSession
+    }
+    if (user) {
+      setAbmUser(user)
+      loadedAbmAuthIdRef.current =
+        authSession?.user?.id ?? sessionRef.current?.user?.id ?? loadedAbmAuthIdRef.current
+    }
     setLoginEmailHint('')
     setAuthInProgress(false)
     setPasswordRecovery(false)
