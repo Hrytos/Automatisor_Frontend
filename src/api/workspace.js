@@ -22,6 +22,20 @@ function personLabel(user) {
 
 /** Teams for one org, with the earliest member as the person who created the team. */
 export async function listTeamsForOrg(orgId) {
+  const { data: rpcRows, error: rpcError } = await supabase.rpc('list_org_teams_with_creators', {
+    p_org_id: orgId,
+  })
+  if (!rpcError && Array.isArray(rpcRows)) {
+    return rpcRows.map((row) => ({
+      team_id: row.team_id,
+      name: row.name,
+      created_by: row.created_by || null,
+    }))
+  }
+  if (rpcError && !/Could not find the function|schema cache/i.test(rpcError.message)) {
+    throw rpcError
+  }
+
   const { data: teams, error } = await supabase
     .from('automatisor_team')
     .select('team_id, name, created_at')
