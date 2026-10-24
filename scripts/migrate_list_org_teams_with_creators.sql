@@ -1,45 +1,121 @@
--- Super-admin org picker: "Created by" needs names for other users in the org.
--- RLS on automatisor_user (own-email policy) blocks direct SELECT by user_id.
+-- Super-admin org picker: team names, creators, and member labels (RLS-safe via SECURITY DEFINER).
+
+
+
+DROP FUNCTION IF EXISTS public.list_org_teams_with_creators(uuid);
+
+
 
 CREATE OR REPLACE FUNCTION public.list_org_teams_with_creators(p_org_id uuid)
+
 RETURNS jsonb
-LANGUAGE sql
+
+LANGUAGE plpgsql
+
 STABLE
+
 SECURITY DEFINER
+
 SET search_path = public
-AS $$
-  WITH teams AS (
-    SELECT t.team_id, t.name, t.created_at
-    FROM public.automatisor_team AS t
-    WHERE t.org_id = p_org_id
-    ORDER BY t.created_at ASC
-  ),
-  earliest AS (
-    SELECT DISTINCT ON (m.team_id)
-      m.team_id,
-      m.user_id
-    FROM public.automatisor_team_member AS m
-    WHERE m.team_id IN (SELECT team_id FROM teams)
-    ORDER BY m.team_id, m.created_at ASC
-  )
-  SELECT COALESCE(
-    jsonb_agg(
-      jsonb_build_object(
-        'team_id', t.team_id,
-        'name', t.name,
-        'created_by', COALESCE(
-          NULLIF(btrim(u.full_name), ''),
-          NULLIF(btrim(concat_ws(' ', u.first_name, u.last_name)), ''),
-          NULLIF(btrim(u.email), '')
+
+AS $function$
+
+BEGIN
+
+  RETURN (
+
+    SELECT COALESCE(
+
+      jsonb_agg(
+
+        jsonb_build_object(
+
+          'team_id', t.team_id,
+
+          'name', t.name,
+
+          'created_by', (
+
+            SELECT COALESCE(
+
+              NULLIF(btrim(u.full_name), ''),
+
+              NULLIF(btrim(concat_ws(' ', u.first_name, u.last_name)), ''),
+
+              NULLIF(btrim(u.email), '')
+
+            )
+
+            FROM public.automatisor_team_member AS m
+
+            INNER JOIN public.automatisor_user AS u ON u.user_id = m.user_id
+
+            WHERE m.team_id = t.team_id
+
+            ORDER BY m.created_at ASC
+
+            LIMIT 1
+
+          ),
+
+          'members', COALESCE(
+
+            (
+
+              SELECT jsonb_agg(member_label ORDER BY m.created_at ASC)
+
+              FROM (
+
+                SELECT
+
+                  m.created_at,
+
+                  COALESCE(
+
+                    NULLIF(btrim(u.full_name), ''),
+
+                    NULLIF(btrim(concat_ws(' ', u.first_name, u.last_name)), ''),
+
+                    NULLIF(btrim(u.email), '')
+
+                  ) AS member_label
+
+                FROM public.automatisor_team_member AS m
+
+                INNER JOIN public.automatisor_user AS u ON u.user_id = m.user_id
+
+                WHERE m.team_id = t.team_id
+
+              ) AS m
+
+            ),
+
+            '[]'::jsonb
+
+          )
+
         )
-      )
-      ORDER BY t.created_at ASC
-    ),
-    '[]'::jsonb
-  )
-  FROM teams AS t
-  LEFT JOIN earliest AS e ON e.team_id = t.team_id
-  LEFT JOIN public.automatisor_user AS u ON u.user_id = e.user_id;
-$$;
+
+        ORDER BY t.created_at ASC
+
+      ),
+
+      '[]'::jsonb
+
+    )
+
+    FROM public.automatisor_team AS t
+
+    WHERE t.org_id = p_org_id
+
+  );
+
+END;
+
+$function$;
+
+
 
 GRANT EXECUTE ON FUNCTION public.list_org_teams_with_creators(uuid) TO authenticated;
+
+

@@ -6,13 +6,20 @@ import { getTeamId } from '../lib/teamId.js'
  * Vendor domain for onboarding research — same as org company_domain from signup.
  */
 export async function getOnboardingVendorDomain() {
-  const user = await getCurrentAbmUser()
-  if (!user?.org_id) throw new Error('No organization for this user.')
+  const teamId = await getTeamId()
+  const { data: teamRow, error: teamErr } = await supabase
+    .from('automatisor_team')
+    .select('org_id')
+    .eq('team_id', teamId)
+    .maybeSingle()
+  if (teamErr) throw new Error(`Failed to load team: ${teamErr.message}`)
+  const orgId = teamRow?.org_id
+  if (!orgId) throw new Error('No organization for the active team.')
 
   const { data, error } = await supabase
     .from('automatisor_org')
     .select('company_domain, company_name')
-    .eq('org_id', user.org_id)
+    .eq('org_id', orgId)
     .maybeSingle()
 
   if (error) throw new Error(`Failed to load organization: ${error.message}`)

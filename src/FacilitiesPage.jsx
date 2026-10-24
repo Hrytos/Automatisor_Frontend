@@ -439,13 +439,18 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
 
   useEffect(() => {
 
-    Promise.all([getTeamPlanContext(), getCurrentAbmUser()])
+    Promise.all([
+      getTeamPlanContext(),
+      import('./lib/teamOnboarding.js').then(({ fetchTeamOnboardingComplete }) =>
+        fetchTeamOnboardingComplete().catch(() => true),
+      ),
+    ])
 
-      .then(([plan, user]) => {
+      .then(([plan, onboardingComplete]) => {
 
         setPlanContext(plan)
 
-        setOnboardingComplete(Boolean(user?.onboarding_complete))
+        setOnboardingComplete(Boolean(onboardingComplete))
 
       })
 

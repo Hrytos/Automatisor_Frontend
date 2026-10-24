@@ -59,13 +59,6 @@ export async function submitSignupRequest({
     p_company_domain: domain,
   })
   if (!rpcError && rpcData?.user_id) {
-    // Live DB may still default onboarding_complete=true until migrate_onboarding_signup_fix.sql is run.
-    const { error: onboardingFixErr } = await supabase.rpc('ensure_signup_onboarding_pending', {
-      p_email: normalizedEmail,
-    })
-    if (onboardingFixErr) {
-      console.warn('[signup] ensure_signup_onboarding_pending failed:', onboardingFixErr.message)
-    }
     const rows = await findUsersByEmail(normalizedEmail).catch(() => [])
     if (rows.length) cacheAbmUser(rows[0])
     return { user: rows[0] || null, org: null, joinedExistingOrg: Boolean(rpcData.joined_existing_org) }
@@ -103,7 +96,6 @@ export async function submitSignupRequest({
       user_verified: false,
       access_enabled: false,
       email_verified: false,
-      onboarding_complete: false,
     })
     .select(USER_SELECT)
     .single()
@@ -143,7 +135,24 @@ export async function provisionSignupTeam() {
   return data
 }
 
+function sortSignupRequestRows(rows) {
+  return [...rows].sort((a, b) => {
+    if (Boolean(a.access_enabled) !== Boolean(b.access_enabled)) {
+      return Number(a.access_enabled) - Number(b.access_enabled)
+    }
+    return new Date(b.created_at) - new Date(a.created_at)
+  })
+}
+
 export async function listSignupRequests() {
+  const { data: rpcRows, error: rpcError } = await supabase.rpc('list_users_for_super_admin')
+  if (!rpcError && Array.isArray(rpcRows)) {
+    return sortSignupRequestRows(rpcRows)
+  }
+  if (rpcError && !/Could not find the function|schema cache/i.test(rpcError.message)) {
+    throw new Error(`Failed to load users: ${rpcError.message}`)
+  }
+
   const { data, error } = await supabase
     .from('automatisor_user')
     .select(
@@ -163,17 +172,12 @@ export async function listSignupRequests() {
     orgs = orgRows || []
   }
   const orgById = new Map(orgs.map((org) => [org.org_id, org]))
-  return (data || [])
-    .map((row) => ({
+  return sortSignupRequestRows(
+    (data || []).map((row) => ({
       ...row,
       org: orgById.get(row.org_id) || null,
-    }))
-    .sort((a, b) => {
-      if (Boolean(a.access_enabled) !== Boolean(b.access_enabled)) {
-        return Number(a.access_enabled) - Number(b.access_enabled)
-      }
-      return new Date(b.created_at) - new Date(a.created_at)
-    })
+    })),
+  )
 }
 
 /** Enable access and create a new team for this user. Never joins an existing team. */

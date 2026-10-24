@@ -1,13 +1,18 @@
 const STORAGE_PREFIX = 'abm_onboarding_draft:'
 
-function storageKey(userId) {
-  return `${STORAGE_PREFIX}${userId}`
+function storageKey(scopeId) {
+  return `${STORAGE_PREFIX}${scopeId}`
 }
 
-export function loadOnboardingDraft(userId) {
-  if (!userId || typeof window === 'undefined') return null
+/** @param {string} scopeId — team_id (preferred). @param {{ legacyScopeId?: string }} [options] */
+export function loadOnboardingDraft(scopeId, options = {}) {
+  if (!scopeId || typeof window === 'undefined') return null
   try {
-    const raw = sessionStorage.getItem(storageKey(userId))
+    let raw = sessionStorage.getItem(storageKey(scopeId))
+    const legacyScopeId = options.legacyScopeId
+    if (!raw && legacyScopeId) {
+      raw = sessionStorage.getItem(storageKey(legacyScopeId))
+    }
     if (!raw) return null
     const parsed = JSON.parse(raw)
     if (!parsed || typeof parsed !== 'object') return null
@@ -17,27 +22,27 @@ export function loadOnboardingDraft(userId) {
   }
 }
 
-export function saveOnboardingDraft(userId, payload) {
-  if (!userId || typeof window === 'undefined') return
+export function saveOnboardingDraft(scopeId, payload) {
+  if (!scopeId || typeof window === 'undefined') return
   try {
-    sessionStorage.setItem(storageKey(userId), JSON.stringify(payload))
+    sessionStorage.setItem(storageKey(scopeId), JSON.stringify(payload))
   } catch (err) {
     console.warn('[onboardingDraft] Failed to persist wizard progress:', err.message)
   }
 }
 
-export function clearOnboardingDraft(userId) {
-  if (!userId || typeof window === 'undefined') return
+export function clearOnboardingDraft(scopeId) {
+  if (!scopeId || typeof window === 'undefined') return
   try {
-    sessionStorage.removeItem(storageKey(userId))
+    sessionStorage.removeItem(storageKey(scopeId))
   } catch {
     // ignore
   }
 }
 
 /** First-login intro video (sessionStorage root fields, not inside draft). */
-export function readIntroVideoState(userId) {
-  const saved = loadOnboardingDraft(userId)
+export function readIntroVideoState(scopeId, options = {}) {
+  const saved = loadOnboardingDraft(scopeId, options)
   return {
     introVideoCompleted: Boolean(saved?.introVideoCompleted),
     researchSettled: Boolean(saved?.researchSettled),
@@ -45,14 +50,14 @@ export function readIntroVideoState(userId) {
   }
 }
 
-export function markIntroVideoCompleted(userId) {
-  const saved = loadOnboardingDraft(userId) || {}
-  saveOnboardingDraft(userId, { ...saved, introVideoCompleted: true })
+export function markIntroVideoCompleted(scopeId, options = {}) {
+  const saved = loadOnboardingDraft(scopeId, options) || {}
+  saveOnboardingDraft(scopeId, { ...saved, introVideoCompleted: true })
 }
 
-export function persistResearchSettled(userId, { ok, error }) {
-  const saved = loadOnboardingDraft(userId) || {}
-  saveOnboardingDraft(userId, {
+export function persistResearchSettled(scopeId, { ok, error }, options = {}) {
+  const saved = loadOnboardingDraft(scopeId, options) || {}
+  saveOnboardingDraft(scopeId, {
     ...saved,
     researchSettled: true,
     researchError: ok ? null : String(error || 'Research failed'),

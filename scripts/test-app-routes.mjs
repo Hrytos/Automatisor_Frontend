@@ -8,7 +8,6 @@ const base = {
     user_verified: true,
     email_verified: true,
     access_enabled: true,
-    onboarding_complete: true,
   },
   abmUserLoading: false,
   authInProgress: false,
@@ -63,7 +62,7 @@ assert.equal(
 const onboarding = {
   ...base,
   onboardingDue: true,
-  abmUser: { ...base.abmUser, onboarding_complete: false },
+  abmUser: { ...base.abmUser },
 }
 assert.equal(resolveRequiredPath({ ...onboarding, pathname: PATH.qualify }), PATH.setup)
 assert.equal(resolveRequiredPath({ ...onboarding, pathname: PATH.setup }), null)

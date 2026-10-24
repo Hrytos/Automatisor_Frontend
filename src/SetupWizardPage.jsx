@@ -33,7 +33,8 @@ function WizardStepPanel({ step, currentStep, forceHidden = false, children }) {
 }
 
 function SetupWizardPage({
-  userId,
+  teamId,
+  legacyUserId,
   firstName,
   currentStep,
   maxReachedStep,
@@ -43,15 +44,20 @@ function SetupWizardPage({
   onComplete,
   onIntroCompleted,
 }) {
+  const draftOptions = legacyUserId ? { legacyScopeId: legacyUserId } : {}
   const [draft, setDraft] = useState(() => {
-    const saved = loadOnboardingDraft(userId)
+    const saved = loadOnboardingDraft(teamId, draftOptions)
     return saved?.draft ? { ...EMPTY_ONBOARDING_DRAFT, ...saved.draft } : { ...EMPTY_ONBOARDING_DRAFT }
   })
   const [introVideoCompleted, setIntroVideoCompleted] = useState(
-    () => readIntroVideoState(userId).introVideoCompleted,
+    () => readIntroVideoState(teamId, draftOptions).introVideoCompleted,
   )
-  const [researchSettled, setResearchSettled] = useState(() => readIntroVideoState(userId).researchSettled)
-  const [researchError, setResearchError] = useState(() => readIntroVideoState(userId).researchError)
+  const [researchSettled, setResearchSettled] = useState(
+    () => readIntroVideoState(teamId, draftOptions).researchSettled,
+  )
+  const [researchError, setResearchError] = useState(
+    () => readIntroVideoState(teamId, draftOptions).researchError,
+  )
   const [contextError, setContextError] = useState(null)
 
   const showIntroVideo = !introVideoCompleted
@@ -61,15 +67,15 @@ function SetupWizardPage({
 
   const persistDraft = useCallback(
     (nextDraft, step = currentStep) => {
-      const saved = loadOnboardingDraft(userId) || {}
-      saveOnboardingDraft(userId, {
+      const saved = loadOnboardingDraft(teamId, draftOptions) || {}
+      saveOnboardingDraft(teamId, {
         ...saved,
         currentStep: step,
         maxReachedStep: saved.maxReachedStep ?? maxReachedStep,
         draft: nextDraft,
       })
     },
-    [userId, currentStep, maxReachedStep],
+    [teamId, legacyUserId, currentStep, maxReachedStep],
   )
 
   const patchDraft = useCallback(
@@ -98,18 +104,18 @@ function SetupWizardPage({
 
   const handleResearchSettled = useCallback(
     ({ ok, error }) => {
-      persistResearchSettled(userId, { ok, error })
+      persistResearchSettled(teamId, { ok, error }, draftOptions)
       setResearchSettled(true)
       setResearchError(ok ? null : error || 'Research failed')
     },
-    [userId],
+    [teamId, legacyUserId],
   )
 
   const handleIntroContinue = useCallback(() => {
-    markIntroVideoCompleted(userId)
+    markIntroVideoCompleted(teamId, draftOptions)
     setIntroVideoCompleted(true)
     onIntroCompleted?.()
-  }, [userId, onIntroCompleted])
+  }, [teamId, legacyUserId, onIntroCompleted])
 
   const handleSelectOffering = useCallback(
     (selectedOffering) => {
@@ -120,8 +126,8 @@ function SetupWizardPage({
         }
         offeringChanged = true
         const next = clearDownstreamFromOffering({ ...prev, selectedOffering })
-        const saved = loadOnboardingDraft(userId) || {}
-        saveOnboardingDraft(userId, {
+        const saved = loadOnboardingDraft(teamId, draftOptions) || {}
+        saveOnboardingDraft(teamId, {
           ...saved,
           currentStep,
           maxReachedStep: 2,
@@ -133,7 +139,7 @@ function SetupWizardPage({
         onCapMaxReachedStep?.(2)
       }
     },
-    [userId, currentStep, onCapMaxReachedStep],
+    [teamId, legacyUserId, currentStep, onCapMaxReachedStep],
   )
 
   const handleFitChange = useCallback(
@@ -150,10 +156,10 @@ function SetupWizardPage({
 
   // Load persisted draft once per user — not on every step change (that remounts/retriggered steps).
   useEffect(() => {
-    const saved = loadOnboardingDraft(userId)
+    const saved = loadOnboardingDraft(teamId, draftOptions)
     if (!saved?.draft) return
     setDraft({ ...EMPTY_ONBOARDING_DRAFT, ...saved.draft })
-  }, [userId])
+  }, [teamId, legacyUserId])
 
   useEffect(() => {
     document.activeElement?.blur?.()
@@ -249,7 +255,7 @@ function SetupWizardPage({
             fit={draft.fit}
             onFit={handleFitChange}
             onProceed={(latestFit) => {
-              const saved = loadOnboardingDraft(userId) || {}
+              const saved = loadOnboardingDraft(teamId, draftOptions) || {}
               const mergedFit = latestFit ?? saved.draft?.fit ?? draft.fit
               const prevFitKey = fitPayloadKey(saved.draft?.fit ?? draft.fit)
               const newFitKey = fitPayloadKey(mergedFit)
@@ -262,7 +268,7 @@ function SetupWizardPage({
                 segments: fitChanged ? [] : saved.draft?.segments ?? draft.segments,
                 discover: fitChanged ? null : saved.draft?.discover ?? draft.discover,
               }
-              saveOnboardingDraft(userId, {
+              saveOnboardingDraft(teamId, {
                 ...saved,
                 currentStep,
                 maxReachedStep,

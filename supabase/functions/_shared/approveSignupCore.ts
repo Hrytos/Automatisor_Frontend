@@ -5,7 +5,7 @@ import { provisionSignupTeamForUser, userHasTeam } from './provisionSignupTeam.t
 import { updateSignupSlackApproved, updateSignupSlackFailed } from './slackSignup.ts'
 
 const USER_SELECT =
-  'user_id, org_id, email, full_name, first_name, last_name, user_verified, access_enabled, email_verified, email_verified_at, onboarding_complete, created_at, signup_policies_ack'
+  'user_id, org_id, email, full_name, first_name, last_name, user_verified, access_enabled, email_verified, email_verified_at, created_at, signup_policies_ack'
 
 export function isLegacyPasswordSignup(user: {
   email_verified?: boolean

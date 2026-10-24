@@ -48,7 +48,8 @@ BEGIN
     note_comments,
     plan_id,
     plan_overrides,
-    trial_ends_at
+    trial_ends_at,
+    onboarding_complete
   ) VALUES (
     p_org_id,
     'Default',
@@ -57,7 +58,8 @@ BEGIN
     '[]'::jsonb,
     'trial',
     '{}'::jsonb,
-    now() + interval '14 days'
+    now() + interval '14 days',
+    false
   )
   RETURNING team_id, name INTO v_team_id, v_name;
 

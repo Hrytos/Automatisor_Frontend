@@ -8,16 +8,16 @@ import {
 assert.equal(resolvePostAppNavId(null), POST_LOGIN_NAV_ID)
 assert.equal(resolvePostAppNavId({ access_enabled: true }), POST_LOGIN_NAV_ID)
 assert.equal(
-  resolvePostAppNavId({ access_enabled: false, onboarding_complete: true }),
+  resolvePostAppNavId({ access_enabled: false }, true),
   GETTING_STARTED_NAV_ID,
 )
 assert.equal(
-  resolvePostAppNavId({ access_enabled: false, onboarding_complete: false }),
+  resolvePostAppNavId({ access_enabled: false }, false),
   POST_LOGIN_NAV_ID,
 )
 assert.equal(
-  resolvePostAppNavId({ access_enabled: false, onboarding_complete: undefined }),
-  GETTING_STARTED_NAV_ID,
+  resolvePostAppNavId({ access_enabled: false }, null),
+  POST_LOGIN_NAV_ID,
 )
 
 console.log('PASSED — resolvePostAppNavId')

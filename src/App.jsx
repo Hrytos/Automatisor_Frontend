@@ -27,10 +27,11 @@ import {
   GETTING_STARTED_NAV_ID,
 } from './authConfig.js'
 import GettingStartedPage from './GettingStartedPage.jsx'
-import { markOnboardingComplete, refreshCurrentAbmUser } from './lib/abmUser.js'
+import { refreshCurrentAbmUser } from './lib/abmUser.js'
 import { needsProductEmailVerified } from './lib/authGates.js'
 import { needsOnboarding } from './lib/onboarding.js'
 import { clearOnboardingDraft } from './lib/onboardingDraft.js'
+import { fetchTeamOnboardingComplete, markTeamOnboardingComplete } from './lib/teamOnboarding.js'
 import {
   clearPendingPasswordSetup,
   markPendingPasswordSetup,
@@ -63,6 +64,7 @@ import { capture, identifyUser } from './lib/analytics.js'
 import { identifyCrispUser, openCrispChat } from './lib/crisp.js'
 import { backfillQueuedPortfolioProcessing } from './plans/backfillProcessing.js'
 import { getTeamPlanContext } from './plans/index.js'
+import { clearProcessingEligibilityCache } from './plans/processingEligibility.js'
 
 function facilitySiteId(facility) {
   return String(facility?.siteId || facility?.facilityKey || '')
@@ -157,6 +159,9 @@ function App() {
   const planGateKeyRef = useRef(null)
   const [teamProvision, setTeamProvision] = useState({ status: 'idle', error: '' })
   const [teamProvisionAttempt, setTeamProvisionAttempt] = useState(0)
+  const [teamOnboardingComplete, setTeamOnboardingComplete] = useState(null)
+  const [activeTeamId, setActiveTeamId] = useState(null)
+  const [workspaceGeneration, setWorkspaceGeneration] = useState(0)
   /** One-time default to Getting Started when access is pending (nav id is not persisted). */
   const accessPendingNavBootRef = useRef(false)
   const loadedFacilitySiteRef = useRef(null)
@@ -320,7 +325,11 @@ function App() {
     setTeamProvision({ status: 'loading', error: '' })
     provisionSignupTeamOnce(uid)
       .then(() => {
-        if (!cancelled) setTeamProvision({ status: 'ready', error: '' })
+        if (!cancelled) {
+          setTeamProvision({ status: 'ready', error: '' })
+          setTeamOnboardingComplete(null)
+          setWorkspaceGeneration((generation) => generation + 1)
+        }
       })
       .catch((err) => {
         if (!cancelled) {
@@ -368,6 +377,32 @@ function App() {
   }, [session, abmUser])
 
   useEffect(() => {
+    if (!session || !abmUser?.user_verified || tenancyState !== 'ready') {
+      setTeamOnboardingComplete(null)
+      setActiveTeamId(null)
+      return undefined
+    }
+
+    let cancelled = false
+    ;(async () => {
+      try {
+        const teamId = await getTeamId()
+        if (cancelled) return
+        setActiveTeamId(teamId)
+        const complete = await fetchTeamOnboardingComplete(teamId)
+        if (!cancelled) setTeamOnboardingComplete(complete)
+      } catch (err) {
+        console.error('[app] Failed to load team onboarding state', err)
+        if (!cancelled) setTeamOnboardingComplete(null)
+      }
+    })()
+
+    return () => {
+      cancelled = true
+    }
+  }, [session, abmUser?.user_verified, tenancyState, workspaceGeneration])
+
+  useEffect(() => {
     if (!session || !abmUser?.user_verified || !abmUser.access_enabled) {
       planGateKeyRef.current = null
       setPlanGate('idle')
@@ -398,7 +433,7 @@ function App() {
         }
         planGateKeyRef.current = planGateKey
         setPlanGate('ok')
-        if (abmUser.onboarding_complete) {
+        if (teamOnboardingComplete !== false) {
           backfillQueuedPortfolioProcessing(ctx.teamId).catch((err) =>
             console.error('[app] Processing backfill failed', err),
           )
@@ -412,7 +447,7 @@ function App() {
     return () => {
       cancelled = true
     }
-  }, [session, abmUser, tenancyState])
+  }, [session, abmUser, tenancyState, teamOnboardingComplete])
 
   useEffect(() => {
     if (!abmUser?.user_id || !abmUser.email_verified) return undefined
@@ -428,6 +463,7 @@ function App() {
       const workspace = getSelectedWorkspace()
       const identifyExtras = {
         team_id: teamId,
+        team_onboarding_complete: teamOnboardingComplete,
         is_super_admin: isSuperAdmin(abmUser.user_id),
         workspace_org_id: workspace?.orgId || abmUser.org_id,
         impersonating: Boolean(workspace?.orgId && workspace.orgId !== abmUser.org_id),
@@ -438,7 +474,7 @@ function App() {
     return () => {
       cancelled = true
     }
-  }, [abmUser, tenancyState])
+  }, [abmUser, tenancyState, teamOnboardingComplete])
 
   useEffect(() => {
     if (!routeSiteId) {
@@ -471,7 +507,12 @@ function App() {
   }, [routeSiteId, navigate, session, abmUser?.user_verified])
 
   useEffect(() => {
-    if (!session || !abmUser?.user_verified || abmUser.access_enabled || needsOnboarding(abmUser)) {
+    if (
+      !session ||
+      !abmUser?.user_verified ||
+      abmUser.access_enabled ||
+      needsOnboarding(abmUser, teamOnboardingComplete)
+    ) {
       return undefined
     }
     const poll = () => {
@@ -485,14 +526,20 @@ function App() {
     poll()
     const id = window.setInterval(poll, 20000)
     return () => window.clearInterval(id)
-  }, [session, abmUser?.user_id, abmUser?.user_verified, abmUser?.access_enabled, abmUser?.onboarding_complete])
+  }, [
+    session,
+    abmUser?.user_id,
+    abmUser?.user_verified,
+    abmUser?.access_enabled,
+    teamOnboardingComplete,
+  ])
 
   useEffect(() => {
     if (!session || !abmUser?.user_verified || abmUser.access_enabled) {
       accessPendingNavBootRef.current = false
       return
     }
-    if (needsOnboarding(abmUser)) return
+    if (needsOnboarding(abmUser, teamOnboardingComplete)) return
     if (isAuthPath(pathname) || isSetupPath(pathname)) return
     if (accessPendingNavBootRef.current) return
     accessPendingNavBootRef.current = true
@@ -503,7 +550,7 @@ function App() {
     abmUser?.user_id,
     abmUser?.user_verified,
     abmUser?.access_enabled,
-    abmUser?.onboarding_complete,
+    teamOnboardingComplete,
     activeNavId,
     pathname,
     navigate,
@@ -535,17 +582,22 @@ function App() {
 
   const handleWorkspaceSelected = () => {
     setTenancyState('ready')
+    setTeamOnboardingComplete(null)
+    setActiveTeamId(null)
+    setWorkspaceGeneration((generation) => generation + 1)
   }
 
   const handleOnboardingComplete = async () => {
     try {
-      await markOnboardingComplete()
-      clearOnboardingDraft(abmUser?.user_id)
-      const user = await refreshCurrentAbmUser()
-      setAbmUser(user)
+      const teamId = activeTeamId || (await getTeamId())
+      await markTeamOnboardingComplete(teamId)
+      setTeamOnboardingComplete(true)
+      clearOnboardingDraft(teamId)
+      if (abmUser?.user_id) clearOnboardingDraft(abmUser.user_id)
+      clearProcessingEligibilityCache()
       setQualifyInitialTab('segments')
-      capture('onboarding complete')
-      backfillQueuedPortfolioProcessing().catch((err) =>
+      capture('onboarding complete', { team_id: teamId })
+      backfillQueuedPortfolioProcessing(teamId).catch((err) =>
         console.error('[app] Processing backfill after onboarding failed', err),
       )
     } catch (err) {
@@ -632,7 +684,11 @@ function App() {
       !incompleteFirstTimeSetup,
   )
   const needsEmailVerificationForProduct = needsProductEmailVerified(session, abmUser)
-  const onboardingDue = needsOnboarding(abmUser)
+  const teamOnboardingLoading = Boolean(
+    session && abmUser?.user_verified && tenancyState === 'ready' && teamOnboardingComplete === null,
+  )
+  const onboardingDue =
+    !teamOnboardingLoading && needsOnboarding(abmUser, teamOnboardingComplete)
   const accessPending = Boolean(
     session && abmUser?.user_verified && !abmUser.access_enabled && !onboardingDue,
   )
@@ -695,6 +751,26 @@ function App() {
     )
   }
 
+  if (tenancyState === 'loading') {
+    return (
+      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh' }}>
+        <Spin />
+      </div>
+    )
+  }
+
+  if (tenancyState === 'org-select') {
+    return <OrgSelectPage onSelected={handleWorkspaceSelected} />
+  }
+
+  if (teamOnboardingLoading) {
+    return (
+      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh' }}>
+        <Spin />
+      </div>
+    )
+  }
+
   if (onboardingDue) {
     if (teamProvision.status !== 'ready') {
       return (
@@ -732,25 +808,14 @@ function App() {
     }
     return (
       <SetupWizardScreen
-        userId={abmUser?.user_id}
+        teamId={activeTeamId}
+        legacyUserId={abmUser?.user_id}
         firstName={abmUser?.first_name || abmUser?.full_name?.split(' ')[0] || 'there'}
         onComplete={handleOnboardingComplete}
         view={pathname === PATH.profile ? 'profile' : 'wizard'}
         onOpenProfile={() => navigate(PATH.profile)}
       />
     )
-  }
-
-  if (tenancyState === 'loading') {
-    return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh' }}>
-        <Spin />
-      </div>
-    )
-  }
-
-  if (tenancyState === 'org-select') {
-    return <OrgSelectPage onSelected={handleWorkspaceSelected} />
   }
 
   if (planGate === 'loading') {

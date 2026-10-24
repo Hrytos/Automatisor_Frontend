@@ -1685,3 +1685,280 @@ strong {
   font-size: 13px;
 }
 
+/* Super-admin org picker — page shell */
+.org-select-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 40px 32px 56px;
+  background: linear-gradient(180deg, #f7f7f5 0%, #fafaf8 40%, #f3f4f8 100%);
+}
+
+.org-select-page__card {
+  width: 100%;
+  max-width: 1120px;
+  background: #fff;
+  border: 1px solid #d0d0d0;
+  border-radius: 16px;
+  padding: 40px 44px 44px;
+  box-shadow:
+    0 8px 32px rgba(3, 1, 73, 0.06),
+    0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+.org-select-page__header {
+  margin-bottom: 28px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid #ebebeb;
+}
+
+.org-select-page__brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.org-select-page__brand-icon {
+  height: 30px;
+}
+
+.org-select-page__brand-wordmark {
+  height: 20px;
+}
+
+.org-select-page__title.ant-typography {
+  margin: 0 0 8px !important;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: #030149;
+}
+
+.org-select-page__subtitle.ant-typography {
+  display: block;
+  max-width: 640px;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.org-select-page__body {
+  width: 100%;
+}
+
+.org-select-page__toolbar {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  width: 100%;
+}
+
+.org-select-page__search.ant-input-affix-wrapper {
+  flex: 1;
+  min-width: 0;
+  border-radius: 10px;
+  padding: 10px 14px;
+  border-color: #d9d9d9;
+}
+
+.org-select-page__add-btn {
+  flex-shrink: 0;
+  border-radius: 10px;
+  font-weight: 600;
+}
+
+.add-org-team-modal__step {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.add-org-team-modal__label {
+  font-size: 13px;
+  font-weight: 600;
+  color: rgba(0, 0, 0, 0.65);
+  margin-top: 8px;
+}
+
+.add-org-team-modal__label:first-child {
+  margin-top: 0;
+}
+
+.add-org-team-modal__hint {
+  display: block;
+  font-size: 12px;
+  line-height: 1.45;
+  margin-bottom: 4px;
+}
+
+.add-org-team-modal__summary {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  margin-bottom: 8px;
+  border-radius: 8px;
+  background: #f5f6fa;
+  border: 1px solid #e8eaef;
+}
+
+.add-org-team-modal__badge {
+  font-size: 12px;
+  margin-top: 4px;
+}
+
+.org-select-page__search-icon {
+  color: rgba(0, 0, 0, 0.35);
+}
+
+.org-select-page__loading {
+  display: flex;
+  justify-content: center;
+  padding: 48px;
+}
+
+.org-select-page__table.ant-table-wrapper .ant-table-thead > tr > th {
+  padding: 14px 16px !important;
+  font-size: 13px;
+  background: #f8f9fc !important;
+}
+
+.org-select-page__table.ant-table-wrapper .ant-table-tbody > tr > td {
+  padding: 16px !important;
+  vertical-align: middle;
+}
+
+.org-select-page__org {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding-right: 12px;
+}
+
+.org-select-page__org-name {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: rgba(0, 0, 0, 0.88);
+}
+
+.org-select-page__org-domain {
+  font-size: 13px;
+  line-height: 1.4;
+  color: rgba(0, 0, 0, 0.45);
+}
+
+.org-select-page__select-btn {
+  min-width: 96px;
+  font-weight: 600;
+}
+
+/* Super-admin org picker — team popover table */
+.org-team-picker__trigger {
+  width: 100%;
+  max-width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 38px;
+  padding: 6px 12px;
+  border: 1px solid #d9d9d9;
+  border-radius: 6px;
+  background: #fff;
+  color: rgba(0, 0, 0, 0.88);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.org-team-picker__trigger:hover:not(:disabled) {
+  border-color: #030149;
+}
+
+.org-team-picker__trigger--open,
+.org-team-picker__trigger:focus-visible {
+  border-color: #030149;
+  box-shadow: 0 0 0 2px rgba(3, 1, 73, 0.12);
+  outline: none;
+}
+
+.org-team-picker__trigger:disabled {
+  cursor: not-allowed;
+  color: rgba(0, 0, 0, 0.25);
+  background: rgba(0, 0, 0, 0.04);
+}
+
+.org-team-picker__trigger-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.org-team-picker__trigger-label--placeholder {
+  color: rgba(0, 0, 0, 0.45);
+}
+
+.org-team-picker__trigger-icon {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: rgba(0, 0, 0, 0.45);
+}
+
+.org-team-picker-popover .ant-popover-inner {
+  padding: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+}
+
+.org-team-picker__panel {
+  width: min(560px, calc(100vw - 48px));
+}
+
+.org-team-picker__state {
+  padding: 20px 16px;
+  text-align: center;
+  color: rgba(0, 0, 0, 0.45);
+  font-size: 13px;
+}
+
+.org-team-picker__table .ant-table {
+  border-radius: 0;
+}
+
+.org-team-picker__table .ant-table-thead > tr > th {
+  background: #f5f6fa !important;
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(0, 0, 0, 0.65);
+  padding: 8px 12px !important;
+}
+
+.org-team-picker__table .ant-table-tbody > tr > td {
+  vertical-align: top;
+  padding: 10px 12px !important;
+  cursor: pointer;
+}
+
+.org-team-picker__table .ant-table-tbody > tr:hover > td {
+  background: #eef1f9 !important;
+}
+
+.org-team-picker__table .org-team-picker__row--selected > td {
+  background: #e4e8f4 !important;
+}
+
+.org-team-picker__members {
+  display: block;
+  font-size: 12px;
+  line-height: 1.45;
+  color: rgba(0, 0, 0, 0.65);
+  white-space: normal;
+  word-break: break-word;
+}
+

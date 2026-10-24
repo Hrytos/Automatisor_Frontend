@@ -164,13 +164,14 @@ function AccountsPage({
 
   const fetchAccounts = useCallback(async ({ refreshPlan = false } = {}) => {
     const loadPlan = refreshPlan ? refreshTeamPlanContext : getTeamPlanContext
-    const [rows, segs, plan, user] = await Promise.all([
+    const { fetchTeamOnboardingComplete } = await import('./lib/teamOnboarding.js')
+    const [rows, segs, plan, onboardingComplete] = await Promise.all([
       listAccounts(),
       listIcpSegments(),
       loadPlan(),
-      getCurrentAbmUser(),
+      fetchTeamOnboardingComplete().catch(() => true),
     ])
-    const onboarding = Boolean(user?.onboarding_complete)
+    const onboarding = Boolean(onboardingComplete)
     setSegments(segs)
     setPlanContext(plan)
     setOnboardingComplete(onboarding)

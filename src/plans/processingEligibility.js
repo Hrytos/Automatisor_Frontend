@@ -1,5 +1,5 @@
-import { getCurrentAbmUser } from '../lib/abmUser.js'
 import { getTeamId } from '../lib/teamId.js'
+import { fetchTeamOnboardingComplete } from '../lib/teamOnboarding.js'
 import { loadTeamPortfolioLinks } from './portfolioLinks.js'
 import {
   buildProcessingEligibilityFromLinks,
@@ -8,9 +8,15 @@ import {
 } from './processingSlots.js'
 import { getSeedPortfolioIdSets, isSeedSite } from './seedPortfolio.js'
 
-async function shouldApplyProcessingLimits() {
-  const user = await getCurrentAbmUser()
-  return Boolean(user?.onboarding_complete)
+async function shouldApplyProcessingLimits(teamId) {
+  const tid = teamId || (await getTeamId())
+  try {
+    const complete = await fetchTeamOnboardingComplete(tid)
+    if (complete === null) return true
+    return Boolean(complete)
+  } catch {
+    return true
+  }
 }
 
 export {
@@ -20,7 +26,7 @@ export {
 }
 
 export async function getTeamProcessingEligibility(teamId, planContext) {
-  const applyLimits = await shouldApplyProcessingLimits()
+  const applyLimits = await shouldApplyProcessingLimits(teamId)
   return buildProcessingEligibilityFromLinks({
     limits: planContext?.limits || {},
     links: await loadTeamPortfolioLinks(teamId),

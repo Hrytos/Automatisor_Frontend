@@ -29,27 +29,29 @@ function WizardViewPanel({ active, children }) {
 
 /**
  * First-login account setup wizard — self-contained screen (own nav panel +
- * content area). Shown when automatisor_user.onboarding_complete is false.
+ * content area). Shown when automatisor_team.onboarding_complete is false.
  */
 function SetupWizardScreenInner({
-  userId,
+  teamId,
+  legacyUserId,
   firstName = 'there',
   onComplete,
   view = 'wizard',
   onOpenProfile,
 }) {
+  const draftOptions = legacyUserId ? { legacyScopeId: legacyUserId } : {}
   const { message } = AntApp.useApp()
   const location = useLocation()
   const navigate = useNavigate()
   const [introVideoCompleted, setIntroVideoCompleted] = useState(
-    () => readIntroVideoState(userId).introVideoCompleted,
+    () => readIntroVideoState(teamId, draftOptions).introVideoCompleted,
   )
   const [currentStep, setCurrentStep] = useState(() => {
-    const saved = loadOnboardingDraft(userId)
+    const saved = loadOnboardingDraft(teamId, draftOptions)
     return readSavedStep(saved, 'currentStep')
   })
   const [maxReachedStep, setMaxReachedStep] = useState(() => {
-    const saved = loadOnboardingDraft(userId)
+    const saved = loadOnboardingDraft(teamId, draftOptions)
     const max = readSavedStep(saved, 'maxReachedStep', readSavedStep(saved, 'currentStep'))
     return Math.max(max, readSavedStep(saved, 'currentStep'))
   })
@@ -64,12 +66,12 @@ function SetupWizardScreenInner({
     (cap) => {
       setMaxReachedStep((prev) => {
         const next = Math.min(prev, cap)
-        const saved = loadOnboardingDraft(userId) || {}
-        saveOnboardingDraft(userId, { ...saved, maxReachedStep: next })
+        const saved = loadOnboardingDraft(teamId, draftOptions) || {}
+        saveOnboardingDraft(teamId, { ...saved, maxReachedStep: next })
         return next
       })
     },
-    [userId],
+    [teamId, legacyUserId],
   )
 
   const registerStep1Commit = useCallback((fn) => {
@@ -86,7 +88,7 @@ function SetupWizardScreenInner({
         step1CommitRef.current?.()
       }
 
-      const saved = loadOnboardingDraft(userId) || {}
+      const saved = loadOnboardingDraft(teamId, draftOptions) || {}
       const draft = { ...EMPTY_ONBOARDING_DRAFT, ...saved.draft }
 
       if (!viaProceed) {
@@ -100,7 +102,7 @@ function SetupWizardScreenInner({
       }
 
       const nextMax = viaProceed ? Math.max(maxReachedStep, to) : maxReachedStep
-      saveOnboardingDraft(userId, {
+      saveOnboardingDraft(teamId, {
         ...saved,
         currentStep: to,
         maxReachedStep: nextMax,
@@ -110,7 +112,7 @@ function SetupWizardScreenInner({
       setCurrentStep(to)
       return { ok: true }
     },
-    [userId, currentStep, maxReachedStep],
+    [teamId, legacyUserId, currentStep, maxReachedStep],
   )
 
   const goToStep = useCallback(
@@ -170,7 +172,8 @@ function SetupWizardScreenInner({
       <div className="app-shell">
         <WizardViewPanel active={view === 'wizard'}>
           <SetupWizardPage
-            userId={userId}
+            teamId={teamId}
+            legacyUserId={legacyUserId}
             firstName={firstName}
             currentStep={currentStep}
             maxReachedStep={maxReachedStep}

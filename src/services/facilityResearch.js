@@ -135,11 +135,14 @@ async function reconcilePlanQueuedIcpFlags(rows) {
 }
 
 async function loadFacilitiesPlanGate() {
-  const { getCurrentAbmUser } = await import('../lib/abmUser.js')
+  const { fetchTeamOnboardingComplete } = await import('../lib/teamOnboarding.js')
   const { getTeamPlanContext } = await import('../plans/resolveTeamPlan.js')
-  const [plan, user] = await Promise.all([getTeamPlanContext(), getCurrentAbmUser()])
+  const [plan, onboardingComplete] = await Promise.all([
+    getTeamPlanContext(),
+    fetchTeamOnboardingComplete().catch(() => true),
+  ])
   return processingGateFromPlanContext(plan, {
-    onboardingComplete: Boolean(user?.onboarding_complete),
+    onboardingComplete: Boolean(onboardingComplete),
   })
 }
 

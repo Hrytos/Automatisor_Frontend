@@ -1,13 +1,11 @@
 /**
- * First-login setup wizard gate (per user).
+ * First-login setup wizard gate (per team).
  *
- * onboarding_complete lives on automatisor_user — each person runs the wizard once,
- * even when multiple users share a team/org.
+ * onboarding_complete on automatisor_team — each workspace runs the wizard once.
  */
 
-/** True when a verified user still owes the setup wizard (before or after admin app approval). */
-export function needsOnboarding(abmUser) {
+/** True when a verified user still owes setup on the active team. */
+export function needsOnboarding(abmUser, teamOnboardingComplete) {
   if (!abmUser?.user_verified || !abmUser?.email_verified) return false
-  // Explicit false only — undefined/null (pre-migration) skips the wizard for existing users.
-  return abmUser.onboarding_complete === false
+  return teamOnboardingComplete === false
 }
