@@ -7,6 +7,7 @@ import {
   isAccountPeopleVisible,
 } from '../plans/index.js'
 import { listTeamPeople, updateTeamPersonFields } from './portfolio.js'
+import { selectAll, selectAllIn } from '../lib/supabasePages.js'
 
 const DEFAULT_DEPARTMENT = 'Others'
 const DEFAULT_SENIORITY = 'Execution'
@@ -56,14 +57,22 @@ export async function listPeopleForCohort(projectId, accountId) {
 
   let inCohortIds = new Set()
   if (projectId) {
-    const { data: cohortLinks, error: linkErr } = await supabase
-      .from('automatisor_project_contact')
-      .select('team_contact_id')
-      .eq('project_id', projectId)
-      .eq('team_id', tid)
-      .eq('account_id', accountId)
-    if (linkErr) throw new Error(`Failed to load cohort contacts: ${linkErr.message}`)
-    inCohortIds = new Set((cohortLinks || []).map((row) => row.team_contact_id).filter(Boolean))
+    let cohortLinks
+    try {
+      cohortLinks = await selectAll(
+        () =>
+          supabase
+            .from('automatisor_project_contact')
+            .select('team_contact_id')
+            .eq('project_id', projectId)
+            .eq('team_id', tid)
+            .eq('account_id', accountId),
+        { orderColumn: 'id' },
+      )
+    } catch (linkErr) {
+      throw new Error(`Failed to load cohort contacts: ${linkErr.message}`)
+    }
+    inCohortIds = new Set(cohortLinks.map((row) => row.team_contact_id).filter(Boolean))
   }
 
   return teamRows
@@ -90,31 +99,44 @@ export async function listProjectPeople(projectId, accountId) {
   if (!projectId || !accountId) return []
   const [tid, plan] = await Promise.all([getTeamId(), getTeamPlanContext()])
 
-  const { data: links, error } = await supabase
-    .from('automatisor_project_contact')
-    .select('team_contact_id')
-    .eq('project_id', projectId)
-    .eq('team_id', tid)
-    .eq('account_id', accountId)
-  if (error) throw new Error(`Failed to load project contacts: ${error.message}`)
-  if (!links?.length) return []
+  let links
+  try {
+    links = await selectAll(
+      () =>
+        supabase
+          .from('automatisor_project_contact')
+          .select('team_contact_id')
+          .eq('project_id', projectId)
+          .eq('team_id', tid)
+          .eq('account_id', accountId),
+      { orderColumn: 'id' },
+    )
+  } catch (error) {
+    throw new Error(`Failed to load project contacts: ${error.message}`)
+  }
+  if (!links.length) return []
 
   const teamContactIds = links.map((l) => l.team_contact_id)
-  const { data: teamLinks, error: tErr } = await supabase
-    .from('automatisor_team_contact')
-    .select('id, contact_id, department, seniority, metadata')
-    .eq('team_id', tid)
-    .eq('account_id', accountId)
-    .in('id', teamContactIds)
-  if (tErr) throw tErr
-  if (!teamLinks?.length) return []
+  const teamLinks = await selectAllIn(
+    'automatisor_team_contact',
+    'id, contact_id, department, seniority, metadata',
+    'id',
+    teamContactIds,
+    {
+      orderColumn: 'id',
+      filter: (query) => query.eq('team_id', tid).eq('account_id', accountId),
+    },
+  )
+  if (!teamLinks.length) return []
 
   const contactIds = teamLinks.map((t) => t.contact_id)
-  const { data: contacts, error: cErr } = await supabase
-    .from('contacts')
-    .select('id, full_name, job_title, location, linkedin_url')
-    .in('id', contactIds)
-  if (cErr) throw cErr
+  const contacts = await selectAllIn(
+    'contacts',
+    'id, full_name, job_title, location, linkedin_url',
+    'id',
+    contactIds,
+    { orderColumn: 'id' },
+  )
 
   const contactById = new Map((contacts || []).map((c) => [c.id, c]))
   const teamById = new Map((teamLinks || []).map((t) => [t.id, t]))
@@ -179,12 +201,18 @@ export async function addPeopleToProject(projectId, accountIds) {
   const ids = [...new Set(accountIds.map((id) => String(id || '').trim()).filter(Boolean))]
   if (!ids.length) return
 
-  const { data: teamContacts, error } = await supabase
-    .from('automatisor_team_contact')
-    .select('id, account_id, department, metadata')
-    .eq('team_id', teamId)
-    .in('account_id', ids)
-  if (error) throw new Error(`Failed to load team contacts: ${error.message}`)
+  let teamContacts
+  try {
+    teamContacts = await selectAllIn(
+      'automatisor_team_contact',
+      'id, account_id, department, metadata',
+      'account_id',
+      ids,
+      { orderColumn: 'id', filter: (query) => query.eq('team_id', teamId) },
+    )
+  } catch (error) {
+    throw new Error(`Failed to load team contacts: ${error.message}`)
+  }
 
   const rows = []
   const seen = new Set()

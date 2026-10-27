@@ -41,6 +41,7 @@ import { getPolicyVersions, LEGAL_POLICIES } from './legal/policyContent.js'
 import PolicyDocument from './legal/PolicyDocument.jsx'
 import { initialAuthStep, normalizePath, pathForAuthStep } from './appRoutes.js'
 import { consumeAuthCallbackError } from './lib/supabaseClient.js'
+import { previewTeamInvite, storeTeamInvite } from './lib/teamInvite.js'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const MIN_PASSWORD_LENGTH = 8
@@ -126,6 +127,8 @@ function AuthPage({
   const [resent, setResent] = useState(false)
   const emailVerifiedSyncAttemptedRef = useRef(false)
   const passwordSignInInFlightRef = useRef(false)
+  const [inviteEmailLocked, setInviteEmailLocked] = useState(false)
+  const [invitePreview, setInvitePreview] = useState(null)
 
   useEffect(() => {
     const next = pathForAuthStep(step)
@@ -171,6 +174,40 @@ function AuthPage({
     setEmail((current) => current || readPendingConfirmEmail())
     setStep('confirm-email')
   }, [])
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search)
+    const inviteToken = params.get('invite')?.trim()
+    if (!inviteToken) return undefined
+
+    let cancelled = false
+    ;(async () => {
+      try {
+        const preview = await previewTeamInvite(inviteToken)
+        if (cancelled) return
+        if (!preview) {
+          setError('This invite link is invalid.')
+          return
+        }
+        if (preview.expired) {
+          setError('This invite link has expired. Ask your admin to resend it.')
+          return
+        }
+        storeTeamInvite(inviteToken, preview.email)
+        setInvitePreview(preview)
+        setEmail(String(preview.email || '').trim())
+        setInviteEmailLocked(true)
+        setStep('details')
+        setError(null)
+      } catch (err) {
+        if (!cancelled) setError(err.message || 'Failed to load invite.')
+      }
+    })()
+
+    return () => {
+      cancelled = true
+    }
+  }, [location.search])
 
   useEffect(() => {
     if (step !== 'confirm-email') return
@@ -604,6 +641,7 @@ function AuthPage({
                       placeholder="you@company.com"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
+                      readOnly={inviteEmailLocked}
                       autoFocus
                       required
                     />
@@ -625,7 +663,11 @@ function AuthPage({
           <>
             <CardHeader className="px-5">
               <CardTitle>Your details</CardTitle>
-              <CardDescription>Sign up as {email}.</CardDescription>
+              <CardDescription>
+                {invitePreview
+                  ? `Join ${invitePreview.team_name || 'your team'} at ${invitePreview.org_name || 'your organization'} as ${email}.`
+                  : `Sign up as ${email}.`}
+              </CardDescription>
             </CardHeader>
             <CardContent className="px-5">
               <form onSubmit={handleContinueFromDetails}>

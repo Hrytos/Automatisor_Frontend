@@ -27,6 +27,7 @@ import {
 } from '../plans/index.js'
 import { isSolutionReady } from './solution.js'
 import { syncTeamAccountContacts } from '../lib/seedTeamPortfolio.js'
+import { selectAll, selectAllIn } from '../lib/supabasePages.js'
 
 const AVATAR_COLORS = ['#fa8c16', '#4C6FFF', '#13c2c2', '#eb2f96', '#722ed1', '#52c41a']
 
@@ -50,17 +51,21 @@ function isRetriableFetchError(error) {
 async function loadTeamAccountResearchRows(teamId, accountIds, { attempts = 3 } = {}) {
   if (!accountIds.length) return []
   for (let attempt = 0; attempt < attempts; attempt += 1) {
-    const { data, error } = await supabase
-      .from('automatisor_team_account_data')
-      .select(ACCOUNT_RESEARCH_SELECT)
-      .eq('team_id', teamId)
-      .in('account_id', accountIds)
-    if (!error) return data || []
-    if (!isRetriableFetchError(error) || attempt === attempts - 1) {
-      console.warn('[portfolio] account research load failed', error.message)
-      return []
+    try {
+      return await selectAllIn(
+        'automatisor_team_account_data',
+        ACCOUNT_RESEARCH_SELECT,
+        'account_id',
+        accountIds,
+        { orderColumn: 'id', filter: (query) => query.eq('team_id', teamId) },
+      )
+    } catch (error) {
+      if (!isRetriableFetchError(error) || attempt === attempts - 1) {
+        console.warn('[portfolio] account research load failed', error.message)
+        return []
+      }
+      await new Promise((resolve) => setTimeout(resolve, 300 * (attempt + 1)))
     }
-    await new Promise((resolve) => setTimeout(resolve, 300 * (attempt + 1)))
   }
   return []
 }
@@ -68,25 +73,28 @@ async function loadTeamAccountResearchRows(teamId, accountIds, { attempts = 3 } 
 async function loadResearchByPlatformAccountIds(accountIds, teamId) {
   if (!accountIds.length) return new Map()
 
-  const [accountRows, { data: siteRows, error: siteErr }] = await Promise.all([
-    loadTeamAccountResearchRows(teamId, accountIds),
-    supabase
-        .from('automatisor_team_site_data')
-        .select(`
+  const siteResearchSelect = `
           account_id,
           site_id,
           facility_level_signals,
           facility_level_insights,
           solution_fit,
           automatisor_site_research ( site_level_context, site_report )
-        `)
-        .eq('team_id', teamId)
-        .in('account_id', accountIds),
+        `
+  let siteRows = []
+  const [accountRows] = await Promise.all([
+    loadTeamAccountResearchRows(teamId, accountIds),
+    selectAllIn('automatisor_team_site_data', siteResearchSelect, 'account_id', accountIds, {
+      orderColumn: 'id',
+      filter: (query) => query.eq('team_id', teamId),
+    })
+      .then((rows) => {
+        siteRows = rows
+      })
+      .catch((siteErr) => {
+        console.warn('[portfolio] site research load failed', siteErr.message)
+      }),
   ])
-
-  if (siteErr) {
-    console.warn('[portfolio] site research load failed', siteErr.message)
-  }
 
   const byAccount = new Map()
   for (const accountId of accountIds) {
@@ -160,46 +168,46 @@ export async function listTeamAccounts(teamId) {
   })
   const solutionReady = await isSolutionReady()
 
-  const { data: links, error } = await supabase
-    .from('automatisor_team_account')
-    .select('account_id, created_at')
-    .eq('team_id', tid)
-    .order('created_at', { ascending: true })
-  if (error) throw new Error(`Failed to load team accounts: ${error.message}`)
+  let links
+  try {
+    links = await selectAll(
+      () =>
+        supabase
+          .from('automatisor_team_account')
+          .select('account_id, created_at')
+          .eq('team_id', tid)
+          .order('created_at', { ascending: true }),
+      { orderColumn: 'id' },
+    )
+  } catch (error) {
+    throw new Error(`Failed to load team accounts: ${error.message}`)
+  }
 
-  const accountIds = (links || []).map((l) => l.account_id)
-  const createdAtByAccount = new Map((links || []).map((l) => [l.account_id, l.created_at]))
+  const accountIds = links.map((l) => l.account_id)
+  const createdAtByAccount = new Map(links.map((l) => [l.account_id, l.created_at]))
   if (!accountIds.length) return []
 
-  const [
-    { data: accounts, error: acctErr },
-    researchByAccount,
-    siteLinks,
-    { data: catalogSiteRows, error: catalogErr },
-    contactLinks,
-    plan,
-  ] = await Promise.all([
-      supabase
-        .from('accounts')
-        .select('account_id, company_name, account_domain, industry, metadata')
-        .in('account_id', accountIds),
-      loadResearchByPlatformAccountIds(accountIds, tid),
-      supabase
-        .from('automatisor_team_site')
-        .select('site_id, account_id')
-        .eq('team_id', tid)
-        .in('account_id', accountIds),
-      supabase.from('account_sites').select('account_id').in('account_id', accountIds),
-      supabase
-        .from('automatisor_team_contact')
-        .select('account_id, department')
-        .eq('team_id', tid)
-        .in('account_id', accountIds),
-      getTeamPlanContext(tid),
-    ])
-
-  if (acctErr) throw new Error(acctErr.message)
-  if (catalogErr) throw new Error(catalogErr.message)
+  const teamAccountFilter = (query) => query.eq('team_id', tid)
+  const [accounts, researchByAccount, siteLinks, catalogSiteRows, contactLinks, plan] = await Promise.all([
+    selectAllIn(
+      'accounts',
+      'account_id, company_name, account_domain, industry, metadata',
+      'account_id',
+      accountIds,
+      { orderColumn: 'account_id' },
+    ),
+    loadResearchByPlatformAccountIds(accountIds, tid),
+    selectAllIn('automatisor_team_site', 'site_id, account_id', 'account_id', accountIds, {
+      orderColumn: 'id',
+      filter: teamAccountFilter,
+    }),
+    selectAllIn('account_sites', 'account_id', 'account_id', accountIds, { orderColumn: 'site_id' }),
+    selectAllIn('automatisor_team_contact', 'account_id, department', 'account_id', accountIds, {
+      orderColumn: 'id',
+      filter: teamAccountFilter,
+    }),
+    getTeamPlanContext(tid),
+  ])
 
   const catalogSitesByAccount = new Map()
   for (const row of catalogSiteRows || []) {
@@ -212,7 +220,7 @@ export async function listTeamAccounts(teamId) {
   const portfolioSitesByAccount = new Map()
   const siteIdsByAccount = new Map()
   const teamSiteIds = []
-  for (const row of siteLinks.data || []) {
+  for (const row of siteLinks) {
     portfolioSitesByAccount.set(
       row.account_id,
       (portfolioSitesByAccount.get(row.account_id) || 0) + 1,
@@ -224,19 +232,20 @@ export async function listTeamAccounts(teamId) {
 
   const siteMetaById = new Map()
   if (teamSiteIds.length) {
-    const { data: siteMetaRows, error: siteMetaErr } = await supabase
-      .from('account_sites')
-      .select('site_id, metadata')
-      .in('site_id', teamSiteIds)
-    if (siteMetaErr && !/metadata/i.test(siteMetaErr.message || '')) {
-      throw new Error(siteMetaErr.message)
+    let siteMetaRows = []
+    try {
+      siteMetaRows = await selectAllIn('account_sites', 'site_id, metadata', 'site_id', teamSiteIds, {
+        orderColumn: 'site_id',
+      })
+    } catch (siteMetaErr) {
+      if (!/metadata/i.test(siteMetaErr.message || '')) throw new Error(siteMetaErr.message)
     }
-    for (const row of siteMetaRows || []) {
+    for (const row of siteMetaRows) {
       siteMetaById.set(row.site_id, row.metadata && typeof row.metadata === 'object' ? row.metadata : {})
     }
   }
   const peopleByAccount = new Map()
-  for (const row of contactLinks.data || []) {
+  for (const row of contactLinks) {
     if (!isAccountPeopleVisible(row.account_id, plan)) continue
     const visible = filterPeopleByDepartment([{ department: row.department }], plan.peopleDepartmentFilter)
     if (!visible.length) continue
@@ -349,14 +358,22 @@ export async function listTeamAccounts(teamId) {
  * Project cohort accounts (Prospect → open cohort table).
  */
 export async function listProjectAccounts(projectId) {
-  const { data: links, error } = await supabase
-    .from('automatisor_project_account')
-    .select('account_id, created_at')
-    .eq('project_id', projectId)
-    .order('created_at', { ascending: true })
-  if (error) throw new Error(`Failed to load project accounts: ${error.message}`)
+  let links
+  try {
+    links = await selectAll(
+      () =>
+        supabase
+          .from('automatisor_project_account')
+          .select('account_id, created_at')
+          .eq('project_id', projectId)
+          .order('created_at', { ascending: true }),
+      { orderColumn: 'id' },
+    )
+  } catch (error) {
+    throw new Error(`Failed to load project accounts: ${error.message}`)
+  }
 
-  const accountIds = (links || []).map((l) => l.account_id)
+  const accountIds = links.map((l) => l.account_id)
   if (!accountIds.length) return []
 
   const teamRows = await listTeamAccounts()
@@ -364,26 +381,31 @@ export async function listProjectAccounts(projectId) {
   const rows = teamRows.filter((row) => wanted.has(row.id))
 
   const teamId = await getTeamId()
-  const [
-    { data: peopleLinks, error: peopleErr },
-    { data: projectSites, error: siteErr },
-    { data: teamContacts, error: teamContactErr },
-    researchByAccount,
-    plan,
-  ] = await Promise.all([
-    supabase.from('automatisor_project_contact').select('account_id').eq('project_id', projectId),
-    supabase.from('automatisor_project_site').select('account_id, site_id').eq('project_id', projectId),
-    supabase
-      .from('automatisor_team_contact')
-      .select('account_id, department, metadata')
-      .eq('team_id', teamId)
-      .in('account_id', accountIds),
-    loadResearchByPlatformAccountIds(accountIds, teamId),
-    getTeamPlanContext(teamId),
-  ])
-  if (peopleErr) throw new Error(`Failed to load project contacts: ${peopleErr.message}`)
-  if (siteErr) throw new Error(`Failed to load project sites: ${siteErr.message}`)
-  if (teamContactErr) throw new Error(`Failed to load team contacts: ${teamContactErr.message}`)
+  let peopleLinks
+  let projectSites
+  let teamContacts
+  let researchByAccount
+  let plan
+  try {
+    ;[peopleLinks, projectSites, teamContacts, researchByAccount, plan] = await Promise.all([
+      selectAll(
+        () => supabase.from('automatisor_project_contact').select('account_id').eq('project_id', projectId),
+        { orderColumn: 'id' },
+      ),
+      selectAll(
+        () => supabase.from('automatisor_project_site').select('account_id, site_id').eq('project_id', projectId),
+        { orderColumn: 'id' },
+      ),
+      selectAllIn('automatisor_team_contact', 'account_id, department, metadata', 'account_id', accountIds, {
+        orderColumn: 'id',
+        filter: (query) => query.eq('team_id', teamId),
+      }),
+      loadResearchByPlatformAccountIds(accountIds, teamId),
+      getTeamPlanContext(teamId),
+    ])
+  } catch (error) {
+    throw new Error(`Failed to load project portfolio: ${error.message}`)
+  }
 
   const peopleByAccount = new Map()
   for (const row of peopleLinks || []) {
@@ -412,20 +434,17 @@ export async function listProjectAccounts(projectId) {
   const cohortSiteIdList = [...new Set((projectSites || []).map((r) => r.site_id).filter(Boolean))]
   const siteAddressById = new Map()
   if (cohortSiteIdList.length) {
-    let { data: siteMetaRows, error: siteMetaErr } = await supabase
-      .from('account_sites')
-      .select('site_id, full_address, street, city, state, zip')
-      .in('site_id', cohortSiteIdList)
-    if (siteMetaErr && /metadata/i.test(siteMetaErr.message)) {
-      ;({ data: siteMetaRows, error: siteMetaErr } = await supabase
-        .from('account_sites')
-        .select('site_id, full_address, street, city, state, zip')
-        .in('site_id', cohortSiteIdList))
-    }
-    if (siteMetaErr) {
+    const addressColumns = 'site_id, full_address, street, city, state, zip'
+    let siteMetaRows = []
+    try {
+      siteMetaRows = await selectAllIn('account_sites', addressColumns, 'site_id', cohortSiteIdList, {
+        orderColumn: 'site_id',
+      })
+    } catch (siteMetaErr) {
       console.warn('[portfolio] cohort site address load failed', siteMetaErr.message)
-    } else {
-      for (const site of siteMetaRows || []) {
+    }
+    if (siteMetaRows.length) {
+      for (const site of siteMetaRows) {
         if (!site?.site_id) continue
         const address =
           site.full_address ||
@@ -558,63 +577,61 @@ export async function listAccountSiteCatalog(accountId, teamId) {
   const tid = teamId || (await getTeamId())
   const solutionReady = await isSolutionReady()
 
-  let { data: sites, error: siteErr } = await supabase
-    .from('account_sites')
-    .select('site_id, account_id, full_address, street, city, state, zip, country, metadata')
-    .eq('account_id', aid)
-    .order('site_id', { ascending: true })
-  if (siteErr && /metadata/i.test(siteErr.message)) {
-    ;({ data: sites, error: siteErr } = await supabase
-      .from('account_sites')
-      .select('site_id, account_id, full_address, street, city, state, zip, country')
-      .eq('account_id', aid)
-      .order('site_id', { ascending: true }))
+  const siteColumnsWithMeta = 'site_id, account_id, full_address, street, city, state, zip, country, metadata'
+  const siteColumns = 'site_id, account_id, full_address, street, city, state, zip, country'
+  let sites
+  try {
+    sites = await selectAll(
+      () => supabase.from('account_sites').select(siteColumnsWithMeta).eq('account_id', aid).order('site_id', { ascending: true }),
+      { orderColumn: 'site_id' },
+    )
+  } catch (siteErr) {
+    if (!/metadata/i.test(siteErr.message || '')) throw new Error(siteErr.message)
+    sites = await selectAll(
+      () => supabase.from('account_sites').select(siteColumns).eq('account_id', aid).order('site_id', { ascending: true }),
+      { orderColumn: 'site_id' },
+    )
   }
-  if (siteErr) throw new Error(siteErr.message)
-  if (!sites?.length) return []
+  if (!sites.length) return []
 
   const siteIds = sites.map((s) => s.site_id)
 
-  const [
-    { data: teamLinks, error: linkErr },
-    { data: researchRows, error: researchErr },
-    { data: accountResearchRow, error: acctResearchErr },
-  ] = await Promise.all([
-    supabase
-      .from('automatisor_team_site')
-      .select('site_id, created_at')
-      .eq('team_id', tid)
-      .eq('account_id', aid)
-      .in('site_id', siteIds),
-    supabase
-      .from('automatisor_team_site_data')
-      .select(`
+  const catalogSiteResearchSelect = `
         site_id,
         account_id,
         facility_level_signals,
         solution_fit,
         automatisor_site_research ( site_level_context, site_report )
-      `)
-      .eq('team_id', tid)
-      .eq('account_id', aid)
-      .in('site_id', siteIds),
-    supabase
-      .from('automatisor_team_account_data')
-      .select(`
+      `
+  let teamLinks = []
+  let researchRows = []
+  let accountResearchRow = null
+  const accountResearchResult = await supabase
+    .from('automatisor_team_account_data')
+    .select(`
         account_id,
         account_level_signals,
         automatisor_account_research ( account_level_context, account_report )
       `)
-      .eq('team_id', tid)
-      .eq('account_id', aid)
-      .maybeSingle(),
-  ])
-  if (linkErr) throw new Error(linkErr.message)
-  if (researchErr) {
-    console.warn('[portfolio] catalog site research load failed', researchErr.message)
+    .eq('team_id', tid)
+    .eq('account_id', aid)
+    .maybeSingle()
+  if (accountResearchResult.error) {
+    console.warn('[portfolio] catalog account research load failed', accountResearchResult.error.message)
+  } else {
+    accountResearchRow = accountResearchResult.data
   }
-  if (acctResearchErr) {
-    console.warn('[portfolio] catalog account research load failed', acctResearchErr.message)
+  teamLinks = await selectAllIn('automatisor_team_site', 'site_id, created_at', 'site_id', siteIds, {
+    orderColumn: 'id',
+    filter: (query) => query.eq('team_id', tid).eq('account_id', aid),
+  })
+  try {
+    researchRows = await selectAllIn('automatisor_team_site_data', catalogSiteResearchSelect, 'site_id', siteIds, {
+      orderColumn: 'id',
+      filter: (query) => query.eq('team_id', tid).eq('account_id', aid),
+    })
+  } catch (error) {
+    console.warn('[portfolio] catalog site research load failed', error.message)
   }
 
   const portfolioSiteIds = new Set((teamLinks || []).map((row) => row.site_id))
@@ -641,51 +658,64 @@ export async function listTeamFacilities(teamId, { accountId } = {}) {
   const tid = teamId || (await getTeamId())
   const solutionReady = await isSolutionReady()
 
-  let siteQuery = supabase
-    .from('automatisor_team_site')
-    .select('site_id, account_id, created_at')
-    .eq('team_id', tid)
-    .order('created_at', { ascending: true })
-  if (accountId) siteQuery = siteQuery.eq('account_id', accountId)
-
-  const { data: links, error } = await siteQuery
-  if (error) throw new Error(`Failed to load team sites: ${error.message}`)
-  if (!links?.length) return []
+  let links
+  try {
+    links = await selectAll(
+      () => {
+        let siteQuery = supabase
+          .from('automatisor_team_site')
+          .select('site_id, account_id, created_at')
+          .eq('team_id', tid)
+          .order('created_at', { ascending: true })
+        if (accountId) siteQuery = siteQuery.eq('account_id', accountId)
+        return siteQuery
+      },
+      { orderColumn: 'id' },
+    )
+  } catch (error) {
+    throw new Error(`Failed to load team sites: ${error.message}`)
+  }
+  if (!links.length) return []
 
   const siteIds = links.map((l) => l.site_id)
   const accountIds = [...new Set(links.map((l) => l.account_id))]
 
-  let [{ data: sites, error: siteErr }, { data: accounts, error: acctErr }] = await Promise.all([
-    supabase
-      .from('account_sites')
-      .select('site_id, account_id, full_address, street, city, state, zip, country, metadata')
-      .in('site_id', siteIds),
-    supabase.from('accounts').select('account_id, company_name, account_domain').in('account_id', accountIds),
-  ])
-  if (siteErr && /metadata/i.test(siteErr.message)) {
-    ;({ data: sites, error: siteErr } = await supabase
-      .from('account_sites')
-      .select('site_id, account_id, full_address, street, city, state, zip, country')
-      .in('site_id', siteIds))
+  const facilitySiteColumns = 'site_id, account_id, full_address, street, city, state, zip, country, metadata'
+  const facilitySiteColumnsPlain = 'site_id, account_id, full_address, street, city, state, zip, country'
+  let sites
+  let accounts
+  try {
+    ;[sites, accounts] = await Promise.all([
+      selectAllIn('account_sites', facilitySiteColumns, 'site_id', siteIds, { orderColumn: 'site_id' }),
+      selectAllIn('accounts', 'account_id, company_name, account_domain', 'account_id', accountIds, {
+        orderColumn: 'account_id',
+      }),
+    ])
+  } catch (siteErr) {
+    if (!/metadata/i.test(siteErr.message || '')) throw new Error(siteErr.message)
+    ;[sites, accounts] = await Promise.all([
+      selectAllIn('account_sites', facilitySiteColumnsPlain, 'site_id', siteIds, { orderColumn: 'site_id' }),
+      selectAllIn('accounts', 'account_id, company_name, account_domain', 'account_id', accountIds, {
+        orderColumn: 'account_id',
+      }),
+    ])
   }
-  if (siteErr) throw new Error(siteErr.message)
-  if (acctErr) throw new Error(acctErr.message)
 
-  const [{ data: researchRows, error: researchErr }, accountResearchRows] = await Promise.all([
-    supabase
-      .from('automatisor_team_site_data')
-      .select(`
+  const facilityResearchSelect = `
         site_id,
         account_id,
         facility_level_signals,
         solution_fit,
         automatisor_site_research ( site_level_context, site_report )
-      `)
-      .eq('team_id', tid)
-      .in('site_id', siteIds),
-    loadTeamAccountResearchRows(tid, accountIds),
-  ])
-  if (researchErr) {
+      `
+  let researchRows = []
+  const accountResearchRows = await loadTeamAccountResearchRows(tid, accountIds)
+  try {
+    researchRows = await selectAllIn('automatisor_team_site_data', facilityResearchSelect, 'site_id', siteIds, {
+      orderColumn: 'id',
+      filter: (query) => query.eq('team_id', tid),
+    })
+  } catch (researchErr) {
     console.warn('[portfolio] site research load failed', researchErr.message)
   }
 
@@ -722,24 +752,6 @@ export async function listTeamFacilities(teamId, { accountId } = {}) {
     .filter(Boolean)
 }
 
-/** PostgREST sends `.in()` on the URL. A few hundred ids makes that request 400. */
-const IN_CHUNK = 80
-
-async function selectInChunks(table, columns, column, ids) {
-  const unique = [...new Set((ids || []).filter(Boolean))]
-  if (!unique.length) return []
-  const chunks = []
-  for (let i = 0; i < unique.length; i += IN_CHUNK) chunks.push(unique.slice(i, i + IN_CHUNK))
-  const pages = await Promise.all(
-    chunks.map(async (chunk) => {
-      const { data, error } = await supabase.from(table).select(columns).in(column, chunk)
-      if (error) throw error
-      return data || []
-    }),
-  )
-  return pages.flat()
-}
-
 /**
  * People page — team_contact → contacts + accounts.
  */
@@ -749,13 +761,21 @@ export async function listTeamPeople(teamId) {
     console.warn('[people] Failed to sync contacts for existing accounts', err)
   })
 
-  const { data: links, error } = await supabase
-    .from('automatisor_team_contact')
-    .select('id, contact_id, account_id, department, seniority, metadata, created_at')
-    .eq('team_id', tid)
-    .order('created_at', { ascending: true })
-  if (error) throw new Error(`Failed to load team contacts: ${error.message}`)
-  if (!links?.length) return []
+  let links
+  try {
+    links = await selectAll(
+      () =>
+        supabase
+          .from('automatisor_team_contact')
+          .select('id, contact_id, account_id, department, seniority, metadata, created_at')
+          .eq('team_id', tid)
+          .order('created_at', { ascending: true }),
+      { orderColumn: 'id' },
+    )
+  } catch (error) {
+    throw new Error(`Failed to load team contacts: ${error.message}`)
+  }
+  if (!links.length) return []
 
   const contactIds = links.map((l) => l.contact_id)
   const accountIds = [...new Set(links.map((l) => l.account_id))]
@@ -764,8 +784,12 @@ export async function listTeamPeople(teamId) {
   let accounts
   try {
     ;[contacts, accounts] = await Promise.all([
-      selectInChunks('contacts', 'id, account_id, full_name, job_title, location, linkedin_url', 'id', contactIds),
-      selectInChunks('accounts', 'account_id, company_name, account_domain', 'account_id', accountIds),
+      selectAllIn('contacts', 'id, account_id, full_name, job_title, location, linkedin_url', 'id', contactIds, {
+        orderColumn: 'id',
+      }),
+      selectAllIn('accounts', 'account_id, company_name, account_domain', 'account_id', accountIds, {
+        orderColumn: 'account_id',
+      }),
     ])
   } catch (err) {
     throw new Error(err.message)

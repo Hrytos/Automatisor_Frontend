@@ -1,6 +1,7 @@
 // @ts-nocheck
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { provisionSignupTeamForUser } from '../_shared/provisionSignupTeam.ts'
+import { fulfillPendingTeamInviteForEmail } from '../_shared/teamInviteFulfill.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -47,6 +48,33 @@ Deno.serve(async (req) => {
     }
     if (!row.email_verified) {
       return json({ error: 'Confirm your email before workspace setup.' }, 403)
+    }
+
+    const body = await req.json().catch(() => ({}))
+    const inviteToken = String(body.inviteToken || body.invite_token || '').trim()
+    if (inviteToken) {
+      const { error: redeemErr } = await admin.rpc('redeem_team_invite', {
+        p_token: inviteToken,
+        p_email: email,
+      })
+      if (redeemErr) {
+        throw new Error(redeemErr.message || 'Failed to join invited team.')
+      }
+      return json({
+        ok: true,
+        teamProvisioned: false,
+        alreadyHadTeam: false,
+        teamInviteRedeemed: true,
+      })
+    }
+
+    if (await fulfillPendingTeamInviteForEmail(admin, email)) {
+      return json({
+        ok: true,
+        teamProvisioned: false,
+        alreadyHadTeam: false,
+        teamInviteRedeemed: true,
+      })
     }
 
     const result = await provisionSignupTeamForUser(admin, row.user_id)

@@ -5,9 +5,9 @@ import { approveSignupRequest, listSignupRequests, sendApprovalEmail } from './a
 
 const { Title, Text } = Typography
 
-function SignupRequestsPage() {
+function SignupRequestsPage({ isActive = true }) {
   const [rows, setRows] = useState([])
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
   const [approvingId, setApprovingId] = useState(null)
   const [resendingId, setResendingId] = useState(null)
@@ -25,8 +25,10 @@ function SignupRequestsPage() {
   }
 
   useEffect(() => {
+    if (!isActive) return undefined
     load()
-  }, [])
+    return undefined
+  }, [isActive])
 
   const handleResendEmail = async (row) => {
     setResendingId(row.user_id)

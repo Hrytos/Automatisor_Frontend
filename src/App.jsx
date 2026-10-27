@@ -32,6 +32,7 @@ import { needsProductEmailVerified } from './lib/authGates.js'
 import { needsOnboarding } from './lib/onboarding.js'
 import { clearOnboardingDraft } from './lib/onboardingDraft.js'
 import { fetchTeamOnboardingComplete, markTeamOnboardingComplete } from './lib/teamOnboarding.js'
+import { clearTeamInviteToken, readInviteTokenForSession } from './lib/teamInvite.js'
 import {
   clearPendingPasswordSetup,
   markPendingPasswordSetup,
@@ -73,12 +74,14 @@ function facilitySiteId(facility) {
 /** One in-flight setup per user. Strict Mode remounts share it instead of cancelling the result. */
 const signupTeamProvisions = new Map()
 
-function provisionSignupTeamOnce(userId) {
+function provisionSignupTeamOnce(userId, sessionEmail) {
   const existing = signupTeamProvisions.get(userId)
   if (existing) return existing
-  const promise = provisionSignupTeam()
+  const inviteToken = readInviteTokenForSession(sessionEmail)
+  const promise = provisionSignupTeam(inviteToken ? { inviteToken } : {})
     .then((result) => {
       clearTeamIdCache()
+      if (result?.teamInviteRedeemed) clearTeamInviteToken()
       return result
     })
     .catch((err) => {
@@ -157,6 +160,8 @@ function App() {
   const abmUserRef = useRef(abmUser)
   abmUserRef.current = abmUser
   const planGateKeyRef = useRef(null)
+  const portfolioBackfillKeyRef = useRef(null)
+  const signupProvisionDoneForUserRef = useRef(null)
   const [teamProvision, setTeamProvision] = useState({ status: 'idle', error: '' })
   const [teamProvisionAttempt, setTeamProvisionAttempt] = useState(0)
   const [teamOnboardingComplete, setTeamOnboardingComplete] = useState(null)
@@ -313,6 +318,7 @@ function App() {
 
   useEffect(() => {
     if (!session) {
+      signupProvisionDoneForUserRef.current = null
       setTeamProvision({ status: 'idle', error: '' })
       return undefined
     }
@@ -321,15 +327,20 @@ function App() {
     }
 
     const uid = abmUser.user_id
+    const sessionEmail = session?.user?.email || abmUser.email
+    if (signupProvisionDoneForUserRef.current === uid) {
+      return undefined
+    }
+
     let cancelled = false
     setTeamProvision({ status: 'loading', error: '' })
-    provisionSignupTeamOnce(uid)
+    provisionSignupTeamOnce(uid, sessionEmail)
       .then(() => {
-        if (!cancelled) {
-          setTeamProvision({ status: 'ready', error: '' })
-          setTeamOnboardingComplete(null)
-          setWorkspaceGeneration((generation) => generation + 1)
-        }
+        if (cancelled || signupProvisionDoneForUserRef.current === uid) return
+        signupProvisionDoneForUserRef.current = uid
+        setTeamProvision({ status: 'ready', error: '' })
+        setTeamOnboardingComplete(null)
+        setWorkspaceGeneration((generation) => generation + 1)
       })
       .catch((err) => {
         if (!cancelled) {
@@ -433,7 +444,11 @@ function App() {
         }
         planGateKeyRef.current = planGateKey
         setPlanGate('ok')
-        if (teamOnboardingComplete !== false) {
+        if (
+          teamOnboardingComplete === true &&
+          portfolioBackfillKeyRef.current !== planGateKey
+        ) {
+          portfolioBackfillKeyRef.current = planGateKey
           backfillQueuedPortfolioProcessing(ctx.teamId).catch((err) =>
             console.error('[app] Processing backfill failed', err),
           )
@@ -581,6 +596,8 @@ function App() {
   }
 
   const handleWorkspaceSelected = () => {
+    planGateKeyRef.current = null
+    portfolioBackfillKeyRef.current = null
     setTenancyState('ready')
     setTeamOnboardingComplete(null)
     setActiveTeamId(null)
@@ -610,6 +627,8 @@ function App() {
     capture('workspace switched')
     clearSelectedWorkspace()
     clearTeamIdCache()
+    planGateKeyRef.current = null
+    portfolioBackfillKeyRef.current = null
     setTenancyState('org-select')
   }
 
@@ -631,8 +650,8 @@ function App() {
     navigate(PATH.facilities)
   }
 
-  const handleOpenPeopleForAccount = (accountName, segments) => {
-    setPeopleFilter({ accountName, segments })
+  const handleOpenPeopleForAccount = (accountName) => {
+    setPeopleFilter({ accountName })
     navigate(PATH.people)
   }
 
@@ -787,7 +806,10 @@ function App() {
                     <Button
                       type="primary"
                       onClick={() => {
-                        if (abmUser?.user_id) signupTeamProvisions.delete(abmUser.user_id)
+                        if (abmUser?.user_id) {
+                          signupTeamProvisions.delete(abmUser.user_id)
+                          signupProvisionDoneForUserRef.current = null
+                        }
                         setTeamProvisionAttempt((attempt) => attempt + 1)
                       }}
                     >
@@ -899,7 +921,7 @@ function App() {
           <ProfilePage onSwitchOrg={handleSwitchOrg} onOpenRequests={() => navigate(PATH.users)} />
         </NavKeepAlive>
         <NavKeepAlive active={activeNavId === 'requests'}>
-          <SignupRequestsPage />
+          <SignupRequestsPage isActive={activeNavId === 'requests'} />
         </NavKeepAlive>
         <NavKeepAlive active={activeNavId === 'settings'}>
           <SettingsPage />

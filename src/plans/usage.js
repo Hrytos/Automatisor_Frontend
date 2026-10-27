@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabaseClient.js'
 import { getSeedPortfolioIdSets } from './seedPortfolio.js'
+import { selectAll } from '../lib/supabasePages.js'
 
 function countSolutions(solutionRaw) {
   if (!solutionRaw) return 1
@@ -20,19 +21,27 @@ function countSolutions(solutionRaw) {
 export async function getTeamPlanUsage(teamId, { solutionRaw } = {}) {
   const { accountIds: seedAccounts, siteIds: seedSites } = getSeedPortfolioIdSets()
 
-  const [{ data: accountLinks, error: accountErr }, { data: siteLinks, error: siteErr }] =
-    await Promise.all([
-      supabase.from('automatisor_team_account').select('account_id').eq('team_id', teamId),
-      supabase.from('automatisor_team_site').select('site_id').eq('team_id', teamId),
+  let accountLinks
+  let siteLinks
+  try {
+    ;[accountLinks, siteLinks] = await Promise.all([
+      selectAll(
+        () => supabase.from('automatisor_team_account').select('account_id').eq('team_id', teamId),
+        { orderColumn: 'id' },
+      ),
+      selectAll(
+        () => supabase.from('automatisor_team_site').select('site_id').eq('team_id', teamId),
+        { orderColumn: 'id' },
+      ),
     ])
+  } catch (error) {
+    throw new Error(`Failed to count team portfolio: ${error.message}`)
+  }
 
-  if (accountErr) throw new Error(`Failed to count team accounts: ${accountErr.message}`)
-  if (siteErr) throw new Error(`Failed to count team facilities: ${siteErr.message}`)
-
-  const user_accounts = (accountLinks || []).filter(
+  const user_accounts = accountLinks.filter(
     (row) => !seedAccounts.has(String(row.account_id)),
   ).length
-  const user_facilities = (siteLinks || []).filter(
+  const user_facilities = siteLinks.filter(
     (row) => !seedSites.has(String(row.site_id)),
   ).length
 

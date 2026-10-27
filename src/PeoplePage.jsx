@@ -3,7 +3,6 @@ import { Typography, Table, Select, Avatar, Space, Tooltip, Button, Spin, Alert,
 import { FilterOutlined, FileTextOutlined, LinkedinFilled, StarOutlined, StarFilled, SyncOutlined } from '@ant-design/icons'
 import { brandOrange } from './tagStyles.js'
 import { listPeopleDirectory, updatePerson } from './api/people.js'
-import { accountIdsForSegmentNames, listIcpSegments } from './api/icp.js'
 import AddPeopleModal from './AddPeopleModal.jsx'
 import Drawer from './AppDrawer.jsx'
 import NotesPanel from './NotesPanel.jsx'
@@ -58,7 +57,6 @@ function PeoplePage({ filter, onClearFilter }) {
   const [error, setError] = useState(null)
   const [addPeopleOpen, setAddPeopleOpen] = useState(false)
   const [notesAccountId, setNotesAccountId] = useState(null)
-  const [segments, setSegments] = useState([])
   const [planContext, setPlanContext] = useState(null)
   const [departmentFilters, setDepartmentFilters] = useState([])
   const [accountFilters, setAccountFilters] = useState([])
@@ -79,12 +77,6 @@ function PeoplePage({ filter, onClearFilter }) {
       })
       .finally(() => setLoading(false))
   }, [loadPeople])
-
-  useEffect(() => {
-    listIcpSegments()
-      .then(setSegments)
-      .catch((err) => console.error('Failed to load ICP segments for people filter', err))
-  }, [])
 
   useEffect(() => {
     getTeamPlanContext()
@@ -114,12 +106,6 @@ function PeoplePage({ filter, onClearFilter }) {
   }
 
   let filteredPeople = people
-  if (filter?.segments?.length) {
-    const accountIds = accountIdsForSegmentNames(segments, filter.segments)
-    if (accountIds.size) {
-      filteredPeople = filteredPeople.filter((person) => accountIds.has(person.accountId))
-    }
-  }
   if (filter?.accountName) {
     filteredPeople = filteredPeople.filter((person) => person.account?.name === filter.accountName)
   }
@@ -260,11 +246,6 @@ function PeoplePage({ filter, onClearFilter }) {
               Account: {filter.accountName}
             </Tag>
           )}
-          {filter?.segments?.map((segment) => (
-            <Tag key={segment} color="blue" closable className="filter-tag-wrap" onClose={onClearFilter}>
-              Ideal facility profile: {segment}
-            </Tag>
-          ))}
         </Space>
       )}
       {loading ? (

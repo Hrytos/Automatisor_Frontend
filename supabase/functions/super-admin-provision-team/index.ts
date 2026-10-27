@@ -1,6 +1,6 @@
 // @ts-nocheck
 import { createClient } from 'npm:@supabase/supabase-js@2'
-import { isSuperAdminUserId } from '../_shared/superAdminAllowlist.ts'
+import { assertSuperAdmin, ForbiddenError } from '../_shared/superAdminCaller.ts'
 import { rollbackNewTeam, seedTeamPortfolio } from '../_shared/seedTeamPortfolio.ts'
 
 const corsHeaders = {
@@ -34,21 +34,7 @@ Deno.serve(async (req) => {
       return json({ error: 'Not signed in.' }, 401)
     }
 
-    let allowed = isSuperAdminUserId(caller.id)
-    if (!allowed && caller.email) {
-      const email = String(caller.email).trim().toLowerCase()
-      const { data: abmRow } = await admin
-        .from('automatisor_user')
-        .select('user_id')
-        .ilike('email', email)
-        .order('created_at', { ascending: true })
-        .limit(1)
-        .maybeSingle()
-      allowed = isSuperAdminUserId(abmRow?.user_id)
-    }
-    if (!allowed) {
-      return json({ error: 'Forbidden.' }, 403)
-    }
+    await assertSuperAdmin(admin, caller)
 
     let body: Record<string, unknown> = {}
     try {
@@ -104,6 +90,9 @@ Deno.serve(async (req) => {
       portfolio_seeded: portfolioSeeded,
     })
   } catch (err) {
+    if (err instanceof ForbiddenError) {
+      return json({ error: err.message }, 403)
+    }
     const message = err instanceof Error ? err.message : 'Failed to provision workspace.'
     console.error('[super-admin-provision-team]', message)
     return json({ error: message }, 500)

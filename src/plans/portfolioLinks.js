@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabaseClient.js'
+import { selectAll } from '../lib/supabasePages.js'
 
 const ACCOUNT_SELECT = 'account_id, created_at, id'
 const SITE_SELECT = 'site_id, account_id, created_at, id'
@@ -13,30 +14,40 @@ export async function loadTeamPortfolioLinks(teamId) {
     return { accounts: [], sites: [] }
   }
 
-  const [{ data: accounts, error: accountErr }, { data: sites, error: siteErr }] =
-    await Promise.all([
-      supabase
-        .from('automatisor_team_account')
-        .select(ACCOUNT_SELECT)
-        .eq('team_id', tid)
-        .order('created_at', { ascending: true }),
-      supabase
-        .from('automatisor_team_site')
-        .select(SITE_SELECT)
-        .eq('team_id', tid)
-        .order('created_at', { ascending: true }),
+  let accounts
+  let sites
+  try {
+    ;[accounts, sites] = await Promise.all([
+      selectAll(
+        () =>
+          supabase
+            .from('automatisor_team_account')
+            .select(ACCOUNT_SELECT)
+            .eq('team_id', tid)
+            .order('created_at', { ascending: true }),
+        { orderColumn: 'id' },
+      ),
+      selectAll(
+        () =>
+          supabase
+            .from('automatisor_team_site')
+            .select(SITE_SELECT)
+            .eq('team_id', tid)
+            .order('created_at', { ascending: true }),
+        { orderColumn: 'id' },
+      ),
     ])
-
-  if (accountErr) throw new Error(`Failed to load team account links: ${accountErr.message}`)
-  if (siteErr) throw new Error(`Failed to load team site links: ${siteErr.message}`)
+  } catch (error) {
+    throw new Error(`Failed to load team portfolio links: ${error.message}`)
+  }
 
   return {
-    accounts: (accounts || []).map((row) => ({
+    accounts: accounts.map((row) => ({
       accountId: String(row.account_id),
       created_at: row.created_at,
       id: row.id,
     })),
-    sites: (sites || []).map((row) => ({
+    sites: sites.map((row) => ({
       siteId: String(row.site_id),
       accountId: String(row.account_id),
       created_at: row.created_at,

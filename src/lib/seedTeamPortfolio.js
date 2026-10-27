@@ -1,4 +1,5 @@
 import { supabase } from './supabaseClient.js'
+import { selectAll } from './supabasePages.js'
 import defaultPortfolio from '../config/defaultApprovalPortfolio.json' with { type: 'json' }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -60,36 +61,53 @@ async function ensureTeamAccount(teamId, accountId) {
   if (error) throw new Error(`Failed to link account ${accountId}: ${error.message}`)
 }
 
+function isDuplicateContactLink(error) {
+  const detail = `${error?.code || ''} ${error?.message || ''}`
+  return error?.code === '23505' || /duplicate key/i.test(detail)
+}
+
 /** Link platform contacts for an account to the team People portfolio. */
 export async function linkTeamContactsForAccount(teamId, accountId) {
-  const { data: contacts, error: cErr } = await supabase
-    .from('contacts')
-    .select('id, account_id, department, seniority, metadata')
-    .eq('account_id', accountId)
-  if (cErr) throw new Error(`Failed to load contacts for ${accountId}: ${cErr.message}`)
-  if (!contacts?.length) return
+  let contacts
+  let existingLinks
+  try {
+    ;[contacts, existingLinks] = await Promise.all([
+      selectAll(
+        () =>
+          supabase
+            .from('contacts')
+            .select('id, account_id, department, seniority, metadata')
+            .eq('account_id', accountId),
+        { orderColumn: 'id' },
+      ),
+      selectAll(
+        () => supabase.from('automatisor_team_contact').select('contact_id').eq('team_id', teamId),
+        { orderColumn: 'id' },
+      ),
+    ])
+  } catch (error) {
+    throw new Error(`Failed to load contacts for ${accountId}: ${error.message}`)
+  }
+  if (!contacts.length) return
 
-  const { data: existingLinks, error: linkErr } = await supabase
-    .from('automatisor_team_contact')
-    .select('contact_id')
-    .eq('team_id', teamId)
-  if (linkErr) throw new Error(`Failed to load team contacts: ${linkErr.message}`)
-
-  const linkedContacts = new Set((existingLinks || []).map((row) => row.contact_id))
+  const linkedContacts = new Set(existingLinks.map((row) => row.contact_id))
 
   for (const contact of contacts) {
     if (linkedContacts.has(contact.id)) continue
 
     const { department, seniority } = readDeptSenFromContact(contact)
-    const { error } = await supabase.from('automatisor_team_contact').insert({
-      team_id: teamId,
-      account_id: accountId,
-      contact_id: contact.id,
-      department,
-      seniority,
-      metadata: DEFAULT_CONTACT_META,
-    })
-    if (error) {
+    const { error } = await supabase.from('automatisor_team_contact').upsert(
+      {
+        team_id: teamId,
+        account_id: accountId,
+        contact_id: contact.id,
+        department,
+        seniority,
+        metadata: DEFAULT_CONTACT_META,
+      },
+      { onConflict: 'team_id,contact_id', ignoreDuplicates: true },
+    )
+    if (error && !isDuplicateContactLink(error)) {
       throw new Error(`Failed to link contact ${contact.id} for ${accountId}: ${error.message}`)
     }
     linkedContacts.add(contact.id)
@@ -110,12 +128,16 @@ export function syncTeamAccountContacts(teamId) {
   if (existing) return existing
 
   const pending = (async () => {
-    const { data, error } = await supabase
-      .from('automatisor_team_account')
-      .select('account_id')
-      .eq('team_id', tid)
-    if (error) throw new Error(`Failed to load team accounts for contact sync: ${error.message}`)
-    for (const row of data || []) {
+    let data
+    try {
+      data = await selectAll(
+        () => supabase.from('automatisor_team_account').select('account_id').eq('team_id', tid),
+        { orderColumn: 'id' },
+      )
+    } catch (error) {
+      throw new Error(`Failed to load team accounts for contact sync: ${error.message}`)
+    }
+    for (const row of data) {
       if (!row.account_id) continue
       await linkTeamContactsForAccount(tid, row.account_id)
     }
@@ -251,12 +273,20 @@ export async function seedTeamPortfolio(teamId, portfolio = getDefaultApprovalPo
     await ensureTeamAccount(tid, accountId)
     await linkTeamContactsForAccount(tid, accountId)
 
-    const { data: sites, error: siteErr } = await supabase
-      .from('account_sites')
-      .select('site_id, account_id')
-      .eq('account_id', accountId)
-      .in('site_id', siteIds)
-    if (siteErr) throw new Error(`Failed to look up sites for ${accountId}: ${siteErr.message}`)
+    let sites
+    try {
+      sites = await selectAll(
+        () =>
+          supabase
+            .from('account_sites')
+            .select('site_id, account_id')
+            .eq('account_id', accountId)
+            .in('site_id', siteIds),
+        { orderColumn: 'site_id' },
+      )
+    } catch (siteErr) {
+      throw new Error(`Failed to look up sites for ${accountId}: ${siteErr.message}`)
+    }
 
     const found = new Set((sites || []).map((row) => row.site_id))
     const missing = siteIds.filter((id) => !found.has(id))

@@ -1,6 +1,7 @@
 import { supabase } from '../lib/supabaseClient.js'
 import { normalizeCompanyDomain } from '../lib/companyDomain.js'
 import { USER_SELECT, cacheAbmUser, findUsersByEmail } from '../lib/abmUser.js'
+import { readInviteTokenForSession, readTeamInviteToken } from '../lib/teamInvite.js'
 
 export async function findOrgByDomain(domain) {
   const normalized = normalizeCompanyDomain(domain)
@@ -47,9 +48,13 @@ export async function submitSignupRequest({
   lastName,
   companyName,
   companyDomain,
+  inviteToken,
 }) {
   const normalizedEmail = String(email || '').trim().toLowerCase()
   const domain = normalizeCompanyDomain(companyDomain)
+  const token =
+    String(inviteToken || readInviteTokenForSession(normalizedEmail) || readTeamInviteToken() || '').trim() ||
+    null
 
   const { data: rpcData, error: rpcError } = await supabase.rpc('submit_signup_request', {
     p_email: normalizedEmail,
@@ -57,6 +62,7 @@ export async function submitSignupRequest({
     p_last_name: String(lastName || '').trim(),
     p_company_name: String(companyName || '').trim(),
     p_company_domain: domain,
+    p_invite_token: token,
   })
   if (!rpcError && rpcData?.user_id) {
     const rows = await findUsersByEmail(normalizedEmail).catch(() => [])
@@ -126,8 +132,10 @@ export async function sendRequestReceivedEmail(email) {
 }
 
 /** After email confirm — create team + seed portfolio (idempotent). Requires JWT. */
-export async function provisionSignupTeam() {
-  const { data, error } = await supabase.functions.invoke('provision-signup-team', { body: {} })
+export async function provisionSignupTeam({ inviteToken } = {}) {
+  const token = String(inviteToken || readTeamInviteToken() || '').trim()
+  const body = token ? { inviteToken: token } : {}
+  const { data, error } = await supabase.functions.invoke('provision-signup-team', { body })
   const detail = data?.error || (await readFunctionError(error))
   if (error || data?.error) {
     throw new Error(detail || error?.message || 'Failed to set up your workspace.')
@@ -144,13 +152,39 @@ function sortSignupRequestRows(rows) {
   })
 }
 
+/** PostgREST returns jsonb from list_users_for_super_admin as a parsed array (or occasionally a string). */
+function parseSuperAdminUsersRpc(data) {
+  if (Array.isArray(data)) return data
+  if (typeof data === 'string') {
+    try {
+      const parsed = JSON.parse(data)
+      if (Array.isArray(parsed)) return parsed
+    } catch {
+      return null
+    }
+  }
+  return null
+}
+
+function shouldFallbackFromSuperAdminUsersRpc(rpcError) {
+  if (!rpcError?.message) return true
+  return /Could not find the function|schema cache|Forbidden|PGRST202/i.test(rpcError.message)
+}
+
 export async function listSignupRequests() {
   const { data: rpcRows, error: rpcError } = await supabase.rpc('list_users_for_super_admin')
-  if (!rpcError && Array.isArray(rpcRows)) {
-    return sortSignupRequestRows(rpcRows)
+  const parsed = !rpcError ? parseSuperAdminUsersRpc(rpcRows) : null
+  if (parsed) {
+    return sortSignupRequestRows(parsed)
   }
-  if (rpcError && !/Could not find the function|schema cache/i.test(rpcError.message)) {
+  if (rpcError && !shouldFallbackFromSuperAdminUsersRpc(rpcError)) {
     throw new Error(`Failed to load users: ${rpcError.message}`)
+  }
+  if (rpcError) {
+    console.warn(
+      '[signup] list_users_for_super_admin unavailable; using limited fallback. Run scripts/migrate_super_admin_list_users.sql in Supabase.',
+      rpcError.message,
+    )
   }
 
   const { data, error } = await supabase

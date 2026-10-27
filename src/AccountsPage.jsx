@@ -283,14 +283,6 @@ function AccountsPage({
     setSolutionFitSortDir((prev) => (prev === 'desc' ? 'asc' : 'desc'))
   }
 
-  const matchingSegmentIds = (row) => {
-    const names = segments
-      .filter((seg) => (seg.matches || []).some((m) => m.account_id === row.id))
-      .filter((seg) => String(seg.fitment || '').toLowerCase() !== 'low')
-      .map((seg) => seg.segment)
-    return names
-  }
-
   let sortedAccounts = accounts
   if (filter?.segment) {
     const seg = segments.find((s) => s.segment === filter.segment)
@@ -475,7 +467,7 @@ function AccountsPage({
         if (awaitingResearch && state === 'processing') {
           if (count > 0) {
             return (
-              <PeopleCountCell onClick={() => onOpenPeople?.(row.name, matchingSegmentIds(row))}>
+              <PeopleCountCell onClick={() => onOpenPeople?.(row.name)}>
                 {count}
               </PeopleCountCell>
             )
@@ -484,7 +476,7 @@ function AccountsPage({
         }
         return (
           <PortfolioMetricCell state={state} kind="people" showEmptyHint>
-            <PeopleCountCell onClick={() => onOpenPeople?.(row.name, matchingSegmentIds(row))}>
+            <PeopleCountCell onClick={() => onOpenPeople?.(row.name)}>
               {count}
             </PeopleCountCell>
           </PortfolioMetricCell>

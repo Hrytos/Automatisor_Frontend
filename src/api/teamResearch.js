@@ -19,6 +19,7 @@ import {
 } from '../lib/solutionKeyedData.js'
 import { dedupeInsightRows } from '../lib/dedupeInsights.js'
 import { accountSignalsInsightsNeedWork } from '../lib/signalsPairState.js'
+import { selectAll, selectAllIn } from '../lib/supabasePages.js'
 
 export {
   buildTeamSiteResearchBySiteId,
@@ -208,11 +209,13 @@ async function hydrateSiteAddresses(rows) {
   const siteIds = [...new Set(list.map((r) => r.site_id).filter(Boolean))]
   if (!siteIds.length) return list.map((r) => ({ ...r, site_address: r.site_address || '' }))
 
-  const { data: sites, error } = await supabase
-    .from('account_sites')
-    .select('site_id, full_address, street, city, state, zip')
-    .in('site_id', siteIds)
-  if (error) throw error
+  const sites = await selectAllIn(
+    'account_sites',
+    'site_id, full_address, street, city, state, zip',
+    'site_id',
+    siteIds,
+    { orderColumn: 'site_id' },
+  )
 
   const byId = new Map((sites || []).map((s) => [s.site_id, s]))
   return list.map((row) => ({
@@ -294,13 +297,11 @@ export async function getTeamAccountResearch(accountId, teamId) {
 
 export async function listTeamSiteResearch(accountId, teamId) {
   const tid = teamId || (await getTeamId())
-  const { data, error } = await supabase
-    .from(SITE_DATA_TABLE)
-    .select(SITE_DATA_JOIN)
-    .eq('team_id', tid)
-    .eq('account_id', accountId)
-  if (error) throw error
-  const rows = (data || []).map((row) => flattenSiteRow(row)).filter(Boolean)
+  const data = await selectAll(
+    () => supabase.from(SITE_DATA_TABLE).select(SITE_DATA_JOIN).eq('team_id', tid).eq('account_id', accountId),
+    { orderColumn: 'id' },
+  )
+  const rows = data.map((row) => flattenSiteRow(row)).filter(Boolean)
   return hydrateSiteAddresses(rows)
 }
 
@@ -318,12 +319,11 @@ export async function listTeamResearch(accountId, teamId) {
  */
 export async function listTeamResearchSiteMap(teamId) {
   const tid = teamId || (await getTeamId())
-  const { data: links, error: linkErr } = await supabase
-    .from('automatisor_team_site')
-    .select('account_id, site_id')
-    .eq('team_id', tid)
-  if (linkErr) throw linkErr
-  if (!links?.length) return new Map()
+  const links = await selectAll(
+    () => supabase.from('automatisor_team_site').select('account_id, site_id').eq('team_id', tid),
+    { orderColumn: 'id' },
+  )
+  if (!links.length) return new Map()
 
   const accountIds = [...new Set(links.map((l) => l.account_id).filter(Boolean))]
   const siteIds = [...new Set(links.map((l) => l.site_id).filter(Boolean))]
@@ -332,14 +332,12 @@ export async function listTeamResearchSiteMap(teamId) {
   const accountRows = await Promise.all(accountIds.map((id) => getTeamAccountResearch(id, tid)))
   const accountById = new Map(accountIds.map((id, index) => [id, accountRows[index]]))
 
-  const { data: siteDataRows, error: siteErr } = await supabase
-    .from(SITE_DATA_TABLE)
-    .select(SITE_DATA_JOIN)
-    .eq('team_id', tid)
-    .in('site_id', siteIds)
-  if (siteErr) throw siteErr
+  const siteDataRows = await selectAllIn(SITE_DATA_TABLE, SITE_DATA_JOIN, 'site_id', siteIds, {
+    orderColumn: 'id',
+    filter: (query) => query.eq('team_id', tid),
+  })
 
-  const flatSites = (siteDataRows || []).map((row) => flattenSiteRow(row)).filter(Boolean)
+  const flatSites = siteDataRows.map((row) => flattenSiteRow(row)).filter(Boolean)
   const hydratedSites = await hydrateSiteAddresses(flatSites)
   const siteById = new Map(hydratedSites.map((row) => [String(row.site_id), row]))
 

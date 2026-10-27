@@ -15,6 +15,7 @@ import {
 import { getTeamId } from '../lib/teamId.js'
 import { linkTeamContactsForAccount } from '../lib/seedTeamPortfolio.js'
 import { supabase } from '../lib/supabaseClient.js'
+import { selectAll, selectAllIn } from '../lib/supabasePages.js'
 import { classifySiteFitment } from './fitment.js'
 import { matchSiteAgainstExistingIcpSegments } from './icpSegments.js'
 import {
@@ -360,13 +361,12 @@ export async function processAllPendingAccountPipelines(teamId) {
 
 async function scanAndRunPendingAccountPipelines(teamId) {
   const tid = teamId || (await getTeamId())
-  const { data: links, error: linkErr } = await supabase
-    .from('automatisor_team_account')
-    .select('account_id')
-    .eq('team_id', tid)
-  if (linkErr) throw linkErr
+  const links = await selectAll(
+    () => supabase.from('automatisor_team_account').select('account_id').eq('team_id', tid),
+    { orderColumn: 'id' },
+  )
 
-  const accountIds = (links || []).map((l) => l.account_id).filter(Boolean)
+  const accountIds = links.map((l) => l.account_id).filter(Boolean)
   if (!accountIds.length) return
 
   const eligibility = await loadProcessingEligibility({ teamId: tid })
@@ -478,15 +478,15 @@ export async function regenerateAllTeamSignals(teamId, { accountIds: onlyAccount
   }
   const solution = await getSolution()
 
-  let accountQuery = supabase
-    .from('automatisor_team_account')
-    .select('account_id')
-    .eq('team_id', tid)
-  if (onlyAccountIds?.length) {
-    accountQuery = accountQuery.in('account_id', onlyAccountIds)
-  }
-  const { data: accountLinks, error: acctErr } = await accountQuery
-  if (acctErr) throw acctErr
+  const accountLinks = onlyAccountIds?.length
+    ? await selectAllIn('automatisor_team_account', 'account_id', 'account_id', onlyAccountIds, {
+        orderColumn: 'id',
+        filter: (query) => query.eq('team_id', tid),
+      })
+    : await selectAll(
+        () => supabase.from('automatisor_team_account').select('account_id').eq('team_id', tid),
+        { orderColumn: 'id' },
+      )
 
   const eligibility = await loadProcessingEligibility({ teamId: tid, refresh: true })
   const accountIds = (accountLinks || []).map((r) => r.account_id).filter(Boolean)
@@ -504,15 +504,15 @@ export async function regenerateAllTeamSignals(teamId, { accountIds: onlyAccount
     accountResults.push({ accountId, ...result })
   }
 
-  let siteQuery = supabase
-    .from('automatisor_team_site')
-    .select('account_id, site_id')
-    .eq('team_id', tid)
-  if (onlyAccountIds?.length) {
-    siteQuery = siteQuery.in('account_id', onlyAccountIds)
-  }
-  const { data: siteLinks, error: siteErr } = await siteQuery
-  if (siteErr) throw siteErr
+  const siteLinks = onlyAccountIds?.length
+    ? await selectAllIn('automatisor_team_site', 'account_id, site_id', 'account_id', onlyAccountIds, {
+        orderColumn: 'id',
+        filter: (query) => query.eq('team_id', tid),
+      })
+    : await selectAll(
+        () => supabase.from('automatisor_team_site').select('account_id, site_id').eq('team_id', tid),
+        { orderColumn: 'id' },
+      )
 
   const siteResults = []
   for (const link of siteLinks || []) {
@@ -575,11 +575,10 @@ export async function regenerateTeamPortfolioAfterSolutionChange(teamId, { onPro
     return { skipped: 'incomplete_solution', accountResults: [], siteResults: [] }
   }
 
-  const { data: accountLinks, error: acctErr } = await supabase
-    .from('automatisor_team_account')
-    .select('account_id')
-    .eq('team_id', tid)
-  if (acctErr) throw acctErr
+  const accountLinks = await selectAll(
+    () => supabase.from('automatisor_team_account').select('account_id').eq('team_id', tid),
+    { orderColumn: 'id' },
+  )
 
   const eligibility = await loadProcessingEligibility({ teamId: tid, refresh: true })
   const accountIds = (accountLinks || []).map((r) => r.account_id).filter(Boolean)
@@ -604,11 +603,10 @@ export async function regenerateTeamPortfolioAfterSolutionChange(teamId, { onPro
     accountResults.push({ accountId, ...result })
   }
 
-  const { data: siteLinks, error: siteErr } = await supabase
-    .from('automatisor_team_site')
-    .select('account_id, site_id')
-    .eq('team_id', tid)
-  if (siteErr) throw siteErr
+  const siteLinks = await selectAll(
+    () => supabase.from('automatisor_team_site').select('account_id, site_id').eq('team_id', tid),
+    { orderColumn: 'id' },
+  )
 
   const siteResults = []
   const sites = siteLinks || []

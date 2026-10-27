@@ -4,6 +4,7 @@ import { filterPeopleByDepartment, getTeamPlanContext, isAccountPeopleVisible } 
 import { normalizeIcpSegmentId } from './icp.js'
 import { ensureCampaignForProject } from './campaigns.js'
 import { logoUrlForDomain } from '../utils/logo.js'
+import { selectAllIn } from '../lib/supabasePages.js'
 
 function displayUserName(user) {
   return (
@@ -108,16 +109,12 @@ export async function listProjects(teamId) {
 
   const ids = rows.map((p) => p.project_id)
 
-  const [accounts, sites, contacts, plan] = await Promise.all([
-    supabase.from('automatisor_project_account').select('project_id, account_id').in('project_id', ids),
-    supabase.from('automatisor_project_site').select('project_id').in('project_id', ids),
-    supabase.from('automatisor_project_contact').select('project_id').in('project_id', ids),
+  const [accountRows, siteRows, contactRows, plan] = await Promise.all([
+    selectAllIn('automatisor_project_account', 'project_id, account_id', 'project_id', ids, { orderColumn: 'id' }),
+    selectAllIn('automatisor_project_site', 'project_id', 'project_id', ids, { orderColumn: 'id' }),
+    selectAllIn('automatisor_project_contact', 'project_id', 'project_id', ids, { orderColumn: 'id' }),
     getTeamPlanContext(tid),
   ])
-
-  if (accounts.error) throw new Error(accounts.error.message)
-  if (sites.error) throw new Error(sites.error.message)
-  if (contacts.error) throw new Error(contacts.error.message)
 
   const countBy = (list) => {
     const map = new Map()
@@ -127,14 +124,14 @@ export async function listProjects(teamId) {
     return map
   }
 
-  const acctCounts = countBy(accounts.data)
-  const siteCounts = countBy(sites.data)
-  const contactCounts = countBy(contacts.data)
+  const acctCounts = countBy(accountRows)
+  const siteCounts = countBy(siteRows)
+  const contactCounts = countBy(contactRows)
 
   const accountIdsByProject = new Map()
   const accountOrderByProject = new Map()
   const cohortAccountIds = new Set()
-  for (const row of accounts.data || []) {
+  for (const row of accountRows) {
     if (!row.project_id || !row.account_id) continue
     cohortAccountIds.add(row.account_id)
     if (!accountIdsByProject.has(row.project_id)) accountIdsByProject.set(row.project_id, new Set())
@@ -146,14 +143,20 @@ export async function listProjects(teamId) {
 
   const accountMetaById = new Map()
   if (cohortAccountIds.size) {
-    const { data: platformAccounts, error: platformAcctErr } = await supabase
-      .from('accounts')
-      .select('account_id, company_name, account_domain')
-      .in('account_id', [...cohortAccountIds])
-    if (platformAcctErr) {
+    let platformAccounts = []
+    try {
+      platformAccounts = await selectAllIn(
+        'accounts',
+        'account_id, company_name, account_domain',
+        'account_id',
+        [...cohortAccountIds],
+        { orderColumn: 'account_id' },
+      )
+    } catch (platformAcctErr) {
       console.warn('[projects] account metadata load failed', platformAcctErr.message)
-    } else {
-      for (const account of platformAccounts || []) {
+    }
+    if (platformAccounts.length) {
+      for (const account of platformAccounts) {
         if (!account?.account_id) continue
         accountMetaById.set(account.account_id, {
           id: account.account_id,
@@ -172,21 +175,18 @@ export async function listProjects(teamId) {
   const teamPeopleByAccount = new Map()
   const teamSitesByAccount = new Map()
   if (cohortAccountIds.size) {
-    const [{ data: teamContacts, error: teamContactErr }, { data: teamSites, error: teamSiteErr }] =
-      await Promise.all([
-        supabase
-          .from('automatisor_team_contact')
-          .select('account_id, department, metadata')
-          .eq('team_id', tid)
-          .in('account_id', [...cohortAccountIds]),
-        supabase
-          .from('automatisor_team_site')
-          .select('account_id')
-          .eq('team_id', tid)
-          .in('account_id', [...cohortAccountIds]),
-      ])
-    if (teamContactErr) throw new Error(teamContactErr.message)
-    if (teamSiteErr) throw new Error(teamSiteErr.message)
+    const accountIdList = [...cohortAccountIds]
+    const teamFilter = (query) => query.eq('team_id', tid)
+    const [teamContacts, teamSites] = await Promise.all([
+      selectAllIn('automatisor_team_contact', 'account_id, department, metadata', 'account_id', accountIdList, {
+        orderColumn: 'id',
+        filter: teamFilter,
+      }),
+      selectAllIn('automatisor_team_site', 'account_id', 'account_id', accountIdList, {
+        orderColumn: 'id',
+        filter: teamFilter,
+      }),
+    ])
     for (const row of teamContacts || []) {
       if (!isAccountPeopleVisible(row.account_id, plan)) continue
       const meta = row.metadata && typeof row.metadata === 'object' ? row.metadata : {}

@@ -2,6 +2,7 @@
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { sendAccessEnabledEmailForUser, sendApprovalEmailForUser } from './approvalEmail.ts'
 import { provisionSignupTeamForUser, userHasTeam } from './provisionSignupTeam.ts'
+import { fulfillPendingTeamInviteForEmail } from './teamInviteFulfill.ts'
 import { updateSignupSlackApproved, updateSignupSlackFailed } from './slackSignup.ts'
 
 const USER_SELECT =
@@ -89,7 +90,10 @@ export async function approveSignupRequestCore(
 
   try {
     if (!(await userHasTeam(admin, uid))) {
-      await provisionSignupTeamForUser(admin, uid)
+      const inviteEmail = String(claimed.email || '').trim().toLowerCase()
+      if (!(await fulfillPendingTeamInviteForEmail(admin, inviteEmail))) {
+        await provisionSignupTeamForUser(admin, uid)
+      }
     }
   } catch (err) {
     await admin

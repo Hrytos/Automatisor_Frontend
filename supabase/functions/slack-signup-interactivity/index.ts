@@ -7,6 +7,7 @@ import {
   loadSignupCardContext,
   signupBlocks,
   updateSignupSlackApproving,
+  updateSignupSlackFailed,
 } from '../_shared/slackSignup.ts'
 
 const corsHeaders = {
@@ -108,6 +109,11 @@ Deno.serve(async (req) => {
         }
       } catch (err) {
         console.error('[slack-signup-interactivity] background approve:', err)
+        try {
+          await updateSignupSlackFailed(admin, userId)
+        } catch (slackErr) {
+          console.error('[slack-signup-interactivity] failed to update Slack card:', slackErr)
+        }
       }
     }
 

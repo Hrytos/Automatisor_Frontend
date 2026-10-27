@@ -22,6 +22,7 @@ import {
   isSiteProcessingEligible,
 } from '../plans/processingEligibility.js'
 import { isSolutionReady } from './solution.js'
+import { selectAll } from '../lib/supabasePages.js'
 
 /** Link a platform site into the team portfolio and ensure research shells exist. */
 export async function promoteSiteToTeamPortfolio(accountId, siteId, { siteAddress } = {}) {
@@ -371,20 +372,22 @@ function findDuplicateAccountSite(sites, { placeId, googleMapsUri, fullAddress }
 }
 
 async function listAccountSitesForAccount(accountId) {
-  let { data, error } = await supabase
-    .from('account_sites')
-    .select('site_id, full_address, street, city, state, zip, country, google_maps_uri, metadata')
-    .eq('account_id', accountId)
-  if (!error) return data || []
-  if (isAccountSitesColumnError(error)) {
-    ;({ data, error } = await supabase
-      .from('account_sites')
-      .select('site_id, full_address, metadata')
-      .eq('account_id', accountId))
-    if (error) throw error
-    return data || []
+  try {
+    return await selectAll(
+      () =>
+        supabase
+          .from('account_sites')
+          .select('site_id, full_address, street, city, state, zip, country, google_maps_uri, metadata')
+          .eq('account_id', accountId),
+      { orderColumn: 'site_id' },
+    )
+  } catch (error) {
+    if (!isAccountSitesColumnError(error)) throw error
+    return selectAll(
+      () => supabase.from('account_sites').select('site_id, full_address, metadata').eq('account_id', accountId),
+      { orderColumn: 'site_id' },
+    )
   }
-  throw error
 }
 
 function buildAccountSiteRecord({
