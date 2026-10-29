@@ -62,7 +62,8 @@ export function isMessagingTopic(topic) {
 }
 
 export function supportsSessionHistory(topic) {
-  return SOLUTION_STALE_TOPICS.includes(topic)
+  // History lists every chat type (own, shared, archived), each with a label.
+  return Object.values(CHAT_TOPIC).includes(topic) || SOLUTION_STALE_TOPICS.includes(topic)
 }
 
 function isSingleFacilityIcpAsk(signalMeta, icpContext) {

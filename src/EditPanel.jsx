@@ -1387,14 +1387,6 @@ function EditPanel({ record, projectId, campaign: campaignProp, onCampaignChange
         }
         signalMeta={messagingAskMeta}
         initialQuestion={messagingAskQuestion}
-        header={
-          messagingAsk && (
-            <Text strong>
-              {messagingAsk.department} —{' '}
-              {messagingAsk.kind === 'signals' ? 'Relevant Signals' : 'Messaging Strategy'}
-            </Text>
-          )
-        }
       />
     </Space>
   )

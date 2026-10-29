@@ -196,10 +196,12 @@ export function startDirectoryBackgroundJobs(rows, { onComplete } = {}) {
   directoryJobsRunning = true
 
   void (async () => {
+    let didWork = false
     try {
       const batch = await ensureEnrichedFacilitiesRows(rows)
       if (!isAnySiteProcessing(batch, { hasIcpSegments: true })) return
 
+      didWork = true
       await reconcilePlanQueuedIcpFlags(batch)
       await reconcileIncompleteDoneSites(batch)
       await processRunningSitePipelines(batch)
@@ -209,7 +211,10 @@ export function startDirectoryBackgroundJobs(rows, { onComplete } = {}) {
       console.error('[pipeline] Directory background jobs failed', err)
     } finally {
       directoryJobsRunning = false
-      notifyDirectoryJobCompleteListeners()
+      // Nothing ran, so nothing changed: skip the "refresh after jobs" reload that would
+      // otherwise feed the poll loop with a full directory fetch every cycle.
+      if (didWork) notifyDirectoryJobCompleteListeners()
+      else removeDirectoryJobCompleteListener(onComplete)
     }
   })()
 

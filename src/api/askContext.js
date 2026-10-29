@@ -71,6 +71,13 @@ function mergeAccountAndSiteContext(rows, siteScopeOrAddressOrSiteId) {
 export async function getAskContext(accountId, scope) {
   const rows = await listTeamResearch(accountId)
 
+  // A caller without a site to scope to should still get an answer from account-level context
+  // rather than a hard failure.
+  if (scope == null || (typeof scope === 'string' && !scope.trim())) {
+    console.warn('[askContext] No context scope given; using account-level context.')
+    return unpackContextColumn(getAccountLevelContextFromRows(rows) || {})
+  }
+
   if (scope === 'messaging') {
     const packs = MESSAGING_SCOPES.map((s) => {
       const raw =

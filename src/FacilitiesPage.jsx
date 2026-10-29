@@ -718,7 +718,7 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
         const iconState =
           !planQueued && row.researchReady && row.preAssessmentStatus === 'done' ? 'ready' : 'empty'
         return (
-          <Space size={8} align="center" style={{ maxWidth: '100%' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, maxWidth: '100%' }}>
             <SignalsInsightsIcon
               state={iconState}
               title="Site signals & insights"
@@ -726,9 +726,11 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
               onClick={() => setSignalsPanelRow(row)}
             />
             <Tooltip title={address}>
-              <span className="ellipsis-cell">{address}</span>
+              <span className="ellipsis-cell" style={{ flex: '1 1 auto', minWidth: 0 }}>
+                {address}
+              </span>
             </Tooltip>
-          </Space>
+          </div>
         )
       },
 
@@ -1104,29 +1106,7 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
 
         initialQuestion="Is this facility a good solution fit?"
 
-        header={
-
-          chatRow && (
-
-            <a
-
-              href={chatRow.google_map_url || '#'}
-
-              target={chatRow.google_map_url ? '_blank' : undefined}
-
-              rel={chatRow.google_map_url ? 'noopener noreferrer' : undefined}
-
-              onClick={chatRow.google_map_url ? undefined : (e) => e.preventDefault()}
-
-            >
-
-              {chatRow.address}
-
-            </a>
-
-          )
-
-        }
+        mapUrl={chatRow?.google_map_url || ''}
 
         decision={
 

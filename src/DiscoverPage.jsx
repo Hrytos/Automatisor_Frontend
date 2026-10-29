@@ -382,26 +382,6 @@ function DiscoverPage({
         }
         initialQuestion={ICP_ASK_INITIAL_QUESTION}
         titleSuffix="ideal facility profile"
-        decision={
-          chatRow && (
-            <Space orientation="vertical" size={12} style={{ width: '100%' }}>
-              <div>
-                <Text strong style={{ display: 'block', marginBottom: 4 }}>
-                  Ideal facility profile
-                </Text>
-                <Text>{chatRow.criteria || chatRow.segment}</Text>
-              </div>
-              <div>
-                <Text strong style={{ display: 'block', marginBottom: 4 }}>
-                  Facilities in profile
-                </Text>
-                <Text>
-                  {chatRow.facilitiesActive} matched · rollup fitment {chatRow.fitment}
-                </Text>
-              </div>
-            </Space>
-          )
-        }
       />
       <SyncedCohortModal
         open={!!syncSegment}
