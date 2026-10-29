@@ -62,6 +62,41 @@ async function call(handler, event) {
 beforeEach(() => {
   _resetSecretsCache()
   delete process.env.RESEARCH_DRY_RUN
+  // Most tests below cover the full chain; the switch-off tests delete this.
+  process.env.RESEARCH_RUN_DOWNSTREAM = 'true'
+})
+
+test('by default only the sources runs are submitted', async () => {
+  delete process.env.RESEARCH_RUN_DOWNSTREAM
+  const aws = fakeAws()
+  const { fetchFn } = fakeSupabase()
+  const res = await call(createHandler(aws, fetchFn), request({ teamId: TEAM, accountId: ACCOUNT, siteId: SITE }))
+  assert.equal(res.status, 200)
+  assert.deepEqual(aws.submitted.map((j) => j.jobName), [`sources-site-${SITE}`, `sources-account-${ACCOUNT}`])
+  assert.deepEqual(aws.submitted.map((j) => j.jobDefinition), ['sources-job', 'sources-job'])
+  assert.equal(res.body.eventManager, undefined)
+  assert.equal(res.body.report, undefined)
+  assert.equal(res.body.account.eventManager, undefined)
+})
+
+test('by default an account request submits only its sources run', async () => {
+  delete process.env.RESEARCH_RUN_DOWNSTREAM
+  const aws = fakeAws()
+  const { fetchFn } = fakeSupabase()
+  const res = await call(createHandler(aws, fetchFn), request({ teamId: TEAM, accountId: ACCOUNT }))
+  assert.deepEqual(res.body, { started: true, jobId: 'job-1', jobName: `sources-account-${ACCOUNT}` })
+  assert.equal(aws.submitted.length, 1)
+})
+
+test('by default a dry run shows only the sources commands', async () => {
+  delete process.env.RESEARCH_RUN_DOWNSTREAM
+  process.env.RESEARCH_DRY_RUN = 'true'
+  const aws = fakeAws()
+  const { fetchFn } = fakeSupabase()
+  const res = await call(createHandler(aws, fetchFn), request({ teamId: TEAM, accountId: ACCOUNT, siteId: SITE }))
+  assert.equal(res.body.dryRun, true)
+  assert.equal(res.body.eventManager, undefined)
+  assert.equal(aws.submitted.length, 0)
 })
 
 test('account request starts an account run', async () => {

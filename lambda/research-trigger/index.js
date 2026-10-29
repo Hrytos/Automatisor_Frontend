@@ -1,7 +1,9 @@
 /**
- * Starts a research chain on AWS Batch when a user requests research:
+ * Starts a sources run on AWS Batch when a user requests research.
+ * With RESEARCH_RUN_DOWNSTREAM on, it also queues the rest of the chain:
  *   sources-job -> event-manager-job -> report-generator-job
  * Each step waits for the one before it (Batch dependsOn) and only starts if it succeeded.
+ * Off by default: event manager and the report are started by hand for now.
  *
  * Browser -> Function URL -> this Lambda -> Batch SubmitJob.
  * The Lambda's IAM role carries the Batch permission, so no AWS key lives anywhere.
@@ -33,6 +35,11 @@ const SUPER_ADMIN_USER_IDS = new Set([
 
 function isDryRun() {
   return /^(1|true|yes)$/i.test(String(process.env.RESEARCH_DRY_RUN || '').trim())
+}
+
+// Off unless set: queue event manager and the report after sources.
+function runsDownstream() {
+  return /^(1|true|yes)$/i.test(String(process.env.RESEARCH_RUN_DOWNSTREAM || '').trim())
 }
 
 function respond(statusCode, body) {
@@ -227,6 +234,7 @@ function downstreamPlan(accountId, siteId) {
  * nothing new: recently run means skip the chain; already running means its chain exists.
  */
 async function startChain(deps, result, accountId, siteId, waitFor = []) {
+  if (!runsDownstream()) return result
   const plan = downstreamPlan(accountId, siteId)
   if (result.dryRun) {
     result.eventManager = plan.eventManager

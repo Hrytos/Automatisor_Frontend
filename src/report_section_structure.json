@@ -447,6 +447,10 @@
                 {
                   "field": "new_contract_announcement",
                   "label": "Contract announcement"
+                },
+                {
+                  "field": "customer_loss_gain_renewal",
+                  "label": "Customer loss, renewal or expansion"
                 }
               ]
             },
