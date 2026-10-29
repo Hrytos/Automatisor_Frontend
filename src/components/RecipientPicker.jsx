@@ -84,7 +84,22 @@ export function RecipientPicker({ sessionId, value, onChange, disabled }) {
       filterOption={(input, option) => String(option?.search || '').includes(input.trim().toLowerCase())}
       notFoundContent={<Text type="secondary">Type a work email to invite someone new</Text>}
       optionRender={(option) => {
-        const person = option.data.person
+        const person = option.data?.person
+        // Tags mode adds a row for whatever is being typed; it has no teammate attached.
+        if (!person) {
+          const typed = String(option.value ?? option.label ?? '').trim()
+          return (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <Avatar size={28} icon={<MailOutlined />} style={{ background: chatBubbleTint, color: brandNavy, flex: 'none' }} />
+              <div style={{ minWidth: 0, lineHeight: 1.25 }}>
+                <div style={{ fontWeight: 500 }}>{typed}</div>
+                <Text type="secondary" style={{ fontSize: 12 }}>
+                  Invite this email
+                </Text>
+              </div>
+            </div>
+          )
+        }
         return (
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <PersonAvatar person={person} />
