@@ -1,9 +1,26 @@
 import { Tooltip } from 'antd'
-import { BulbOutlined, LoadingOutlined } from '@ant-design/icons'
+import { BulbOutlined, LoadingOutlined, RightOutlined } from '@ant-design/icons'
 import { brandOrange } from './tagStyles.js'
+
+const baseStyle = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: 5,
+  height: 24,
+  padding: '0 9px',
+  borderRadius: 999,
+  border: '1px solid transparent',
+  fontSize: 12,
+  fontWeight: 600,
+  lineHeight: 1,
+  whiteSpace: 'nowrap',
+  flexShrink: 0,
+  background: 'transparent',
+}
 
 /**
  * Opens account- or site-level signals & insights drawer when state is "ready".
+ * Shown as a labeled pill so it reads as a button, not a decoration.
  */
 function SignalsInsightsIcon({
   state = 'empty',
@@ -15,44 +32,41 @@ function SignalsInsightsIcon({
   const processing = state === 'processing' || state === 'queued'
   const disabled = !ready
 
-  const icon = processing ? (
-    <LoadingOutlined spin style={{ fontSize: 17, color: brandOrange }} />
-  ) : (
-    <BulbOutlined
-      style={{
-        fontSize: 17,
-        color: ready ? brandOrange : 'rgba(0,0,0,0.22)',
-      }}
-    />
-  )
+  const tooltip = processing ? processingLabel : ready ? `Open ${title.toLowerCase()}` : 'Signals not available yet'
+  const label = processing ? 'Processing' : 'Signals'
 
-  const tooltip = processing ? processingLabel : ready ? title : 'Signals not available yet'
+  const style = ready
+    ? {
+        ...baseStyle,
+        color: brandOrange,
+        background: 'rgba(242, 92, 25, 0.08)',
+        borderColor: 'rgba(242, 92, 25, 0.45)',
+        cursor: 'pointer',
+      }
+    : {
+        ...baseStyle,
+        color: processing ? brandOrange : 'rgba(0,0,0,0.35)',
+        background: 'rgba(0,0,0,0.03)',
+        borderColor: 'rgba(0,0,0,0.12)',
+        cursor: 'default',
+      }
 
   return (
     <Tooltip title={tooltip}>
       <button
         type="button"
+        className={ready ? 'signals-pill signals-pill-ready' : 'signals-pill'}
         aria-label={title}
         disabled={disabled}
         onClick={(e) => {
           e.stopPropagation()
           if (ready) onClick?.()
         }}
-        style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          width: 'auto',
-          height: 'auto',
-          padding: 0,
-          border: 'none',
-          background: 'transparent',
-          cursor: ready ? 'pointer' : 'default',
-          flexShrink: 0,
-          lineHeight: 0,
-        }}
+        style={style}
       >
-        {icon}
+        {processing ? <LoadingOutlined spin style={{ fontSize: 13 }} /> : <BulbOutlined style={{ fontSize: 13 }} />}
+        {label}
+        {ready ? <RightOutlined style={{ fontSize: 9 }} /> : null}
       </button>
     </Tooltip>
   )

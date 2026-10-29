@@ -474,18 +474,7 @@ function FacilitiesPanel({ accountId, projectId, onCohortChange, onOpenResearch,
             : undefined
         }
         initialQuestion="Is this facility a good solution fit?"
-        header={
-          chatRow && (
-            <a
-              href={chatRow.google_map_url || '#'}
-              target={chatRow.google_map_url ? '_blank' : undefined}
-              rel={chatRow.google_map_url ? 'noopener noreferrer' : undefined}
-              onClick={chatRow.google_map_url ? undefined : (e) => e.preventDefault()}
-            >
-              {chatRow.address}
-            </a>
-          )
-        }
+        mapUrl={chatRow?.google_map_url || ''}
         decision={
           chatRow && (
             <FitmentDecision

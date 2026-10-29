@@ -19,6 +19,8 @@ import AccessPendingBanner from './AccessPendingBanner.jsx'
 import TrialExpiredPage from './TrialExpiredPage.jsx'
 import SignupRequestsPage from './SignupRequestsPage.jsx'
 import SetupWizardScreen from './SetupWizardScreen.jsx'
+import SharedAskChat from './SharedAskChat.jsx'
+import TeamInviteSwitchModal from './TeamInviteSwitchModal.jsx'
 import { listFacilitiesDirectory } from './api/facilities.js'
 import { getSession, onAuthStateChange, signOut } from './api/auth.js'
 import { supabase } from './lib/supabaseClient.js'
@@ -65,6 +67,7 @@ import { capture, identifyUser } from './lib/analytics.js'
 import { identifyCrispUser, openCrispChat } from './lib/crisp.js'
 import { backfillQueuedPortfolioProcessing } from './plans/backfillProcessing.js'
 import { getTeamPlanContext } from './plans/index.js'
+import { clearTeamPlanContextCache } from './plans/resolveTeamPlan.js'
 import { clearProcessingEligibilityCache } from './plans/processingEligibility.js'
 
 function facilitySiteId(facility) {
@@ -81,6 +84,7 @@ function provisionSignupTeamOnce(userId, sessionEmail) {
   const promise = provisionSignupTeam(inviteToken ? { inviteToken } : {})
     .then((result) => {
       clearTeamIdCache()
+      clearTeamPlanContextCache()
       if (result?.teamInviteRedeemed) clearTeamInviteToken()
       return result
     })
@@ -131,6 +135,12 @@ function App() {
   const location = useLocation()
   const navigate = useNavigate()
   const pathname = normalizePath(location.pathname)
+  const searchParams = new URLSearchParams(location.search)
+  const uuidParam = (key) => {
+    const value = searchParams.get(key) || ''
+    return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value) ? value : ''
+  }
+  const sharedChatId = uuidParam('chat')
   const activeNavId = navIdFromPathname(pathname) || 'qualify'
   const selectedCohortId = projectIdFromPathname(pathname)
   const routeSiteId = siteIdFromPathname(pathname)
@@ -155,6 +165,8 @@ function App() {
   const [planGate, setPlanGate] = useState('idle')
   const [expiredPlanName, setExpiredPlanName] = useState('Free Trial')
   const loadedAbmAuthIdRef = useRef(null)
+  const authInProgressRef = useRef(authInProgress)
+  authInProgressRef.current = authInProgress
   const sessionRef = useRef(session)
   sessionRef.current = session
   const abmUserRef = useRef(abmUser)
@@ -286,6 +298,14 @@ function App() {
       .then((user) => {
         if (cancelled) return
         if (sessionRef.current?.access_token !== loadAccessToken) return
+        if (!user && !authInProgressRef.current) {
+          // Signed in, but this login has no Automatisor user (for example the account was
+          // deleted while the browser still held its session). Nothing in the app can load,
+          // so end the stale session and return to the sign-in screen.
+          console.warn('[app] Signed-in login has no Automatisor user; signing out.')
+          signOut({ scope: 'local' }).catch((err) => console.error('Failed to sign out', err))
+          return
+        }
         loadedAbmAuthIdRef.current = authUserId
         setAbmUser(user)
       })
@@ -735,8 +755,21 @@ function App() {
 
   useEffect(() => {
     if (!requiredPath || requiredPath === pathname) return
-    navigate(requiredPath, { replace: true })
-  }, [requiredPath, pathname, navigate])
+    const current = new URLSearchParams(location.search)
+    const kept = new URLSearchParams()
+    const chat = current.get('chat') || ''
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(chat)) {
+      kept.set('chat', chat)
+    }
+    // Team invite links carry a long hex token; keep it so a signed-in user can confirm the switch.
+    const invite = current.get('invite') || ''
+    if (/^[0-9a-f]{32,200}$/i.test(invite)) kept.set('invite', invite)
+    const search = kept.toString()
+    navigate(
+      { pathname: requiredPath, search: search ? `?${search}` : '' },
+      { replace: true },
+    )
+  }, [requiredPath, pathname, navigate, location.search])
 
   if (session === undefined || (session && abmUserLoading && !abmUser)) {
     return (
@@ -863,6 +896,18 @@ function App() {
         superAdmin={superAdmin}
         showGettingStarted={accessPending}
       />
+      {sharedChatId ? (
+        <SharedAskChat
+          sessionId={sharedChatId}
+          onClose={() => {
+            const params = new URLSearchParams(location.search)
+            params.delete('chat')
+            const search = params.toString()
+            navigate({ pathname: location.pathname, search: search ? `?${search}` : '' }, { replace: true })
+          }}
+        />
+      ) : null}
+      <TeamInviteSwitchModal sessionEmail={sessionEmail} />
       <div
         className={[
           'app-shell',

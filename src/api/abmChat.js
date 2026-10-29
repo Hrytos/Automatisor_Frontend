@@ -34,7 +34,7 @@ export const SOLUTION_STALE_TOPICS = [
 ]
 
 const SESSION_SELECT =
-  'session_id, title, created_at, updated_at, topic, site_id, account_id, icp_id, signal, messages, archived_at, archive_reason'
+  'session_id, title, created_at, updated_at, topic, site_id, account_id, icp_id, signal, messages, archived_at, archive_reason, forked_from_session_id'
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -61,6 +61,11 @@ function publicMessages(messages) {
 
 function throwIfMissingArchiveColumn(error, action) {
   const message = String(error?.message || '')
+  if (/forked_from_session_id|ask_context/i.test(message) && /does not exist|schema cache/i.test(message)) {
+    throw new Error(
+      `Chat sharing is not fully set up (${action}). Run scripts/migrate_automatisor_chat_fork.sql in the Supabase SQL editor.`,
+    )
+  }
   if (/archived_at|archive_reason/i.test(message) && /does not exist|schema cache/i.test(message)) {
     throw new Error(
       `Chat archive is not set up (${action}). Run supabase/migrate_chatbot_archive.sql in the Supabase SQL editor.`,
@@ -95,6 +100,7 @@ function mapSession(row) {
     archivedAt: row.archived_at || null,
     archiveReason: row.archive_reason || null,
     archived: !!row.archived_at,
+    forked: !!row.forked_from_session_id,
   }
 }
 
@@ -212,7 +218,8 @@ function updateOwnedSessions(owner, patch) {
 }
 
 function pickSession(rows, ident) {
-  const live = liveSessionRows(rows)
+  // Copies of shared chats never stand in for the person's own chat on this context.
+  const live = liveSessionRows((rows || []).filter((row) => !row?.forked_from_session_id))
   if (!live.length) return null
   if (ident.topic === CHAT_TOPIC.FACILITY_REPORT || ident.topic === CHAT_TOPIC.FACILITIES) return live[0]
   const ranked = [...live].sort((a, b) => {
@@ -425,7 +432,7 @@ export async function listFacilitiesPortfolioSessions() {
 }
 
 function firstLiveSession(sessions) {
-  return (sessions || []).find((session) => !session?.archived) || null
+  return (sessions || []).find((session) => !session?.archived && !session?.forked) || null
 }
 
 export async function openFacilitiesPortfolioSession() {
@@ -448,6 +455,58 @@ export async function openFacilityReportSession(input) {
   }
   const created = await createFacilityReportSession(input)
   return { session: created, sessions: [created, ...sessions], messages: [] }
+}
+
+export async function getReadableChatSession(sessionId) {
+  const { data, error } = await supabase.rpc('read_chat_session', { p_session_id: sessionId })
+  if (error) {
+    if (/read_chat_session|schema cache|could not find the function/i.test(String(error.message || ''))) {
+      throw new Error('Chat sharing is not set up yet. Run scripts/migrate_automatisor_chat_share.sql in Supabase.')
+    }
+    throw new Error(error.message)
+  }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    throw new Error('Chat session not found or access denied')
+  }
+  return mapReadableSession(data)
+}
+
+function mapReadableSession(data) {
+  const ctx = data.ask_context && typeof data.ask_context === 'object' ? data.ask_context : {}
+  return {
+    access: data.access === 'owner' ? 'owner' : 'grant',
+    sessionId: data.session_id,
+    title: data.title || '',
+    topic: data.topic,
+    accountId: data.account_id || '',
+    siteId: data.site_id || '',
+    icpId: data.icp_id || '',
+    signal: data.signal || '',
+    messages: publicMessages(data.messages),
+    archived: !!data.archived_at,
+    teamId: data.team_id || '',
+    contextScope: typeof ctx.contextScope === 'string' ? ctx.contextScope : null,
+    signalMeta: ctx.signalMeta && typeof ctx.signalMeta === 'object' ? ctx.signalMeta : undefined,
+    sharedByName: data.shared_by_name || '',
+  }
+}
+
+/**
+ * Create (or return) the signed-in user's own copy of a chat shared with them.
+ * The copy starts with the transcript as it was when it was shared.
+ */
+export async function forkChatSession(sessionId) {
+  const { data, error } = await supabase.rpc('fork_chat_session', { p_session_id: sessionId })
+  if (error) {
+    if (/fork_chat_session|schema cache|could not find the function/i.test(String(error.message || ''))) {
+      throw new Error('Chat sharing is not fully set up. Run scripts/migrate_automatisor_chat_fork.sql in Supabase.')
+    }
+    throw new Error(error.message)
+  }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    throw new Error('Could not continue this chat.')
+  }
+  return mapReadableSession(data)
 }
 
 export async function getSessionDetails(sessionId) {

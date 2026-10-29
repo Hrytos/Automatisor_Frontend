@@ -316,6 +316,28 @@ strong {
   color: #fff !important;
 }
 
+/* Signals & insights pill in the Accounts and Facilities tables. */
+.signals-pill-ready:hover {
+  background: rgba(242, 92, 25, 0.16) !important;
+  border-color: #f25c19 !important;
+}
+
+.signals-pill-ready:focus-visible {
+  outline: 2px solid #f25c19;
+  outline-offset: 2px;
+}
+
+/* Multi-select teammate picker: picked rows get a light tint, not the navy single-select look. */
+.recipient-picker-dropdown .ant-select-item-option-selected,
+.recipient-picker-dropdown .ant-select-item-option-selected.ant-select-item-option-active {
+  background-color: #eceefa !important;
+  color: rgba(0, 0, 0, 0.88) !important;
+}
+
+.recipient-picker-dropdown .ant-select-item-option-active:not(.ant-select-item-option-selected) {
+  background-color: #f5f6fa !important;
+}
+
 .ant-table-filter-dropdown .ant-dropdown-menu-item-selected,
 .ant-table-filter-dropdown .ant-dropdown-menu-item-selected:hover,
 .ant-table-filter-dropdown .ant-dropdown-menu-item-selected.ant-dropdown-menu-item-active {
@@ -511,6 +533,23 @@ strong {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Global guard: in fixed-layout tables, cell content must never spill into the
+   neighbouring column. Clip it at the cell edge instead. */
+.ant-table-wrapper table[style*="table-layout: fixed"] > tbody > tr > td {
+  overflow: hidden;
+}
+
+.ant-table-wrapper table[style*="table-layout: fixed"] .ant-space {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.ant-table-wrapper table[style*="table-layout: fixed"] .ant-space-item:has(.ellipsis-cell) {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
 }
 
 .wrap-cell {

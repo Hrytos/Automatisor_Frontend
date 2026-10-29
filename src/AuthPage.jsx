@@ -197,7 +197,16 @@ function AuthPage({
         setInvitePreview(preview)
         setEmail(String(preview.email || '').trim())
         setInviteEmailLocked(true)
-        setStep('details')
+        // Someone who already has an account signs in and switches team; only new people sign up.
+        const access = await lookupUserAccess(String(preview.email || '').trim()).catch(() => null)
+        if (cancelled) return
+        if (access?.exists && !access.email_verified) {
+          setStep(access.auth_login_exists ? 'confirm-email' : 'finish-auth-signup')
+        } else if (access?.exists) {
+          setStep('signin')
+        } else {
+          setStep('details')
+        }
         setError(null)
       } catch (err) {
         if (!cancelled) setError(err.message || 'Failed to load invite.')
@@ -1116,8 +1125,12 @@ function AuthPage({
         {step === 'signin' && (
           <>
             <CardHeader className="px-5">
-              <CardTitle>Enter your password</CardTitle>
-              <CardDescription>Sign in as {email}.</CardDescription>
+              <CardTitle>{invitePreview ? 'Sign in to join your team' : 'Enter your password'}</CardTitle>
+              <CardDescription>
+                {invitePreview
+                  ? `Sign in as ${email} to join ${invitePreview.team_name || 'your team'} at ${invitePreview.org_name || 'your organization'}. You already have an account, so there is no signup.`
+                  : `Sign in as ${email}.`}
+              </CardDescription>
             </CardHeader>
             <CardContent className="px-5">
               <form onSubmit={handleSubmitPassword}>

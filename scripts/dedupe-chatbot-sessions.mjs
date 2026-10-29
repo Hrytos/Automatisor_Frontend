@@ -31,11 +31,15 @@ function groupKey(row) {
 
 const { data: chats, error } = await sb
   .from('automatisor_chatbot')
-  .select('session_id, topic, user_id, team_id, account_id, site_id, icp_id, signal, messages, updated_at')
+  .select(
+    'session_id, topic, user_id, team_id, account_id, site_id, icp_id, signal, messages, updated_at, forked_from_session_id',
+  )
 if (error) throw error
 
 const groups = new Map()
 for (const row of chats || []) {
+  // Shared-chat copies intentionally sit next to the person's own chat for the same context.
+  if (row.forked_from_session_id) continue
   const key = groupKey(row)
   if (!key) continue
   if (!groups.has(key)) groups.set(key, [])

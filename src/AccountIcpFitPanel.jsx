@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Typography, Table, Tag, Spin, Alert, Space, Tooltip } from 'antd'
+import { Typography, Table, Tag, Spin, Alert, Tooltip } from 'antd'
 import AskTag from './AskTag.jsx'
 import AskAutomatisorPanel from './AskAutomatisorPanel.jsx'
 import { icpFacilityContextScope } from './api/icpAskContext.js'
@@ -145,30 +145,6 @@ function AccountIcpFitPanel({
         }
         initialQuestion={ICP_ASK_SITE_INITIAL_QUESTION}
         titleSuffix="ideal facility profile"
-        decision={
-          chatRow && (
-            <Space orientation="vertical" size={12} style={{ width: '100%' }}>
-              <div>
-                <Text strong style={{ display: 'block', marginBottom: 4 }}>
-                  Ideal facility profile
-                </Text>
-                <Text>{chatRow.criteria || chatRow.segment}</Text>
-              </div>
-              <div>
-                <Text strong style={{ display: 'block', marginBottom: 4 }}>
-                  Facility
-                </Text>
-                <Text>{chatRow.facility}</Text>
-              </div>
-              <div>
-                <Text strong style={{ display: 'block', marginBottom: 4 }}>
-                  Fitment
-                </Text>
-                <Text>{chatRow.fitment}</Text>
-              </div>
-            </Space>
-          )
-        }
       />
     </div>
   )

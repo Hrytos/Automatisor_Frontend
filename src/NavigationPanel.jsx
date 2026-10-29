@@ -17,6 +17,7 @@ import iconLogo from './assets/automatisor-logo-short.png'
 import wordmarkLogo from './assets/automatisor-wordmark.png'
 import { brandNavy, navPanelTint, accentTint, borderGray } from './tagStyles.js'
 import TrialPlanBanner from './TrialPlanBanner.jsx'
+import NotificationBell from './NotificationBell.jsx'
 
 const ICON_HEIGHT = 24
 const WORDMARK_HEIGHT = 16
@@ -46,7 +47,6 @@ const gettingStartedItems = [
 ]
 
 const bottomItems = [
-  //{ id: 'notifications', label: 'Notifications', icon: <BellOutlined /> },
   //{ id: 'integrations', label: 'Integrations', icon: <AppstoreOutlined /> },
   { id: 'settings', label: 'Settings', icon: <SettingOutlined /> },
   { id: 'profile', label: 'Profile', icon: <UserOutlined /> },
@@ -200,6 +200,7 @@ function NavigationPanel({
               ))
             : null}
           <TrialPlanBanner collapsed={collapsed} />
+          <NotificationBell collapsed={collapsed} />
           {bottomItems.map((item) => (
             <NavItem
               key={item.id}

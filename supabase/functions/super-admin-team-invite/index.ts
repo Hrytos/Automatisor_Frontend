@@ -71,12 +71,20 @@ Deno.serve(async (req) => {
     const appUrl = (Deno.env.get('APP_URL') || 'https://app.automatisor.com').replace(/\/$/, '')
     const signupUrl = `${appUrl}/signup?invite=${encodeURIComponent(token)}`
 
+    const { data: existingRow } = await admin
+      .from('automatisor_user')
+      .select('user_id')
+      .ilike('email', email)
+      .limit(1)
+      .maybeSingle()
+
     try {
       await sendTeamInviteEmail({
         toEmail: email,
         signupUrl,
         teamName: String(team?.name || ''),
         orgName,
+        existingUser: Boolean(existingRow?.user_id),
       })
     } catch (mailErr) {
       const mailMessage = mailErr instanceof Error ? mailErr.message : 'Email send failed.'

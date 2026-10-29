@@ -13,6 +13,33 @@ import { getTrialStatus } from './trialExpiry.js'
  */
 export async function getTeamPlanContext(teamId) {
   const tid = teamId || (await getTeamId())
+  const hit = planContextCache.get(tid)
+  if (hit?.promise) return hit.promise
+  if (hit?.value && Date.now() - hit.at < PLAN_CONTEXT_TTL_MS) return hit.value
+
+  const promise = loadTeamPlanContext(tid)
+  planContextCache.set(tid, { promise })
+  try {
+    const value = await promise
+    planContextCache.set(tid, { value, at: Date.now() })
+    return value
+  } catch (error) {
+    planContextCache.delete(tid)
+    throw error
+  }
+}
+
+// One plan context costs ~8 requests. Pages poll and refresh often, so share the result briefly
+// and join any load already in flight. Mutations call refreshTeamPlanContext to bypass this.
+const PLAN_CONTEXT_TTL_MS = 10_000
+const planContextCache = new Map()
+
+/** Drop cached plan contexts, e.g. when the user switches team. */
+export function clearTeamPlanContextCache() {
+  planContextCache.clear()
+}
+
+async function loadTeamPlanContext(tid) {
 
   const { data: team, error: teamErr } = await supabase
     .from('automatisor_team')
@@ -63,6 +90,7 @@ export async function getTeamPlanContext(teamId) {
 /** Force-fresh plan + FIFO usage (clears session eligibility cache first). */
 export async function refreshTeamPlanContext(teamId) {
   clearProcessingEligibilityCache()
+  planContextCache.clear()
   return getTeamPlanContext(teamId)
 }
 

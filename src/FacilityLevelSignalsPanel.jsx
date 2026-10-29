@@ -334,7 +334,11 @@ function FacilityLevelSignalsPanel({
         open={!!chatRow}
         onClose={() => setChatKey(null)}
         accountId={accountId}
-        contextScope={chatRow ? facilityAddressToScope(chatRow.facility) : undefined}
+        contextScope={
+          chatRow
+            ? facilityAddressToScope(chatRow.facility) || chatRow.siteId || chatRow.facility || 'account'
+            : undefined
+        }
         topic={CHAT_TOPIC.FACILITY_SIGNALS}
         siteRef={chatRow?.siteId || ''}
         signal={chatRow?.signal || ''}

@@ -196,7 +196,7 @@ function flattenSiteRow(dataRow, baseRow, siteAddress = '') {
   }
 }
 
-function addressFromSite(site) {
+export function addressFromSite(site) {
   if (!site) return ''
   return (
     site.full_address ||

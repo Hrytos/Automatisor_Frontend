@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Input, Button, Space, Typography, Divider, Spin, Alert, Tooltip } from 'antd'
+import { Input, Button, Space, Typography, Spin, Alert, Tooltip } from 'antd'
 import Drawer from './AppDrawer.jsx'
 import {
   LikeOutlined,
@@ -9,7 +9,10 @@ import {
   PlusCircleOutlined,
   SnippetsOutlined,
   CloseOutlined,
+  ShareAltOutlined,
 } from '@ant-design/icons'
+import ChatContextCard from './ChatContextCard.jsx'
+import ShareChatModal from './ShareChatModal.jsx'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import {
@@ -31,7 +34,7 @@ import {
   isArchiveHintSeen,
   markArchiveHintSeen,
 } from './lib/chatArchiveHint.js'
-import { chatIdentityReady, chatIdentity, setMessageFeedback } from './api/abmChat.js'
+import { chatIdentityReady, chatIdentity, setMessageFeedback, forkChatSession } from './api/abmChat.js'
 import { chatBubbleTint, borderGray, brandNavy } from './tagStyles.js'
 import { capture } from './lib/analytics.js'
 
@@ -170,10 +173,12 @@ function AskAutomatisorPanel({
   persist = true,
   signalMeta,
   initialQuestion,
-  header,
   decision,
+  mapUrl = '',
   titleSuffix,
   showChatControls,
+  viewOnly = false,
+  lockedSession = null,
 }) {
   const [messages, setMessages] = useState([])
   const [sessionId, setSessionId] = useState(null)
@@ -184,6 +189,8 @@ function AskAutomatisorPanel({
   const [loading, setLoading] = useState(false)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState(null)
+  const [forkSourceId, setForkSourceId] = useState(null)
+  const [shareOpen, setShareOpen] = useState(false)
   const bottomRef = useRef(null)
   const historyRef = useRef(null)
   const loadingRef = useRef(false)
@@ -221,12 +228,13 @@ function AskAutomatisorPanel({
   const facilityChat = isFacilityReportTopic(topic)
   const portfolioChat = isFacilitiesPortfolioTopic(topic)
   const historyChat = supportsSessionHistory(topic)
-  const readOnly = sessionArchived
+  const readOnly = sessionArchived || viewOnly
+  // Opened from a share: showing the sharer's snapshot until the first message creates our own copy.
+  const pendingFork = !!forkSourceId
+  const sharedByName = lockedSession?.sharedByName || ''
   const archivedSessions = sessions.filter((row) => row.archived)
   const activeSessions = sessions.filter((row) => !row.archived)
-  const showHistory =
-    (historyChat || showChatControls) &&
-    (facilityChat || portfolioChat || showChatControls || archivedSessions.length > 0)
+  const showHistory = (historyChat || showChatControls) && persist
 
   const archiveHintKey = useMemo(() => {
     if (!hasLiveChat || !archivedSessions.length) return ''
@@ -255,7 +263,18 @@ function AskAutomatisorPanel({
 
   // Open session, load history, and seed the first question when history is empty.
   useEffect(() => {
-    if (!open || !hasLiveChat) return
+    if (!open) return
+    if (lockedSession?.sessionId) {
+      setSessionId(lockedSession.sessionId)
+      setMessages(Array.isArray(lockedSession.messages) ? lockedSession.messages : [])
+      setSessionArchived(!!lockedSession.archived)
+      setForkSourceId(lockedSession.access === 'grant' && !lockedSession.archived ? lockedSession.sessionId : null)
+      setError(null)
+      setLoading(false)
+      loadingRef.current = false
+      return
+    }
+    if (!hasLiveChat) return
     if (loadingRef.current) return
     loadingRef.current = true
     setLoading(true)
@@ -336,7 +355,7 @@ function AskAutomatisorPanel({
     return () => {
       loadingRef.current = false
     }
-  }, [open, sessionArgs, hasLiveChat, initialQuestion, historyChat, identity, accountId, contextScope, topic, topicRef])
+  }, [open, sessionArgs, hasLiveChat, initialQuestion, historyChat, identity, accountId, contextScope, topic, topicRef, lockedSession])
 
   const refreshSessions = async () => {
     if (!historyChat) return
@@ -429,7 +448,7 @@ function AskAutomatisorPanel({
 
   const handleMessageFeedback = useCallback(
     async (messageIndex, feedback) => {
-      if (!sessionId || readOnly) return
+      if (!sessionId || readOnly || pendingFork) return
       try {
         const updated = await setMessageFeedback(sessionId, messageIndex, feedback)
         setMessages(updated)
@@ -438,7 +457,7 @@ function AskAutomatisorPanel({
         console.error('Failed to save message feedback', err)
       }
     },
-    [sessionId, readOnly, topic],
+    [sessionId, readOnly, pendingFork, topic],
   )
 
   const toggleHistory = async () => {
@@ -460,7 +479,7 @@ function AskAutomatisorPanel({
     if (!text || sending || readOnly) return
     setQuestion('')
 
-    if (!hasLiveChat) {
+    if (!hasLiveChat && !forkSourceId) {
       setQuestion(text)
       return
     }
@@ -476,8 +495,17 @@ function AskAutomatisorPanel({
     setMessages((prev) => [...prev, { role: 'user', content: text }])
 
     try {
+      // First message on a shared chat: create the recipient's own copy, then talk in it.
+      let activeSessionId = sessionId
+      if (forkSourceId) {
+        const copy = await forkChatSession(forkSourceId)
+        activeSessionId = copy.sessionId
+        setSessionId(copy.sessionId)
+        setForkSourceId(null)
+      }
+
       const { messages: updated, title } = await sendAskMessage({
-        sessionId: persist ? sessionId : null,
+        sessionId: persist ? activeSessionId : null,
         accountId,
         contextScope,
         topic,
@@ -489,7 +517,7 @@ function AskAutomatisorPanel({
       if (historyChat && title) {
         setSessions((prev) =>
           prev.map((s) =>
-            s.sessionId === sessionId ? { ...s, title, displayLabel: title } : s,
+            s.sessionId === activeSessionId ? { ...s, title, displayLabel: title } : s,
           ),
         )
       }
@@ -525,12 +553,18 @@ function AskAutomatisorPanel({
       destroyOnClose={false}
     >
       <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-        {header && <div>{header}</div>}
-        {decision && <div style={{ marginTop: 12 }}>{decision}</div>}
-
-        {(header || decision) && (
-          <Divider style={{ margin: '16px 0', borderColor: borderGray }} />
-        )}
+        <ChatContextCard
+          topic={topic}
+          accountId={accountId}
+          siteId={siteRef}
+          signal={signal}
+          signalMeta={signalMeta}
+          contextScope={contextScope}
+          mapUrl={mapUrl}
+          hasDecision={!!decision}
+        >
+          {decision}
+        </ChatContextCard>
 
         <div
           ref={historyRef}
@@ -550,6 +584,15 @@ function AskAutomatisorPanel({
               <SnippetsOutlined />
             </button>
           </Tooltip>
+          {sessionId && persist && !viewOnly && !pendingFork ? (
+            <>
+              <Tooltip title="Share">
+                <button type="button" style={iconBtnStyle} aria-label="Share chat" onClick={() => setShareOpen(true)}>
+                  <ShareAltOutlined />
+                </button>
+              </Tooltip>
+            </>
+          ) : null}
           {showHistory && (
             <>
               <Tooltip title={archivedSessions.length ? `History (${archivedSessions.length} archived)` : 'History'}>
@@ -687,7 +730,7 @@ function AskAutomatisorPanel({
                         >
                           <Text style={{ display: 'block' }}>{session.displayLabel}</Text>
                           <Text type="secondary" style={{ fontSize: 11 }}>
-                            Archived
+                            {session.forked ? 'Shared · Archived' : 'Archived'}
                             {session.archivedAt
                               ? ` · ${new Date(session.archivedAt).toLocaleString()}`
                               : ''}
@@ -722,7 +765,7 @@ function AskAutomatisorPanel({
                         >
                           <Text style={{ display: 'block' }}>{session.displayLabel}</Text>
                           <Text type="secondary" style={{ fontSize: 11 }}>
-                            {session.sessionId === sessionId ? 'Current' : 'Active'}
+                            {session.forked ? 'Shared' : session.sessionId === sessionId ? 'Current' : 'Active'}
                             {session.updatedAt
                               ? ` · ${new Date(session.updatedAt).toLocaleString()}`
                               : ''}
@@ -737,17 +780,39 @@ function AskAutomatisorPanel({
           )}
         </div>
 
-        {readOnly && (
+        {sessionArchived && !viewOnly && (
           <Alert
             type="info"
             showIcon
             title="Previous solution version"
             description="This conversation is archived and read-only. Return to the current chat to continue asking questions."
             action={
-              <Button size="small" onClick={handleReturnToCurrent} disabled={loading}>
-                Current chat
-              </Button>
+              lockedSession ? null : (
+                <Button size="small" onClick={handleReturnToCurrent} disabled={loading}>
+                  Current chat
+                </Button>
+              )
             }
+          style={{ marginBottom: 12 }}
+        />
+        )}
+
+        {pendingFork && (
+          <Alert
+            type="info"
+            showIcon
+            title={sharedByName ? `Shared by ${sharedByName}` : 'Shared with you'}
+            description="Send a message to continue in your own copy. The original chat stays unchanged."
+            style={{ marginBottom: 12 }}
+          />
+        )}
+
+        {viewOnly && (
+          <Alert
+            type="info"
+            showIcon
+            title={sharedByName ? `Shared by ${sharedByName}` : 'Shared with you'}
+            description="This chat was archived when the solution changed, so it can be read but not continued."
             style={{ marginBottom: 12 }}
           />
         )}
@@ -777,7 +842,7 @@ function AskAutomatisorPanel({
                     key={i}
                     content={msg.content}
                     feedback={msg.feedback}
-                    readOnly={readOnly}
+                    readOnly={readOnly || pendingFork}
                     onFeedback={(kind) => handleMessageFeedback(i, kind)}
                   />
                 ) : msg.role === 'user' ? (
@@ -868,6 +933,13 @@ function AskAutomatisorPanel({
           </div>
         )}
       </div>
+      <ShareChatModal
+        open={shareOpen}
+        sessionId={sessionId}
+        askContext={{ contextScope, signalMeta }}
+        chatContext={{ topic, accountId, siteId: siteRef, signal, signalMeta, contextScope }}
+        onClose={() => setShareOpen(false)}
+      />
     </Drawer>
   )
 }
