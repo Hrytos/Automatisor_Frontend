@@ -30,7 +30,6 @@ import {
   isAccountProcessingEligible,
   isFacilityProcessingEligible,
   isSiteEligibleForProcessing,
-  isSiteProcessingEligible,
   loadProcessingEligibility,
 } from '../plans/processingEligibility.js'
 import { siteNeedsFitmentBackfill } from '../lib/portfolioCellState.js'
@@ -42,6 +41,49 @@ const ICP_SITE_MATCH_CONCURRENCY = 1
 
 function sitePipelineKey(accountId, siteId) {
   return `${accountId}:${siteId}`
+}
+
+function bareSiteId(siteId) {
+  const raw = String(siteId || '').trim()
+  const colon = raw.lastIndexOf(':')
+  return colon >= 0 ? raw.slice(colon + 1).trim() : raw
+}
+
+/** False once the facility or account has been removed from this team's portfolio. */
+async function teamStillHasSite(accountId, siteId) {
+  try {
+    const tid = await getTeamId()
+    const sid = bareSiteId(siteId)
+    if (!tid || !accountId || !sid) return false
+    const { data, error } = await supabase
+      .from('automatisor_team_site')
+      .select('id')
+      .eq('team_id', tid)
+      .eq('account_id', accountId)
+      .eq('site_id', sid)
+      .maybeSingle()
+    if (error) return true
+    return Boolean(data)
+  } catch {
+    return true
+  }
+}
+
+async function teamStillHasAccount(accountId) {
+  try {
+    const tid = await getTeamId()
+    if (!tid || !accountId) return false
+    const { data, error } = await supabase
+      .from('automatisor_team_account')
+      .select('account_id')
+      .eq('team_id', tid)
+      .eq('account_id', accountId)
+      .maybeSingle()
+    if (error) return true
+    return Boolean(data)
+  } catch {
+    return true
+  }
 }
 
 /**
@@ -64,6 +106,23 @@ export function shouldDeferIcpRetry(skipped) {
   return skipped === 'waiting_for_research' || skipped === 'no_segments'
 }
 
+/** Cap per-session fitment backfill retries so an unresolvable site cannot loop forever. */
+const FITMENT_MAX_ATTEMPTS = 3
+const fitmentAttempts = new Map()
+
+/** Transient failures: retry on the next poll, but only this many times per site per session. */
+const ICP_MAX_ATTEMPTS = 3
+const RETRYABLE_ICP_SKIPS = new Set(['scoring_failed', 'account_not_found'])
+const icpAttempts = new Map()
+
+/** Counts a failed attempt; returns true while another retry is still allowed. */
+function icpAttemptsRemaining(accountId, siteId) {
+  const key = sitePipelineKey(accountId, siteId)
+  const attempts = (icpAttempts.get(key) || 0) + 1
+  icpAttempts.set(key, attempts)
+  return attempts < ICP_MAX_ATTEMPTS
+}
+
 /** Score site against saved ICP segments; stamp icpScoredAt when attempt completes. */
 async function runSiteIcpMatching(accountId, siteId, { address } = {}) {
   const eligibility = await loadProcessingEligibility()
@@ -79,11 +138,21 @@ async function runSiteIcpMatching(accountId, siteId, { address } = {}) {
     const icpResult = await matchSiteAgainstExistingIcpSegments(accountId, siteId, { address })
     const skipped = icpResult.skipped || null
     const patch = { icpProcessing: false }
-    if (!shouldDeferIcpRetry(skipped)) {
+    let defer = shouldDeferIcpRetry(skipped)
+    if (!defer && RETRYABLE_ICP_SKIPS.has(skipped)) {
+      defer = icpAttemptsRemaining(accountId, siteId)
+    }
+    if (!defer) {
       patch.icpScoredAt = new Date().toISOString()
+      icpAttempts.delete(sitePipelineKey(accountId, siteId))
     }
     await updateFacility(accountId, siteId, patch)
-    if (skipped) {
+    if (skipped === 'scoring_failed') {
+      console.error(
+        `[pipeline] ICP scoring failed for site ${siteId} on ${icpResult.failedSegments?.length || 0} segment(s)` +
+          (patch.icpScoredAt ? ' — giving up after retries (stamped)' : ' — will retry'),
+      )
+    } else if (skipped) {
       console.info(`[pipeline] ICP site ${siteId}: ${skipped}${patch.icpScoredAt ? ' (stamped)' : ' (will retry)'}`)
     } else if (icpResult.updated?.length) {
       console.info(
@@ -95,7 +164,13 @@ async function runSiteIcpMatching(accountId, siteId, { address } = {}) {
     }
     return icpResult
   } catch (err) {
-    await updateFacility(accountId, siteId, { icpProcessing: false }).catch(() => {})
+    const patch = { icpProcessing: false }
+    if (!icpAttemptsRemaining(accountId, siteId)) {
+      patch.icpScoredAt = new Date().toISOString()
+      icpAttempts.delete(sitePipelineKey(accountId, siteId))
+      console.error(`[pipeline] ICP matching failed for site ${siteId} — giving up after retries`, err)
+    }
+    await updateFacility(accountId, siteId, patch).catch(() => {})
     throw err
   }
 }
@@ -145,13 +220,24 @@ export async function processAccountPipeline(accountId, { force = false } = {}) 
     return { status: 'skipped', reason: 'processing_cap' }
   }
 
+  if (!(await teamStillHasAccount(accountId))) {
+    return { status: 'skipped', reason: 'removed' }
+  }
+
   const lockKey = String(accountId)
   if (activeAccountPipelines.has(lockKey)) {
     return { status: 'in_progress' }
   }
 
+  if (!(await teamStillHasAccount(accountId))) {
+    return { status: 'skipped', reason: 'removed' }
+  }
+
   let accountRow = await getTeamAccountResearch(accountId)
   if (!accountRow?.account_id) {
+    if (!(await teamStillHasAccount(accountId))) {
+      return { status: 'skipped', reason: 'removed' }
+    }
     accountRow = await ensureTeamAccountResearchRow(accountId)
   }
   if (!accountRow) {
@@ -176,6 +262,9 @@ export async function processAccountPipeline(accountId, { force = false } = {}) 
 
   activeAccountPipelines.add(lockKey)
   try {
+    if (!(await teamStillHasAccount(accountId))) {
+      return { status: 'skipped', reason: 'removed' }
+    }
     const solution = await getSolution(accountId)
     const result = await runAccountSignalsAndInsights(accountRow, { solution, force })
     if (result.status === 'waiting_for_solution') return result
@@ -207,8 +296,13 @@ export async function processSitePipeline(accountId, siteId, { address, force = 
     return { status: 'rate_limited' }
   }
 
-  if (!(await isSiteProcessingEligible(siteId))) {
+  const eligibility = await loadProcessingEligibility()
+  if (!isFacilityProcessingEligible(accountId, siteId, eligibility)) {
     return { status: 'skipped', reason: 'processing_cap' }
+  }
+
+  if (!(await teamStillHasSite(accountId, siteId))) {
+    return { status: 'skipped', reason: 'removed' }
   }
 
   const lockKey = sitePipelineKey(accountId, siteId)
@@ -251,6 +345,9 @@ export async function processSitePipeline(accountId, siteId, { address, force = 
 
   activeSitePipelines.add(lockKey)
   try {
+    if (!(await teamStillHasSite(accountId, siteId))) {
+      return { status: 'skipped', reason: 'removed' }
+    }
     const siteLabel = row.site_address || address || `Site ${siteId}`
 
     if (needsSignalWork && (await isSolutionReady())) {
@@ -296,6 +393,10 @@ export async function processSitePipeline(accountId, siteId, { address, force = 
     const refreshedRow = findResearchRow(refreshedRows, { siteId, address })
     if (!hasFacilitySignalCoverage(refreshedRow)) {
       return { status: 'extraction_incomplete' }
+    }
+
+    if (!(await teamStillHasSite(accountId, siteId))) {
+      return { status: 'skipped', reason: 'removed' }
     }
 
     const classification = await classifySiteFitment(accountId, refreshedRow, { overwrite: true })
@@ -400,9 +501,40 @@ export async function reconcileIncompleteDoneSites(rows) {
   const missingResearch = doneRows.filter((row) => !row.researchReady)
   const missingSignals = doneRows.filter((row) => row.researchReady && row.signalsReady === false)
 
-  const targets = [...missingResearch]
+  const eligible = (rows) => (rows || []).filter((row) => !row.planQueued)
+  const candidates = eligible(missingResearch).map((row) => ({ row, kind: 'research' }))
   if (missingSignals.length && (await isSolutionReady())) {
-    targets.push(...missingSignals)
+    candidates.push(...eligible(missingSignals).map((row) => ({ row, kind: 'signals' })))
+  }
+  if (!candidates.length) return
+
+  // The directory read can be partial or stale. Confirm against a fresh research read before
+  // flipping a finished site back to "running" (which re-runs signals, fitment and ICP).
+  const researchByAccount = new Map()
+  const targets = []
+  for (const { row, kind } of candidates) {
+    const accountId = row.accountId
+    if (!accountId) continue
+    if (!researchByAccount.has(accountId)) {
+      researchByAccount.set(
+        accountId,
+        await listTeamResearch(accountId).catch((err) => {
+          console.warn('[pipeline] Could not verify incomplete site, leaving it as done', accountId, err)
+          return null
+        }),
+      )
+    }
+    const fresh = researchByAccount.get(accountId)
+    if (!fresh) continue
+    const siteId = row.siteId || row.facilityKey
+    const freshRow = findResearchRow(fresh, { siteId, address: row.address })
+    const stillIncomplete =
+      kind === 'research'
+        ? !(freshRow && hasSiteContext(freshRow) && hasAccountContext(freshRow))
+        : Boolean(freshRow) && siteSignalsInsightsNeedWork(freshRow)
+    if (!stillIncomplete) continue
+    console.info(`[pipeline] Resetting done site ${siteId} to running: ${kind} incomplete`)
+    targets.push(row)
   }
   if (!targets.length) return
 
@@ -420,15 +552,12 @@ export async function processRunningSitePipelines(rows) {
   if (isOpenAiPaused()) return
   const eligibility = await loadProcessingEligibility()
   const running = (rows || []).filter((r) => {
+    if (r.planQueued) return false
     if (r.storedPreAssessmentStatus !== 'running' && r.preAssessmentStatus !== 'running') {
       return false
     }
     const siteId = String(r.siteId || r.facilityKey || '')
-    if (
-      eligibility.applyLimits &&
-      siteId &&
-      !isSiteEligibleForProcessing(siteId, eligibility)
-    ) {
+    if (siteId && !isFacilityProcessingEligible(r.accountId, siteId, eligibility)) {
       return false
     }
     return true
@@ -459,15 +588,31 @@ export async function processPendingFitmentSites(rows) {
     if (eligibility.applyLimits && !isFacilityProcessingEligible(row.accountId, siteId, eligibility)) {
       return false
     }
+    if ((fitmentAttempts.get(sitePipelineKey(row.accountId, siteId)) || 0) >= FITMENT_MAX_ATTEMPTS) {
+      return false
+    }
     return true
   })
   if (!pending.length) return
 
-  await mapWithConcurrency(pending, SITE_PIPELINE_CONCURRENCY, (row) =>
-    processSitePipeline(row.accountId, row.siteId || row.facilityKey, { address: row.address }).catch(
-      (err) => console.error('[pipeline] Pending fitment site pipeline failed', err),
-    ),
-  )
+  await mapWithConcurrency(pending, SITE_PIPELINE_CONCURRENCY, async (row) => {
+    const siteId = row.siteId || row.facilityKey
+    const key = sitePipelineKey(row.accountId, siteId)
+    const attempt = (fitmentAttempts.get(key) || 0) + 1
+    fitmentAttempts.set(key, attempt)
+    try {
+      const result = await processSitePipeline(row.accountId, siteId, { address: row.address })
+      if (result?.status === 'complete') {
+        fitmentAttempts.delete(key)
+      } else if (attempt >= FITMENT_MAX_ATTEMPTS) {
+        console.warn(
+          `[pipeline] Fitment backfill for site ${siteId} gave up after ${attempt} attempts (last status: ${result?.status})`,
+        )
+      }
+    } catch (err) {
+      console.error('[pipeline] Pending fitment site pipeline failed', err)
+    }
+  })
 }
 
 /** Re-extract account + site signals for team portfolio (force overwrite). */

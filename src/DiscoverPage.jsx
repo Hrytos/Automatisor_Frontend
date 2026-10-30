@@ -22,11 +22,18 @@ import {
   idealFacilityProfileCreatedNotice,
   idealFacilityProfileLimit,
 } from './plans/idealFacilityProfileCount.js'
-import { accountIdsFromIcpMatches, filterIcpMatchesByFitment, segmentIcpId } from './api/icp.js'
+import {
+  accountIdsFromIcpMatches,
+  countTeamSitesByAccount,
+  filterIcpMatchesByFitment,
+  segmentIcpId,
+  withLiveFacilitiesTotals,
+} from './api/icp.js'
 import { createSyncedCampaignsFromIfp, listIcpLinkedProjectIds } from './api/projects.js'
 import SyncedCohortModal from './SyncedCohortModal.jsx'
 import { resizableTableComponents, useResizableColumns } from './lib/resizableColumns.jsx'
 import { capture } from './lib/analytics.js'
+import { subscribePortfolioChanged } from './lib/portfolioEvents.js'
 import { icpFitmentColumnSorter, sortRowsByIcpFitmentDesc } from './lib/fitSort.js'
 
 const { Title, Text } = Typography
@@ -81,13 +88,18 @@ function DiscoverPage({
   const icpAnchorAccountId = chatRow?.matches?.[0]?.account_id || null
 
   const loadSegments = useCallback(async () => {
-    const [rows, plan] = await Promise.all([
+    const [storedRows, plan, siteCounts] = await Promise.all([
       listIcpSegments(),
       getTeamPlanContext().catch((err) => {
         console.warn('[qualify] plan lookup failed:', err.message)
         return null
       }),
+      countTeamSitesByAccount().catch((err) => {
+        console.warn('[qualify] live facility counts failed, using stored totals:', err.message)
+        return null
+      }),
     ])
+    const rows = withLiveFacilitiesTotals(storedRows, siteCounts)
     setSegments(rows)
     const limit = idealFacilityProfileLimit(plan)
     const used = countUserIdealFacilityProfiles(rows)
@@ -169,6 +181,14 @@ function DiscoverPage({
         setError(err.message || 'Failed to load ideal facility profiles')
       })
       .finally(() => setLoading(false))
+  }, [loadSegments])
+
+  useEffect(() => {
+    return subscribePortfolioChanged(() => {
+      loadSegments().catch((err) =>
+        console.error('Failed to refresh ideal facility profiles after portfolio change', err),
+      )
+    })
   }, [loadSegments])
 
   useEffect(() => {

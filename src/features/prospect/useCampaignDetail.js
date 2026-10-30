@@ -24,6 +24,7 @@ export function useCampaignDetail(projectId, refreshToken = 0) {
   const [headerContext, setHeaderContext] = useState(null)
   const [campaignsByAccountId, setCampaignsByAccountId] = useState({})
   const [loading, setLoading] = useState(false)
+  const [missing, setMissing] = useState(false)
   const pollRevisionRef = useRef('')
 
   useEffect(() => {
@@ -32,13 +33,26 @@ export function useCampaignDetail(projectId, refreshToken = 0) {
       setCampaignSummary(null)
       setHeaderContext(null)
       setCampaignsByAccountId({})
+      setMissing(false)
       return undefined
     }
     let cancelled = false
     setLoading(true)
-    Promise.all([getProject(projectId), getCohortHeaderContext(projectId)])
-      .then(async ([project, ctx]) => {
-        if (cancelled) return
+    setMissing(false)
+    getProject(projectId)
+      .then(async (project) => {
+        if (cancelled) return null
+        if (!project) {
+          setCohort(null)
+          setHeaderContext(null)
+          setCampaignsByAccountId({})
+          setCampaignSummary(null)
+          setMissing(true)
+          return null
+        }
+        const ctx = await getCohortHeaderContext(projectId)
+        if (cancelled) return null
+        setMissing(false)
         setCohort(project)
         setHeaderContext(ctx)
         await reconcileAllCampaignBuilderStates(projectId)
@@ -183,6 +197,7 @@ export function useCampaignDetail(projectId, refreshToken = 0) {
 
   return {
     loading,
+    missing,
     cohort,
     campaignSummary,
     headerContext,

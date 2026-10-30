@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import { Typography, Table, Tag, Tooltip, Space, Avatar, Button, Spin, Alert, Breadcrumb } from 'antd'
+import { Typography, Table, Tag, Tooltip, Space, Avatar, Button, Spin, Alert, Breadcrumb, Modal, message } from 'antd'
 
 import {
 
@@ -22,6 +22,8 @@ import {
   FilterOutlined,
 
   CheckCircleFilled,
+
+  DeleteOutlined,
 
 } from '@ant-design/icons'
 
@@ -60,9 +62,11 @@ import { isOpenAiCreditsExhausted } from './lib/openAiRateLimit.js'
 import { hasFitmentVerdict } from './services/fitment.js'
 import {
   compareBandCountsAsc,
+  comparePresentFit,
   compareSolutionFitAsc,
   DEFAULT_FIT_SORT_DIR,
   fitSortSign,
+  isFitResultState,
 } from './lib/fitSort.js'
 
 import {
@@ -87,6 +91,8 @@ import {
 import { facilityAddressToScope } from './utils/contextSerialize.js'
 import { CHAT_TOPIC } from './services/askAutomatisorChat.js'
 import ProcessingTimeline from './components/ProcessingTimeline.jsx'
+import { removeFacilityFromPortfolio, removalFollowUp } from './api/portfolioRemoval.js'
+import { subscribePortfolioChanged } from './lib/portfolioEvents.js'
 
 
 
@@ -251,7 +257,7 @@ function ResearchTag({ status, startedAt, onOpenResearch, onRequest }) {
 
 
 
-function RowActions({ accountId }) {
+function RowActions({ accountId, removing, onRemove }) {
 
   const [shareOpen, setShareOpen] = useState(false)
 
@@ -287,6 +293,15 @@ function RowActions({ accountId }) {
 
         </Tooltip>
 
+        <Tooltip title="Remove facility">
+
+          <DeleteOutlined
+            style={{ cursor: removing ? 'default' : 'pointer' }}
+            onClick={removing ? undefined : onRemove}
+          />
+
+        </Tooltip>
+
       </Space>
 
       <ShareFacilityModal open={shareOpen} onClose={() => setShareOpen(false)} />
@@ -315,15 +330,16 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
 
   const [chatKey, setChatKey] = useState(null)
 
+  const [removingKey, setRemovingKey] = useState(null)
+
   const [portfolioAskOpen, setPortfolioAskOpen] = useState(false)
 
   const [addFacilityOpen, setAddFacilityOpen] = useState(false)
 
 
-  const [researchSortDir, setResearchSortDir] = useState(null)
-
-  const [solutionFitSortDir, setSolutionFitSortDir] = useState(DEFAULT_FIT_SORT_DIR)
-  const [icpFitSortDir, setIcpFitSortDir] = useState(DEFAULT_FIT_SORT_DIR)
+  const [activeTableSort, setActiveTableSort] = useState({ column: 'solution', dir: DEFAULT_FIT_SORT_DIR })
+  const [accountColumnFilters, setAccountColumnFilters] = useState([])
+  const [solutionFitFilters, setSolutionFitFilters] = useState([])
 
   const [icpSegments, setIcpSegments] = useState([])
 
@@ -515,7 +531,59 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
     return () => clearInterval(id)
   }, [isActive])
 
+  useEffect(() => {
+    const keys = new Set(facilities.map((row) => row.key))
+    if (chatKey && !keys.has(chatKey)) setChatKey(null)
+    if (signalsPanelRow?.key && !keys.has(signalsPanelRow.key)) setSignalsPanelRow(null)
+    if (icpFitPanelRow?.key && !keys.has(icpFitPanelRow.key)) setIcpFitPanelRow(null)
+  }, [facilities, chatKey, signalsPanelRow, icpFitPanelRow])
 
+  useEffect(() => {
+    return subscribePortfolioChanged(() => {
+      refreshPlanContext()
+        .catch((err) => console.error('Failed to refresh plan after portfolio change', err))
+        .finally(() => {
+          refreshFacilitiesRef.current()
+            .then((rows) => kickBackgroundJobsRef.current(rows))
+            .catch((err) => console.error('Failed to refresh facilities after portfolio change', err))
+        })
+    })
+  }, [refreshPlanContext])
+
+  const removeFacility = (row) => {
+    const siteId = row?.siteId || row?.facilityKey
+    if (!row?.accountId || !siteId || removingKey) return
+    Modal.confirm({
+      title: 'Remove this facility?',
+      content: (
+        <>
+          <div>
+            This action removes this facility from your pipeline. It will also be removed from ideal
+            facility profiles and campaigns where this facility exists.
+          </div>
+          <div style={{ marginTop: 12 }}>Are you sure you want to proceed?</div>
+        </>
+      ),
+      okText: 'Remove',
+      okButtonProps: { danger: true },
+      onOk: async () => {
+        setRemovingKey(row.key)
+        if (chatKey === row.key) setChatKey(null)
+        if (signalsPanelRow?.key === row.key) setSignalsPanelRow(null)
+        if (icpFitPanelRow?.key === row.key) setIcpFitPanelRow(null)
+        try {
+          const { backfill } = await removeFacilityFromPortfolio(row.accountId, siteId)
+          message.success(removalFollowUp(backfill, 'facility'))
+        } catch (err) {
+          console.error('Failed to remove facility', err)
+          message.error(err.message || 'Failed to remove facility')
+          throw err
+        } finally {
+          setRemovingKey(null)
+        }
+      },
+    })
+  }
 
   const updateRow = async (rowKey, patch) => {
 
@@ -591,7 +659,16 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
 
 
 
-  const toggleSort = (setDir) => setDir((prev) => (prev === 'desc' ? 'asc' : 'desc'))
+  const toggleSort = (column) => {
+    setActiveTableSort((prev) =>
+      prev.column === column
+        ? { column, dir: prev.dir === 'desc' ? 'asc' : 'desc' }
+        : { column, dir: 'desc' },
+    )
+  }
+  const researchSortDir = activeTableSort.column === 'research' ? activeTableSort.dir : null
+  const solutionFitSortDir = activeTableSort.column === 'solution' ? activeTableSort.dir : null
+  const icpFitSortDir = activeTableSort.column === 'icp' ? activeTableSort.dir : null
 
 
 
@@ -644,27 +721,49 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
 
   }
 
+  const sitePlanQueued = (row) => Boolean(row.planQueued ?? isFacilityQueued(row))
+  const siteFitState = (row, kind) => {
+    if (!sitePlanQueued(row) && row.preAssessmentStatus === 'running') return 'processing'
+    const counts =
+      kind === 'facilityIcpFit'
+        ? computeSiteIcpFitCounts(row.accountId, row.siteId || row.facilityKey, icpSegments)
+        : null
+    return resolvePortfolioCellState({
+      kind,
+      row: {
+        ...row,
+        planQueued: sitePlanQueued(row),
+        ...(counts ? { icpFitCounts: counts } : {}),
+      },
+      hasIcpSegments: icpSegments.length > 0,
+    })
+  }
   displayedFacilities = [...displayedFacilities].sort((a, b) => {
     if (solutionFitSortDir) {
       const sign = fitSortSign(solutionFitSortDir)
-      const fitA = hiddenByQueue(a) ? null : a.fitment
-      const fitB = hiddenByQueue(b) ? null : b.fitment
-      const fitCmp = sign * compareSolutionFitAsc(fitA, fitB)
+      const fitCmp = comparePresentFit(
+        isFitResultState(siteFitState(a, 'facilitySolutionFit')),
+        isFitResultState(siteFitState(b, 'facilitySolutionFit')),
+        sign * compareSolutionFitAsc(a.fitment, b.fitment),
+      )
       if (fitCmp !== 0) return fitCmp
     }
     if (icpFitSortDir) {
       const sign = fitSortSign(icpFitSortDir)
-      const pctA = hiddenByQueue(a) ? null : icpFitFor(a)
-      const pctB = hiddenByQueue(b) ? null : icpFitFor(b)
-      const pctCmp = sign * ((pctB ?? -1) - (pctA ?? -1))
-      if (pctCmp !== 0) return pctCmp
-      const countsA = hiddenByQueue(a)
-        ? {}
-        : computeSiteIcpFitCounts(a.accountId, a.siteId || a.facilityKey, icpSegments)
-      const countsB = hiddenByQueue(b)
-        ? {}
-        : computeSiteIcpFitCounts(b.accountId, b.siteId || b.facilityKey, icpSegments)
-      return sign * compareBandCountsAsc(countsA, countsB, ICP_FIT_BANDS)
+      const rankedIcp = (left, right) => {
+        const pctCmp = (icpFitFor(right) ?? -1) - (icpFitFor(left) ?? -1)
+        if (pctCmp !== 0) return pctCmp
+        return compareBandCountsAsc(
+          computeSiteIcpFitCounts(left.accountId, left.siteId || left.facilityKey, icpSegments),
+          computeSiteIcpFitCounts(right.accountId, right.siteId || right.facilityKey, icpSegments),
+          ICP_FIT_BANDS,
+        )
+      }
+      return comparePresentFit(
+        isFitResultState(siteFitState(a, 'facilityIcpFit')),
+        isFitResultState(siteFitState(b, 'facilityIcpFit')),
+        sign * rankedIcp(a, b),
+      )
     }
     return 0
   })
@@ -672,6 +771,13 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
   const accountFilterOptions = [...new Set(displayedFacilities.map((row) => row.account?.name).filter(Boolean))].sort(
     (a, b) => a.localeCompare(b),
   )
+
+  if (accountColumnFilters.length) {
+    displayedFacilities = displayedFacilities.filter((row) => accountColumnFilters.includes(row.account?.name))
+  }
+  if (solutionFitFilters.length) {
+    displayedFacilities = displayedFacilities.filter((row) => solutionFitFilters.includes(row.fitment))
+  }
 
 
 
@@ -715,8 +821,11 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
 
       render: (address, row) => {
         const planQueued = row.planQueued ?? isFacilityQueued(row)
-        const iconState =
-          !planQueued && row.researchReady && row.preAssessmentStatus === 'done' ? 'ready' : 'empty'
+        const iconState = planQueued
+          ? 'queued'
+          : row.researchReady && row.preAssessmentStatus === 'done'
+            ? 'ready'
+            : 'empty'
         return (
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, maxWidth: '100%' }}>
             <SignalsInsightsIcon
@@ -749,6 +858,8 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
       filters: accountFilterOptions.map((name) => ({ text: name, value: name })),
 
       filterMultiple: true,
+
+      filteredValue: accountColumnFilters,
 
       filterIcon: (filtered) => (
 
@@ -792,7 +903,7 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
 
           Research
 
-          <SortToggleIcon direction={researchSortDir} onClick={() => toggleSort(setResearchSortDir)} />
+          <SortToggleIcon direction={researchSortDir} onClick={() => toggleSort('research')} />
 
         </span>
 
@@ -825,7 +936,7 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
       title: (
         <span>
           Solution Fit
-          <SortToggleIcon direction={solutionFitSortDir} onClick={() => toggleSort(setSolutionFitSortDir)} />
+          <SortToggleIcon direction={solutionFitSortDir} onClick={() => toggleSort('solution')} />
         </span>
       ),
 
@@ -838,6 +949,8 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
       filters: SOLUTION_FIT_FILTERS,
 
       filterMultiple: true,
+
+      filteredValue: solutionFitFilters,
 
       onFilter: (value, row) => row.fitment === value,
 
@@ -875,7 +988,7 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
 
       title: (
         <IfpColumnTitle
-          suffix={<SortToggleIcon direction={icpFitSortDir} onClick={() => toggleSort(setIcpFitSortDir)} />}
+          suffix={<SortToggleIcon direction={icpFitSortDir} onClick={() => toggleSort('icp')} />}
         />
       ),
 
@@ -932,7 +1045,13 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
 
       width: 140,
 
-      render: (_, row) => <RowActions accountId={row.accountId} />,
+      render: (_, row) => (
+        <RowActions
+          accountId={row.accountId}
+          removing={removingKey === row.key}
+          onRemove={() => removeFacility(row)}
+        />
+      ),
 
     },
 
@@ -1027,6 +1146,11 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
           dataSource={displayedFacilities}
 
           rowKey="key"
+
+          onChange={(_pagination, filters) => {
+            setAccountColumnFilters(filters.account || [])
+            setSolutionFitFilters(filters.fitment || [])
+          }}
 
           pagination={{ defaultPageSize: 20, showSizeChanger: true, pageSizeOptions: [20, 50, 100] }}
 

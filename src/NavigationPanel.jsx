@@ -18,6 +18,7 @@ import wordmarkLogo from './assets/automatisor-wordmark.png'
 import { brandNavy, navPanelTint, accentTint, borderGray } from './tagStyles.js'
 import TrialPlanBanner from './TrialPlanBanner.jsx'
 import NotificationBell from './NotificationBell.jsx'
+import RecentChats from './RecentChats.jsx'
 
 const ICON_HEIGHT = 24
 const WORDMARK_HEIGHT = 16
@@ -51,8 +52,6 @@ const bottomItems = [
   { id: 'settings', label: 'Settings', icon: <SettingOutlined /> },
   { id: 'profile', label: 'Profile', icon: <UserOutlined /> },
 ]
-
-// Recent Conversations in nav — disabled for now; history lives in Ask drawer per context.
 
 function NavItem({ icon, label, collapsed, active, onClick }) {
   const content = (
@@ -96,6 +95,8 @@ function NavigationPanel({
   onSupportClick,
   superAdmin = false,
   showGettingStarted = false,
+  activeChatId = '',
+  onOpenChat,
 }) {
   const [collapsed, setCollapsed] = useState(false)
   const adminItems = superAdmin ? [{ id: 'requests', label: 'Users', icon: <UserAddOutlined /> }] : []
@@ -144,7 +145,7 @@ function NavigationPanel({
         </div>
       </div>
 
-      <div style={{ flex: 1, overflowY: 'auto', padding: '8px 12px' }}>
+      <div className="nav-scroll" style={{ flex: 1, overflowY: 'auto', padding: '8px 12px' }}>
         <Space orientation="vertical" size={2} style={{ width: '100%' }}>
           {mainNavItems.map((item) => (
             <NavItem
@@ -175,6 +176,8 @@ function NavigationPanel({
             ))}
           </Space>
         </div>
+
+        <RecentChats collapsed={collapsed} activeChatId={activeChatId} onOpen={onOpenChat} />
       </div>
 
       <div style={{ padding: '12px 12px 24px' }}>

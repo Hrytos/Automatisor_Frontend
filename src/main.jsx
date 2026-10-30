@@ -8,8 +8,11 @@ import App from './App.jsx'
 import { brandNavy, brandOrange, primaryTagStyle } from './tagStyles.js'
 import { initAnalytics, posthog } from './lib/analytics.js'
 import { initCrisp } from './lib/crisp.js'
+import { installStaleBundleReload } from './lib/staleBundleReload.js'
 
 export { primaryTagStyle }
+
+installStaleBundleReload()
 
 initAnalytics()
 initCrisp()

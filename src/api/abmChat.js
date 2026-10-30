@@ -398,6 +398,47 @@ export async function listRecentArchivedSessions() {
   return []
 }
 
+export const CHAT_ACTIVITY_EVENT = 'automatisor:chat-activity'
+
+/** Tell listeners (the sidebar's recent chats) that a chat changed. */
+function announceChatActivity() {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(CHAT_ACTIVITY_EVENT))
+}
+
+/**
+ * The signed-in user's latest chats across every topic, newest first.
+ * Includes copies of chats shared with them, whether or not they have written in them.
+ * Returns [] when the migration is not installed yet, so the sidebar just stays empty.
+ */
+export async function listRecentChats(limit = 5) {
+  // The workspace team, so a super admin sees the chats of the team they are working in.
+  let teamId = null
+  try {
+    teamId = await getTeamId()
+  } catch {
+    teamId = null
+  }
+  let { data, error } = await supabase.rpc('list_recent_chats', { p_limit: limit, p_team_id: teamId })
+  // Database still on the first version of the function (no team argument): use it as is.
+  if (error && /could not find the function|schema cache/i.test(String(error.message || ''))) {
+    ;({ data, error } = await supabase.rpc('list_recent_chats', { p_limit: limit }))
+  }
+  if (error) {
+    if (/list_recent_chats|schema cache|could not find the function/i.test(String(error.message || ''))) {
+      console.warn('[recent chats] list_recent_chats is not installed. Run migrate_automatisor_chat_share_copy_on_share.sql.')
+      return []
+    }
+    throw new Error(error.message)
+  }
+  return (Array.isArray(data) ? data : []).map((row) => ({
+    sessionId: row.session_id,
+    title: row.title || 'Ask chat',
+    topic: row.topic,
+    updatedAt: row.updated_at,
+    sharedBy: row.shared_by || '',
+  }))
+}
+
 export async function createFacilityReportSession(input) {
   const ident = chatIdentity({ ...input, topic: CHAT_TOPIC.FACILITY_REPORT })
   if (!ident.account_id) throw new Error('accountId is required')
@@ -562,6 +603,7 @@ export async function appendMessages(sessionId, newMessages) {
 
   const { error } = await updateOwnedSessions(owner, patch).eq('session_id', sessionId)
   if (error) throw new Error(`Failed to save messages: ${error.message}`)
+  announceChatActivity()
   return { messages: updatedPublic, title: patch.title ?? row?.title ?? null }
 }
 

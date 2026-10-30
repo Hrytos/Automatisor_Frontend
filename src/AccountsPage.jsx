@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Typography, Table, Tag, Avatar, Space, Tooltip, Button, Spin, Alert, message } from 'antd'
+import { Typography, Table, Tag, Avatar, Space, Tooltip, Button, Spin, Alert, message, Modal } from 'antd'
 import {
   FileTextOutlined,
   StarOutlined,
   StarFilled,
   SyncOutlined,
+  DeleteOutlined,
 } from '@ant-design/icons'
 import { brandOrange } from './tagStyles.js'
 import { listAccounts } from './api/accounts.js'
@@ -18,7 +19,13 @@ import NotesPanel from './NotesPanel.jsx'
 import AccountIcpFitPanel from './AccountIcpFitPanel.jsx'
 import PeopleCountCell from './PeopleCountCell.jsx'
 import { FitCell, FitCountBars, ICP_FIT_BANDS, SOLUTION_FIT_BANDS } from './FitCountBars.jsx'
-import { comparePortfolioFitRowsAsc, DEFAULT_FIT_SORT_DIR, fitSortSign } from './lib/fitSort.js'
+import {
+  comparePortfolioFitRowsAsc,
+  comparePresentFit,
+  DEFAULT_FIT_SORT_DIR,
+  fitSortSign,
+  isFitResultState,
+} from './lib/fitSort.js'
 import PortfolioMetricCell from './PortfolioMetricCell.jsx'
 import IfpColumnTitle from './components/IfpColumnTitle.jsx'
 import SortToggleIcon from './components/SortToggleIcon.jsx'
@@ -38,6 +45,8 @@ import {
   refreshTeamPlanContext,
 } from './plans/index.js'
 import { capture } from './lib/analytics.js'
+import { removeAccountFromPortfolio, removalFollowUp } from './api/portfolioRemoval.js'
+import { subscribePortfolioChanged } from './lib/portfolioEvents.js'
 import { isOpenAiCreditsExhausted, isOpenAiPaused } from './lib/openAiRateLimit.js'
 
 const { Title, Text } = Typography
@@ -60,7 +69,13 @@ function accountNeedsPolling(row, segments) {
   if (facilitiesCount === 0) return false
   if (!(row.accountLevelBuyingSignals || []).length) return true
   if (!hasBandCounts(row.solutionFitCounts || {}, SOLUTION_FIT_BANDS)) return true
-  if (segments.length > 0 && !hasBandCounts(row.icpFitCounts || {}, ICP_FIT_BANDS)) return true
+  if (
+    segments.length > 0 &&
+    !row.processing?.icpNoMatch &&
+    !hasBandCounts(row.icpFitCounts || {}, ICP_FIT_BANDS)
+  ) {
+    return true
+  }
   return false
 }
 
@@ -91,7 +106,7 @@ function FacilitiesCell({ row, onOpen, planQueued }) {
   )
 }
 
-function AccountActions({ onNotes }) {
+function AccountActions({ onNotes, removing, onRemove }) {
   const [starred, setStarred] = useState(false)
 
   return (
@@ -105,6 +120,12 @@ function AccountActions({ onNotes }) {
         ) : (
           <StarOutlined style={{ cursor: 'pointer' }} onClick={() => setStarred(true)} />
         )}
+      </Tooltip>
+      <Tooltip title="Remove account">
+        <DeleteOutlined
+          style={{ cursor: removing ? 'default' : 'pointer' }}
+          onClick={removing ? undefined : onRemove}
+        />
       </Tooltip>
     </Space>
   )
@@ -123,9 +144,9 @@ function AccountsPage({
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [addAccountOpen, setAddAccountOpen] = useState(false)
+  const [removingAccountId, setRemovingAccountId] = useState(null)
   const [panel, setPanel] = useState(null)
-  const [solutionFitSortDir, setSolutionFitSortDir] = useState(DEFAULT_FIT_SORT_DIR)
-  const [icpFitSortDir, setIcpFitSortDir] = useState(DEFAULT_FIT_SORT_DIR)
+  const [activeFitSort, setActiveFitSort] = useState({ column: 'solution', dir: DEFAULT_FIT_SORT_DIR })
   const [planContext, setPlanContext] = useState(null)
   const [onboardingComplete, setOnboardingComplete] = useState(false)
   const accountsRef = useRef([])
@@ -153,6 +174,7 @@ function AccountsPage({
       siteActivity: row.siteActivity || {},
       hasIcpSegments: segs.length > 0,
       planQueued,
+      icpCountsKnown: true,
     })
     return {
       ...row,
@@ -241,6 +263,55 @@ function AccountsPage({
     return () => clearInterval(id)
   }, [isActive, loadAccounts])
 
+  useEffect(() => {
+    setPanel((current) => {
+      if (!current?.row?.id) return current
+      const fresh = accounts.find((row) => row.id === current.row.id)
+      if (!fresh) return null
+      return fresh === current.row ? current : { ...current, row: fresh }
+    })
+  }, [accounts])
+
+  useEffect(() => {
+    return subscribePortfolioChanged(() => {
+      loadAccounts({ refreshPlan: false }).catch((err) =>
+        console.error('Failed to refresh accounts after portfolio change', err),
+      )
+    })
+  }, [loadAccounts])
+
+  const removeAccount = (row) => {
+    if (!row?.id || removingAccountId) return
+    Modal.confirm({
+      title: 'Remove this account?',
+      content: (
+        <>
+          <div>
+            This action removes this account from your pipeline. It will also be removed from ideal
+            facility profiles and you lose campaigns where this account exists.
+          </div>
+          <div style={{ marginTop: 12 }}>Are you sure you want to proceed?</div>
+        </>
+      ),
+      okText: 'Remove',
+      okButtonProps: { danger: true },
+      onOk: async () => {
+        setRemovingAccountId(row.id)
+        if (panel?.row?.id === row.id) setPanel(null)
+        try {
+          const { backfill } = await removeAccountFromPortfolio(row.id)
+          message.success(removalFollowUp(backfill, 'account'))
+        } catch (err) {
+          console.error('Failed to remove account', err)
+          message.error(err.message || 'Failed to remove account')
+          throw err
+        } finally {
+          setRemovingAccountId(null)
+        }
+      },
+    })
+  }
+
   const eligibleAccountIds = new Set(planContext?.processing?.eligibleAccountIds || [])
 
   const isAccountProcessed = (accountId) =>
@@ -276,12 +347,15 @@ function AccountsPage({
     )
   }, [loadAccounts])
 
-  const toggleIcpFitSort = () => {
-    setIcpFitSortDir((prev) => (prev === 'desc' ? 'asc' : 'desc'))
+  const toggleFitSort = (column) => {
+    setActiveFitSort((prev) =>
+      prev.column === column
+        ? { column, dir: prev.dir === 'desc' ? 'asc' : 'desc' }
+        : { column, dir: 'desc' },
+    )
   }
-  const toggleSolutionFitSort = () => {
-    setSolutionFitSortDir((prev) => (prev === 'desc' ? 'asc' : 'desc'))
-  }
+  const solutionFitSortDir = activeFitSort.column === 'solution' ? activeFitSort.dir : null
+  const icpFitSortDir = activeFitSort.column === 'icp' ? activeFitSort.dir : null
 
   let sortedAccounts = accounts
   if (filter?.segment) {
@@ -289,29 +363,39 @@ function AccountsPage({
     const ids = new Set((seg?.matches || []).map((m) => m.account_id).filter(Boolean))
     if (ids.size) sortedAccounts = sortedAccounts.filter((row) => ids.has(row.id))
   }
-  const fitRowForSort = (row) =>
-    row.processing?.sitesBlockedByQueue
-      ? { ...row, solutionFit: null, solutionFitCounts: {}, icpFit: null, icpFitCounts: {} }
-      : row
+  const accountFitState = (row, kind) =>
+    resolvePortfolioCellState({
+      kind,
+      row,
+      processing: row.processing,
+      hasIcpSegments: segments.length > 0,
+      planQueued: isPlanQueued(row.id),
+    })
   sortedAccounts = [...sortedAccounts].sort((a, b) => {
-    const left = fitRowForSort(a)
-    const right = fitRowForSort(b)
     if (solutionFitSortDir) {
       const sign = fitSortSign(solutionFitSortDir)
-      const cmp = sign * comparePortfolioFitRowsAsc(left, right, {
-        percentKey: 'solutionFit',
-        countsKey: 'solutionFitCounts',
-        bands: SOLUTION_FIT_BANDS,
-      })
+      const cmp = comparePresentFit(
+        isFitResultState(accountFitState(a, 'solutionFit')),
+        isFitResultState(accountFitState(b, 'solutionFit')),
+        sign * comparePortfolioFitRowsAsc(a, b, {
+          percentKey: 'solutionFit',
+          countsKey: 'solutionFitCounts',
+          bands: SOLUTION_FIT_BANDS,
+        }),
+      )
       if (cmp !== 0) return cmp
     }
     if (icpFitSortDir) {
       const sign = fitSortSign(icpFitSortDir)
-      return sign * comparePortfolioFitRowsAsc(left, right, {
-        percentKey: 'icpFit',
-        countsKey: 'icpFitCounts',
-        bands: ICP_FIT_BANDS,
-      })
+      return comparePresentFit(
+        isFitResultState(accountFitState(a, 'icpFit')),
+        isFitResultState(accountFitState(b, 'icpFit')),
+        sign * comparePortfolioFitRowsAsc(a, b, {
+          percentKey: 'icpFit',
+          countsKey: 'icpFitCounts',
+          bands: ICP_FIT_BANDS,
+        }),
+      )
     }
     return 0
   })
@@ -337,14 +421,13 @@ function AccountsPage({
               processing: row.processing,
               planQueued: isPlanQueued(row.id),
             })
-        const awaitingResearch = !isPlanQueued(row.id) && !hasAccountContext(row.accountResearchRow)
         const iconState =
           signalState === 'ready'
             ? 'ready'
-            : awaitingResearch
-              ? 'empty'
-              : signalState === 'processing' || signalState === 'queued'
-                ? 'processing'
+            : signalState === 'processing'
+              ? 'processing'
+              : signalState === 'queued'
+                ? 'queued'
                 : 'empty'
         return (
           <Space size={8} align="center">
@@ -379,7 +462,7 @@ function AccountsPage({
       title: (
         <span>
           Solution Fit
-          <SortToggleIcon direction={solutionFitSortDir} onClick={toggleSolutionFitSort} />
+          <SortToggleIcon direction={solutionFitSortDir} onClick={() => toggleFitSort('solution')} />
         </span>
       ),
       key: 'solutionFit',
@@ -416,7 +499,7 @@ function AccountsPage({
     },
     {
       title: (
-        <IfpColumnTitle suffix={<SortToggleIcon direction={icpFitSortDir} onClick={toggleIcpFitSort} />} />
+        <IfpColumnTitle suffix={<SortToggleIcon direction={icpFitSortDir} onClick={() => toggleFitSort('icp')} />} />
       ),
       key: 'icpFit',
       align: 'center',
@@ -486,7 +569,13 @@ function AccountsPage({
     {
       title: 'Actions',
       key: 'actions',
-      render: (_, row) => <AccountActions onNotes={() => openPanel('notes', row)} />,
+      render: (_, row) => (
+        <AccountActions
+          removing={removingAccountId === row.id}
+          onNotes={() => openPanel('notes', row)}
+          onRemove={() => removeAccount(row)}
+        />
+      ),
     },
   ]
 

@@ -1,5 +1,6 @@
 import {
   createIcpSegment,
+  getIcpSegmentOrNull,
   icpMatchScore,
   icpMatchSiteId,
   listAccountsForIcpMatching,
@@ -188,6 +189,17 @@ async function scoreIcpCandidate(criteria, candidate) {
   }
 }
 
+/**
+ * Serialise read-modify-write on segment matches within this tab. Several site pipelines run
+ * concurrently and each rewrites the whole `matches` array, so unguarded writes lose matches.
+ */
+let segmentWriteChain = Promise.resolve()
+function withSegmentWriteLock(fn) {
+  const run = segmentWriteChain.then(() => fn())
+  segmentWriteChain = run.catch(() => {})
+  return run
+}
+
 function upsertSiteInMatches(existingMatches, siteId, storedRow) {
   const sid = String(siteId)
   const next = [...(existingMatches || [])]
@@ -232,18 +244,23 @@ export async function matchSiteAgainstExistingIcpSegments(accountId, siteId, { a
   if (!candidate) return { updated: [], skipped: 'insufficient_evidence' }
 
   const updated = []
+  const failedSegments = []
+  const label = facilityLabel(candidate.address, normalizedSiteId)
 
   for (const segment of segments) {
     const criteria = String(segment.criteria || '').trim()
     if (!criteria) continue
 
+    // LLM scoring happens outside the write lock (slow); only the write is serialised.
     const scored = await scoreIcpCandidate(criteria, candidate)
     if (scored?.error) {
-      console.warn(`[icp] Segment ${segment.icpId} scoring failed for site ${normalizedSiteId}`)
+      console.warn(
+        `[icp] Segment ${segment.icpId} scoring failed for site ${normalizedSiteId}: ${scored.error}`,
+      )
+      failedSegments.push(segment.icpId)
       continue
     }
 
-    const label = facilityLabel(candidate.address, normalizedSiteId)
     const storedRow = scored
       ? toStoredMatchRow({
           account,
@@ -255,25 +272,34 @@ export async function matchSiteAgainstExistingIcpSegments(accountId, siteId, { a
         })
       : null
 
-    const nextMatches = upsertSiteInMatches(segment.matches, normalizedSiteId, storedRow)
-    const changed =
-      JSON.stringify(nextMatches) !== JSON.stringify(segment.matches || [])
-    if (!changed) continue
+    const outcome = await withSegmentWriteLock(async () => {
+      // Re-read inside the lock: other sites may have written to this segment while we were
+      // scoring, and writing back the array read at the start would drop their matches.
+      const fresh = await getIcpSegmentOrNull(segment.icpId)
+      if (!fresh) return null
 
-    const result = await updateIcpSegmentMatches(segment.icpId, {
-      matches: nextMatches,
-      fitment: aggregateFitment(nextMatches),
-      metadata: segment.metadata,
-    })
+      const nextMatches = upsertSiteInMatches(fresh.matches, normalizedSiteId, storedRow)
+      const changed = JSON.stringify(nextMatches) !== JSON.stringify(fresh.matches || [])
+      if (!changed) return null
 
-    updated.push({
-      icpId: segment.icpId,
-      segment: segment.segment,
-      fitment: storedRow?.fitment || null,
-      action: result ? (storedRow ? 'upserted' : 'removed') : 'deleted',
+      const result = await updateIcpSegmentMatches(fresh.icpId, {
+        matches: nextMatches,
+        fitment: aggregateFitment(nextMatches),
+        metadata: fresh.metadata,
+      })
+      return {
+        icpId: fresh.icpId,
+        segment: fresh.segment,
+        fitment: storedRow?.fitment || null,
+        action: result ? (storedRow ? 'upserted' : 'removed') : 'deleted',
+      }
     })
+    if (outcome) updated.push(outcome)
   }
 
+  if (failedSegments.length) {
+    return { updated, failedSegments, skipped: 'scoring_failed' }
+  }
   return { updated }
 }
 

@@ -19,6 +19,17 @@ export function readRecentProspectCampaign(teamId) {
   }
 }
 
+export function clearRecentProspectCampaign(teamId, projectId) {
+  if (typeof localStorage === 'undefined') return
+  const id = projectId != null ? String(projectId).trim() : ''
+  if (!id || readRecentProspectCampaign(teamId) !== id) return
+  try {
+    localStorage.removeItem(storageKey(teamId))
+  } catch {
+    /* quota / private mode */
+  }
+}
+
 export function writeRecentProspectCampaign(teamId, projectId) {
   if (typeof localStorage === 'undefined') return
   const id = projectId != null ? String(projectId).trim() : ''

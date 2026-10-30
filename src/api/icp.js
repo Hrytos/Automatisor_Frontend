@@ -164,6 +164,53 @@ export async function listIcpSegments(teamId) {
   return kept.map(toDiscoverRow)
 }
 
+/** Fresh read of one segment (null when it no longer exists). Used right before match writes. */
+export async function getIcpSegmentOrNull(icpId) {
+  const { data, error } = await supabase
+    .from(ICP_TABLE)
+    .select('icp_id, created_at, team_id, segment_name, criteria, fitment, matches, metadata')
+    .eq('icp_id', icpId)
+    .maybeSingle()
+  if (error) throw error
+  return data ? toDiscoverRow(data) : null
+}
+
+/**
+ * Live portfolio site count per account (team links). Replaces the stale
+ * `account_facilities_total` snapshot stored on each ICP match.
+ */
+export async function countTeamSitesByAccount(teamId) {
+  const tid = teamId || (await getTeamId())
+  const counts = new Map()
+  const pageSize = 1000
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await supabase
+      .from('automatisor_team_site')
+      .select('account_id')
+      .eq('team_id', tid)
+      .order('id', { ascending: true })
+      .range(from, from + pageSize - 1)
+    if (error) throw error
+    for (const row of data || []) {
+      const id = String(row.account_id || '')
+      if (id) counts.set(id, (counts.get(id) || 0) + 1)
+    }
+    if (!data || data.length < pageSize) break
+  }
+  return counts
+}
+
+/** Replace `facilitiesTotal` with live portfolio counts for the accounts in each segment. */
+export function withLiveFacilitiesTotals(segments, siteCountByAccount) {
+  if (!siteCountByAccount) return segments
+  return (segments || []).map((seg) => {
+    const accountIds = new Set((seg.matches || []).map((m) => m.account_id).filter(Boolean))
+    let total = 0
+    for (const id of accountIds) total += siteCountByAccount.get(String(id)) || 0
+    return { ...seg, facilitiesTotal: Math.max(total, seg.facilitiesActive || 0) }
+  })
+}
+
 export async function getIcpSegment(icpId) {
   const { data, error } = await supabase
     .from(ICP_TABLE)

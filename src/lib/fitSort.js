@@ -76,6 +76,21 @@ export function fitSortSign(direction) {
   return direction === 'asc' ? -1 : 1
 }
 
+/** A column the user can rank: a fitment result is on screen. Queued, processing, and empty are not. */
+export function isFitResultState(state) {
+  return state === 'ready' || state === 'noMatch'
+}
+
+/**
+ * Order rows that have fitment. Rows still queued, processing, or empty stay after them
+ * in their current order, in both directions.
+ */
+export function comparePresentFit(hasA, hasB, rankedCompare) {
+  if (hasA && hasB) return rankedCompare
+  if (hasA === hasB) return 0
+  return hasA ? -1 : 1
+}
+
 export const icpFitmentColumnSorter = {
   sorter: (a, b) => compareIcpFitmentAsc(a.fitment, b.fitment),
   defaultSortOrder: 'ascend',

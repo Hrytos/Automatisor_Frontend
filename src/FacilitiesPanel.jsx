@@ -24,6 +24,7 @@ import { facilityAddressToScope } from './utils/contextSerialize.js'
 import { CHAT_TOPIC } from './services/askAutomatisorChat.js'
 import { formatRequestSiteSuccess, refreshTeamPlanContext } from './plans/index.js'
 import ProcessingTimeline from './components/ProcessingTimeline.jsx'
+import { subscribePortfolioChanged } from './lib/portfolioEvents.js'
 
 function displayFitment(fitment) {
   return hasFitmentVerdict(fitment) ? fitment : null
@@ -45,10 +46,10 @@ const fitmentOptions = ['Yes', 'No', 'Maybe']
 
 /** Plan / account waiting for a slot — not the same as actively processing. */
 function isResearchPlanQueued(row, catalogMode) {
+  if (row.planQueued) return true
   const activelyProcessing =
     row.preAssessmentStatus === 'running' || row.storedPreAssessmentStatus === 'running'
   if (activelyProcessing) return false
-  if (row.planQueued) return true
   return catalogMode && row.inPortfolio && row.canRequestResearch === false
 }
 
@@ -203,6 +204,15 @@ function FacilitiesPanel({ accountId, projectId, onCohortChange, onOpenResearch,
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false))
   }, [accountId, projectId, catalogMode])
+
+  useEffect(() => {
+    return subscribePortfolioChanged(() => {
+      refreshFacilitiesRef
+        .current()
+        .then((normalized) => kickBackgroundJobsRef.current(normalized))
+        .catch((err) => console.error('Failed to refresh facilities after portfolio change', err))
+    })
+  }, [])
 
   // Poll while any facility needs pipeline or ICP work (including catalog rows mid-Request).
   useEffect(() => {

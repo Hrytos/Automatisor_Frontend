@@ -29,10 +29,17 @@ function SignalsInsightsIcon({
   processingLabel = 'Processing signals…',
 }) {
   const ready = state === 'ready'
-  const processing = state === 'processing' || state === 'queued'
+  const processing = state === 'processing'
+  const queued = state === 'queued'
   const disabled = !ready
 
-  const tooltip = processing ? processingLabel : ready ? `Open ${title.toLowerCase()}` : 'Signals not available yet'
+  const tooltip = processing
+    ? processingLabel
+    : queued
+      ? 'Waiting for a processing slot'
+      : ready
+        ? `Open ${title.toLowerCase()}`
+        : 'Signals not available yet'
   const label = processing ? 'Processing' : 'Signals'
 
   const style = ready

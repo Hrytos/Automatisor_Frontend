@@ -561,6 +561,9 @@ const AccountsTable = forwardRef(function AccountsTable(
       render: (_, record) => {
         const stage = getStage(record.id)
         const processing = record.processing || {}
+        if (processing.planQueued || record.planQueued) {
+          return <PortfolioMetricCell state="empty" kind="accountSignals" showEmptyHint />
+        }
         if (isDiscoveringAccountSignals(stage) || processing.accountSignalsProcessing) {
           return <PortfolioMetricCell state="processing" kind="accountSignals" label="Processing" />
         }
@@ -588,6 +591,10 @@ const AccountsTable = forwardRef(function AccountsTable(
       ),
       render: (_, record) => {
         const stage = getStage(record.id)
+        const processing = record.processing || {}
+        if (processing.planQueued || record.planQueued || processing.sitesBlockedByQueue) {
+          return <PortfolioMetricCell state="empty" kind="accountSignals" showEmptyHint />
+        }
         const hasSites = facilitiesCountForRow(record, projectId) > 0
         const hasSignals = (record.facilityLevelBuyingSignals?.length ?? 0) > 0
         const sitesBusy =

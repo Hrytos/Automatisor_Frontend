@@ -32,6 +32,7 @@ function CampaignDetailPage({
 
   const {
     loading,
+    missing,
     cohort,
     campaignSummary,
     campaignsByAccountId,
@@ -59,6 +60,11 @@ function CampaignDetailPage({
     const fresh = tableRef.current.getAccountRow(selectedAccount.id)
     if (fresh) setSelectedAccount(fresh)
   }, [selectedAccount?.id, accountsRefreshToken, refreshToken])
+
+  useEffect(() => {
+    if (!missing) return
+    navigate(PATH.prospect, { replace: true })
+  }, [missing, navigate])
 
   useEffect(() => {
     if (!projectId) return undefined

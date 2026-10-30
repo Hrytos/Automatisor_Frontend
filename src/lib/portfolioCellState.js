@@ -58,6 +58,7 @@ export const CELL_STATE = {
   PROCESSING: 'processing',
   READY: 'ready',
   ERROR: 'error',
+  NO_MATCH: 'noMatch',
 }
 
 /** Per-account rollup from team site links + metadata + site research rows. */
@@ -156,6 +157,8 @@ export function buildAccountProcessingFlags({
   siteActivity = {},
   hasIcpSegments = true,
   planQueued = false,
+  /** True only when `icpFitCounts` was computed from the saved segments (not a placeholder). */
+  icpCountsKnown = false,
 }) {
   const mergedAccountRow = accountResearchRow || {}
   const accountSignalsProcessing =
@@ -195,10 +198,25 @@ export function buildAccountProcessingFlags({
     !hasIcpFit &&
     (siteActivity.pendingIcp > 0 || siteActivity.icpProcessing > 0)
 
+  // Every in-plan site finished research and was scored against the saved profiles, yet none
+  // matched: that is a result ("No match"), not pending work.
+  const icpNoMatch =
+    icpCountsKnown &&
+    !planQueued &&
+    hasIcpSegments &&
+    !hasIcpFit &&
+    (siteActivity.total || 0) > 0 &&
+    (siteActivity.done || 0) > 0 &&
+    (siteActivity.done || 0) + (siteActivity.queued || 0) >= siteActivity.total &&
+    (siteActivity.running || 0) === 0 &&
+    (siteActivity.pendingIcp || 0) === 0 &&
+    (siteActivity.icpProcessing || 0) === 0
+
   return {
     accountSignalsProcessing,
     solutionFitProcessing,
     icpFitProcessing,
+    icpNoMatch,
     sitesBlockedByQueue,
     researchWindowOnly,
     planQueued,
@@ -245,6 +263,7 @@ export function resolvePortfolioCellState({
       if (flags.sitesBlockedByQueue || flags.researchWindowOnly) return CELL_STATE.EMPTY
       if (hasBandCounts(row.icpFitCounts || {}, ICP_FIT_BANDS)) return CELL_STATE.READY
       if (!hasIcpSegments) return CELL_STATE.EMPTY
+      if (flags.icpNoMatch) return CELL_STATE.NO_MATCH
       if (flags.icpFitProcessing || flags.solutionFitProcessing) return CELL_STATE.PROCESSING
       if ((row.portfolioFacilitiesCount ?? row.facilitiesCount ?? 0) === 0) return CELL_STATE.EMPTY
       return CELL_STATE.PROCESSING
@@ -276,6 +295,8 @@ export function resolvePortfolioCellState({
         return CELL_STATE.PROCESSING
       }
       if (hasBandCounts(row.icpFitCounts || {}, ICP_FIT_BANDS)) return CELL_STATE.READY
+      // Scored against the saved profiles but no segment matched this site.
+      if (hasIcpSegments && row.icpScoredAt) return CELL_STATE.NO_MATCH
       return CELL_STATE.EMPTY
     }
     default:

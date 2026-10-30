@@ -1,3 +1,5 @@
+import { supabase } from '../lib/supabaseClient.js'
+import { getTeamId } from '../lib/teamId.js'
 import { serializeContextTier, SCOPE_LABEL } from '../utils/contextSerialize.js'
 import {
   getAccountLevelContextFromRows,
@@ -24,6 +26,12 @@ function mergeTier(packs, tierKey) {
       return `### ${label}\n${body}`
     })
     .join('\n\n')
+}
+
+function siteContextOrEmpty(rows, siteScopeOrAddressOrSiteId) {
+  const siteRaw = getSiteLevelContextFromRows(rows, siteScopeOrAddressOrSiteId)
+  if (!isNonEmptyObject(siteRaw)) return unpackContextColumn({})
+  return mergeAccountAndSiteContext(rows, siteScopeOrAddressOrSiteId)
 }
 
 function mergeAccountAndSiteContext(rows, siteScopeOrAddressOrSiteId) {
@@ -68,7 +76,22 @@ function mergeAccountAndSiteContext(rows, siteScopeOrAddressOrSiteId) {
  * scope "messaging" merges account + Oconomowoc + Indianapolis into
  * pre-serialized strings (high/all), marked with preSerialized: true.
  */
+async function teamStillHasAccount(accountId) {
+  const id = String(accountId || '').trim()
+  if (!id) return false
+  const teamId = await getTeamId()
+  const { data, error } = await supabase
+    .from('automatisor_team_account')
+    .select('account_id')
+    .eq('team_id', teamId)
+    .eq('account_id', id)
+    .maybeSingle()
+  if (error) throw error
+  return Boolean(data)
+}
+
 export async function getAskContext(accountId, scope) {
+  if (!(await teamStillHasAccount(accountId))) return unpackContextColumn({})
   const rows = await listTeamResearch(accountId)
 
   // A caller without a site to scope to should still get an answer from account-level context
@@ -101,12 +124,12 @@ export async function getAskContext(accountId, scope) {
   }
 
   if (scope === 'oconomowoc' || scope === 'indianapolis') {
-    return mergeAccountAndSiteContext(rows, scope)
+    return siteContextOrEmpty(rows, scope)
   }
 
-  // Facility-report Ask: merge account + site context (address or site_id scope).
+  // Facility-report Ask: merge account + site context only while that site is still on the team.
   if (typeof scope === 'string' && scope.trim()) {
-    return mergeAccountAndSiteContext(rows, scope.trim())
+    return siteContextOrEmpty(rows, scope.trim())
   }
 
   throw new Error(

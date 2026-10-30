@@ -8,6 +8,7 @@ import Drawer from './AppDrawer.jsx'
 import NotesPanel from './NotesPanel.jsx'
 import { getTeamPlanContext, hasIntegration } from './plans/index.js'
 import { capture } from './lib/analytics.js'
+import { subscribePortfolioChanged } from './lib/portfolioEvents.js'
 
 const { Title, Text } = Typography
 
@@ -76,6 +77,18 @@ function PeoplePage({ filter, onClearFilter }) {
         setError(err.message || 'Failed to load people')
       })
       .finally(() => setLoading(false))
+  }, [loadPeople])
+
+  useEffect(() => {
+    if (!notesAccountId) return
+    if (people.some((row) => row.accountId === notesAccountId)) return
+    setNotesAccountId(null)
+  }, [people, notesAccountId])
+
+  useEffect(() => {
+    return subscribePortfolioChanged(() => {
+      loadPeople().catch((err) => console.error('Failed to refresh people after portfolio change', err))
+    })
   }, [loadPeople])
 
   useEffect(() => {

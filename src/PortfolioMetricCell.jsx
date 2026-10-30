@@ -29,6 +29,14 @@ export function PortfolioMetricCell({
     return <Tag color="default">Queued</Tag>
   }
 
+  if (state === CELL_STATE.NO_MATCH) {
+    return (
+      <Tooltip title="Scored against your ideal facility profiles — no profile matched this site">
+        <Text type="secondary">No match</Text>
+      </Tooltip>
+    )
+  }
+
   if (state === CELL_STATE.ERROR) {
     return (
       <Tooltip title="AI processing paused — try again later">

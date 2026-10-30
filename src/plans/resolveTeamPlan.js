@@ -17,7 +17,7 @@ export async function getTeamPlanContext(teamId) {
   if (hit?.promise) return hit.promise
   if (hit?.value && Date.now() - hit.at < PLAN_CONTEXT_TTL_MS) return hit.value
 
-  const promise = loadTeamPlanContext(tid)
+  const promise = loadWithOneRetry(tid)
   planContextCache.set(tid, { promise })
   try {
     const value = await promise
@@ -37,6 +37,21 @@ const planContextCache = new Map()
 /** Drop cached plan contexts, e.g. when the user switches team. */
 export function clearTeamPlanContextCache() {
   planContextCache.clear()
+}
+
+// Supabase's gateway sometimes answers 502/503/504 for a moment (the browser reports it as a
+// CORS or "Failed to fetch" error). Those clear on their own, so try once more before failing.
+const TRANSIENT_ERROR = /failed to fetch|networkerror|network error|load failed|502|503|504|bad gateway|gateway|timeout/i
+const RETRY_DELAY_MS = 700
+
+async function loadWithOneRetry(tid) {
+  try {
+    return await loadTeamPlanContext(tid)
+  } catch (error) {
+    if (!TRANSIENT_ERROR.test(String(error?.message || ''))) throw error
+    await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS))
+    return loadTeamPlanContext(tid)
+  }
 }
 
 async function loadTeamPlanContext(tid) {

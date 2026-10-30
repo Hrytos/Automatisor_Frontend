@@ -88,20 +88,21 @@ async function startSitePipeline(accountId, siteId, address) {
     isAccountProcessingEligible(accountId, { refresh: true }),
     isSiteProcessingEligible(siteId, { refresh: true }),
   ])
-  if (!siteEligible) return
-
-  if (accountEligible) {
-    await updateFacility(accountId, siteId, { preAssessmentStatus: 'running' })
-    const { processAccountPipeline, processSitePipeline } = await import('../services/researchPipeline.js')
-    processAccountPipeline(accountId).catch((err) =>
-      console.error('[facilities] Account pipeline failed after site add', err),
-    )
-    processSitePipeline(accountId, siteId, { address }).catch((err) =>
-      console.error('[facilities] Site pipeline failed after add', err),
-    )
-  } else {
-    await updateFacility(accountId, siteId, { preAssessmentStatus: '' })
+  if (!accountEligible || !siteEligible) {
+    if (meta.preAssessmentStatus === 'running') {
+      await updateFacility(accountId, siteId, { preAssessmentStatus: '' })
+    }
+    return
   }
+
+  await updateFacility(accountId, siteId, { preAssessmentStatus: 'running' })
+  const { processAccountPipeline, processSitePipeline } = await import('../services/researchPipeline.js')
+  processAccountPipeline(accountId).catch((err) =>
+    console.error('[facilities] Account pipeline failed after site add', err),
+  )
+  processSitePipeline(accountId, siteId, { address }).catch((err) =>
+    console.error('[facilities] Site pipeline failed after add', err),
+  )
 }
 
 function asMeta(raw) {

@@ -30,6 +30,7 @@
     "migrate:automatisor-chat-share-grant-only": "npx supabase db query --linked -f scripts/migrate_automatisor_chat_share_grant_only.sql --yes",
     "migrate:automatisor-chat-share-candidates": "npx supabase db query --linked -f scripts/migrate_automatisor_chat_share_candidates.sql --yes",
     "migrate:automatisor-invite-auto-approve": "npx supabase db query --linked -f scripts/migrate_automatisor_invite_auto_approve.sql --yes",
+    "migrate:automatisor-chat-share-copy": "npx supabase db query --linked -f scripts/migrate_automatisor_chat_share_copy_on_share.sql --yes",
     "migrate:remove-automatisor-collaboration": "npx supabase db query --linked -f scripts/remove_automatisor_collaboration.sql --yes",
     "regenerate:signals": "node scripts/regenerate-team-signals.mjs",
     "regenerate:fitment": "node scripts/regenerate-team-fitment.mjs",

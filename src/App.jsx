@@ -69,6 +69,7 @@ import { backfillQueuedPortfolioProcessing } from './plans/backfillProcessing.js
 import { getTeamPlanContext } from './plans/index.js'
 import { clearTeamPlanContextCache } from './plans/resolveTeamPlan.js'
 import { clearProcessingEligibilityCache } from './plans/processingEligibility.js'
+import { subscribePortfolioChanged } from './lib/portfolioEvents.js'
 
 function facilitySiteId(facility) {
   return String(facility?.siteId || facility?.facilityKey || '')
@@ -148,6 +149,30 @@ function App() {
 
   const [accountsRefreshToken, setAccountsRefreshToken] = useState(0)
   const [prospectRefreshToken, setProspectRefreshToken] = useState(0)
+
+  const routeSiteIdRef = useRef(routeSiteId)
+  routeSiteIdRef.current = routeSiteId
+
+  useEffect(() => {
+    return subscribePortfolioChanged(() => {
+      setAccountsRefreshToken((token) => token + 1)
+      setProspectRefreshToken((token) => token + 1)
+      getTeamId()
+        .then((teamId) => setRecentProspectProjectId(readRecentProspectCampaign(teamId)))
+        .catch(() => {})
+      const openSiteId = routeSiteIdRef.current
+      if (!openSiteId) return
+      listFacilitiesDirectory()
+        .then((rows) => {
+          const stillThere = (rows || []).some((facility) => facilitySiteId(facility) === openSiteId)
+          if (stillThere || routeSiteIdRef.current !== openSiteId) return
+          loadedFacilitySiteRef.current = null
+          setSelectedFacility(null)
+          navigate(PATH.facilities, { replace: true })
+        })
+        .catch((err) => console.error('Failed to recheck open facility after portfolio change', err))
+    })
+  }, [navigate])
   const [recentProspectProjectId, setRecentProspectProjectId] = useState(null)
   const [qualifyInitialTab, setQualifyInitialTab] = useState('create')
   const [selectedFacility, setSelectedFacility] = useState(null)
@@ -895,6 +920,12 @@ function App() {
         }}
         superAdmin={superAdmin}
         showGettingStarted={accessPending}
+        activeChatId={sharedChatId}
+        onOpenChat={(chatId) => {
+          const params = new URLSearchParams(location.search)
+          params.set('chat', chatId)
+          navigate({ pathname: location.pathname, search: `?${params.toString()}` })
+        }}
       />
       {sharedChatId ? (
         <SharedAskChat

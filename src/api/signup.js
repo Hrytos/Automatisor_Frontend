@@ -2,6 +2,7 @@ import { supabase } from '../lib/supabaseClient.js'
 import { normalizeCompanyDomain } from '../lib/companyDomain.js'
 import { USER_SELECT, cacheAbmUser, findUsersByEmail } from '../lib/abmUser.js'
 import { readInviteTokenForSession, readTeamInviteToken } from '../lib/teamInvite.js'
+import { invokeAuthedFunction } from '../lib/invokeAuthedFunction.js'
 
 export async function findOrgByDomain(domain) {
   const normalized = normalizeCompanyDomain(domain)
@@ -135,12 +136,13 @@ export async function sendRequestReceivedEmail(email) {
 export async function provisionSignupTeam({ inviteToken } = {}) {
   const token = String(inviteToken || readTeamInviteToken() || '').trim()
   const body = token ? { inviteToken: token } : {}
-  const { data, error } = await supabase.functions.invoke('provision-signup-team', { body })
-  const detail = data?.error || (await readFunctionError(error))
-  if (error || data?.error) {
-    throw new Error(detail || error?.message || 'Failed to set up your workspace.')
+  // Sends the current session token explicitly and, on a 401, refreshes it and tries once more.
+  // A plain invoke sent a stale token right after sign-in or a long idle tab.
+  try {
+    return await invokeAuthedFunction('provision-signup-team', body)
+  } catch (err) {
+    throw new Error(err?.message || 'Failed to set up your workspace.')
   }
-  return data
 }
 
 function sortSignupRequestRows(rows) {

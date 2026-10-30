@@ -68,8 +68,6 @@ export async function sendChatShareEmail({
   const hasDetail = !!(detailLabel && detailValue)
   const linkText = 'Click here to read'
   const signoff = company ? `${first}, ${company}` : first
-  const team = clean(teamName, 120)
-  const joinLine = invited && team ? `You are invited to join ${team} to see it.` : ''
   const appUrl = (Deno.env.get('APP_URL') || 'https://app.automatisor.com').replace(/\/$/, '')
   const logoUrl = Deno.env.get('EMAIL_LOGO_URL') || `${appUrl}/automatisor-logo.png`
 
@@ -82,7 +80,6 @@ export async function sendChatShareEmail({
   ${p(`<strong>${escapeHtml(first)}</strong> shared with you:`, 'margin-bottom:6px;')}
   ${hasDetail ? row(detailLabel, detailValue) : ''}
   ${row('Topic', title)}
-  ${joinLine ? p(escapeHtml(joinLine), 'margin-top:12px;') : ''}
   <p style="margin:18px 0 6px;">
     <a href="${escapeHtml(url)}" style="background:#F25C19;color:#ffffff;text-decoration:none;font-weight:bold;font-size:14px;padding:10px 20px;border-radius:6px;display:inline-block;">${linkText}</a>
   </p>
@@ -98,8 +95,6 @@ export async function sendChatShareEmail({
     `${first} shared with you:`,
     hasDetail ? `${detailLabel}: ${detailValue}` : null,
     `Topic: ${title}`,
-    joinLine ? '' : null,
-    joinLine || null,
     '',
     `${linkText}: ${url}`,
     '',

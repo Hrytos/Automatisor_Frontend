@@ -73,3 +73,12 @@ export async function deleteNote(accountId, noteKey) {
     notes.filter((n) => !(n.key === noteKey && n.accountId === accountId)),
   )
 }
+
+export async function deleteAccountNotes(accountId) {
+  if (!accountId) return
+  const { teamId, notes } = await loadTeamNotes()
+  await persistNotes(
+    teamId,
+    notes.filter((n) => n.accountId !== accountId),
+  )
+}
