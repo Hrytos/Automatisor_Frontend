@@ -52,6 +52,19 @@ function hasBandCounts(counts, bands) {
   return bands.some(({ key }) => (counts?.[key] || 0) > 0)
 }
 
+/** An ICP run that died mid-way (tab closed, crash) leaves icpProcessing=true behind. */
+export const ICP_PROCESSING_STALE_MS = 10 * 60 * 1000
+
+/**
+ * True only for a live ICP run: the flag is set and was stamped recently. A flag with no
+ * timestamp (legacy) or an old one is stale — treat it as not processing so the site is re-scored.
+ */
+export function isIcpProcessingActive(meta) {
+  if (!meta?.icpProcessing) return false
+  const startedAt = Date.parse(meta.icpProcessingAt || '')
+  return Number.isFinite(startedAt) && Date.now() - startedAt < ICP_PROCESSING_STALE_MS
+}
+
 export const CELL_STATE = {
   EMPTY: 'empty',
   QUEUED: 'queued',
@@ -107,7 +120,7 @@ export function summarizeAccountSiteActivity(
       if (!hasFitmentVerdict(fitment)) {
         summary.pendingFit += 1
       }
-      if (meta.icpProcessing) {
+      if (isIcpProcessingActive(meta)) {
         summary.icpProcessing += 1
       } else if (!meta.icpScoredAt) {
         summary.pendingIcp += 1
@@ -286,6 +299,8 @@ export function resolvePortfolioCellState({
     case 'facilityIcpFit': {
       if (row.planQueued) return CELL_STATE.QUEUED
       if (row.icpProcessing) return CELL_STATE.PROCESSING
+      // Matches already saved for this site: show them even if a background re-score is pending.
+      if (hasBandCounts(row.icpFitCounts || {}, ICP_FIT_BANDS)) return CELL_STATE.READY
       if (
         hasIcpSegments &&
         row.researchReady &&

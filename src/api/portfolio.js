@@ -16,6 +16,7 @@ import {
 } from './teamResearch.js'
 import {
   buildAccountProcessingFlags,
+  isIcpProcessingActive,
   summarizeAccountSiteActivity,
 } from '../lib/portfolioCellState.js'
 import {
@@ -561,7 +562,7 @@ function mapAccountSiteToFacilityRow(
     solutionFitScore:
       catalogBrowse && !inPortfolio ? null : solutionReady ? solutionFit.score : null,
     icpScoredAt: catalogBrowse && !inPortfolio ? null : (meta.icpScoredAt ?? null),
-    icpProcessing: catalogBrowse && !inPortfolio ? false : !!meta.icpProcessing,
+    icpProcessing: catalogBrowse && !inPortfolio ? false : isIcpProcessingActive(meta),
     inPortfolio: !!inPortfolio,
     portfolioCreatedAt: portfolioCreatedAt || null,
   }

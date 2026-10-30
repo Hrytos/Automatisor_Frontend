@@ -133,7 +133,10 @@ async function runSiteIcpMatching(accountId, siteId, { address } = {}) {
     return { skipped: reason }
   }
 
-  await updateFacility(accountId, siteId, { icpProcessing: true })
+  await updateFacility(accountId, siteId, {
+    icpProcessing: true,
+    icpProcessingAt: new Date().toISOString(),
+  })
   try {
     const icpResult = await matchSiteAgainstExistingIcpSegments(accountId, siteId, { address })
     const skipped = icpResult.skipped || null
