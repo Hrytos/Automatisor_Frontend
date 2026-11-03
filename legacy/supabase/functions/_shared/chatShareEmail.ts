@@ -77,7 +77,7 @@ export async function sendChatShareEmail({
   const html = `
 <div>
   ${note ? p(escapeHtml(note).replace(/\n/g, '<br>'), 'margin-bottom:16px;') : ''}
-  ${p(`<strong>${escapeHtml(first)}</strong> shared with you:`, 'margin-bottom:6px;')}
+  ${p(`<strong>${escapeHtml(first)}</strong> invited you to a chat:`, 'margin-bottom:6px;')}
   ${hasDetail ? row(detailLabel, detailValue) : ''}
   ${row('Topic', title)}
   <p style="margin:18px 0 6px;">
@@ -92,7 +92,7 @@ export async function sendChatShareEmail({
   const text = [
     note,
     note ? '' : null,
-    `${first} shared with you:`,
+    `${first} invited you to a chat:`,
     hasDetail ? `${detailLabel}: ${detailValue}` : null,
     `Topic: ${title}`,
     '',
@@ -109,7 +109,7 @@ export async function sendChatShareEmail({
   await sendMail({
     toEmail,
     ccEmail,
-    subject: `${first} on Automatisor shared something you should look at`,
+    subject: `${first} on Automatisor invited you to a chat`,
     html,
     text,
   })

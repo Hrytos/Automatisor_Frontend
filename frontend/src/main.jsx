@@ -9,10 +9,12 @@ import { brandNavy, brandOrange, primaryTagStyle } from './tagStyles.js'
 import { initAnalytics, posthog } from './lib/analytics.js'
 import { initCrisp } from './lib/crisp.js'
 import { installStaleBundleReload } from './lib/staleBundleReload.js'
+import { initSentry, SentryErrorBoundary } from './lib/sentry.js'
 
 export { primaryTagStyle }
 
 installStaleBundleReload()
+initSentry()
 
 initAnalytics()
 initCrisp()
@@ -64,7 +66,9 @@ createRoot(document.getElementById('root')).render(
           },
         }}
       >
-        <App />
+        <SentryErrorBoundary>
+          <App />
+        </SentryErrorBoundary>
       </ConfigProvider>
     </PostHogProvider>
     </BrowserRouter>

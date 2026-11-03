@@ -64,6 +64,7 @@ import {
   siteIdFromPathname,
 } from './appRoutes.js'
 import { capture, identifyUser } from './lib/analytics.js'
+import { reportError, setSentryUser } from './lib/sentry.js'
 import { identifyCrispUser, openCrispChat } from './lib/crisp.js'
 import { backfillQueuedPortfolioProcessing } from './plans/backfillProcessing.js'
 import { getTeamPlanContext } from './plans/index.js'
@@ -494,13 +495,15 @@ function App() {
           portfolioBackfillKeyRef.current !== planGateKey
         ) {
           portfolioBackfillKeyRef.current = planGateKey
-          backfillQueuedPortfolioProcessing(ctx.teamId).catch((err) =>
-            console.error('[app] Processing backfill failed', err),
-          )
+          backfillQueuedPortfolioProcessing(ctx.teamId).catch((err) => {
+            console.error('[app] Processing backfill failed', err)
+            reportError(err, { area: 'plan.backfill' })
+          })
         }
       })
       .catch((err) => {
         console.error('[app] Failed to resolve plan gate', err)
+        reportError(err, { area: 'plan.gate' })
         if (!cancelled) setPlanGate('ok')
       })
 
@@ -529,6 +532,12 @@ function App() {
         impersonating: Boolean(workspace?.orgId && workspace.orgId !== abmUser.org_id),
       }
       identifyUser(abmUser, identifyExtras)
+      setSentryUser({
+        userId: abmUser.user_id,
+        teamId: identifyExtras.team_id,
+        orgId: identifyExtras.workspace_org_id,
+        isSuperAdmin: identifyExtras.is_super_admin,
+      })
       identifyCrispUser(abmUser, identifyExtras)
     })()
     return () => {
@@ -918,7 +927,6 @@ function App() {
         onSupportClick={() => {
           if (openCrispChat()) capture('support_opened')
         }}
-        superAdmin={superAdmin}
         showGettingStarted={accessPending}
         activeChatId={sharedChatId}
         onOpenChat={(chatId) => {

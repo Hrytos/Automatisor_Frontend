@@ -65,7 +65,7 @@ async def send_chat_share_email(
 
     html = f"""<div>
   {p(escape_html(note).replace(chr(10), '<br>'), 'margin-bottom:16px;') if note else ''}
-  {p(f'<strong>{escape_html(first)}</strong> shared with you:', 'margin-bottom:6px;')}
+  {p(f'<strong>{escape_html(first)}</strong> invited you to a chat:', 'margin-bottom:6px;')}
   {row(detail_label, detail_value) if has_detail else ''}
   {row('Topic', title)}
   <p style="margin:18px 0 6px;">
@@ -79,7 +79,7 @@ async def send_chat_share_email(
     lines = [
         note,
         "" if note else None,
-        f"{first} shared with you:",
+        f"{first} invited you to a chat:",
         f"{detail_label}: {detail_value}" if has_detail else None,
         f"Topic: {title}",
         "",
@@ -91,7 +91,7 @@ async def send_chat_share_email(
         "Visit Automatisor.com to learn more",
     ]
     text = "\n".join(line for line in lines if line is not None)
-    await send_email(to_email, f"{first} on Automatisor shared something you should look at", text, html, cc=cc_email or None)
+    await send_email(to_email, f"{first} on Automatisor invited you to a chat", text, html, cc=cc_email or None)
 
 
 @endpoint("chat-share")
@@ -153,8 +153,8 @@ async def share(
                         "p_team_id": team_id,
                         "p_actor_user_id": actor_user_id,
                         "p_kind": "chat.shared",
-                        "p_title": "A chat was shared with you",
-                        "p_body": f"{actor_name} shared “{chat_title}”",
+                        "p_title": "You were invited to a chat",
+                        "p_body": f"{actor_name} invited you to “{chat_title}”",
                         "p_href": open_path,
                         "p_payload": {"session_id": sid},
                     },

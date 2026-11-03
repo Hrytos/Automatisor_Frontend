@@ -1,4 +1,5 @@
 import { apiPost } from '../lib/apiClient.js'
+import { supabase } from '../lib/supabaseClient.js'
 import { getTeamId } from '../lib/teamId.js'
 import { publicChatMessages } from '../lib/chatArchive.js'
 
@@ -209,7 +210,7 @@ function announceChatActivity() {
  * Includes copies of chats shared with them, whether or not they have written in them.
  * Returns [] when the migration is not installed yet, so the sidebar just stays empty.
  */
-export async function listRecentChats(limit = 5) {
+export async function listRecentChats(limit = 3) {
   // The workspace team, so a super admin sees the chats of the team they are working in.
   let teamId = null
   try {
@@ -279,8 +280,10 @@ export async function getReadableChatSession(sessionId) {
 
 function mapReadableSession(data) {
   const ctx = data.ask_context && typeof data.ask_context === 'object' ? data.ask_context : {}
+  const access =
+    data.access === 'shared_with' ? 'shared_with' : data.access === 'owner' || data.access === 'sharer' ? 'owner' : 'grant'
   return {
-    access: data.access === 'owner' ? 'owner' : 'grant',
+    access,
     sessionId: data.session_id,
     title: data.title || '',
     topic: data.topic,
@@ -294,7 +297,40 @@ function mapReadableSession(data) {
     contextScope: typeof ctx.contextScope === 'string' ? ctx.contextScope : null,
     signalMeta: ctx.signalMeta && typeof ctx.signalMeta === 'object' ? ctx.signalMeta : undefined,
     sharedByName: data.shared_by_name || '',
+    participants: (Array.isArray(data.participants) ? data.participants : []).map((person) => ({
+      userId: person.user_id,
+      name: person.name || 'Teammate',
+      role: person.role === 'sharer' ? 'sharer' : 'shared_with',
+    })),
   }
+}
+
+/**
+ * Live messages for an open chat. Supabase Realtime only signals that the chat changed;
+ * the messages are re-read through the API. No-ops when Realtime is not enabled for the table.
+ */
+export function subscribeToChat(sessionId, onMessages) {
+  if (!sessionId || !supabase) return () => {}
+  const channel = supabase
+    .channel(`chat-${sessionId}`)
+    .on(
+      'postgres_changes',
+      { event: 'UPDATE', schema: 'public', table: 'automatisor_chatbot', filter: `session_id=eq.${sessionId}` },
+      () => {
+        getReadableChatSession(sessionId)
+          .then((row) => onMessages(row.messages))
+          .catch(() => {})
+      },
+    )
+    .subscribe()
+  return () => {
+    supabase.removeChannel(channel)
+  }
+}
+
+/** Sharer only. */
+export async function removeChatParticipant(sessionId, userId) {
+  await apiPost('/chats/remove-participant', { sessionId, userId })
 }
 
 /**

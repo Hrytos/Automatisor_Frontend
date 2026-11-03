@@ -317,6 +317,56 @@ strong {
 }
 
 /* Sidebar: recent chats. */
+.recent-chat-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 20px;
+  padding-left: 12px;
+  padding-right: 2px;
+}
+
+.recent-chat-log-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: rgba(0, 0, 0, 0.55);
+  cursor: pointer;
+}
+
+.recent-chat-log-btn:hover {
+  background: rgba(255, 255, 255, 0.65);
+  color: #030149;
+}
+
+.chat-log-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.chat-log-item:hover {
+  background: rgba(3, 1, 73, 0.06);
+}
+
+.chat-log-item-active {
+  background: rgba(3, 1, 73, 0.08);
+}
+
 .recent-chat-item {
   display: flex;
   align-items: flex-start;
@@ -1810,6 +1860,83 @@ strong {
   font-size: 13px;
 }
 
+/* Ask drawer — people above the context card. Automatisor is always the first face. */
+.chat-people-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  margin: -8px 0 2px;
+  line-height: 0;
+}
+
+.chat-people {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  line-height: 0;
+}
+
+.chat-people-faces.ant-avatar-group {
+  display: inline-flex;
+  align-items: center;
+}
+
+.chat-people-faces.ant-avatar-group .ant-avatar {
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 1px rgba(3, 1, 73, 0.06);
+}
+
+.chat-people-automatisor.ant-avatar {
+  background: #fff;
+}
+
+.chat-people-automatisor.ant-avatar img {
+  object-fit: contain;
+  padding: 3px;
+}
+
+.chat-people-faces.ant-avatar-group > :not(:first-child),
+.chat-people-faces.ant-avatar-group .ant-avatar:not(:first-child) {
+  margin-inline-start: -10px;
+}
+
+.chat-people-add {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1.5px dashed rgba(3, 1, 73, 0.45);
+  background: #fff;
+  color: #030149;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.chat-people-add:hover {
+  border-color: #f25c19;
+  color: #f25c19;
+}
+
+.chat-people-popover {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.chat-people-remove {
+  border: none;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  color: #f25c19;
+  font-size: 12px;
+}
+
 /* Super-admin org picker — page shell */
 .org-select-page {
   min-height: 100vh;
@@ -1869,12 +1996,38 @@ strong {
 
 .org-select-page__body {
   width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
 }
 
 .org-select-page__toolbar {
   display: flex;
-  align-items: stretch;
+  align-items: center;
+  flex-wrap: wrap;
   gap: 12px;
+  width: 100%;
+}
+
+.signup-requests__email {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.signup-requests__email-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.signup-requests__nowrap {
+  white-space: nowrap;
+}
+
+.signup-requests__table {
   width: 100%;
 }
 

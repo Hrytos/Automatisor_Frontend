@@ -4,6 +4,7 @@ import { clearPendingPasswordSetup } from '../lib/pendingPasswordSetup.js'
 import { clearTeamIdCache } from '../lib/teamId.js'
 import { clearSelectedWorkspace } from '../lib/workspaceContext.js'
 import { capture, resetAnalytics } from '../lib/analytics.js'
+import { clearSentryUser } from '../lib/sentry.js'
 import { resetCrispIfIdentified } from '../lib/crisp.js'
 
 function clearTenancyCaches() {
@@ -147,6 +148,7 @@ export function onAuthStateChange(callback) {
     // sign-in replacement was wiping state after successful token 200. signOut() / signIn() clear explicitly.
     if (event === 'SIGNED_OUT' && !session) {
       resetAnalytics()
+      clearSentryUser()
       resetCrispIfIdentified()
     }
     callback(session, event)
@@ -157,6 +159,7 @@ export function onAuthStateChange(callback) {
 export async function signOut(options) {
   capture('user logged out')
   resetAnalytics()
+  clearSentryUser()
   resetCrispIfIdentified()
   clearTenancyCaches()
   clearPendingPasswordSetup()

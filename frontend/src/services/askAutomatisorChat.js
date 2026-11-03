@@ -232,12 +232,15 @@ export async function sendAskMessage({
   icpPass = null,
   icpSiteIds = null,
   history = null,
+  teamId = '',
+  onQueueStatus,
 }) {
-  const teamId = await getTeamId()
+  // A chat opened from a share carries its own team (a super admin may be in another workspace).
+  const tid = teamId || (await getTeamId())
   const result = await apiJob(
     '/ask/send-message',
     {
-      teamId,
+      teamId: tid,
       sessionId: sessionId || null,
       accountId: accountId || null,
       contextScope: contextScope ?? null,
@@ -248,8 +251,13 @@ export async function sendAskMessage({
       icpSiteIds,
       history: Array.isArray(history) ? history : null,
     },
-    { intervalMs: 1000 },
+    {
+      intervalMs: 1000,
+      // Shared chats answer one question at a time; the backend reports whose turn it is.
+      onProgress: (progress) => onQueueStatus?.(progress?.queueNote || ''),
+    },
   )
+  onQueueStatus?.('')
   // The backend saved both turns; let the sidebar's recent chats refresh.
   if (sessionId && typeof window !== 'undefined') window.dispatchEvent(new Event(CHAT_ACTIVITY_EVENT))
   return result

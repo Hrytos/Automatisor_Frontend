@@ -8,7 +8,7 @@ export const CONTEXT_CARD_ADDRESS_LIMIT = 3
 const ID_RE = /^[0-9a-f-]{32,36}$/i
 
 const accountNameCache = new Map()
-const siteAddressCache = new Map()
+const siteDetailCache = new Map()
 
 function text(value) {
   return String(value || '').trim()
@@ -18,40 +18,67 @@ function looksLikeId(value) {
   return ID_RE.test(text(value))
 }
 
-async function lookupAccountName(accountId) {
-  const id = text(accountId)
-  if (!looksLikeId(id)) return ''
-  if (accountNameCache.has(id)) return accountNameCache.get(id)
-  try {
-    const name = text(await apiPost('/lookups/account-name', { accountId: id }))
-    if (name) accountNameCache.set(id, name)
-    return name
-  } catch {
-    return ''
+async function lookupAccountNames(accountIds) {
+  const ids = [...new Set((accountIds || []).map(text).filter(looksLikeId))]
+  const missing = ids.filter((id) => !accountNameCache.has(id))
+  if (missing.length) {
+    try {
+      const found = (await apiPost('/lookups/account-names', { accountIds: missing })) || {}
+      for (const [accountId, name] of Object.entries(found)) {
+        if (text(name)) accountNameCache.set(accountId, text(name))
+      }
+    } catch {
+      // A missing name leaves the address on its own.
+    }
+    for (const id of missing) {
+      if (!accountNameCache.has(id)) accountNameCache.set(id, '')
+    }
   }
+  return new Map(ids.map((id) => [id, accountNameCache.get(id) || '']))
 }
 
-async function lookupSiteAddresses(siteIds) {
+async function lookupAccountName(accountId) {
+  const names = await lookupAccountNames([accountId])
+  return names.get(text(accountId)) || ''
+}
+
+/** Address plus the account it belongs to, so every address line can name the account. */
+function formatAddressLine(accountName, address) {
+  const name = text(accountName)
+  const place = text(address)
+  if (name && place) return `${name} · ${place}`
+  return place || name
+}
+
+async function lookupSites(siteIds) {
   const ids = [...new Set((siteIds || []).map(text).filter(looksLikeId))]
   const out = new Map()
   const missing = []
   for (const id of ids) {
-    if (siteAddressCache.has(id)) out.set(id, siteAddressCache.get(id))
+    if (siteDetailCache.has(id)) out.set(id, siteDetailCache.get(id))
     else missing.push(id)
   }
   if (missing.length) {
     try {
-      const found = (await apiPost('/lookups/site-addresses', { siteIds: missing })) || {}
-      for (const [siteId, address] of Object.entries(found)) {
-        if (!address) continue
-        siteAddressCache.set(siteId, address)
-        out.set(siteId, address)
+      const found = (await apiPost('/lookups/sites', { siteIds: missing })) || {}
+      for (const [siteId, site] of Object.entries(found)) {
+        if (!site?.address) continue
+        const detail = { address: site.address, accountId: text(site.accountId) }
+        siteDetailCache.set(siteId, detail)
+        out.set(siteId, detail)
       }
     } catch {
       // The card just shows less when a lookup fails.
     }
   }
   return out
+}
+
+async function labeledAddresses(entries) {
+  const names = await lookupAccountNames(entries.map((entry) => entry.accountId))
+  return entries
+    .map((entry) => formatAddressLine(names.get(text(entry.accountId)), entry.address))
+    .filter(Boolean)
 }
 
 /** Whole-team portfolio: total facility count and the first few addresses. */
@@ -68,17 +95,18 @@ function matchAddress(match) {
   return text(match?.facility_address || match?.facilityAddress || match?.facility || match?.address)
 }
 
-function icpAddresses(matches) {
+async function icpAddresses(matches) {
   const seen = new Set()
-  const addresses = []
+  const entries = []
   for (const match of Array.isArray(matches) ? matches : []) {
     const address = matchAddress(match)
-    const key = address.toLowerCase()
+    const accountId = text(match?.account_id || match?.abm_account_id)
+    const key = `${accountId}|${address.toLowerCase()}`
     if (!address || seen.has(key)) continue
     seen.add(key)
-    addresses.push(address)
+    entries.push({ address, accountId })
   }
-  return addresses
+  return labeledAddresses(entries)
 }
 
 function clip(value, max) {
@@ -136,13 +164,14 @@ export async function loadChatContext({
       ? text(contextScope)
       : ''
 
-  const siteAddress = async () => {
+  const resolveSite = async () => {
     const fromMeta = text(
       meta.facilityAddress || (topic === CHAT_TOPIC.FITMENT ? meta.description : ''),
     )
-    if (fromMeta) return fromMeta
-    const looked = (await lookupSiteAddresses([siteId])).get(text(siteId))
-    return looked || scopeAddress
+    const site = (await lookupSites([siteId])).get(text(siteId))
+    const address = fromMeta || site?.address || scopeAddress
+    const account = await lookupAccountName(accountId || site?.accountId)
+    return { address, account, label: formatAddressLine(account, address) }
   }
 
   switch (topic) {
@@ -152,32 +181,23 @@ export async function loadChatContext({
       break
     }
     case CHAT_TOPIC.FACILITY_SIGNALS: {
-      const [address, account] = await Promise.all([siteAddress(), lookupAccountName(accountId)])
-      result.primary = address || 'Facility'
-      if (account) {
-        result.account = account
-        result.lines.push(account)
-      }
+      const site = await resolveSite()
+      result.primary = site.label || 'Facility'
+      result.account = site.account
       signalLines()
       break
     }
     case CHAT_TOPIC.FITMENT: {
-      const [address, account] = await Promise.all([siteAddress(), lookupAccountName(accountId)])
-      result.primary = address || 'Facility'
-      if (account) {
-        result.account = account
-        result.lines.push(account)
-      }
+      const site = await resolveSite()
+      result.primary = site.label || 'Facility'
+      result.account = site.account
       result.tag = text(meta.fitmentVerdict)
       break
     }
     case CHAT_TOPIC.FACILITY_REPORT: {
-      const [address, account] = await Promise.all([siteAddress(), lookupAccountName(accountId)])
-      result.primary = address || 'Facility'
-      if (account) {
-        result.account = account
-        result.lines.push(account)
-      }
+      const site = await resolveSite()
+      result.primary = site.label || 'Facility'
+      result.account = site.account
       break
     }
     case CHAT_TOPIC.MESSAGING_SIGNALS:
@@ -192,9 +212,10 @@ export async function loadChatContext({
         result.lines.push(clip(meta.icpCriteria, 220))
       }
       result.tag = text(meta.segmentFitment)
-      const all = icpAddresses(meta.matches)
+      const all = await icpAddresses(meta.matches)
       if (all.length) result.lines.push(`${all.length} ${all.length === 1 ? 'facility' : 'facilities'} matched`)
       result.addressTotal = all.length
+      result.allAddresses = all
       result.addresses = all.slice(0, CONTEXT_CARD_ADDRESS_LIMIT)
       break
     }
@@ -204,10 +225,12 @@ export async function loadChatContext({
         result.lines.push(clip(meta.icpCriteria, 220))
       }
       result.tag = text(meta.segmentFitment)
-      const address = await siteAddress()
-      if (address) {
-        result.addresses = [address]
+      const site = await resolveSite()
+      if (site.address) {
+        result.addresses = [site.label]
+        result.allAddresses = result.addresses
         result.addressTotal = 1
+        result.account = site.account
       }
       break
     }

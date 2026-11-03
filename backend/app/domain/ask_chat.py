@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import uuid
 from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
@@ -12,12 +13,23 @@ from pathlib import Path
 from app.ai.openai_client import create_chat_completion, default_model, get_assistant_content
 from app.ai.prompts import load_prompt
 from app.core.auth import CurrentUser
+from app.core.jobs import report_progress
 from app.core.endpoint import endpoint
 from app.core.errors import AppError
 from app.core.jsutil import js_str
 from app.domain.ask_context import get_ask_context
 from app.domain.ask_research import get_facilities_ask_context, get_icp_ask_context
-from app.domain.chats import T as CHAT_TOPIC, append_messages_db, chat_owner, get_owned_session_row, public_chat_messages
+from app.domain.chats import (
+    COLLABORATIVE_UNAVAILABLE,
+    T as CHAT_TOPIC,
+    append_messages_db,
+    append_shared,
+    chat_owner,
+    claim_turn,
+    get_owned_session_row,
+    public_chat_messages,
+    read_shared,
+)
 from app.domain.icp import icp_match_site_id
 from app.domain.research_fields import SCOPE_LABEL, serialize_context_tier
 from app.domain.team import get_solution
@@ -237,39 +249,12 @@ async def _solution_or_empty(user: CurrentUser, team_id: str) -> str:
         return ""
 
 
-@endpoint("ask")
-async def send_message(
-    user: CurrentUser,
-    team_id: str,
-    session_id: str | None = None,
-    account_id: str | None = None,
-    context_scope=None,
-    topic: str | None = None,
-    signal_meta: dict | None = None,
-    user_text: str = "",
-    icp_pass: str | None = None,
-    icp_site_ids: list | None = None,
-    history: list | None = None,
-) -> dict:
-    """Build the system prompt from research, ask the model, save both turns."""
+async def _system_prompt(
+    user: CurrentUser, team_id: str, topic, account_id, context_scope, signal_meta: dict | None,
+    meta: dict, user_text: str, is_first: bool, effective_pass: str,
+) -> str:
+    """Prompt for one Ask reply. Shared by the owner path and the shared-chat path."""
     db = user.db
-    owner = await chat_owner(user, team_id) if session_id else None
-    if session_id:
-        row = await get_owned_session_row(owner, session_id)
-        if not row:
-            raise AppError("Chat session not found or access denied")
-        if row.get("archived_at"):
-            raise AppError("This conversation is archived and read-only.")
-        prior = public_chat_messages(row.get("messages"))
-    else:
-        prior = [m for m in history or [] if m.get("role") in ("user", "assistant")]
-    is_first = not any(m.get("role") == "assistant" for m in prior)
-    effective_pass = icp_pass or ("initial" if is_first else "follow_up")
-    meta = dict(signal_meta or {})
-    if isinstance(icp_site_ids, list) and icp_site_ids:
-        meta["icpSiteIds"] = icp_site_ids
-        meta["siteIdsInclude"] = icp_site_ids
-
     if is_facilities_portfolio_topic(topic):
         research, solution = await asyncio.gather(get_facilities_ask_context(db, team_id, user_text), _solution_or_empty(user, team_id))
         system_prompt = build_facilities_portfolio_system_prompt(research, solution)
@@ -287,6 +272,21 @@ async def send_message(
         ctx, solution = await asyncio.gather(get_ask_context(db, team_id, account_id, context_scope), _solution_or_empty(user, team_id))
         system_prompt = build_signal_system_prompt(ctx, signal_meta, context_scope, solution, topic, is_first)
 
+    return system_prompt
+
+
+async def _assistant_reply(
+    user: CurrentUser, team_id: str, topic, account_id, context_scope, signal_meta: dict | None,
+    user_text: str, icp_pass: str | None, icp_site_ids: list | None, prior: list,
+) -> tuple[str, str]:
+    """(reply, effective ICP pass) for a question, given the chat so far."""
+    is_first = not any(m.get("role") == "assistant" for m in prior)
+    effective_pass = icp_pass or ("initial" if is_first else "follow_up")
+    meta = dict(signal_meta or {})
+    if isinstance(icp_site_ids, list) and icp_site_ids:
+        meta["icpSiteIds"] = icp_site_ids
+        meta["siteIdsInclude"] = icp_site_ids
+    system_prompt = await _system_prompt(user, team_id, topic, account_id, context_scope, signal_meta, meta, user_text, is_first, effective_pass)
     api_messages = [
         {"role": "system", "content": f"{load_prompt('ask-rulebook.md').strip()}\n\n---\n\n{system_prompt.strip()}"},
         *({"role": m["role"], "content": m["content"]} for m in prior[-MAX_HISTORY:] if m.get("role") in ("user", "assistant") and m.get("content")),
@@ -295,6 +295,101 @@ async def send_message(
     reply = get_assistant_content(await create_chat_completion({"model": default_model(), "messages": api_messages}))
     if not reply:
         raise AppError("OpenAI returned an empty response", 502)
+    return reply, effective_pass
+
+
+WAIT_FOR_TURN_SECONDS = 1.5
+MAX_TURN_WAITS = 40
+
+
+def _iso_now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+async def _send_shared_message(
+    user: CurrentUser, team_id: str, session_id: str, account_id, context_scope, topic, signal_meta: dict | None,
+    user_text: str, icp_pass: str | None, icp_site_ids: list | None,
+) -> dict:
+    """Shared chats answer one question at a time.
+
+    The question is saved first, then answered when it reaches the front of the queue. While
+    someone else's question is being answered, the job progress says whose
+    (the browser shows it as "Waiting for <name>'s question…").
+    """
+    question_id = str(uuid.uuid4())
+    ask_context = {"contextScope": context_scope or None, "signalMeta": signal_meta or None} if (context_scope or signal_meta) else None
+    await append_shared(
+        user, session_id, [{"id": question_id, "role": "user", "content": user_text, "pending": True, "created_at": _iso_now()}], ask_context,
+    )
+
+    for _ in range(MAX_TURN_WAITS):
+        claim = await claim_turn(user, session_id)
+        if claim.get("status") == "waiting":
+            report_progress(queueNote=f"Waiting for {claim.get('author_name') or 'someone'}'s question…")
+            await asyncio.sleep(WAIT_FOR_TURN_SECONDS)
+            continue
+        if claim.get("status") != "claimed":
+            # Someone else already answered everything, including this question.
+            report_progress(queueNote="")
+            current = await read_shared(user, session_id)
+            return {"reply": "", "messages": public_chat_messages(current.get("messages")), "title": current.get("title") or None}
+
+        report_progress(queueNote="")
+        history = claim.get("history") if isinstance(claim.get("history"), list) else []
+        reply, _ = await _assistant_reply(
+            user, team_id, topic, account_id, context_scope, signal_meta, claim.get("content") or user_text, icp_pass, icp_site_ids, history,
+        )
+        saved = await append_shared(
+            user, session_id,
+            [{"id": str(uuid.uuid4()), "role": "assistant", "content": reply, "reply_to": claim.get("question_id"), "created_at": _iso_now()}],
+        )
+        if claim.get("question_id") == question_id:
+            return {"reply": reply, "messages": saved["messages"], "title": saved["title"]}
+
+    raise AppError("This chat is busy. Try again in a moment.")
+
+
+@endpoint("ask")
+async def send_message(
+    user: CurrentUser,
+    team_id: str,
+    session_id: str | None = None,
+    account_id: str | None = None,
+    context_scope=None,
+    topic: str | None = None,
+    signal_meta: dict | None = None,
+    user_text: str = "",
+    icp_pass: str | None = None,
+    icp_site_ids: list | None = None,
+    history: list | None = None,
+) -> dict:
+    """Build the system prompt from research, ask the model, save both turns.
+
+    A saved chat goes through the shared-chat queue first (anyone the chat was shared with can
+    ask). Without the collaborative SQL, or for an unsaved chat, it is the single-owner path.
+    """
+    if session_id:
+        try:
+            return await _send_shared_message(
+                user, team_id, session_id, account_id, context_scope, topic, signal_meta, user_text, icp_pass, icp_site_ids,
+            )
+        except AppError as err:
+            if err.code != COLLABORATIVE_UNAVAILABLE:
+                raise
+    owner = await chat_owner(user, team_id) if session_id else None
+    if session_id:
+        row = await get_owned_session_row(owner, session_id)
+        if not row:
+            raise AppError("Chat session not found or access denied")
+        if row.get("archived_at"):
+            raise AppError("This conversation is archived and read-only.")
+        prior = public_chat_messages(row.get("messages"))
+    else:
+        prior = [m for m in history or [] if m.get("role") in ("user", "assistant")]
+    is_first = not any(m.get("role") == "assistant" for m in prior)
+    reply, effective_pass = await _assistant_reply(
+        user, team_id, topic, account_id, context_scope, signal_meta, user_text, icp_pass, icp_site_ids, prior,
+    )
 
     now = datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
     stamped = [s for s in icp_site_ids or [] if s] if isinstance(icp_site_ids, list) else []

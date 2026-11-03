@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Typography, Input, Table, Button, Spin, Alert, Space, Popover } from 'antd'
+import { Typography, Input, Table, Button, Spin, Alert, Popover } from 'antd'
 import { DownOutlined, PlusOutlined, SearchOutlined } from '@ant-design/icons'
 import iconLogo from './assets/automatisor-logo-short.png'
 import wordmarkLogo from './assets/automatisor-wordmark.png'
 import AddOrgTeamModal from './components/AddOrgTeamModal.jsx'
+import SignupRequestsPage from './SignupRequestsPage.jsx'
 import { listOrgsForSuperAdmin, listTeamsForOrg } from './api/workspace.js'
 import { setSelectedWorkspace } from './lib/workspaceContext.js'
 import { clearTeamIdCache } from './lib/teamId.js'
@@ -115,6 +116,7 @@ function OrgSelectPage({ onSelected }) {
   const [selectedTeamByOrgId, setSelectedTeamByOrgId] = useState({})
   const [selectingKey, setSelectingKey] = useState(null)
   const [addModalOpen, setAddModalOpen] = useState(false)
+  const [showUsers, setShowUsers] = useState(false)
 
   const reloadOrgs = useCallback(async () => {
     const rows = await listOrgsForSuperAdmin()
@@ -285,42 +287,60 @@ function OrgSelectPage({ onSelected }) {
             <img src={wordmarkLogo} alt="automatisor" className="org-select-page__brand-wordmark" />
           </div>
           <Title level={3} className="org-select-page__title">
-            Select organization
+            {showUsers ? 'Users' : 'Select organization'}
           </Title>
           <Text type="secondary" className="org-select-page__subtitle">
-            Pick a team for the workspace you want to open, then click Select. You can switch later
-            from Profile.
+            {showUsers
+              ? 'Approve people who have signed up. Verified accounts get an access-ready email. Others get a link to set a password.'
+              : 'Pick a team for the workspace you want to open, then click Select. You can switch later from Profile.'}
           </Text>
         </header>
 
-        <Space orientation="vertical" size={20} className="org-select-page__body">
+        <div className="org-select-page__body">
           <div className="org-select-page__toolbar">
-            <Input
-              size="large"
-              className="org-select-page__search"
-              prefix={<SearchOutlined className="org-select-page__search-icon" />}
-              placeholder="Search by company name or domain"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              allowClear
-            />
-            <Button
-              type="default"
-              size="large"
-              icon={<PlusOutlined />}
-              className="org-select-page__add-btn"
-              onClick={() => setAddModalOpen(true)}
-            >
-              Add organization
-            </Button>
+            {showUsers ? (
+              <Button size="large" className="org-select-page__add-btn" onClick={() => setShowUsers(false)}>
+                Back to organizations
+              </Button>
+            ) : (
+              <>
+                <Input
+                  size="large"
+                  className="org-select-page__search"
+                  prefix={<SearchOutlined className="org-select-page__search-icon" />}
+                  placeholder="Search by company name or domain"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  allowClear
+                />
+                <Button
+                  size="large"
+                  className="org-select-page__add-btn"
+                  onClick={() => setShowUsers(true)}
+                >
+                  Users
+                </Button>
+                <Button
+                  type="default"
+                  size="large"
+                  icon={<PlusOutlined />}
+                  className="org-select-page__add-btn"
+                  onClick={() => setAddModalOpen(true)}
+                >
+                  Add organization
+                </Button>
+              </>
+            )}
           </div>
           <AddOrgTeamModal
             open={addModalOpen}
             onClose={() => setAddModalOpen(false)}
             onSuccess={handleProvisionSuccess}
           />
-          {error && <Alert type="error" showIcon title={error} />}
-          {loading ? (
+          {error && <Alert type="error" showIcon title={error} style={{ marginBottom: 16 }} />}
+          {showUsers ? (
+            <SignupRequestsPage isActive={showUsers} embedded />
+          ) : loading ? (
             <div className="org-select-page__loading">
               <Spin />
             </div>
@@ -338,7 +358,7 @@ function OrgSelectPage({ onSelected }) {
               }}
             />
           )}
-        </Space>
+        </div>
       </div>
     </div>
   )

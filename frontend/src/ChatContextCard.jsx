@@ -113,10 +113,10 @@ function ChatContextCard({
 
   if (!context) return null
 
-  const { kind, primary, lines, addresses, addressTotal } = context
+  const { kind, primary, lines, addresses, addressTotal, allAddresses } = context
   const tag = hasDecision ? '' : context.tag
   const extra = Math.max(0, addressTotal - addresses.length)
-  // Single-address chats already show the address as the heading.
+  // Single-address chats already show the address, with its account, as the heading.
   const showAddressList = addresses.length > 0 && !(addresses.length === 1 && addresses[0] === primary)
 
   const Caret = open ? CaretDownOutlined : CaretRightOutlined
@@ -166,7 +166,7 @@ function ChatContextCard({
               {address}
             </Text>
           ))}
-          {extra > 0 ? <MoreAddresses signalMeta={signalMeta} count={extra} /> : null}
+          {extra > 0 ? <MoreAddresses addresses={allAddresses || []} count={extra} /> : null}
         </div>
       ) : null}
       {children ? (
@@ -180,18 +180,18 @@ function ChatContextCard({
   )
 }
 
-/** "+N more" — lists every address the card could not fit. */
-function MoreAddresses({ signalMeta, count }) {
-  const rest = remainingAddresses(signalMeta)
+/** "+N more" — lists every address the card could not fit, each with its account. */
+function MoreAddresses({ addresses, count }) {
+  const list = Array.isArray(addresses) ? addresses : []
   const label = <Text style={{ fontSize: 12, color: brandNavy }}>+{count} more</Text>
-  if (!rest.length) return <span style={{ marginLeft: 20 }}>{label}</span>
+  if (!list.length) return <span style={{ marginLeft: 20 }}>{label}</span>
   return (
     <Popover
       trigger="click"
       placement="bottomLeft"
       content={
-        <div style={{ maxWidth: 360, maxHeight: 260, overflow: 'auto' }}>
-          {rest.map((address) => (
+        <div style={{ maxWidth: 420, maxHeight: 260, overflow: 'auto' }}>
+          {list.map((address) => (
             <Text key={address} style={{ display: 'block', fontSize: 12, padding: '2px 0' }}>
               {address}
             </Text>
@@ -214,25 +214,6 @@ function MoreAddresses({ signalMeta, count }) {
       </button>
     </Popover>
   )
-}
-
-// ICP chats carry their matches in the saved context, so the full list is free.
-// The portfolio list is not loaded in full; there the count alone is shown.
-function remainingAddresses(signalMeta) {
-  const matches = Array.isArray(signalMeta?.matches) ? signalMeta.matches : []
-  if (!matches.length) return []
-  const seen = new Set()
-  const all = []
-  for (const match of matches) {
-    const address = String(
-      match?.facility_address || match?.facilityAddress || match?.facility || match?.address || '',
-    ).trim()
-    const key = address.toLowerCase()
-    if (!address || seen.has(key)) continue
-    seen.add(key)
-    all.push(address)
-  }
-  return all
 }
 
 export default ChatContextCard

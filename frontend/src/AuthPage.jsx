@@ -26,6 +26,7 @@ import {
   updatePassword,
 } from './api/auth.js'
 import { sendRequestReceivedEmail, submitSignupRequest } from './api/signup.js'
+import { isExpectedAuthError, reportError } from './lib/sentry.js'
 import {
   acceptUserPolicies,
   getCurrentAbmUser,
@@ -209,6 +210,7 @@ function AuthPage({
         }
         setError(null)
       } catch (err) {
+      reportError(err, { area: 'auth', expected: isExpectedAuthError(err) })
         if (!cancelled) setError(err.message || 'Failed to load invite.')
       }
     })()
@@ -252,6 +254,7 @@ function AuthPage({
     try {
       await markEmailVerified()
     } catch (err) {
+      reportError(err, { area: 'auth', expected: isExpectedAuthError(err) })
       console.warn('[auth] Failed to mark email verified', err)
     }
     await completeAfterSession()
@@ -283,6 +286,7 @@ function AuthPage({
         if (cancelled) return
         await completeAfterSession()
       } catch (err) {
+      reportError(err, { area: 'auth', expected: isExpectedAuthError(err) })
         emailVerifiedSyncAttemptedRef.current = false
         if (!cancelled) {
           setError(err.message || 'Could not save email confirmation. Try again or resend the link.')
@@ -322,6 +326,7 @@ function AuthPage({
       } else if (access?.exists) setStep('signin')
       else setStep('details')
     } catch (err) {
+      reportError(err, { area: 'auth', expected: isExpectedAuthError(err) })
       setError(err.message)
     } finally {
       setCheckingEmail(false)
@@ -391,6 +396,7 @@ function AuthPage({
       try {
         await sendRequestReceivedEmail(email.trim())
       } catch (mailErr) {
+        reportError(mailErr, { area: 'auth.email', expected: isExpectedAuthError(mailErr) })
         console.warn('[signup] Slack signup notify failed:', mailErr.message)
       }
       setResent(false)
@@ -401,6 +407,7 @@ function AuthPage({
       }
       await finishVerifiedSignup()
     } catch (err) {
+      reportError(err, { area: 'auth', expected: isExpectedAuthError(err) })
       setError(err.message)
       onAuthInProgressChange?.(false)
     } finally {
@@ -420,6 +427,7 @@ function AuthPage({
     try {
       await finishVerifiedSignup()
     } catch (err) {
+      reportError(err, { area: 'auth', expected: isExpectedAuthError(err) })
       setError(err.message)
       onAuthInProgressChange?.(false)
     } finally {
@@ -437,6 +445,7 @@ function AuthPage({
       try {
         await finishVerifiedSignup()
       } catch (err) {
+      reportError(err, { area: 'auth', expected: isExpectedAuthError(err) })
         if (cancelled) return
         setError(err.message)
         setStep('accept-policies')
@@ -468,6 +477,7 @@ function AuthPage({
       const authSession = await signInWithPassword(email.trim(), password)
       await completeAfterSession(authSession)
     } catch (err) {
+      reportError(err, { area: 'auth', expected: isExpectedAuthError(err) })
       if (isEmailNotConfirmedError(err)) {
         setError('Confirm your email first. Check your inbox for the confirmation link from Automatisor.')
         setStep('confirm-email')
@@ -508,6 +518,7 @@ function AuthPage({
       }
       await finishVerifiedSignup()
     } catch (err) {
+      reportError(err, { area: 'auth', expected: isExpectedAuthError(err) })
       setError(err.message)
       onAuthInProgressChange?.(false)
     } finally {
@@ -527,6 +538,7 @@ function AuthPage({
       await resendSignupConfirmation(address)
       setResent(true)
     } catch (err) {
+      reportError(err, { area: 'auth', expected: isExpectedAuthError(err) })
       setError(err.message)
     } finally {
       setResending(false)
@@ -553,6 +565,7 @@ function AuthPage({
       setResent(false)
       setStep('reset-sent')
     } catch (err) {
+      reportError(err, { area: 'auth', expected: isExpectedAuthError(err) })
       setError(err.message)
     } finally {
       setSubmitting(false)
@@ -588,11 +601,13 @@ function AuthPage({
       try {
         await markEmailVerified()
       } catch (err) {
+      reportError(err, { area: 'auth', expected: isExpectedAuthError(err) })
         console.warn('[auth] Failed to mark email verified', err)
       }
       clearPendingPasswordSetup()
       await completeAfterSession()
     } catch (err) {
+      reportError(err, { area: 'auth', expected: isExpectedAuthError(err) })
       setError(err.message)
       onAuthInProgressChange?.(false)
     } finally {

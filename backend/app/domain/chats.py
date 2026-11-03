@@ -400,6 +400,51 @@ async def fork(user: CurrentUser, session_id: str) -> dict:
     )
 
 
+# ---------- shared (collaborative) chats ----------
+# scripts/migrate_automatisor_chat_collaborate.sql: the sharer and everyone invited write to the
+# same chat row through these SQL functions, which append on the server so nobody overwrites
+# anyone else. Without the migration, callers fall back to the single-owner paths.
+
+COLLABORATIVE_UNAVAILABLE = "collaborative_unavailable"
+
+
+def _collaborative_unavailable(err: APIError) -> bool:
+    return bool(re.search(r"could not find the function|schema cache", err.message or "", re.I))
+
+
+@endpoint("chats")
+async def append_shared(user: CurrentUser, session_id: str, messages: list | None = None, ask_context: dict | None = None) -> dict:
+    """Add messages on the server so two people cannot overwrite each other."""
+    try:
+        data = await rpc(user.db, "append_chat_messages", {"p_session_id": session_id, "p_messages": messages or [], "p_ask_context": ask_context})
+    except APIError as err:
+        if _collaborative_unavailable(err):
+            raise AppError(COLLABORATIVE_UNAVAILABLE, code=COLLABORATIVE_UNAVAILABLE) from err
+        raise AppError(err.message) from err
+    data = data if isinstance(data, dict) else {}
+    return {"messages": public_chat_messages(data.get("messages")), "title": data.get("title") or None}
+
+
+@endpoint("chats")
+async def claim_turn(user: CurrentUser, session_id: str) -> dict:
+    """Take the oldest unanswered question, or report who is being answered now."""
+    try:
+        data = await rpc(user.db, "claim_chat_turn", {"p_session_id": session_id})
+    except APIError as err:
+        raise AppError(err.message) from err
+    return data if isinstance(data, dict) else {"status": "idle"}
+
+
+@endpoint("chats")
+async def remove_participant(user: CurrentUser, session_id: str, user_id: str) -> None:
+    """Sharer only."""
+    try:
+        await rpc(user.db, "remove_chat_participant", {"p_session_id": session_id, "p_user_id": user_id})
+    except APIError as err:
+        raise AppError(err.message) from err
+    return None
+
+
 @endpoint("chats")
 async def get_session(user: CurrentUser, team_id: str, session_id: str) -> dict:
     """The caller's own session row with public messages only."""
@@ -416,8 +461,15 @@ async def append(user: CurrentUser, team_id: str, session_id: str, messages: lis
 
 @endpoint("chats")
 async def set_feedback(user: CurrentUser, team_id: str, session_id: str, message_index: int, feedback: str | None = None) -> list:
-    owner = await chat_owner(user, team_id)
     fb = feedback if feedback in ("up", "down") else None
+    # Shared chats: anyone in the chat can rate, saved on the server. Falls back to the owner path.
+    try:
+        data = await rpc(user.db, "set_chat_message_feedback", {"p_session_id": session_id, "p_message_index": message_index, "p_feedback": fb})
+        return public_chat_messages(data)
+    except APIError as err:
+        if not _collaborative_unavailable(err):
+            raise AppError(err.message) from err
+    owner = await chat_owner(user, team_id)
     try:
         row = await maybe_one(owner.select("messages, archived_at").eq("session_id", session_id))
     except APIError as err:

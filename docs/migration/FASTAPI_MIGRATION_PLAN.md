@@ -91,6 +91,7 @@ Each domain function decorated with `@endpoint("area")` becomes `POST /api/v1/ar
 | Research data, signals, insights, Solution Fit, pipelines, backfill | `domain/team_research.py`, `research_state.py`, `research_fields.py`, `signals.py`, `fitment.py`, `research_pipeline.py` |
 | Qualify / ICP profiles, matching, ranking | `domain/icp.py`, `icp_segments.py`, `icp_pipeline.py`, `icp_discovery_log.py` |
 | Ask chat (storage, context, replies, sharing) | `domain/chats.py`, `ask_context.py`, `ask_research.py`, `ask_chat.py`, `chat_share.py`, `lookups.py` |
+| Shared chats (one chat for everyone invited; questions answered in turn) | `domain/chats.py` (`append-shared`, `claim-turn`, `remove-participant`, feedback), `ask_chat.py` (`send-message` queue; "Waiting for …" comes back as job progress). Live updates: Supabase Realtime signals a change and the browser re-reads through the API. Needs `scripts/migrate_automatisor_chat_collaborate.sql` (falls back to the single-owner path without it). |
 | Discover | `domain/discovery/` |
 | Setup wizard model steps | `domain/onboarding.py` |
 | Signup, approval, emails, Slack card, team provisioning | `domain/signup.py`, `domain/seed_portfolio.py`, `routes/webhooks.py` |

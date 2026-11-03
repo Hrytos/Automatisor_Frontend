@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Input, Button, Space, Typography, Spin, Alert, Tooltip } from 'antd'
+import { Input, Button, Space, Typography, Spin, Alert, Tooltip, Avatar, Popover } from 'antd'
 import Drawer from './AppDrawer.jsx'
 import {
   LikeOutlined,
@@ -7,6 +7,7 @@ import {
   SendOutlined,
   HistoryOutlined,
   PlusCircleOutlined,
+  PlusOutlined,
   SnippetsOutlined,
   CloseOutlined,
   ShareAltOutlined,
@@ -34,9 +35,12 @@ import {
   isArchiveHintSeen,
   markArchiveHintSeen,
 } from './lib/chatArchiveHint.js'
-import { chatIdentityReady, chatIdentity, setMessageFeedback, forkChatSession } from './api/abmChat.js'
-import { chatBubbleTint, borderGray, brandNavy } from './tagStyles.js'
+import { chatIdentityReady, chatIdentity, setMessageFeedback, forkChatSession, getReadableChatSession, removeChatParticipant, subscribeToChat } from './api/abmChat.js'
+import { getCurrentAbmUser } from './lib/abmUser.js'
+import { chatBubbleTint, borderGray, brandNavy, avatarMaxStyle } from './tagStyles.js'
+import iconLogo from './assets/automatisor-logo-short.png'
 import { capture } from './lib/analytics.js'
+import { reportError } from './lib/sentry.js'
 
 const { Text } = Typography
 const { TextArea } = Input
@@ -70,6 +74,75 @@ const iconBtnStyle = {
   alignItems: 'center',
   color: 'inherit',
   font: 'inherit',
+}
+
+const CHAT_PEOPLE_VISIBLE = 4
+
+function personInitials(name) {
+  const parts = String(name || '').trim().split(/\s+/).filter(Boolean)
+  const first = parts[0]?.[0] || '?'
+  const second = parts.length > 1 ? parts[1][0] : ''
+  return (first + second).toUpperCase()
+}
+
+function ChatPersonFace({ person, canRemove, onRemove }) {
+  const face = (
+    <Avatar size={28} style={{ background: chatBubbleTint, color: brandNavy, fontSize: 11 }}>
+      {personInitials(person.name)}
+    </Avatar>
+  )
+  if (!canRemove) {
+    return <Tooltip title={person.name}>{face}</Tooltip>
+  }
+  return (
+    <Popover
+      trigger="hover"
+      content={
+        <div className="chat-people-popover">
+          <span>{person.name}</span>
+          <button type="button" className="chat-people-remove" onClick={() => onRemove(person)}>
+            Remove
+          </button>
+        </div>
+      }
+    >
+      {face}
+    </Popover>
+  )
+}
+
+function ChatPeople({ participants, iAmSharer, canShare, onShare, onRemove }) {
+  const shown = participants.slice(0, CHAT_PEOPLE_VISIBLE)
+  const hidden = participants.slice(CHAT_PEOPLE_VISIBLE)
+  return (
+    <span className="chat-people">
+      <Avatar.Group className="chat-people-faces" size={28}>
+        <Tooltip title="Automatisor">
+          <Avatar className="chat-people-automatisor" size={28} src={iconLogo} alt="Automatisor" />
+        </Tooltip>
+        {shown.map((person) => (
+          <ChatPersonFace
+            key={person.userId}
+            person={person}
+            canRemove={iAmSharer && person.role === 'shared_with'}
+            onRemove={onRemove}
+          />
+        ))}
+        {hidden.length > 0 ? (
+          <Tooltip title={hidden.map((person) => person.name).join(', ')}>
+            <Avatar style={avatarMaxStyle}>+{hidden.length}</Avatar>
+          </Tooltip>
+        ) : null}
+      </Avatar.Group>
+      {canShare ? (
+        <Tooltip title="Share chat">
+          <button type="button" className="chat-people-add" aria-label="Share chat" onClick={onShare}>
+            <PlusOutlined />
+          </button>
+        </Tooltip>
+      ) : null}
+    </span>
+  )
 }
 
 function AssistantBubble({ content, feedback, readOnly, onFeedback }) {
@@ -130,12 +203,18 @@ function AssistantBubble({ content, feedback, readOnly, onFeedback }) {
   )
 }
 
-function UserBubble({ content }) {
+function UserBubble({ content, authorName, mine }) {
   return (
-    <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: mine ? 'flex-end' : 'flex-start' }}>
+      {!mine && authorName ? (
+        <Text type="secondary" style={{ fontSize: 11, marginBottom: 4 }}>
+          {authorName}
+        </Text>
+      ) : null}
       <div
         style={{
-          background: chatBubbleTint,
+          background: mine ? chatBubbleTint : '#fff',
+          border: mine ? 'none' : '1px solid rgba(0,0,0,0.08)',
           borderRadius: 12,
           padding: '10px 16px',
           maxWidth: '80%',
@@ -172,6 +251,7 @@ function AskAutomatisorPanel({
   signal = '',
   persist = true,
   signalMeta,
+  teamId = '',
   initialQuestion,
   decision,
   mapUrl = '',
@@ -191,6 +271,10 @@ function AskAutomatisorPanel({
   const [error, setError] = useState(null)
   const [forkSourceId, setForkSourceId] = useState(null)
   const [shareOpen, setShareOpen] = useState(false)
+  const [queueNote, setQueueNote] = useState('')
+  const [participants, setParticipants] = useState([])
+  const [myUserId, setMyUserId] = useState('')
+  const [myName, setMyName] = useState('')
   const bottomRef = useRef(null)
   const historyRef = useRef(null)
   const loadingRef = useRef(false)
@@ -232,6 +316,13 @@ function AskAutomatisorPanel({
   // Opened from a share: showing the sharer's snapshot until the first message creates our own copy.
   const pendingFork = !!forkSourceId
   const sharedByName = lockedSession?.sharedByName || ''
+  const iAmSharer = participants.some((person) => person.userId === myUserId && person.role === 'sharer')
+    || (!participants.length && lockedSession?.access !== 'shared_with')
+  // A chat created after the one-time sharer backfill has no participant row yet.
+  // The owner still belongs on the face row.
+  const visiblePeople = (!myUserId || pendingFork || lockedSession?.access === 'shared_with' || participants.some((person) => person.userId === myUserId))
+    ? participants
+    : [{ userId: myUserId, name: myName || 'You', role: 'sharer' }, ...participants]
   const archivedSessions = sessions.filter((row) => row.archived)
   const activeSessions = sessions.filter((row) => !row.archived)
   const showHistory = (historyChat || showChatControls) && persist
@@ -340,6 +431,7 @@ function AskAutomatisorPanel({
           }
         } catch (err) {
           seededSessionKeys.delete(seedKey)
+          reportError(err, { area: 'ask.seed', topic })
           setError(err.message)
           if (!msgs.length) setMessages([])
         } finally {
@@ -347,6 +439,7 @@ function AskAutomatisorPanel({
         }
       })
       .catch((err) => {
+        reportError(err, { area: 'ask.load', topic })
         setError(err.message)
         setLoading(false)
         loadingRef.current = false
@@ -377,6 +470,7 @@ function AskAutomatisorPanel({
       setSessionArchived(!!archived)
       if (historyChat) setSessions(contextSessions || [])
     } catch (err) {
+      reportError(err, { area: 'ask.current', topic })
       setError(err.message || 'Could not load current conversation.')
     } finally {
       setLoading(false)
@@ -388,6 +482,45 @@ function AskAutomatisorPanel({
       bottomRef.current.scrollIntoView({ behavior: 'smooth' })
     }
   }, [messages, sending])
+
+  useEffect(() => {
+    let cancel = false
+    getCurrentAbmUser()
+      .then((user) => {
+        if (cancel) return
+        const full = String(user?.full_name || '').trim()
+        const joined = [user?.first_name, user?.last_name].map((part) => String(part || '').trim()).filter(Boolean).join(' ')
+        setMyUserId(user?.user_id || '')
+        setMyName(full || joined || String(user?.email || '').trim())
+      })
+      .catch(() => {})
+    return () => {
+      cancel = true
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!open || !sessionId || pendingFork) {
+      setParticipants([])
+      return undefined
+    }
+    let cancel = false
+    getReadableChatSession(sessionId)
+      .then((row) => {
+        if (!cancel) setParticipants(row.participants || [])
+      })
+      .catch(() => {})
+    return () => {
+      cancel = true
+    }
+  }, [open, sessionId, pendingFork])
+
+  useEffect(() => {
+    if (!open || !sessionId || pendingFork) return undefined
+    return subscribeToChat(sessionId, (next) => {
+      if (Array.isArray(next)) setMessages(next)
+    })
+  }, [open, sessionId, pendingFork])
 
   useEffect(() => {
     if (!historyOpen) return undefined
@@ -420,6 +553,7 @@ function AskAutomatisorPanel({
       setSessions((prev) => [session, ...prev.filter((s) => s.sessionId !== sid)])
       capture('chat session created', { topic })
     } catch (err) {
+      reportError(err, { area: 'ask.new', topic })
       setError(err.message || 'Could not start a new chat.')
     } finally {
       setLoading(false)
@@ -440,6 +574,7 @@ function AskAutomatisorPanel({
       setMessages(msgs)
       setSessionArchived(!!archived)
     } catch (err) {
+      reportError(err, { area: 'ask.history', topic })
       setError(err.message || 'Could not load conversation.')
     } finally {
       setLoading(false)
@@ -455,6 +590,7 @@ function AskAutomatisorPanel({
         capture('chat message feedback', { topic, feedback })
       } catch (err) {
         console.error('Failed to save message feedback', err)
+        reportError(err, { area: 'ask.feedback', topic })
       }
     },
     [sessionId, readOnly, pendingFork, topic],
@@ -469,6 +605,7 @@ function AskAutomatisorPanel({
       try {
         await refreshSessions()
       } catch (err) {
+        reportError(err, { area: 'ask.history', topic })
         setError(err.message || 'Could not load chat history.')
       }
     }
@@ -510,8 +647,10 @@ function AskAutomatisorPanel({
         contextScope,
         topic,
         signalMeta,
+        teamId,
         userText: text,
         history: prior,
+        onQueueStatus: setQueueNote,
       })
       setMessages(updated)
       if (historyChat && title) {
@@ -523,10 +662,12 @@ function AskAutomatisorPanel({
       }
       capture('chat message sent', { topic })
     } catch (err) {
+      reportError(err, { area: 'ask.send', topic, sessionId: sessionId || '' })
       setError(err.message)
       setMessages((prev) => prev.slice(0, -1))
       setQuestion(text)
     } finally {
+      setQueueNote('')
       setSending(false)
     }
   }
@@ -553,6 +694,19 @@ function AskAutomatisorPanel({
       destroyOnClose={false}
     >
       <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+        <div className="chat-people-row">
+          <ChatPeople
+            participants={visiblePeople}
+            iAmSharer={iAmSharer}
+            canShare={!!sessionId && persist && !viewOnly && !pendingFork}
+            onShare={() => setShareOpen(true)}
+            onRemove={(person) => {
+              removeChatParticipant(sessionId, person.userId)
+                .then(() => setParticipants((prev) => prev.filter((row) => row.userId !== person.userId)))
+                .catch((err) => setError(err.message || 'Could not remove this person.'))
+            }}
+          />
+        </div>
         <ChatContextCard
           topic={topic}
           accountId={accountId}
@@ -585,13 +739,11 @@ function AskAutomatisorPanel({
             </button>
           </Tooltip>
           {sessionId && persist && !viewOnly && !pendingFork ? (
-            <>
-              <Tooltip title="Share">
-                <button type="button" style={iconBtnStyle} aria-label="Share chat" onClick={() => setShareOpen(true)}>
-                  <ShareAltOutlined />
-                </button>
-              </Tooltip>
-            </>
+            <Tooltip title="Share">
+              <button type="button" style={iconBtnStyle} aria-label="Share chat" onClick={() => setShareOpen(true)}>
+                <ShareAltOutlined />
+              </button>
+            </Tooltip>
           ) : null}
           {showHistory && (
             <>
@@ -846,12 +998,22 @@ function AskAutomatisorPanel({
                     onFeedback={(kind) => handleMessageFeedback(i, kind)}
                   />
                 ) : msg.role === 'user' ? (
-                  <UserBubble key={i} content={msg.content} />
+                  <UserBubble
+                    key={i}
+                    content={msg.content}
+                    authorName={msg.author_name}
+                    mine={!msg.author_user_id || msg.author_user_id === myUserId}
+                  />
                 ) : null,
               )}
 
               {sending && (
                 <div>
+                  {queueNote ? (
+                    <Text type="secondary" style={{ display: 'block', fontSize: 12, marginBottom: 8 }}>
+                      {queueNote}
+                    </Text>
+                  ) : null}
                   <Text
                     style={{
                       fontSize: 11,
@@ -938,7 +1100,13 @@ function AskAutomatisorPanel({
         sessionId={sessionId}
         askContext={{ contextScope, signalMeta }}
         chatContext={{ topic, accountId, siteId: siteRef, signal, signalMeta, contextScope }}
-        onClose={() => setShareOpen(false)}
+        onClose={() => {
+          setShareOpen(false)
+          if (!sessionId || pendingFork) return
+          getReadableChatSession(sessionId)
+            .then((row) => setParticipants(row.participants || []))
+            .catch(() => {})
+        }}
       />
     </Drawer>
   )

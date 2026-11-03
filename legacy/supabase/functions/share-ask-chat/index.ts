@@ -95,8 +95,8 @@ Deno.serve(async (req) => {
           p_team_id: teamId,
           p_actor_user_id: actorUserId,
           p_kind: 'chat.shared',
-          p_title: 'A chat was shared with you',
-          p_body: `${actorName} shared “${chatTitle}”`,
+          p_title: 'You were invited to a chat',
+          p_body: `${actorName} invited you to “${chatTitle}”`,
           p_href: openPath,
           p_payload: { session_id: sessionId },
         })

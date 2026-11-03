@@ -12,6 +12,12 @@ import { sendTeamInviteForSuperAdmin } from './lib/teamInvite.js'
 
 const { Title } = Typography
 
+function trialRemainingLabel(status) {
+  if (!status || status.kind !== 'active' || status.daysLeft == null) return ''
+  if (status.daysLeft === 1) return '1 day remaining'
+  return `${status.daysLeft} days remaining`
+}
+
 function ProfilePage({ onSwitchOrg, onOpenRequests }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -43,6 +49,7 @@ function ProfilePage({ onSwitchOrg, onOpenRequests }) {
           company: org?.company_name || workspace?.orgName || '—',
           team: team?.name || workspace?.teamName || '—',
           planName: plan.planName || '—',
+          trialRemaining: trialRemainingLabel(plan.trialStatus),
         })
       } catch (err) {
         if (!cancelled) setError(err.message || 'Failed to load profile')
@@ -115,7 +122,12 @@ function ProfilePage({ onSwitchOrg, onOpenRequests }) {
               )}
             </Space>
           </Descriptions.Item>
-          <Descriptions.Item label="Plan">{profile.planName}</Descriptions.Item>
+          <Descriptions.Item label="Plan">
+            <Space size={8}>
+              <span>{profile.planName}</span>
+              {profile.trialRemaining ? <Tag color="orange">{profile.trialRemaining}</Tag> : null}
+            </Space>
+          </Descriptions.Item>
           {superAdmin && (
             <Descriptions.Item label="Access">
               <Tag color="purple">Super admin</Tag>

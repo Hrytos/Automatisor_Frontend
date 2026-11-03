@@ -58,6 +58,7 @@ function SharedAskChat({ sessionId, onClose }) {
       accountId={session.accountId}
       contextScope={session.contextScope ?? contextScopeFor(session.topic, session.siteId)}
       signalMeta={session.signalMeta}
+      teamId={session.teamId}
       topic={session.topic}
       siteRef={session.siteId}
       icpId={session.icpId}

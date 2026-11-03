@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Tooltip, Typography } from 'antd'
-import { MessageOutlined, ShareAltOutlined } from '@ant-design/icons'
+import { MessageOutlined, ShareAltOutlined, UnorderedListOutlined } from '@ant-design/icons'
 import { CHAT_ACTIVITY_EVENT, CHAT_TOPIC, listRecentChats } from './api/abmChat.js'
 import { brandNavy } from './tagStyles.js'
+import ChatLogDrawer from './ChatLogDrawer.jsx'
 
 const { Text } = Typography
 
-const RECENT_LIMIT = 5
+const RECENT_LIMIT = 3
 // Several triggers can fire together (focus + a sent message); one request serves them all.
 const MIN_REFRESH_GAP_MS = 4000
 
@@ -42,8 +43,9 @@ function displayTitle(chat) {
   return stripped || chat.title
 }
 
-function RecentChats({ collapsed, activeChatId = '', onOpen }) {
+function RecentChats({ collapsed, activeChatId = '', navOffset = 200, onOpen }) {
   const [chats, setChats] = useState([])
+  const [logOpen, setLogOpen] = useState(false)
   const lastFetchRef = useRef(0)
   const mountedRef = useRef(true)
 
@@ -79,14 +81,41 @@ function RecentChats({ collapsed, activeChatId = '', onOpen }) {
     load(false)
   }, [activeChatId, load])
 
-  if (collapsed || !chats.length) return null
+  const logButton = (
+    <Tooltip title="All chats" placement="right">
+      <button
+        type="button"
+        className="recent-chat-log-btn"
+        aria-label="All chats"
+        onClick={() => setLogOpen(true)}
+      >
+        <UnorderedListOutlined />
+      </button>
+    </Tooltip>
+  )
+
+  if (collapsed) {
+    return (
+      <div style={{ marginTop: 16, display: 'flex', justifyContent: 'center' }}>
+        {logButton}
+        <ChatLogDrawer
+          open={logOpen}
+          activeChatId={activeChatId}
+          navOffset={navOffset}
+          onClose={() => setLogOpen(false)}
+          onOpen={onOpen}
+        />
+      </div>
+    )
+  }
 
   return (
     <div style={{ marginTop: 16 }}>
-      <div style={{ height: 20, paddingLeft: 12, overflow: 'hidden' }}>
+      <div className="recent-chat-head">
         <Text type="secondary" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>
           Recent chats
         </Text>
+        {logButton}
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 2, marginTop: 4 }}>
         {chats.map((chat) => {
@@ -122,6 +151,13 @@ function RecentChats({ collapsed, activeChatId = '', onOpen }) {
           )
         })}
       </div>
+      <ChatLogDrawer
+        open={logOpen}
+        activeChatId={activeChatId}
+        navOffset={navOffset}
+        onClose={() => setLogOpen(false)}
+        onOpen={onOpen}
+      />
     </div>
   )
 }

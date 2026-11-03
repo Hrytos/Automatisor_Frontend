@@ -2,6 +2,7 @@ import { apiPost } from '../lib/apiClient.js'
 import { normalizeCompanyDomain } from '../lib/companyDomain.js'
 import { cacheAbmUser } from '../lib/abmUser.js'
 import { readInviteTokenForSession, readTeamInviteToken } from '../lib/teamInvite.js'
+import { reportError } from '../lib/sentry.js'
 
 export async function findOrgByDomain(domain) {
   const normalized = normalizeCompanyDomain(domain)
@@ -48,6 +49,7 @@ export async function provisionSignupTeam({ inviteToken } = {}) {
   try {
     return await apiPost('/signup/provision-team', token ? { inviteToken: token } : {})
   } catch (err) {
+    reportError(err, { area: 'signup.provision' })
     throw new Error(err?.message || 'Failed to set up your workspace.')
   }
 }

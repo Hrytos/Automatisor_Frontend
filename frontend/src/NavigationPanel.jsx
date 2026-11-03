@@ -10,7 +10,6 @@ import {
   UserOutlined,
   // QuestionCircleOutlined,
   TeamOutlined,
-  UserAddOutlined,
   PlayCircleOutlined,
 } from '@ant-design/icons'
 import iconLogo from './assets/automatisor-logo-short.png'
@@ -92,17 +91,15 @@ function NavigationPanel({
   activeNavId,
   onNavChange,
   onSupportClick,
-  superAdmin = false,
   showGettingStarted = false,
   activeChatId = '',
   onOpenChat,
 }) {
   const [collapsed, setCollapsed] = useState(false)
-  const adminItems = superAdmin ? [{ id: 'requests', label: 'Users', icon: <UserAddOutlined /> }] : []
   const startItems = showGettingStarted ? gettingStartedItems : []
 
   const opportunityItems = opportunityNavItems()
-  const activeItem = [...startItems, ...mainNavItems, ...opportunityItems, ...adminItems, ...bottomItems]
+  const activeItem = [...startItems, ...mainNavItems, ...opportunityItems, ...bottomItems]
     .filter((item) => !item.opensSupport)
     .find((item) => item.id === activeNavId)
 
@@ -124,6 +121,7 @@ function NavigationPanel({
         height: '100vh',
         position: 'sticky',
         top: 0,
+        zIndex: 1100,
         overflow: 'hidden',
       }}
     >
@@ -176,20 +174,16 @@ function NavigationPanel({
           </Space>
         </div>
 
-        <RecentChats collapsed={collapsed} activeChatId={activeChatId} onOpen={onOpenChat} />
+        <RecentChats
+          collapsed={collapsed}
+          navOffset={collapsed ? 64 : 200}
+          activeChatId={activeChatId}
+          onOpen={onOpenChat}
+        />
       </div>
 
       <div style={{ padding: '12px 12px 24px' }}>
         <Space orientation="vertical" size={2} style={{ width: '100%' }}>
-          {adminItems.map((item) => (
-            <NavItem
-              key={item.id}
-              {...item}
-              collapsed={collapsed}
-              active={item.id === activeNavId}
-              onClick={() => onNavChange(item.id)}
-            />
-          ))}
           {showGettingStarted
             ? gettingStartedItems.map((item) => (
                 <NavItem

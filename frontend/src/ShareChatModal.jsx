@@ -2,13 +2,14 @@ import { useState } from 'react'
 import { Alert, Input, Modal, Typography } from 'antd'
 import { ShareAltOutlined } from '@ant-design/icons'
 import { MAX_SHARE_MESSAGE, shareAskChat } from './api/chatShare.js'
+import { reportError } from './lib/sentry.js'
 import { RecipientPicker, RecipientResults } from './components/RecipientPicker.jsx'
 import { brandNavy } from './tagStyles.js'
 
 const { Text } = Typography
 
 const STATUS_COPY = {
-  granted: 'Shared. They got an email and a notification.',
+  granted: 'Invited to this chat. They got an email and a notification.',
   granted_email_failed: 'Shared, and they have a notification. The email did not send.',
   invited: 'Invite email sent. They join this team, then see the chat.',
   invited_email_failed: 'The invite was saved, but the email did not send.',
@@ -48,6 +49,7 @@ function ShareChatModal({ open, sessionId, askContext = null, chatContext = null
       // Keep only the ones that still need attention so they can be fixed and resent.
       if (sent.size) setEmails((prev) => prev.filter((email) => !sent.has(email)))
     } catch (err) {
+      reportError(err, { area: 'ask.share', sessionId: sessionId || '' })
       setError(err.message || 'Could not share this chat.')
     } finally {
       setSending(false)
@@ -72,8 +74,7 @@ function ShareChatModal({ open, sessionId, askContext = null, chatContext = null
       destroyOnHidden
     >
       <Text type="secondary" style={{ display: 'block', marginBottom: 14 }}>
-        Choose teammates, or type a work email to invite someone new. They get this chat as it is now and can continue it
-        in their own copy. Your chat stays yours.
+        Choose teammates, or type a work email to invite someone new. They join this same chat and can continue it with you.
       </Text>
       <RecipientPicker sessionId={sessionId} value={emails} onChange={setEmails} disabled={sending} />
       {/* Bottom padding leaves room for the character counter, which antd draws below the box. */}
