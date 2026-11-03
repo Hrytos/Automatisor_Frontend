@@ -42,7 +42,7 @@ async function main() {
     return
   }
 
-  const { regenerateAllTeamSignals } = await import('../src/services/researchPipeline.js')
+  const { regenerateAllTeamSignals } = await import('../frontend/src/services/researchPipeline.js')
   const result = await regenerateAllTeamSignals(teamId)
   if (result.skipped) {
     console.log('Skipped:', result.skipped)

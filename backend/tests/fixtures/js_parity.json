@@ -1,0 +1,515 @@
+{
+ "serialize": "[Labor › Hiring] Warehouse hiring volume: Seasonal surge — Multiple open warehouse roles\n[Labor › Hiring] Building size: 120000\n[Labor › Hiring] Union: true\n[Labor › Group › Inner] Shifts: 2 — xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n[Labor › Ops › Case Picking] Automation: Manual — RF guns\n[Labor › Equipment › Forklift] Name: Forklift\n[Labor › Equipment › Forklift] Qty: 12 — est\n[Labor › Equipment › Row 2] Qty: 3",
+ "serializeEmpty": [
+  "(no data)",
+  "(no data)",
+  "pre",
+  "{\"foo\":1}"
+ ],
+ "flatten": [
+  {
+   "section": "Labor › Hiring",
+   "label": "Warehouse hiring volume",
+   "value": "Seasonal surge",
+   "description": "Multiple open warehouse roles"
+  },
+  {
+   "section": "Labor › Hiring",
+   "label": "Building size",
+   "value": "120000",
+   "description": ""
+  },
+  {
+   "section": "Labor › Hiring",
+   "label": "Union",
+   "value": "true",
+   "description": ""
+  },
+  {
+   "section": "Labor › Group › Inner",
+   "label": "Shifts",
+   "value": "2",
+   "description": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  },
+  {
+   "section": "Labor › Ops › Case Picking",
+   "label": "Automation",
+   "value": "Manual",
+   "description": "RF guns"
+  },
+  {
+   "section": "Labor › Equipment › Forklift",
+   "label": "Name",
+   "value": "Forklift",
+   "description": ""
+  },
+  {
+   "section": "Labor › Equipment › Forklift",
+   "label": "Qty",
+   "value": "12",
+   "description": "est"
+  },
+  {
+   "section": "Labor › Equipment › Row 2",
+   "label": "Qty",
+   "value": "3",
+   "description": ""
+  }
+ ],
+ "pool": {
+  "picking — nature of operation::high": {
+   "label": "Picking — Nature Of Operation",
+   "value": "Each pick",
+   "description": "from tour",
+   "tier": "high"
+  },
+  "picking — nature of operation::all": {
+   "label": "Picking — Nature Of Operation",
+   "value": "Each and case",
+   "description": "",
+   "tier": "all"
+  },
+  "facility size (sqft)::all": {
+   "label": "Facility size (sqft)",
+   "value": "200k",
+   "description": "",
+   "tier": "all"
+  },
+  "warehouse hiring volume::high": {
+   "label": "Warehouse hiring volume",
+   "value": "Seasonal surge",
+   "description": "Multiple open warehouse roles",
+   "tier": "high"
+  },
+  "facility size (sqft)::high": {
+   "label": "Facility size (sqft)",
+   "value": "120000",
+   "description": "",
+   "tier": "high"
+  },
+  "union::high": {
+   "label": "Union",
+   "value": "true",
+   "description": "",
+   "tier": "high"
+  },
+  "shifts::high": {
+   "label": "Shifts",
+   "value": "2",
+   "description": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "tier": "high"
+  },
+  "automation::high": {
+   "label": "Automation",
+   "value": "Manual",
+   "description": "RF guns",
+   "tier": "high"
+  },
+  "name::high": {
+   "label": "Name",
+   "value": "Forklift",
+   "description": "",
+   "tier": "high"
+  },
+  "qty::high": {
+   "label": "Qty",
+   "value": "3",
+   "description": "",
+   "tier": "high"
+  }
+ },
+ "normalized": [
+  {
+   "signal": "Labor pressure",
+   "description": "Hiring",
+   "costOfNotAutomating": "x",
+   "risk": "High",
+   "confidence": "High",
+   "evidenceFields": [
+    "Warehouse hiring volume",
+    "Unknown"
+   ]
+  },
+  {
+   "signal": "Size",
+   "description": "Big",
+   "costOfNotAutomating": "",
+   "risk": "Medium",
+   "confidence": "Low",
+   "evidenceFields": [
+    "Building size: 120000"
+   ]
+  }
+ ],
+ "validatedAcct": [
+  {
+   "signal": "Labor pressure",
+   "description": "Hiring",
+   "costOfNotAutomating": "x",
+   "risk": "High",
+   "confidence": "High",
+   "evidenceFields": [
+    "Warehouse hiring volume",
+    "Facility size (sqft)"
+   ]
+  },
+  {
+   "signal": "Size",
+   "description": "Big",
+   "costOfNotAutomating": "",
+   "risk": "Medium",
+   "confidence": "Medium",
+   "evidenceFields": [
+    "Facility size (sqft)"
+   ]
+  }
+ ],
+ "validatedSite": [
+  {
+   "signal": "Labor pressure",
+   "description": "Hiring",
+   "costOfNotAutomating": "x",
+   "risk": "High",
+   "confidence": "High",
+   "evidenceFields": [
+    "Warehouse hiring volume",
+    "Facility size (sqft)"
+   ]
+  },
+  {
+   "signal": "Size",
+   "description": "Big",
+   "costOfNotAutomating": "",
+   "risk": "Medium",
+   "confidence": "Medium",
+   "evidenceFields": [
+    "Facility size (sqft)"
+   ]
+  }
+ ],
+ "insightsSite": [
+  {
+   "key": "Labor pressure::Warehouse hiring volume",
+   "field": "Warehouse hiring volume",
+   "value": "Seasonal surge",
+   "description": "Multiple open warehouse roles",
+   "signal": "Labor pressure",
+   "confidence": "High",
+   "facility": "Site X"
+  },
+  {
+   "key": "Labor pressure::Facility size (sqft)",
+   "field": "Facility size (sqft)",
+   "value": "120000",
+   "description": "",
+   "signal": "Labor pressure",
+   "confidence": "High",
+   "facility": "Site X"
+  },
+  {
+   "key": "Size::Facility size (sqft)",
+   "field": "Facility size (sqft)",
+   "value": "200k",
+   "description": "",
+   "signal": "Size",
+   "confidence": "Medium",
+   "facility": "Site X"
+  }
+ ],
+ "insightsAcct": [
+  {
+   "key": "Labor pressure::Warehouse hiring volume",
+   "field": "Warehouse hiring volume",
+   "value": "Seasonal surge",
+   "description": "Multiple open warehouse roles",
+   "signal": "Labor pressure",
+   "confidence": "High"
+  },
+  {
+   "key": "Labor pressure::Facility size (sqft)",
+   "field": "Facility size (sqft)",
+   "value": "120000",
+   "description": "",
+   "signal": "Labor pressure",
+   "confidence": "High"
+  }
+ ],
+ "solutionFit": [
+  {
+   "fitment": "Yes",
+   "score": null
+  },
+  {
+   "fitment": "Maybe",
+   "score": null
+  },
+  {
+   "fitment": "No",
+   "score": 0.35
+  },
+  {
+   "fitment": "Yes",
+   "score": null
+  },
+  {
+   "fitment": null,
+   "score": 0.5
+  },
+  {
+   "fitment": null,
+   "score": null
+  },
+  {
+   "fitment": null,
+   "score": null
+  },
+  {
+   "fitment": null,
+   "score": null
+  }
+ ],
+ "mergeSite": {
+  "site_id": "s",
+  "account_id": "a",
+  "facility_level_signals": {},
+  "solution_fit": null,
+  "site_level_context": {
+   "a": 1
+  },
+  "site_report": {},
+  "account_level_context": {
+   "b": 2
+  },
+  "account_report": {},
+  "account_level_signals": {},
+  "account_level_insights": {}
+ },
+ "preAssessment": [
+  "running",
+  "running",
+  "",
+  "done"
+ ],
+ "keyed": [
+  [
+   {
+    "signal": "a",
+    "solutionKey": "1"
+   }
+  ],
+  [
+   {
+    "signal": "a",
+    "solutionKey": "1",
+    "solutionLabel": "Solution 1"
+   },
+   {
+    "signal": "b",
+    "solutionKey": "2",
+    "solutionLabel": "Solution 2"
+   }
+  ],
+  [
+   {
+    "signal": "b",
+    "solutionKey": "2"
+   }
+  ],
+  [
+   {
+    "signal": "x",
+    "solutionKey": "5",
+    "solutionLabel": "Solution 5"
+   }
+  ],
+  [
+   {
+    "signal": "n",
+    "solutionKey": "1"
+   }
+  ]
+ ],
+ "normalizedKeyed": [
+  {
+   "1": [
+    {
+     "a": 1
+    }
+   ]
+  },
+  {},
+  {
+   "2": [
+    1
+   ]
+  },
+  {
+   "1": [
+    1
+   ]
+  }
+ ],
+ "dedupe": [
+  {
+   "key": "k1",
+   "field": "size",
+   "value": "100 ",
+   "confidence": "High",
+   "description": "longer one",
+   "facility": "a"
+  },
+  {
+   "key": "k3",
+   "field": "Size",
+   "value": "100",
+   "siteId": "s1",
+   "confidence": "Low"
+  }
+ ],
+ "needWork": [
+  false,
+  true,
+  true
+ ],
+ "facilitiesThin": "Included for this question: every facility, limited to well-verified findings. Additional estimates were left out so the whole portfolio can be compared.\n\n## FACILITY: Acme — 1 Main St, Austin, TX 78701\n\n### Company (shared)\n#### Well-verified\n[Labor › Hiring] Warehouse hiring volume: Seasonal surge — Multiple open warehouse roles\n[Labor › Hiring] Building size: 120000\n[Labor › Hiring] Union: true\n[Labor › Group › Inner] Shifts: 2 — xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n[Labor › Ops › Case Picking] Automation: Manual — RF guns\n[Labor › Equipment › Forklift] Name: Forklift\n\n### This facility\nResearch for this facility is not ready. Do not infer its operations from sibling sites or from the company research.\n\n## FACILITY: Acme — 2 B St, Austin, TX 78701\n\n### Company (shared)\nSame company research as the other Acme facilities in this portfolio. Use it as company or network background only. Do not treat it as this building.\n\n### This facility\n#### Additional findings\n[Labor › Hiring] Warehouse hiring volume: Seasonal surge — Multiple open warehouse roles\n[Labor › Hiring] Building size: 120000\n[Labor › Hiring] Union: true\n[Labor › Group › Inner] Shifts: 2 — xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n[Labor › Ops › Case Picking] Automation: Manual — RF guns\n[Labor › Equipment › Forklift] Name: Forklift\n[Labor › Equipment › Forklift] Qty: 12 — est\n[Labor › Equipment › Row 2] Qty: 3\n\n## FACILITY: Zeta — 9 Dock Rd, Reno, NV 89501\n\n### Company (shared)\nNo company research yet.\n\n### This facility\n#### Well-verified\n[Labor › Hiring] Warehouse hiring volume: Seasonal surge — Multiple open warehouse roles\n[Labor › Hiring] Building size: 120000\n[Labor › Hiring] Union: true\n[Labor › Group › Inner] Shifts: 2 — xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n[Labor › Ops › Case Picking] Automation: Manual — RF guns\n[Labor › Equipment › Forklift] Name: Forklift\n[Labor › Equipment › Forklift] Qty: 12 — est\n[Labor › Equipment › Row 2] Qty: 3",
+ "facilitiesTopic": "Included for this question: every facility, limited to facts whose labels match what was asked. A facility with no matching facts still has research; it just has nothing on this topic.\n\n## FACILITY: Acme — 1 Main St, Austin, TX 78701\n\n### Company (shared)\n#### Well-verified\n[Labor › Hiring] Warehouse hiring volume: Seasonal surge — Multiple open warehouse roles\n[Labor › Hiring] Building size: 120000\n[Labor › Hiring] Union: true\n\n### This facility\nResearch for this facility is not ready. Do not infer its operations from sibling sites or from the company research.\n\n## FACILITY: Acme — 2 B St, Austin, TX 78701\n\n### Company (shared)\nSame company research as the other Acme facilities in this portfolio. Use it as company or network background only. Do not treat it as this building.\n\n### This facility\n#### Additional findings\n[Labor › Hiring] Warehouse hiring volume: Seasonal surge — Multiple open warehouse roles\n[Labor › Hiring] Building size: 120000\n[Labor › Hiring] Union: true\n\n## FACILITY: Zeta — 9 Dock Rd, Reno, NV 89501\n\n### Company (shared)\nNo company research yet.\n\n### This facility\n#### Well-verified\n[Labor › Hiring] Warehouse hiring volume: Seasonal surge — Multiple open warehouse roles\n[Labor › Hiring] Building size: 120000\n[Labor › Hiring] Union: true",
+ "facilitiesNamed": "Included for this question: full research for Zeta — 9 Dock Rd, Reno, NV 89501. Other facilities are listed so you know they exist; their research was not expanded.\n\n## FACILITY: Acme — 1 Main St, Austin, TX 78701\n\nNot expanded for this question. Do not invent this facility’s operations from the sites that were expanded.\n\n## FACILITY: Acme — 2 B St, Austin, TX 78701\n\nNot expanded for this question. Do not invent this facility’s operations from the sites that were expanded.\n\n## FACILITY: Zeta — 9 Dock Rd, Reno, NV 89501\n\n### Company (shared)\nNo company research yet.\n\n### This facility\n#### Well-verified\n[Labor › Hiring] Warehouse hiring volume: Seasonal surge — Multiple open warehouse roles\n[Labor › Hiring] Building size: 120000\n[Labor › Hiring] Union: true\n[Labor › Group › Inner] Shifts: 2 — xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n[Labor › Ops › Case Picking] Automation: Manual — RF guns\n[Labor › Equipment › Forklift] Name: Forklift\n[Labor › Equipment › Forklift] Qty: 12 — est\n[Labor › Equipment › Row 2] Qty: 3\n\n#### Additional findings\nResearch: {\"sections\":[]}",
+ "facilitiesFormat": "## FACILITY: Acme — 1 Main St, Austin, TX 78701\n\n### Company (shared)\n#### Well-verified\n[Labor › Hiring] Warehouse hiring volume: Seasonal surge — Multiple open warehouse roles\n[Labor › Hiring] Building size: 120000\n[Labor › Hiring] Union: true\n[Labor › Group › Inner] Shifts: 2 — xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n[Labor › Ops › Case Picking] Automation: Manual — RF guns\n[Labor › Equipment › Forklift] Name: Forklift\n[Labor › Equipment › Forklift] Qty: 12 — est\n[Labor › Equipment › Row 2] Qty: 3\n\n#### Additional findings\n{\"sections\":[]}\n\n### This facility\nResearch for this facility is not ready. Do not infer its operations from sibling sites or from the company research.\n\n## FACILITY: Acme — 2 B St, Austin, TX 78701\n\n### Company (shared)\nSame company research as the other Acme facilities in this portfolio. Use it as company or network background only. Do not treat it as this building.\n\n### This facility\n#### Well-verified\n(none)\n\n#### Additional findings\n[Labor › Hiring] Warehouse hiring volume: Seasonal surge — Multiple open warehouse roles\n[Labor › Hiring] Building size: 120000\n[Labor › Hiring] Union: true\n[Labor › Group › Inner] Shifts: 2 — xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n[Labor › Ops › Case Picking] Automation: Manual — RF guns\n[Labor › Equipment › Forklift] Name: Forklift\n[Labor › Equipment › Forklift] Qty: 12 — est\n[Labor › Equipment › Row 2] Qty: 3\n\n## FACILITY: Zeta — 9 Dock Rd, Reno, NV 89501\n\n### Company (shared)\nNo company research yet.\n\n### This facility\n#### Well-verified\n[Labor › Hiring] Warehouse hiring volume: Seasonal surge — Multiple open warehouse roles\n[Labor › Hiring] Building size: 120000\n[Labor › Hiring] Union: true\n[Labor › Group › Inner] Shifts: 2 — xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n[Labor › Ops › Case Picking] Automation: Manual — RF guns\n[Labor › Equipment › Forklift] Name: Forklift\n[Labor › Equipment › Forklift] Qty: 12 — est\n[Labor › Equipment › Row 2] Qty: 3\n\n#### Additional findings\n{\"sections\":[]}",
+ "entitlements": {
+  "limits": {
+   "a": 1,
+   "b": 2
+  },
+  "features": {
+   "x": true,
+   "integrations": {
+    "s": true,
+    "t": true
+   }
+  },
+  "support": null
+ },
+ "canAdd": [
+  true,
+  false,
+  true,
+  true
+ ],
+ "domains": [
+  [
+   "target.com",
+   "Target",
+   "Target",
+   "target.com"
+  ],
+  [
+   "acme-corp.co.uk",
+   "Acme Corp",
+   "Acme Corp",
+   "acme-corp.co.uk"
+  ],
+  [
+   "",
+   "",
+   "Fallback",
+   ""
+  ],
+  [
+   "foo.bar",
+   "Foo",
+   "Foo",
+   "foo.bar"
+  ]
+ ],
+ "addresses": [
+  "1 Main St, Austin, TX 78701",
+  "1 Main St, Austin, TX 78701",
+  {
+   "street": "1100 Valley Rd",
+   "city": "Oconomowoc",
+   "state": "WI",
+   "zip": "53066",
+   "country": "US"
+  },
+  {
+   "zip": "90210",
+   "country": "US"
+  },
+  {
+   "street": "12 Elm St",
+   "city": "Reno",
+   "state": "NV",
+   "country": "US"
+  }
+ ],
+ "icpFlatten": [
+  {
+   "section": "Labor › Hiring",
+   "path": "labor.kv.hiring",
+   "label": "Warehouse hiring volume",
+   "value": "Seasonal surge",
+   "description": "Multiple open warehouse roles",
+   "tier": "high"
+  },
+  {
+   "section": "Labor › Hiring",
+   "path": "labor.kv.size",
+   "label": "Building size",
+   "value": "120000",
+   "description": "",
+   "tier": "high"
+  },
+  {
+   "section": "Labor › Hiring",
+   "path": "labor.kv.flag",
+   "label": "Union",
+   "value": "true",
+   "description": "",
+   "tier": "high"
+  },
+  {
+   "section": "Labor › Group › Inner",
+   "path": "labor.grp.",
+   "label": "Shifts",
+   "value": "2",
+   "description": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "tier": "high"
+  },
+  {
+   "section": "Labor › Ops › Case Picking",
+   "path": "labor.ops.case_picking.auto",
+   "label": "Automation",
+   "value": "Manual",
+   "description": "RF guns",
+   "tier": "high"
+  },
+  {
+   "section": "Labor › Equipment › Forklift",
+   "path": "labor.rec.name",
+   "label": "Name",
+   "value": "Forklift",
+   "description": "",
+   "tier": "high"
+  },
+  {
+   "section": "Labor › Equipment › Forklift",
+   "path": "labor.rec.qty",
+   "label": "Qty",
+   "value": "12",
+   "description": "est",
+   "tier": "high"
+  },
+  {
+   "section": "Labor › Equipment › Row 2",
+   "path": "labor.rec.qty",
+   "label": "Qty",
+   "value": "3",
+   "description": "",
+   "tier": "high"
+  }
+ ],
+ "addrMatch": [
+  true,
+  false
+ ]
+}

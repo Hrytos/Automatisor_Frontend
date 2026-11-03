@@ -4,7 +4,7 @@ First-login setup wizard: vendor research → fit profile → ICP segments → Q
 
 **Status:** Full wizard in production — steps 1–4 in browser + Lambda proxy + ICP save. Port complete.
 
-<!-- RETIRED: solution-finder/ was the pre-port dev harness. Logic now lives in src/services/onboarding/ and src/prompts/onboarding/. Kept on disk for reference only — do not run. -->
+<!-- RETIRED: legacy/solution-finder/ was the pre-port dev harness. Logic now lives in src/services/onboarding/ and src/prompts/onboarding/. Kept on disk for reference only — do not run. -->
 
 ---
 
@@ -81,8 +81,8 @@ Onboarding, Discover, fitment, and ICP scoring all use `src/lib/openaiClient.js`
 
 <!--
 RETIRED — pre-port plan (solution-finder sidecar):
-Port solution-finder/lib/* into src/services/onboarding/ …
-solution-finder/ local dev harness on localhost:5178 …
+Port legacy/solution-finder/lib/* into src/services/onboarding/ …
+legacy/solution-finder/ local dev harness on localhost:5178 …
 -->
 
 ---
@@ -151,12 +151,12 @@ src/
   lib/abmUser.js                  markOnboardingComplete()
   services/icpPipeline.js         Shared Discover pipeline (onboarding + Discover page)
 
-lambda/openai-chat/               Thin proxy: /openai/chat + /openai/responses
+legacy/lambda/openai-chat/             Thin proxy: /openai/chat + /openai/responses
 docs/ONBOARDING.md                This document
 scripts/migrate_onboarding_complete.sql
 scripts/smoke-onboarding.mjs      Pre-deploy smoke test (node scripts/smoke-onboarding.mjs)
 
-# solution-finder/  RETIRED — archived dev harness, not used by prod build
+# legacy/solution-finder/  RETIRED — archived dev harness, not used by prod build
 ```
 
 ---
@@ -196,6 +196,6 @@ All wizard steps run in the browser — no sidecar server.
 
 <!--
 RETIRED — two-terminal harness (solution-finder on :5178):
-cd solution-finder && npm start
+cd legacy/solution-finder && npm start
 VITE_ONBOARDING_API=http://localhost:5178
 -->

@@ -1,3 +1,5 @@
+> **Superseded.** The frontend stays React + Vite. See [migration/FASTAPI_MIGRATION_PLAN.md](migration/FASTAPI_MIGRATION_PLAN.md).
+
 # Next.js + FastAPI migration plan
 
 This plan moves Automatisor from a Vite single-page app plus one-off Supabase edge functions and an OpenAI Lambda into two apps:

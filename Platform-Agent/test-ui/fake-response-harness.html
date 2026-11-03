@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Platform Agent Response Harness</title>
+    <style>
+      body { margin: 0; padding: 32px; background: #f7f8fa; color: #26334a; font: 15px system-ui, sans-serif; }
+      main { width: min(760px, 100%); margin: auto; }
+      .chat { min-height: 320px; padding: 20px; border: 1px solid #dfe4ec; border-radius: 16px; background: white; }
+      .message { max-width: 82%; margin: 10px 0; padding: 12px 14px; border-radius: 14px; white-space: pre-wrap; line-height: 1.5; }
+      .assistant { background: #f2f4f8; }
+      .user { margin-left: auto; background: #e9edff; }
+      button { margin: 14px 8px 0 0; padding: 9px 12px; border: 1px solid #ccd4e0; border-radius: 8px; background: white; cursor: pointer; }
+      pre { padding: 12px; overflow: auto; background: #151b26; color: #eef2ff; border-radius: 8px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Response-shape harness</h1>
+      <p>This isolates the UI response handling using the Responses API shapes observed from the planner. It makes no network or database calls.</p>
+      <div id="chat" class="chat"></div>
+      <button data-prompt="Heyyy">Heyyy</button>
+      <button data-prompt="What can you do?">What can you do?</button>
+      <button data-prompt="Can you add Batory Foods?">Can you add Batory Foods?</button>
+      <pre id="debug"></pre>
+    </main>
+    <script>
+      const responses = {
+        Heyyy: { status: 'conversation', message: 'I can add company accounts using an official domain, and add facilities or sites using the account domain and complete address. What would you like to add?' },
+        'What can you do?': { status: 'conversation', message: 'I can add company accounts using an official domain, and add facilities or sites using the account domain and complete address. I show a preview and ask for approval before writing anything. What would you like to add?' },
+        'Can you add Batory Foods?': { status: 'needs_clarification', question: 'What is the official domain for Batory Foods?' },
+      }
+      const chat = document.querySelector('#chat')
+      const debug = document.querySelector('#debug')
+      function add(role, text) {
+        const node = document.createElement('div')
+        node.className = `message ${role}`
+        node.textContent = text
+        chat.append(node)
+      }
+      for (const button of document.querySelectorAll('button')) {
+        button.addEventListener('click', () => {
+          const prompt = button.dataset.prompt
+          const result = responses[prompt]
+          add('user', prompt)
+          add('assistant', result.message || result.question)
+          debug.textContent = JSON.stringify(result, null, 2)
+        })
+      }
+    </script>
+  </body>
+</html>

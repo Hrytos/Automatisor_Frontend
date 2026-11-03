@@ -2,7 +2,7 @@
  * Which chatbot rows a solution change archives, and which stay live.
  * Run: node scripts/test-chat-archive.mjs
  */
-import { liveSessionRows, publicChatMessages, selectSessionsToArchive } from '../src/lib/chatArchive.js'
+import { liveSessionRows, publicChatMessages, selectSessionsToArchive } from '../frontend/src/lib/chatArchive.js'
 
 let failed = 0
 

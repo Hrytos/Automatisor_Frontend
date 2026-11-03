@@ -11,16 +11,16 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { createSupabaseClient, loadEnvLocal, parseCliArgs, resolveTeamId } from './lib/scriptEnv.mjs'
-import { DEFAULT_OPENAI_MODEL } from '../src/lib/openaiModel.js'
-import { flattenSolutionKeyedList } from '../src/lib/solutionKeyedData.js'
-import { serializeContextTier } from '../src/utils/contextSerialize.js'
+import { DEFAULT_OPENAI_MODEL } from '../frontend/src/lib/openaiModel.js'
+import { flattenSolutionKeyedList } from '../frontend/src/lib/solutionKeyedData.js'
+import { serializeContextTier } from '../frontend/src/utils/contextSerialize.js'
 
 const MODEL = DEFAULT_OPENAI_MODEL
 const DEFAULT_SOLUTION_KEY = '1'
 const VALID_VERDICTS = new Set(['Yes', 'No', 'Maybe'])
 
 function readPrompt() {
-  return readFileSync(resolve(process.cwd(), 'src/prompts/fitment.md'), 'utf8')
+  return readFileSync(resolve(process.cwd(), 'backend/app/prompts/fitment.md'), 'utf8')
 }
 
 function textField(value) {

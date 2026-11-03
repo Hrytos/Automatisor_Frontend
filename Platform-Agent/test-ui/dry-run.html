@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Platform Agent Dry Run</title>
+    <style>
+      body { margin: 0; padding: 32px; background: #0e1117; color: #e8edf5; font: 15px system-ui, sans-serif; }
+      main { width: min(900px, 100%); margin: auto; }
+      textarea { width: 100%; min-height: 110px; padding: 12px; box-sizing: border-box; background: #151b26; color: white; border: 1px solid #39465c; border-radius: 8px; font: inherit; }
+      button { margin: 12px 8px 12px 0; padding: 10px 14px; border: 0; border-radius: 7px; background: #7184ff; color: white; font-weight: 700; cursor: pointer; }
+      pre { white-space: pre-wrap; overflow: auto; padding: 16px; border-radius: 8px; background: #151b26; }
+      .hint { color: #9ba7b8; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Platform Agent · Dry Run</h1>
+      <p class="hint">This calls the configured LLM and simulates previews. It never executes Supabase writes.</p>
+      <textarea id="prompt" placeholder="Try: Add Acme Logistics (acme.com)"></textarea>
+      <br />
+      <button id="run">Run dry run</button>
+      <button id="download" disabled>Download JSON</button>
+      <pre id="output">No run yet.</pre>
+    </main>
+    <script type="module">
+      import { downloadDryRunJson, runPlatformAgentDryRun } from '../services/dryRunPlatformAgent.js'
+      const prompt = document.querySelector('#prompt')
+      const output = document.querySelector('#output')
+      const download = document.querySelector('#download')
+      let result = null
+      document.querySelector('#run').addEventListener('click', async () => {
+        if (!prompt.value.trim()) return
+        output.textContent = 'Calling planner…'
+        download.disabled = true
+        try {
+          result = await runPlatformAgentDryRun(prompt.value)
+          output.textContent = JSON.stringify(result, null, 2)
+          download.disabled = false
+        } catch (error) {
+          result = null
+          output.textContent = JSON.stringify({ status: 'error', error: error.message }, null, 2)
+        }
+      })
+      download.addEventListener('click', () => result && downloadDryRunJson(result))
+    </script>
+  </body>
+</html>

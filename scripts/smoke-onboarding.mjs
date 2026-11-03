@@ -9,34 +9,34 @@ import { fileURLToPath } from 'node:url'
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
 const PROMPTS = [
-  'src/prompts/onboarding/find-offerings.md',
-  'src/prompts/onboarding/fit-profile.md',
-  'src/prompts/onboarding/icp-recommendations.md',
-  'src/prompts/icp/ambiguity.md',
-  'src/prompts/icp/conflicts.md',
-  'src/prompts/icp/synthesize.md',
-  'src/prompts/icp/rank.md',
+  'backend/app/prompts/onboarding/find-offerings.md',
+  'backend/app/prompts/onboarding/fit-profile.md',
+  'backend/app/prompts/onboarding/icp-recommendations.md',
+  'backend/app/prompts/icp/ambiguity.md',
+  'backend/app/prompts/icp/conflicts.md',
+  'backend/app/prompts/icp/synthesize.md',
+  'backend/app/prompts/icp/rank.md',
 ]
 
 const MODULES = [
-  'src/services/onboarding/research.js',
-  'src/services/onboarding/fit.js',
-  'src/services/onboarding/icpRecommend.js',
-  'src/services/onboarding/discoverBatch.js',
-  'src/services/onboarding/responses.js',
-  'src/services/onboarding/persist.js',
-  'src/services/icpPipeline.js',
-  'src/lib/openaiClient.js',
-  'src/lib/onboardingApi.js',
-  'lambda/openai-chat/index.js',
+  'frontend/src/services/onboarding/research.js',
+  'frontend/src/services/onboarding/fit.js',
+  'frontend/src/services/onboarding/icpRecommend.js',
+  'frontend/src/services/onboarding/discoverBatch.js',
+  'frontend/src/services/onboarding/persist.js',
+  'frontend/src/services/icpPipeline.js',
+  'frontend/src/lib/onboardingApi.js',
+  'backend/app/domain/onboarding.py',
+  'backend/app/domain/icp_pipeline.py',
+  'backend/app/ai/openai_client.py',
 ]
 
 const WIZARD = [
-  'src/SetupStep1Solutions.jsx',
-  'src/SetupStep2FitExamples.jsx',
-  'src/SetupStep3IcpSegments.jsx',
-  'src/SetupStep4Discover.jsx',
-  'src/SetupWizardPage.jsx',
+  'frontend/src/SetupStep1Solutions.jsx',
+  'frontend/src/SetupStep2FitExamples.jsx',
+  'frontend/src/SetupStep3IcpSegments.jsx',
+  'frontend/src/SetupStep4Discover.jsx',
+  'frontend/src/SetupWizardPage.jsx',
 ]
 
 let failed = 0
@@ -92,16 +92,16 @@ for (const rel of WIZARD) {
   ok(rel)
 }
 
-console.log('\nNo solution-finder imports in src/')
+console.log('\nNo solution-finder imports in frontend/src or backend/app')
 const { execSync } = await import('node:child_process')
 try {
-  const hits = execSync('rg "solution-finder" src lambda scripts --glob "!**/smoke-onboarding.mjs"', {
+  const hits = execSync('rg "solution-finder" frontend/src backend/app scripts --glob "!**/smoke-onboarding.mjs"', {
     cwd: ROOT,
     encoding: 'utf8',
     stdio: ['pipe', 'pipe', 'pipe'],
   }).trim()
   if (hits) {
-    fail('src/lambda/scripts', `unexpected refs:\n${hits}`)
+    fail('frontend/backend/scripts', `unexpected refs:\n${hits}`)
   } else {
     ok('clean')
   }
@@ -118,4 +118,4 @@ if (failed) {
   console.error(`FAILED (${failed} check(s))`)
   process.exit(1)
 }
-console.log('PASSED — safe to delete solution-finder/')
+console.log('PASSED — nothing references solution-finder/')

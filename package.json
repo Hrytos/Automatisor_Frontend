@@ -3,11 +3,17 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "workspaces": [
+    "frontend"
+  ],
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "lint": "oxlint",
-    "preview": "vite preview",
+    "dev": "npm run dev -w frontend",
+    "build": "npm run build -w frontend",
+    "lint": "npm run lint -w frontend",
+    "preview": "npm run preview -w frontend",
+    "backend:dev": "cd backend && uv run uvicorn app.main:app --reload --port 8000",
+    "backend:test": "cd backend && uv run pytest -q",
+    "check:migration": "node tools/migration-check.mjs",
     "test:campaign": "node testing/run-create-campaign.mjs",
     "seed:customer-sites": "node scripts/seed-customer-sites-research.mjs",
     "seed:project": "node scripts/seed-automatisor-project.mjs",
@@ -34,13 +40,6 @@
     "migrate:remove-automatisor-collaboration": "npx supabase db query --linked -f scripts/remove_automatisor_collaboration.sql --yes",
     "regenerate:signals": "node scripts/regenerate-team-signals.mjs",
     "regenerate:fitment": "node scripts/regenerate-team-fitment.mjs",
-    "deploy:signup-functions": "npx supabase functions deploy send-request-received-email && npx supabase functions deploy send-approval-email && npx supabase functions deploy approve-signup-request && npx supabase functions deploy provision-signup-team && npx supabase functions deploy slack-signup-interactivity && npx supabase functions deploy refresh-signup-slack-card",
-    "deploy:super-admin-provision-team": "npx supabase functions deploy super-admin-provision-team",
-    "deploy:super-admin-team-invite": "npx supabase functions deploy super-admin-team-invite",
-    "deploy:team-invite-functions": "npx supabase functions deploy super-admin-team-invite && npx supabase functions deploy provision-signup-team",
-    "deploy:share-ask-chat": "npx supabase functions deploy share-ask-chat",
-    "deploy:openai-function": "node scripts/deploy-openai-function.mjs",
-    "deploy:openai-lambda": "node scripts/deploy-openai-lambda.mjs",
     "extract:regulatory": "python scripts/extract-regulatory-html.py",
     "test:discovery": "node scripts/smoke-discovery.mjs",
     "test:plans-matrix": "node scripts/test-plans-matrix.mjs",
@@ -48,39 +47,9 @@
     "test:portfolio-cell-state": "node scripts/test-portfolio-cell-state.mjs",
     "test:post-app-nav": "node scripts/test-post-app-nav.mjs",
     "test:onboarding-gate": "node scripts/test-onboarding-gate.mjs",
-    "test:signals-insights": "node scripts/test-signals-insights-run.mjs"
+    "test:backend": "cd backend && uv run pytest -q"
   },
   "dependencies": {
-    "@ant-design/icons": "^6.3.2",
-    "@posthog/react": "^1.10.5",
-    "@radix-ui/react-checkbox": "^1.3.11",
-    "@radix-ui/react-dialog": "^1.1.23",
-    "@radix-ui/react-label": "^2.1.15",
-    "@radix-ui/react-slot": "^1.3.3",
-    "@supabase/supabase-js": "^2.110.8",
-    "@tailwindcss/vite": "^4.3.3",
-    "antd": "^6.5.1",
-    "class-variance-authority": "^0.7.1",
-    "clsx": "^2.1.1",
-    "crisp-sdk-web": "^1.2.1",
-    "lucide-react": "^1.41.0",
-    "posthog-js": "^1.419.4",
-    "radix-ui": "^1.6.7",
-    "react": "^19.2.7",
-    "react-dom": "^19.2.7",
-    "react-markdown": "^10.1.0",
-    "react-router-dom": "^7.18.4",
-    "remark-gfm": "^4.0.1",
-    "tailwind-merge": "^3.6.0",
-    "tailwindcss": "^4.3.3",
-    "tw-animate-css": "^1.4.0"
-  },
-  "devDependencies": {
-    "@types/node": "^26.4.1",
-    "@types/react": "^19.2.17",
-    "@types/react-dom": "^19.2.3",
-    "@vitejs/plugin-react": "^4.3.4",
-    "oxlint": "^1.71.0",
-    "vite": "^6.0.7"
+    "@supabase/supabase-js": "^2.110.8"
   }
 }

@@ -8,7 +8,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { createClient } from '@supabase/supabase-js'
-import catalog from '../src/plans/catalog.json' with { type: 'json' }
+import catalog from '../frontend/src/plans/catalog.json' with { type: 'json' }
 
 const TEAM_ID = String(process.argv[2] || '').trim()
 const daysArgIdx = process.argv.indexOf('--days')

@@ -3,7 +3,7 @@ import {
   GETTING_STARTED_NAV_ID,
   POST_LOGIN_NAV_ID,
   resolvePostAppNavId,
-} from '../src/authConfig.js'
+} from '../frontend/src/authConfig.js'
 
 assert.equal(resolvePostAppNavId(null), POST_LOGIN_NAV_ID)
 assert.equal(resolvePostAppNavId({ access_enabled: true }), POST_LOGIN_NAV_ID)

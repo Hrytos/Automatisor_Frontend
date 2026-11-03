@@ -1,0 +1,4133 @@
+{
+ "lambda/openai-chat/index.js#handler": {
+  "status": "backend",
+  "py": "backend/app/domain/ai_passthrough.py:response"
+ },
+ "lambda/research-trigger/index.js#handler": {
+  "status": "backend",
+  "py": "backend/app/domain/research_requests.py:trigger_run",
+  "note": "Lambda kept; the backend forwards research runs to it"
+ },
+ "src/api/abmChat.js#ARCHIVE_REASON": {
+  "status": "frontend",
+  "fe": "frontend/src/api/abmChat.js:ARCHIVE_REASON"
+ },
+ "src/api/abmChat.js#CHAT_ACTIVITY_EVENT": {
+  "status": "frontend",
+  "fe": "frontend/src/api/abmChat.js:CHAT_ACTIVITY_EVENT"
+ },
+ "src/api/abmChat.js#CHAT_TOPIC": {
+  "status": "backend",
+  "py": "backend/app/domain/chats.py:CHAT_TOPIC",
+  "fe": "frontend/src/api/abmChat.js:CHAT_TOPIC"
+ },
+ "src/api/abmChat.js#SOLUTION_STALE_TOPICS": {
+  "status": "backend",
+  "py": "backend/app/domain/chats.py:SOLUTION_STALE_TOPICS",
+  "fe": "frontend/src/api/abmChat.js:SOLUTION_STALE_TOPICS"
+ },
+ "src/api/abmChat.js#appendMessages": {
+  "status": "backend",
+  "py": "backend/app/domain/chats.py:append",
+  "fe": "frontend/src/api/abmChat.js:appendMessages"
+ },
+ "src/api/abmChat.js#archiveSolutionStaleChatSessions": {
+  "status": "backend",
+  "py": "backend/app/domain/chats.py:archive_solution_stale",
+  "fe": "frontend/src/api/abmChat.js:archiveSolutionStaleChatSessions"
+ },
+ "src/api/abmChat.js#chatIdentity": {
+  "status": "backend",
+  "py": "backend/app/domain/chats.py:chat_identity",
+  "fe": "frontend/src/api/abmChat.js:chatIdentity"
+ },
+ "src/api/abmChat.js#chatIdentityReady": {
+  "status": "backend",
+  "py": "backend/app/domain/chats.py:chat_identity_ready",
+  "fe": "frontend/src/api/abmChat.js:chatIdentityReady"
+ },
+ "src/api/abmChat.js#createFacilitiesPortfolioSession": {
+  "status": "backend",
+  "py": "backend/app/domain/chats.py:create_session",
+  "fe": "frontend/src/api/abmChat.js:createFacilitiesPortfolioSession"
+ },
+ "src/api/abmChat.js#createFacilityReportSession": {
+  "status": "backend",
+  "py": "backend/app/domain/chats.py:create_session",
+  "fe": "frontend/src/api/abmChat.js:createFacilityReportSession"
+ },
+ "src/api/abmChat.js#findOrCreateChatSession": {
+  "status": "backend",
+  "py": "backend/app/domain/chats.py:find_or_create_session",
+  "fe": "frontend/src/api/abmChat.js:findOrCreateChatSession"
+ },
+ "src/api/abmChat.js#findOrCreateDiscoverySession": {
+  "status": "backend",
+  "py": "backend/app/domain/chats.py:find_or_create_discovery_session",
+  "fe": "frontend/src/api/abmChat.js:findOrCreateDiscoverySession"
+ },
+ "src/api/abmChat.js#forkChatSession": {
+  "status": "backend",
+  "py": "backend/app/domain/chats.py:fork",
+  "fe": "frontend/src/api/abmChat.js:forkChatSession"
+ },
+ "src/api/abmChat.js#getReadableChatSession": {
+  "status": "backend",
+  "py": "backend/app/domain/chats.py:read_shared",
+  "fe": "frontend/src/api/abmChat.js:getReadableChatSession"
+ },
+ "src/api/abmChat.js#getSessionDetails": {
+  "status": "backend",
+  "py": "backend/app/domain/chats.py:get_session",
+  "fe": "frontend/src/api/abmChat.js:getSessionDetails"
+ },
+ "src/api/abmChat.js#getSessionMessages": {
+  "status": "backend",
+  "py": "backend/app/domain/chats.py:get_session",
+  "fe": "frontend/src/api/abmChat.js:getSessionMessages"
+ },
+ "src/api/abmChat.js#isFacilitiesPortfolioTopic": {
+  "status": "frontend",
+  "fe": "frontend/src/api/abmChat.js:isFacilitiesPortfolioTopic"
+ },
+ "src/api/abmChat.js#isFacilityReportTopic": {
+  "status": "frontend",
+  "fe": "frontend/src/api/abmChat.js:isFacilityReportTopic"
+ },
+ "src/api/abmChat.js#listAskContextSessions": {
+  "status": "backend",
+  "py": "backend/app/domain/chats.py:list_identity_sessions",
+  "fe": "frontend/src/api/abmChat.js:listAskContextSessions"
+ },
+ "src/api/abmChat.js#listDiscoverySessions": {
+  "status": "backend",
+  "py": "backend/app/domain/chats.py:list_discovery_sessions",
+  "fe": "frontend/src/api/abmChat.js:listDiscoverySessions"
+ },
+ "src/api/abmChat.js#listFacilitiesPortfolioSessions": {
+  "status": "backend",
+  "py": "backend/app/domain/chats.py:list_identity_sessions",
+  "fe": "frontend/src/api/abmChat.js:listFacilitiesPortfolioSessions"
+ },
+ "src/api/abmChat.js#listFacilityReportSessions": {
+  "status": "backend",
+  "py": "backend/app/domain/chats.py:list_identity_sessions",
+  "fe": "frontend/src/api/abmChat.js:listFacilityReportSessions"
+ },
+ "src/api/abmChat.js#listRecentArchivedSessions": {
+  "status": "frontend",
+  "fe": "frontend/src/api/abmChat.js:listRecentArchivedSessions"
+ },
+ "src/api/abmChat.js#listRecentChats": {
+  "status": "backend",
+  "py": "backend/app/domain/chats.py:list_recent",
+  "fe": "frontend/src/api/abmChat.js:listRecentChats"
+ },
+ "src/api/abmChat.js#openFacilitiesPortfolioSession": {
+  "status": "backend",
+  "py": "backend/app/domain/chats.py:create_session",
+  "fe": "frontend/src/api/abmChat.js:openFacilitiesPortfolioSession"
+ },
+ "src/api/abmChat.js#openFacilityReportSession": {
+  "status": "backend",
+  "py": "backend/app/domain/chats.py:create_session",
+  "fe": "frontend/src/api/abmChat.js:openFacilityReportSession"
+ },
+ "src/api/abmChat.js#setMessageFeedback": {
+  "status": "backend",
+  "py": "backend/app/domain/chats.py:set_feedback",
+  "fe": "frontend/src/api/abmChat.js:setMessageFeedback"
+ },
+ "src/api/accounts.js#addAccounts": {
+  "status": "backend",
+  "py": "backend/app/domain/accounts.py:add_accounts",
+  "fe": "frontend/src/api/accounts.js:addAccounts"
+ },
+ "src/api/accounts.js#addAccountsToProject": {
+  "status": "backend",
+  "py": "backend/app/domain/accounts.py:add_accounts_to_project",
+  "fe": "frontend/src/api/accounts.js:addAccountsToProject"
+ },
+ "src/api/accounts.js#listAccounts": {
+  "status": "frontend",
+  "fe": "frontend/src/api/accounts.js:listAccounts"
+ },
+ "src/api/accounts.js#listAccountsForProject": {
+  "status": "frontend",
+  "fe": "frontend/src/api/accounts.js:listAccountsForProject"
+ },
+ "src/api/accounts.js#setAccountPaused": {
+  "status": "backend",
+  "py": "backend/app/domain/accounts.py:set_account_paused",
+  "fe": "frontend/src/api/accounts.js:setAccountPaused"
+ },
+ "src/api/askContext.js#getAskContext": {
+  "status": "backend",
+  "py": "backend/app/domain/ask_context.py:get_ask_context"
+ },
+ "src/api/auth.js#getSession": {
+  "status": "frontend",
+  "fe": "frontend/src/api/auth.js:getSession"
+ },
+ "src/api/auth.js#isEmailNotConfirmedError": {
+  "status": "frontend",
+  "fe": "frontend/src/api/auth.js:isEmailNotConfirmedError"
+ },
+ "src/api/auth.js#onAuthStateChange": {
+  "status": "frontend",
+  "fe": "frontend/src/api/auth.js:onAuthStateChange"
+ },
+ "src/api/auth.js#requestAccessWithPassword": {
+  "status": "frontend",
+  "fe": "frontend/src/api/auth.js:requestAccessWithPassword"
+ },
+ "src/api/auth.js#resendSignupConfirmation": {
+  "status": "frontend",
+  "fe": "frontend/src/api/auth.js:resendSignupConfirmation"
+ },
+ "src/api/auth.js#sendPasswordReset": {
+  "status": "frontend",
+  "fe": "frontend/src/api/auth.js:sendPasswordReset"
+ },
+ "src/api/auth.js#signInWithPassword": {
+  "status": "frontend",
+  "fe": "frontend/src/api/auth.js:signInWithPassword"
+ },
+ "src/api/auth.js#signOut": {
+  "status": "frontend",
+  "fe": "frontend/src/api/auth.js:signOut"
+ },
+ "src/api/auth.js#signUpWithPassword": {
+  "status": "frontend",
+  "fe": "frontend/src/api/auth.js:signUpWithPassword"
+ },
+ "src/api/auth.js#updatePassword": {
+  "status": "frontend",
+  "fe": "frontend/src/api/auth.js:updatePassword"
+ },
+ "src/api/campaigns.js#archiveCampaignForProjectAccount": {
+  "status": "backend",
+  "py": "backend/app/domain/campaigns.py:insert_row",
+  "fe": "frontend/src/api/campaigns.js:archiveCampaignForProjectAccount"
+ },
+ "src/api/campaigns.js#ensureCampaignForProject": {
+  "status": "frontend",
+  "fe": "frontend/src/api/campaigns.js:ensureCampaignForProject"
+ },
+ "src/api/campaigns.js#ensureCampaignForProjectAccount": {
+  "status": "backend",
+  "py": "backend/app/domain/campaigns.py:insert_row",
+  "fe": "frontend/src/api/campaigns.js:ensureCampaignForProjectAccount"
+ },
+ "src/api/campaigns.js#getCampaignForProject": {
+  "status": "frontend",
+  "fe": "frontend/src/api/campaigns.js:getCampaignForProject"
+ },
+ "src/api/campaigns.js#getCampaignForProjectAccount": {
+  "status": "backend",
+  "py": "backend/app/domain/campaigns.py:list_rows",
+  "fe": "frontend/src/api/campaigns.js:getCampaignForProjectAccount"
+ },
+ "src/api/campaigns.js#getCohortHeaderContext": {
+  "status": "backend",
+  "py": "backend/app/domain/campaigns.py:project_context",
+  "fe": "frontend/src/api/campaigns.js:getCohortHeaderContext"
+ },
+ "src/api/campaigns.js#getTeamMembersForTeam": {
+  "status": "backend",
+  "py": "backend/app/domain/campaigns.py:get_team_members_for_team",
+  "fe": "frontend/src/api/campaigns.js:getTeamMembersForTeam"
+ },
+ "src/api/campaigns.js#indexCampaignsByAccountId": {
+  "status": "frontend",
+  "fe": "frontend/src/api/campaigns.js:indexCampaignsByAccountId"
+ },
+ "src/api/campaigns.js#invalidateProjectCampaignContext": {
+  "status": "frontend",
+  "fe": "frontend/src/api/campaigns.js:invalidateProjectCampaignContext"
+ },
+ "src/api/campaigns.js#listCampaignsForProject": {
+  "status": "backend",
+  "py": "backend/app/domain/campaigns.py:list_rows",
+  "fe": "frontend/src/api/campaigns.js:listCampaignsForProject"
+ },
+ "src/api/campaigns.js#patchCampaignForProject": {
+  "status": "frontend",
+  "fe": "frontend/src/api/campaigns.js:patchCampaignForProject"
+ },
+ "src/api/campaigns.js#patchCampaignForProjectAccount": {
+  "status": "backend",
+  "py": "backend/app/domain/campaigns.py:update_row",
+  "fe": "frontend/src/api/campaigns.js:patchCampaignForProjectAccount"
+ },
+ "src/api/campaigns.js#summarizeCohortCampaigns": {
+  "status": "frontend",
+  "fe": "frontend/src/api/campaigns.js:summarizeCohortCampaigns"
+ },
+ "src/api/chatContext.js#CONTEXT_CARD_ADDRESS_LIMIT": {
+  "status": "frontend",
+  "fe": "frontend/src/api/chatContext.js:CONTEXT_CARD_ADDRESS_LIMIT"
+ },
+ "src/api/chatContext.js#loadChatContext": {
+  "status": "backend",
+  "py": "backend/app/domain/lookups.py:portfolio_summary",
+  "fe": "frontend/src/api/chatContext.js:loadChatContext"
+ },
+ "src/api/chatShare.js#MAX_SHARE_MESSAGE": {
+  "status": "frontend",
+  "fe": "frontend/src/api/chatShare.js:MAX_SHARE_MESSAGE"
+ },
+ "src/api/chatShare.js#buildShareEmailDetail": {
+  "status": "frontend",
+  "fe": "frontend/src/api/chatShare.js:buildShareEmailDetail"
+ },
+ "src/api/chatShare.js#compactAskContext": {
+  "status": "frontend",
+  "fe": "frontend/src/api/chatShare.js:compactAskContext"
+ },
+ "src/api/chatShare.js#parseShareEmails": {
+  "status": "frontend",
+  "fe": "frontend/src/api/chatShare.js:parseShareEmails"
+ },
+ "src/api/chatShare.js#shareAskChat": {
+  "status": "backend",
+  "py": "backend/app/domain/chat_share.py:share",
+  "fe": "frontend/src/api/chatShare.js:shareAskChat"
+ },
+ "src/api/discoveryChat.js#CHAT_TOPIC": {
+  "status": "frontend",
+  "fe": "frontend/src/api/discoveryChat.js:CHAT_TOPIC"
+ },
+ "src/api/discoveryChat.js#appendMessages": {
+  "status": "frontend",
+  "fe": "frontend/src/api/discoveryChat.js:appendMessages"
+ },
+ "src/api/discoveryChat.js#findOrCreateDiscoverySession": {
+  "status": "frontend",
+  "fe": "frontend/src/api/discoveryChat.js:findOrCreateDiscoverySession"
+ },
+ "src/api/discoveryChat.js#getSessionDetails": {
+  "status": "frontend",
+  "fe": "frontend/src/api/discoveryChat.js:getSessionDetails"
+ },
+ "src/api/discoveryChat.js#getSessionMessages": {
+  "status": "frontend",
+  "fe": "frontend/src/api/discoveryChat.js:getSessionMessages"
+ },
+ "src/api/discoveryChat.js#listDiscoverySessions": {
+  "status": "frontend",
+  "fe": "frontend/src/api/discoveryChat.js:listDiscoverySessions"
+ },
+ "src/api/discoveryPortfolio.js#addDiscoverySiteToPortfolio": {
+  "status": "frontend",
+  "fe": "frontend/src/api/discoveryPortfolio.js:addDiscoverySiteToPortfolio"
+ },
+ "src/api/facilities.js#addFacilityForCustomer": {
+  "status": "backend",
+  "py": "backend/app/domain/facilities.py:add_facility_for_customer",
+  "fe": "frontend/src/api/facilities.js:addFacilityForCustomer"
+ },
+ "src/api/facilities.js#addSitesToProject": {
+  "status": "backend",
+  "py": "backend/app/domain/facilities.py:add_sites_to_project",
+  "fe": "frontend/src/api/facilities.js:addSitesToProject"
+ },
+ "src/api/facilities.js#applyFacilityFitments": {
+  "status": "backend",
+  "py": "backend/app/domain/facilities.py:apply_facility_fitments",
+  "fe": "frontend/src/api/facilities.js:applyFacilityFitments"
+ },
+ "src/api/facilities.js#listAccountSiteCatalogForPanel": {
+  "status": "frontend",
+  "fe": "frontend/src/api/facilities.js:listAccountSiteCatalogForPanel"
+ },
+ "src/api/facilities.js#listFacilities": {
+  "status": "backend",
+  "py": "backend/app/domain/facilities.py:load_cohort_site_ids",
+  "fe": "frontend/src/api/facilities.js:listFacilities"
+ },
+ "src/api/facilities.js#listFacilitiesDirectory": {
+  "status": "frontend",
+  "fe": "frontend/src/api/facilities.js:listFacilitiesDirectory"
+ },
+ "src/api/facilities.js#promoteSiteToTeamPortfolio": {
+  "status": "backend",
+  "py": "backend/app/domain/facilities.py:promote_site_to_team_portfolio",
+  "fe": "frontend/src/api/facilities.js:promoteSiteToTeamPortfolio"
+ },
+ "src/api/facilities.js#updateFacility": {
+  "status": "backend",
+  "py": "backend/app/domain/facilities.py:update_facility",
+  "fe": "frontend/src/api/facilities.js:updateFacility"
+ },
+ "src/api/facilitiesAskContext.js#formatFacilitiesResearch": {
+  "status": "backend",
+  "py": "backend/app/domain/ask_research.py:format_facilities_research"
+ },
+ "src/api/facilitiesAskContext.js#getFacilitiesAskContext": {
+  "status": "backend",
+  "py": "backend/app/domain/ask_research.py:get_facilities_ask_context"
+ },
+ "src/api/facilitiesAskContext.js#selectFacilitiesResearch": {
+  "status": "backend",
+  "py": "backend/app/domain/ask_research.py:select_facilities_research"
+ },
+ "src/api/icp.js#FITMENT_SCORE_FALLBACK": {
+  "status": "backend",
+  "py": "backend/app/domain/icp.py:FITMENT_SCORE_FALLBACK",
+  "fe": "frontend/src/api/icp.js:FITMENT_SCORE_FALLBACK"
+ },
+ "src/api/icp.js#VALID_FITMENT": {
+  "status": "backend",
+  "py": "backend/app/domain/icp.py:VALID_FITMENT",
+  "fe": "frontend/src/api/icp.js:VALID_FITMENT"
+ },
+ "src/api/icp.js#accountDisplayNameFromIcpMatches": {
+  "status": "frontend",
+  "fe": "frontend/src/api/icp.js:accountDisplayNameFromIcpMatches"
+ },
+ "src/api/icp.js#accountFitmentInSegment": {
+  "status": "frontend",
+  "fe": "frontend/src/api/icp.js:accountFitmentInSegment"
+ },
+ "src/api/icp.js#accountIdsForSegmentNames": {
+  "status": "frontend",
+  "fe": "frontend/src/api/icp.js:accountIdsForSegmentNames"
+ },
+ "src/api/icp.js#accountIdsFromIcpMatches": {
+  "status": "frontend",
+  "fe": "frontend/src/api/icp.js:accountIdsFromIcpMatches"
+ },
+ "src/api/icp.js#asIdList": {
+  "status": "backend",
+  "py": "backend/app/domain/icp.py:as_id_list",
+  "fe": "frontend/src/api/icp.js:asIdList"
+ },
+ "src/api/icp.js#computeAccountIcpFitCounts": {
+  "status": "frontend",
+  "fe": "frontend/src/api/icp.js:computeAccountIcpFitCounts"
+ },
+ "src/api/icp.js#computeAccountIcpFitPercent": {
+  "status": "frontend",
+  "fe": "frontend/src/api/icp.js:computeAccountIcpFitPercent"
+ },
+ "src/api/icp.js#computeSiteIcpFitCounts": {
+  "status": "frontend",
+  "fe": "frontend/src/api/icp.js:computeSiteIcpFitCounts"
+ },
+ "src/api/icp.js#computeSiteIcpFitPercent": {
+  "status": "frontend",
+  "fe": "frontend/src/api/icp.js:computeSiteIcpFitPercent"
+ },
+ "src/api/icp.js#countTeamSitesByAccount": {
+  "status": "backend",
+  "py": "backend/app/domain/icp.py:count_team_sites_by_account",
+  "fe": "frontend/src/api/icp.js:countTeamSitesByAccount"
+ },
+ "src/api/icp.js#createIcpSegment": {
+  "status": "backend",
+  "py": "backend/app/domain/icp.py:create_segment",
+  "fe": "frontend/src/api/icp.js:createIcpSegment"
+ },
+ "src/api/icp.js#deleteIcpSegment": {
+  "status": "backend",
+  "py": "backend/app/domain/icp.py:delete_segment",
+  "fe": "frontend/src/api/icp.js:deleteIcpSegment"
+ },
+ "src/api/icp.js#filterIcpMatchesByFitment": {
+  "status": "backend",
+  "py": "backend/app/domain/icp.py:filter_icp_matches_by_fitment",
+  "fe": "frontend/src/api/icp.js:filterIcpMatchesByFitment"
+ },
+ "src/api/icp.js#getIcpSegment": {
+  "status": "backend",
+  "py": "backend/app/domain/icp.py:get_segment",
+  "fe": "frontend/src/api/icp.js:getIcpSegment"
+ },
+ "src/api/icp.js#getIcpSegmentOrNull": {
+  "status": "backend",
+  "py": "backend/app/domain/icp.py:get_segment_or_null",
+  "fe": "frontend/src/api/icp.js:getIcpSegmentOrNull"
+ },
+ "src/api/icp.js#groupIcpMatchesByAccount": {
+  "status": "backend",
+  "py": "backend/app/domain/icp.py:group_icp_matches_by_account",
+  "fe": "frontend/src/api/icp.js:groupIcpMatchesByAccount"
+ },
+ "src/api/icp.js#icpFitmentCounts": {
+  "status": "backend",
+  "py": "backend/app/domain/icp.py:icp_fitment_counts",
+  "fe": "frontend/src/api/icp.js:icpFitmentCounts"
+ },
+ "src/api/icp.js#icpMatchAccountId": {
+  "status": "backend",
+  "py": "backend/app/domain/icp.py:icp_match_account_id",
+  "fe": "frontend/src/api/icp.js:icpMatchAccountId"
+ },
+ "src/api/icp.js#icpMatchScore": {
+  "status": "backend",
+  "py": "backend/app/domain/icp.py:icp_match_score",
+  "fe": "frontend/src/api/icp.js:icpMatchScore"
+ },
+ "src/api/icp.js#icpMatchSiteId": {
+  "status": "backend",
+  "py": "backend/app/domain/icp.py:icp_match_site_id",
+  "fe": "frontend/src/api/icp.js:icpMatchSiteId"
+ },
+ "src/api/icp.js#icpMatchesToProjectSites": {
+  "status": "backend",
+  "py": "backend/app/domain/icp.py:icp_matches_to_project_sites",
+  "fe": "frontend/src/api/icp.js:icpMatchesToProjectSites"
+ },
+ "src/api/icp.js#icpMetadataWithSiteIds": {
+  "status": "backend",
+  "py": "backend/app/domain/icp.py:icp_metadata_with_site_ids",
+  "fe": "frontend/src/api/icp.js:icpMetadataWithSiteIds"
+ },
+ "src/api/icp.js#listAccountsForIcpMatching": {
+  "status": "frontend",
+  "fe": "frontend/src/api/icp.js:listAccountsForIcpMatching"
+ },
+ "src/api/icp.js#listIcpSegments": {
+  "status": "backend",
+  "py": "backend/app/domain/icp.py:list_segments",
+  "fe": "frontend/src/api/icp.js:listIcpSegments"
+ },
+ "src/api/icp.js#listIcpSegmentsForAccount": {
+  "status": "frontend",
+  "fe": "frontend/src/api/icp.js:listIcpSegmentsForAccount"
+ },
+ "src/api/icp.js#listIcpSiteRowsForAccount": {
+  "status": "frontend",
+  "fe": "frontend/src/api/icp.js:listIcpSiteRowsForAccount"
+ },
+ "src/api/icp.js#normalizeFitment": {
+  "status": "backend",
+  "py": "backend/app/domain/icp.py:normalize_fitment",
+  "fe": "frontend/src/api/icp.js:normalizeFitment"
+ },
+ "src/api/icp.js#normalizeIcpMatch": {
+  "status": "backend",
+  "py": "backend/app/domain/icp.py:normalize_icp_match",
+  "fe": "frontend/src/api/icp.js:normalizeIcpMatch"
+ },
+ "src/api/icp.js#normalizeIcpMatches": {
+  "status": "backend",
+  "py": "backend/app/domain/icp.py:normalize_icp_matches",
+  "fe": "frontend/src/api/icp.js:normalizeIcpMatches"
+ },
+ "src/api/icp.js#normalizeIcpSegmentId": {
+  "status": "backend",
+  "py": "backend/app/domain/icp.py:normalize_icp_segment_id",
+  "fe": "frontend/src/api/icp.js:normalizeIcpSegmentId"
+ },
+ "src/api/icp.js#normalizeSiteIdFilter": {
+  "status": "frontend",
+  "fe": "frontend/src/api/icp.js:normalizeSiteIdFilter"
+ },
+ "src/api/icp.js#segmentIcpId": {
+  "status": "backend",
+  "py": "backend/app/domain/icp.py:segment_icp_id",
+  "fe": "frontend/src/api/icp.js:segmentIcpId"
+ },
+ "src/api/icp.js#segmentMatchedSiteIds": {
+  "status": "frontend",
+  "fe": "frontend/src/api/icp.js:segmentMatchedSiteIds"
+ },
+ "src/api/icp.js#toDiscoverRow": {
+  "status": "backend",
+  "py": "backend/app/domain/icp.py:to_discover_row",
+  "fe": "frontend/src/api/icp.js:toDiscoverRow"
+ },
+ "src/api/icp.js#toStoredIcpMatch": {
+  "status": "backend",
+  "py": "backend/app/domain/icp.py:to_stored_icp_match",
+  "fe": "frontend/src/api/icp.js:toStoredIcpMatch"
+ },
+ "src/api/icp.js#updateIcpSegmentMatches": {
+  "status": "backend",
+  "py": "backend/app/domain/icp.py:update_segment_matches",
+  "fe": "frontend/src/api/icp.js:updateIcpSegmentMatches"
+ },
+ "src/api/icp.js#withLiveFacilitiesTotals": {
+  "status": "frontend",
+  "fe": "frontend/src/api/icp.js:withLiveFacilitiesTotals"
+ },
+ "src/api/icpAskContext.js#getIcpAskContext": {
+  "status": "backend",
+  "py": "backend/app/domain/ask_research.py:get_icp_ask_context"
+ },
+ "src/api/icpAskContext.js#icpFacilityContextScope": {
+  "status": "backend",
+  "py": "backend/app/domain/ask_research.py:icp_facility_context_scope",
+  "fe": "frontend/src/api/icpAskContext.js:icpFacilityContextScope"
+ },
+ "src/api/icpAskContext.js#icpFacilityTopicRef": {
+  "status": "backend",
+  "py": "backend/app/domain/ask_research.py:icp_facility_topic_ref",
+  "fe": "frontend/src/api/icpAskContext.js:icpFacilityTopicRef"
+ },
+ "src/api/icpAskContext.js#icpSegmentContextScope": {
+  "status": "backend",
+  "py": "backend/app/domain/ask_research.py:icp_segment_context_scope",
+  "fe": "frontend/src/api/icpAskContext.js:icpSegmentContextScope"
+ },
+ "src/api/icpDiscoveryLog.js#logIcpDiscovery": {
+  "status": "backend",
+  "py": "backend/app/domain/icp_discovery_log.py:log_discovery",
+  "fe": "frontend/src/api/icpDiscoveryLog.js:logIcpDiscovery"
+ },
+ "src/api/messaging.js#getMessagingContent": {
+  "status": "frontend",
+  "fe": "frontend/src/api/messaging.js:getMessagingContent"
+ },
+ "src/api/messaging.js#setMessagingContent": {
+  "status": "frontend",
+  "fe": "frontend/src/api/messaging.js:setMessagingContent"
+ },
+ "src/api/notes.js#createNote": {
+  "status": "backend",
+  "py": "backend/app/domain/team.py:create_note",
+  "fe": "frontend/src/api/notes.js:createNote"
+ },
+ "src/api/notes.js#deleteAccountNotes": {
+  "status": "backend",
+  "py": "backend/app/domain/team.py:delete_account_notes",
+  "fe": "frontend/src/api/notes.js:deleteAccountNotes"
+ },
+ "src/api/notes.js#deleteNote": {
+  "status": "backend",
+  "py": "backend/app/domain/team.py:delete_note",
+  "fe": "frontend/src/api/notes.js:deleteNote"
+ },
+ "src/api/notes.js#listNotes": {
+  "status": "backend",
+  "py": "backend/app/domain/team.py:list_notes",
+  "fe": "frontend/src/api/notes.js:listNotes"
+ },
+ "src/api/notes.js#updateNote": {
+  "status": "backend",
+  "py": "backend/app/domain/team.py:update_note",
+  "fe": "frontend/src/api/notes.js:updateNote"
+ },
+ "src/api/notifications.js#countUnreadNotifications": {
+  "status": "backend",
+  "py": "backend/app/domain/notifications.py:count_unread_notifications",
+  "fe": "frontend/src/api/notifications.js:countUnreadNotifications"
+ },
+ "src/api/notifications.js#listNotifications": {
+  "status": "backend",
+  "py": "backend/app/domain/notifications.py:list_notifications",
+  "fe": "frontend/src/api/notifications.js:listNotifications"
+ },
+ "src/api/notifications.js#markAllNotificationsRead": {
+  "status": "backend",
+  "py": "backend/app/domain/notifications.py:mark_all_notifications_read",
+  "fe": "frontend/src/api/notifications.js:markAllNotificationsRead"
+ },
+ "src/api/notifications.js#markNotificationRead": {
+  "status": "backend",
+  "py": "backend/app/domain/notifications.py:mark_notification_read",
+  "fe": "frontend/src/api/notifications.js:markNotificationRead"
+ },
+ "src/api/notifications.js#subscribeToNotifications": {
+  "status": "frontend",
+  "fe": "frontend/src/api/notifications.js:subscribeToNotifications"
+ },
+ "src/api/onboarding.js#getOnboardingContext": {
+  "status": "backend",
+  "py": "backend/app/domain/team.py:get_onboarding_context",
+  "fe": "frontend/src/api/onboarding.js:getOnboardingContext"
+ },
+ "src/api/onboarding.js#getOnboardingVendorDomain": {
+  "status": "backend",
+  "py": "backend/app/domain/team.py:get_onboarding_vendor_domain",
+  "fe": "frontend/src/api/onboarding.js:getOnboardingVendorDomain"
+ },
+ "src/api/people.js#addPeople": {
+  "status": "backend",
+  "py": "backend/app/domain/people.py:add_people",
+  "fe": "frontend/src/api/people.js:addPeople"
+ },
+ "src/api/people.js#addPeopleToProject": {
+  "status": "backend",
+  "py": "backend/app/domain/people.py:add_people_to_project",
+  "fe": "frontend/src/api/people.js:addPeopleToProject"
+ },
+ "src/api/people.js#listPeople": {
+  "status": "frontend",
+  "fe": "frontend/src/api/people.js:listPeople"
+ },
+ "src/api/people.js#listPeopleDirectory": {
+  "status": "frontend",
+  "fe": "frontend/src/api/people.js:listPeopleDirectory"
+ },
+ "src/api/people.js#listPeopleForCohort": {
+  "status": "backend",
+  "py": "backend/app/domain/people.py:cohort_team_contact_ids",
+  "fe": "frontend/src/api/people.js:listPeopleForCohort"
+ },
+ "src/api/people.js#listProjectPeople": {
+  "status": "backend",
+  "py": "backend/app/domain/people.py:list_project_people",
+  "fe": "frontend/src/api/people.js:listProjectPeople"
+ },
+ "src/api/people.js#updatePerson": {
+  "status": "backend",
+  "py": "backend/app/domain/people.py:update_person",
+  "fe": "frontend/src/api/people.js:updatePerson"
+ },
+ "src/api/people.js#updatePersonInCohort": {
+  "status": "backend",
+  "py": "backend/app/domain/people.py:update_person_in_cohort",
+  "fe": "frontend/src/api/people.js:updatePersonInCohort"
+ },
+ "src/api/portfolio.js#listAccountSiteCatalog": {
+  "status": "backend",
+  "py": "backend/app/domain/portfolio.py:account_site_catalog_bundle",
+  "fe": "frontend/src/api/portfolio.js:listAccountSiteCatalog"
+ },
+ "src/api/portfolio.js#listProjectAccounts": {
+  "status": "backend",
+  "py": "backend/app/domain/portfolio.py:project_accounts_bundle",
+  "fe": "frontend/src/api/portfolio.js:listProjectAccounts"
+ },
+ "src/api/portfolio.js#listTeamAccounts": {
+  "status": "backend",
+  "py": "backend/app/domain/portfolio.py:team_accounts_bundle",
+  "fe": "frontend/src/api/portfolio.js:listTeamAccounts"
+ },
+ "src/api/portfolio.js#listTeamFacilities": {
+  "status": "backend",
+  "py": "backend/app/domain/portfolio.py:team_facilities_bundle",
+  "fe": "frontend/src/api/portfolio.js:listTeamFacilities"
+ },
+ "src/api/portfolio.js#listTeamPeople": {
+  "status": "backend",
+  "py": "backend/app/domain/portfolio.py:team_people_bundle",
+  "fe": "frontend/src/api/portfolio.js:listTeamPeople"
+ },
+ "src/api/portfolio.js#updateTeamPersonFields": {
+  "status": "backend",
+  "py": "backend/app/domain/portfolio.py:update_team_person_fields",
+  "fe": "frontend/src/api/portfolio.js:updateTeamPersonFields"
+ },
+ "src/api/portfolio.js#updateTeamPersonMetadata": {
+  "status": "backend",
+  "py": "backend/app/domain/portfolio.py:update_team_person_metadata",
+  "fe": "frontend/src/api/portfolio.js:updateTeamPersonMetadata"
+ },
+ "src/api/portfolioRemoval.js#removalFollowUp": {
+  "status": "frontend",
+  "fe": "frontend/src/api/portfolioRemoval.js:removalFollowUp"
+ },
+ "src/api/portfolioRemoval.js#removeAccountFromPortfolio": {
+  "status": "backend",
+  "py": "backend/app/domain/portfolio_removal.py:remove_account",
+  "fe": "frontend/src/api/portfolioRemoval.js:removeAccountFromPortfolio"
+ },
+ "src/api/portfolioRemoval.js#removeFacilityFromPortfolio": {
+  "status": "backend",
+  "py": "backend/app/domain/portfolio_removal.py:remove_facility",
+  "fe": "frontend/src/api/portfolioRemoval.js:removeFacilityFromPortfolio"
+ },
+ "src/api/projects.js#archiveProject": {
+  "status": "backend",
+  "py": "backend/app/domain/projects.py:archive_project",
+  "fe": "frontend/src/api/projects.js:archiveProject"
+ },
+ "src/api/projects.js#createProject": {
+  "status": "backend",
+  "py": "backend/app/domain/projects.py:create_project",
+  "fe": "frontend/src/api/projects.js:createProject"
+ },
+ "src/api/projects.js#createSyncedCampaignsFromIfp": {
+  "status": "frontend",
+  "fe": "frontend/src/api/projects.js:createSyncedCampaignsFromIfp"
+ },
+ "src/api/projects.js#encodeIcpSourceDescription": {
+  "status": "backend",
+  "py": "backend/app/domain/projects.py:encode_icp_source_description",
+  "fe": "frontend/src/api/projects.js:encodeIcpSourceDescription"
+ },
+ "src/api/projects.js#getProject": {
+  "status": "backend",
+  "py": "backend/app/domain/projects.py:get_project",
+  "fe": "frontend/src/api/projects.js:getProject"
+ },
+ "src/api/projects.js#getProjectByIcpId": {
+  "status": "backend",
+  "py": "backend/app/domain/projects.py:get_project_by_icp_id",
+  "fe": "frontend/src/api/projects.js:getProjectByIcpId"
+ },
+ "src/api/projects.js#listIcpLinkedProjectIds": {
+  "status": "backend",
+  "py": "backend/app/domain/projects.py:list_icp_linked_project_ids",
+  "fe": "frontend/src/api/projects.js:listIcpLinkedProjectIds"
+ },
+ "src/api/projects.js#listProjects": {
+  "status": "backend",
+  "py": "backend/app/domain/projects.py:list_bundle",
+  "fe": "frontend/src/api/projects.js:listProjects"
+ },
+ "src/api/projects.js#parseIcpSourceDescription": {
+  "status": "frontend",
+  "fe": "frontend/src/api/projects.js:parseIcpSourceDescription"
+ },
+ "src/api/projects.js#resolveProjectIcpId": {
+  "status": "frontend",
+  "fe": "frontend/src/api/projects.js:resolveProjectIcpId"
+ },
+ "src/api/projects.js#updateCohortName": {
+  "status": "backend",
+  "py": "backend/app/domain/projects.py:update_cohort_name",
+  "fe": "frontend/src/api/projects.js:updateCohortName"
+ },
+ "src/api/sequence.js#listCampaignSequence": {
+  "status": "frontend",
+  "fe": "frontend/src/api/sequence.js:listCampaignSequence"
+ },
+ "src/api/sequence.js#pickCampaignSequenceFromBundle": {
+  "status": "frontend",
+  "fe": "frontend/src/api/sequence.js:pickCampaignSequenceFromBundle"
+ },
+ "src/api/sequence.js#setCampaignSequenceBundle": {
+  "status": "frontend",
+  "fe": "frontend/src/api/sequence.js:setCampaignSequenceBundle"
+ },
+ "src/api/sequence.js#updateSequenceDays": {
+  "status": "frontend",
+  "fe": "frontend/src/api/sequence.js:updateSequenceDays"
+ },
+ "src/api/sequence.js#updateSequenceEmail": {
+  "status": "frontend",
+  "fe": "frontend/src/api/sequence.js:updateSequenceEmail"
+ },
+ "src/api/signals.js#facilityHasSiteSignals": {
+  "status": "frontend",
+  "fe": "frontend/src/api/signals.js:facilityHasSiteSignals"
+ },
+ "src/api/signals.js#listAccountLevelInsights": {
+  "status": "frontend",
+  "fe": "frontend/src/api/signals.js:listAccountLevelInsights"
+ },
+ "src/api/signals.js#listAccountLevelSignals": {
+  "status": "frontend",
+  "fe": "frontend/src/api/signals.js:listAccountLevelSignals"
+ },
+ "src/api/signals.js#listFacilityLevelInsights": {
+  "status": "frontend",
+  "fe": "frontend/src/api/signals.js:listFacilityLevelInsights"
+ },
+ "src/api/signals.js#listFacilityLevelSignalRows": {
+  "status": "frontend",
+  "fe": "frontend/src/api/signals.js:listFacilityLevelSignalRows"
+ },
+ "src/api/signals.js#listFacilityLevelSignals": {
+  "status": "frontend",
+  "fe": "frontend/src/api/signals.js:listFacilityLevelSignals"
+ },
+ "src/api/signup.js#approveSignupRequest": {
+  "status": "backend",
+  "py": "backend/app/domain/signup.py:approve",
+  "fe": "frontend/src/api/signup.js:approveSignupRequest"
+ },
+ "src/api/signup.js#findOrgByDomain": {
+  "status": "backend",
+  "py": "backend/app/domain/signup.py:find_org_by_domain",
+  "fe": "frontend/src/api/signup.js:findOrgByDomain"
+ },
+ "src/api/signup.js#listSignupRequests": {
+  "status": "backend",
+  "py": "backend/app/domain/signup.py:list_requests",
+  "fe": "frontend/src/api/signup.js:listSignupRequests"
+ },
+ "src/api/signup.js#provisionSignupTeam": {
+  "status": "backend",
+  "py": "backend/app/domain/signup.py:provision_team",
+  "fe": "frontend/src/api/signup.js:provisionSignupTeam"
+ },
+ "src/api/signup.js#sendApprovalEmail": {
+  "status": "backend",
+  "py": "backend/app/domain/signup.py:approval_email",
+  "fe": "frontend/src/api/signup.js:sendApprovalEmail"
+ },
+ "src/api/signup.js#sendRequestReceivedEmail": {
+  "status": "backend",
+  "py": "backend/app/domain/signup.py:notify",
+  "fe": "frontend/src/api/signup.js:sendRequestReceivedEmail"
+ },
+ "src/api/signup.js#submitSignupRequest": {
+  "status": "backend",
+  "py": "backend/app/domain/signup.py:submit_request",
+  "fe": "frontend/src/api/signup.js:submitSignupRequest"
+ },
+ "src/api/solution.js#formatSolutionForPrompt": {
+  "status": "backend",
+  "py": "backend/app/domain/team.py:format_solution_for_prompt",
+  "fe": "frontend/src/api/solution.js:formatSolutionForPrompt"
+ },
+ "src/api/solution.js#getSolution": {
+  "status": "backend",
+  "py": "backend/app/domain/team.py:get_solution",
+  "fe": "frontend/src/api/solution.js:getSolution"
+ },
+ "src/api/solution.js#getTeamSolutions": {
+  "status": "backend",
+  "py": "backend/app/domain/team.py:get_team_solutions",
+  "fe": "frontend/src/api/solution.js:getTeamSolutions"
+ },
+ "src/api/solution.js#hasUsableSolution": {
+  "status": "backend",
+  "py": "backend/app/domain/team.py:has_usable_solution",
+  "fe": "frontend/src/api/solution.js:hasUsableSolution"
+ },
+ "src/api/solution.js#isSolutionReady": {
+  "status": "backend",
+  "py": "backend/app/domain/team.py:is_solution_ready",
+  "fe": "frontend/src/api/solution.js:isSolutionReady"
+ },
+ "src/api/solution.js#isSolutionUsable": {
+  "status": "backend",
+  "py": "backend/app/domain/team.py:is_solution_usable",
+  "fe": "frontend/src/api/solution.js:isSolutionUsable"
+ },
+ "src/api/solution.js#saveTeamSolutions": {
+  "status": "backend",
+  "py": "backend/app/domain/team.py:save_team_solutions"
+ },
+ "src/api/solution.js#updateSolution": {
+  "status": "backend",
+  "py": "backend/app/domain/team.py:update_solution",
+  "fe": "frontend/src/api/solution.js:updateSolution"
+ },
+ "src/api/teamMembers.js#listChatShareCandidates": {
+  "status": "backend",
+  "py": "backend/app/domain/chat_share.py:list_candidates",
+  "fe": "frontend/src/api/teamMembers.js:listChatShareCandidates"
+ },
+ "src/api/teamResearch.js#ACCOUNT_DATA_TABLE": {
+  "status": "backend",
+  "py": "backend/app/domain/team_research.py:ACCOUNT_DATA_TABLE",
+  "fe": "frontend/src/api/teamResearch.js:ACCOUNT_DATA_TABLE"
+ },
+ "src/api/teamResearch.js#ACCOUNT_RESEARCH_TABLE": {
+  "status": "backend",
+  "py": "backend/app/domain/team_research.py:ACCOUNT_RESEARCH_TABLE",
+  "fe": "frontend/src/api/teamResearch.js:ACCOUNT_RESEARCH_TABLE"
+ },
+ "src/api/teamResearch.js#SITE_DATA_TABLE": {
+  "status": "backend",
+  "py": "backend/app/domain/team_research.py:SITE_DATA_TABLE",
+  "fe": "frontend/src/api/teamResearch.js:SITE_DATA_TABLE"
+ },
+ "src/api/teamResearch.js#SITE_RESEARCH_TABLE": {
+  "status": "backend",
+  "py": "backend/app/domain/team_research.py:SITE_RESEARCH_TABLE",
+  "fe": "frontend/src/api/teamResearch.js:SITE_RESEARCH_TABLE"
+ },
+ "src/api/teamResearch.js#addressFromSite": {
+  "status": "backend",
+  "py": "backend/app/domain/team_research.py:address_from_site",
+  "fe": "frontend/src/api/teamResearch.js:addressFromSite"
+ },
+ "src/api/teamResearch.js#asList": {
+  "status": "backend",
+  "py": "backend/app/domain/team_research.py:as_list",
+  "fe": "frontend/src/api/teamResearch.js:asList"
+ },
+ "src/api/teamResearch.js#buildTeamSiteResearchBySiteId": {
+  "status": "backend",
+  "py": "backend/app/domain/research_state.py:build_team_site_research_by_site_id",
+  "fe": "frontend/src/api/teamResearch.js:buildTeamSiteResearchBySiteId"
+ },
+ "src/api/teamResearch.js#ensureTeamAccountResearchRow": {
+  "status": "backend",
+  "py": "backend/app/domain/team_research.py:ensure_team_account_research_row",
+  "fe": "frontend/src/api/teamResearch.js:ensureTeamAccountResearchRow"
+ },
+ "src/api/teamResearch.js#ensureTeamSiteResearchRow": {
+  "status": "backend",
+  "py": "backend/app/domain/team_research.py:ensure_team_site_research_row",
+  "fe": "frontend/src/api/teamResearch.js:ensureTeamSiteResearchRow"
+ },
+ "src/api/teamResearch.js#findResearchRow": {
+  "status": "backend",
+  "py": "backend/app/domain/team_research.py:find_research_row",
+  "fe": "frontend/src/api/teamResearch.js:findResearchRow"
+ },
+ "src/api/teamResearch.js#findResearchRowByAddress": {
+  "status": "backend",
+  "py": "backend/app/domain/team_research.py:find_research_row_by_address",
+  "fe": "frontend/src/api/teamResearch.js:findResearchRowByAddress"
+ },
+ "src/api/teamResearch.js#findResearchRowByScope": {
+  "status": "backend",
+  "py": "backend/app/domain/team_research.py:find_research_row_by_scope",
+  "fe": "frontend/src/api/teamResearch.js:findResearchRowByScope"
+ },
+ "src/api/teamResearch.js#findResearchRowBySiteId": {
+  "status": "backend",
+  "py": "backend/app/domain/team_research.py:find_research_row_by_site_id",
+  "fe": "frontend/src/api/teamResearch.js:findResearchRowBySiteId"
+ },
+ "src/api/teamResearch.js#flattenAccountResearchNested": {
+  "status": "backend",
+  "py": "backend/app/domain/research_state.py:flatten_account_research_nested",
+  "fe": "frontend/src/api/teamResearch.js:flattenAccountResearchNested"
+ },
+ "src/api/teamResearch.js#getAccountLevelContextFromRows": {
+  "status": "backend",
+  "py": "backend/app/domain/team_research.py:get_account_level_context_from_rows",
+  "fe": "frontend/src/api/teamResearch.js:getAccountLevelContextFromRows"
+ },
+ "src/api/teamResearch.js#getAccountLevelInsightsFromRows": {
+  "status": "backend",
+  "py": "backend/app/domain/team_research.py:get_account_level_insights_from_rows",
+  "fe": "frontend/src/api/teamResearch.js:getAccountLevelInsightsFromRows"
+ },
+ "src/api/teamResearch.js#getAccountLevelSignalsFromRows": {
+  "status": "backend",
+  "py": "backend/app/domain/team_research.py:get_account_level_signals_from_rows",
+  "fe": "frontend/src/api/teamResearch.js:getAccountLevelSignalsFromRows"
+ },
+ "src/api/teamResearch.js#getFacilityLevelInsightsFromResearch": {
+  "status": "backend",
+  "py": "backend/app/domain/team_research.py:get_facility_level_insights_from_research",
+  "fe": "frontend/src/api/teamResearch.js:getFacilityLevelInsightsFromResearch"
+ },
+ "src/api/teamResearch.js#getFacilityLevelSignalRowsFromResearch": {
+  "status": "backend",
+  "py": "backend/app/domain/team_research.py:get_facility_level_signal_rows_from_research",
+  "fe": "frontend/src/api/teamResearch.js:getFacilityLevelSignalRowsFromResearch"
+ },
+ "src/api/teamResearch.js#getFacilityReportMetadata": {
+  "status": "backend",
+  "py": "backend/app/domain/team_research.py:get_facility_report_metadata",
+  "fe": "frontend/src/api/teamResearch.js:getFacilityReportMetadata"
+ },
+ "src/api/teamResearch.js#getSiteLevelContextFromRows": {
+  "status": "backend",
+  "py": "backend/app/domain/team_research.py:get_site_level_context_from_rows",
+  "fe": "frontend/src/api/teamResearch.js:getSiteLevelContextFromRows"
+ },
+ "src/api/teamResearch.js#getSiteReportFromRows": {
+  "status": "backend",
+  "py": "backend/app/domain/team_research.py:get_facility_report_metadata",
+  "fe": "frontend/src/api/teamResearch.js:getSiteReportFromRows"
+ },
+ "src/api/teamResearch.js#getTeamAccountBaseResearch": {
+  "status": "backend",
+  "py": "backend/app/domain/team_research.py:get_team_account_base_research",
+  "fe": "frontend/src/api/teamResearch.js:getTeamAccountBaseResearch"
+ },
+ "src/api/teamResearch.js#getTeamAccountResearch": {
+  "status": "backend",
+  "py": "backend/app/domain/team_research.py:get_team_account_research",
+  "fe": "frontend/src/api/teamResearch.js:getTeamAccountResearch"
+ },
+ "src/api/teamResearch.js#hasAccountContext": {
+  "status": "backend",
+  "py": "backend/app/domain/research_state.py:has_account_context",
+  "fe": "frontend/src/api/teamResearch.js:hasAccountContext"
+ },
+ "src/api/teamResearch.js#hasAccountInsights": {
+  "status": "backend",
+  "py": "backend/app/domain/team_research.py:has_account_insights",
+  "fe": "frontend/src/api/teamResearch.js:hasAccountInsights"
+ },
+ "src/api/teamResearch.js#hasAccountSignals": {
+  "status": "backend",
+  "py": "backend/app/domain/team_research.py:has_account_signals",
+  "fe": "frontend/src/api/teamResearch.js:hasAccountSignals"
+ },
+ "src/api/teamResearch.js#hasFacilitySignalCoverage": {
+  "status": "backend",
+  "py": "backend/app/domain/team_research.py:has_facility_signal_coverage",
+  "fe": "frontend/src/api/teamResearch.js:hasFacilitySignalCoverage"
+ },
+ "src/api/teamResearch.js#hasFitmentVerdict": {
+  "status": "backend",
+  "py": "backend/app/domain/research_state.py:has_fitment_verdict",
+  "fe": "frontend/src/api/teamResearch.js:hasFitmentVerdict"
+ },
+ "src/api/teamResearch.js#hasSiteContext": {
+  "status": "backend",
+  "py": "backend/app/domain/research_state.py:has_site_context",
+  "fe": "frontend/src/api/teamResearch.js:hasSiteContext"
+ },
+ "src/api/teamResearch.js#hasSiteInsights": {
+  "status": "backend",
+  "py": "backend/app/domain/team_research.py:has_site_insights",
+  "fe": "frontend/src/api/teamResearch.js:hasSiteInsights"
+ },
+ "src/api/teamResearch.js#hasSiteSignals": {
+  "status": "backend",
+  "py": "backend/app/domain/team_research.py:has_site_signals",
+  "fe": "frontend/src/api/teamResearch.js:hasSiteSignals"
+ },
+ "src/api/teamResearch.js#hasSolutionFitScore": {
+  "status": "backend",
+  "py": "backend/app/domain/team_research.py:has_solution_fit_score",
+  "fe": "frontend/src/api/teamResearch.js:hasSolutionFitScore"
+ },
+ "src/api/teamResearch.js#isAddressPreAssessmentReady": {
+  "status": "backend",
+  "py": "backend/app/domain/team_research.py:is_address_research_ready",
+  "fe": "frontend/src/api/teamResearch.js:isAddressPreAssessmentReady"
+ },
+ "src/api/teamResearch.js#isAddressResearchReady": {
+  "status": "backend",
+  "py": "backend/app/domain/team_research.py:is_address_research_ready",
+  "fe": "frontend/src/api/teamResearch.js:isAddressResearchReady"
+ },
+ "src/api/teamResearch.js#isFacilityPipelineComplete": {
+  "status": "backend",
+  "py": "backend/app/domain/research_state.py:is_facility_pipeline_complete",
+  "fe": "frontend/src/api/teamResearch.js:isFacilityPipelineComplete"
+ },
+ "src/api/teamResearch.js#isFacilityPreAssessmentReady": {
+  "status": "backend",
+  "py": "backend/app/domain/team_research.py:is_facility_research_ready",
+  "fe": "frontend/src/api/teamResearch.js:isFacilityPreAssessmentReady"
+ },
+ "src/api/teamResearch.js#isFacilityResearchReady": {
+  "status": "backend",
+  "py": "backend/app/domain/team_research.py:is_facility_research_ready",
+  "fe": "frontend/src/api/teamResearch.js:isFacilityResearchReady"
+ },
+ "src/api/teamResearch.js#isIcpEligible": {
+  "status": "backend",
+  "py": "backend/app/domain/team_research.py:is_icp_eligible",
+  "fe": "frontend/src/api/teamResearch.js:isIcpEligible"
+ },
+ "src/api/teamResearch.js#isIcpSiteEligible": {
+  "status": "backend",
+  "py": "backend/app/domain/team_research.py:is_icp_eligible",
+  "fe": "frontend/src/api/teamResearch.js:isIcpSiteEligible"
+ },
+ "src/api/teamResearch.js#isNonEmptyObject": {
+  "status": "backend",
+  "py": "backend/app/domain/research_state.py:is_non_empty_object",
+  "fe": "frontend/src/api/teamResearch.js:isNonEmptyObject"
+ },
+ "src/api/teamResearch.js#listTeamResearch": {
+  "status": "backend",
+  "py": "backend/app/domain/team_research.py:list_team_research",
+  "fe": "frontend/src/api/teamResearch.js:listTeamResearch"
+ },
+ "src/api/teamResearch.js#listTeamResearchSiteMap": {
+  "status": "backend",
+  "py": "backend/app/domain/team_research.py:list_team_research_site_map",
+  "fe": "frontend/src/api/teamResearch.js:listTeamResearchSiteMap"
+ },
+ "src/api/teamResearch.js#listTeamSiteResearch": {
+  "status": "backend",
+  "py": "backend/app/domain/team_research.py:list_team_site_research",
+  "fe": "frontend/src/api/teamResearch.js:listTeamSiteResearch"
+ },
+ "src/api/teamResearch.js#mergeReportMetadata": {
+  "status": "backend",
+  "py": "backend/app/domain/team_research.py:merge_report_metadata",
+  "fe": "frontend/src/api/teamResearch.js:mergeReportMetadata"
+ },
+ "src/api/teamResearch.js#mergeTeamSiteResearchRow": {
+  "status": "backend",
+  "py": "backend/app/domain/research_state.py:merge_team_site_research_row",
+  "fe": "frontend/src/api/teamResearch.js:mergeTeamSiteResearchRow"
+ },
+ "src/api/teamResearch.js#needsAccountSignalExtraction": {
+  "status": "backend",
+  "py": "backend/app/domain/team_research.py:needs_account_signal_extraction",
+  "fe": "frontend/src/api/teamResearch.js:needsAccountSignalExtraction"
+ },
+ "src/api/teamResearch.js#parseSolutionFit": {
+  "status": "backend",
+  "py": "backend/app/domain/research_state.py:parse_solution_fit",
+  "fe": "frontend/src/api/teamResearch.js:parseSolutionFit"
+ },
+ "src/api/teamResearch.js#pickAccountLevelResearch": {
+  "status": "backend",
+  "py": "backend/app/domain/team_research.py:pick_account_level_research",
+  "fe": "frontend/src/api/teamResearch.js:pickAccountLevelResearch"
+ },
+ "src/api/teamResearch.js#resolvePreAssessmentStatus": {
+  "status": "backend",
+  "py": "backend/app/domain/research_state.py:resolve_pre_assessment_status",
+  "fe": "frontend/src/api/teamResearch.js:resolvePreAssessmentStatus"
+ },
+ "src/api/teamResearch.js#saveTeamAccountInsights": {
+  "status": "backend",
+  "py": "backend/app/domain/team_research.py:save_team_account_insights",
+  "fe": "frontend/src/api/teamResearch.js:saveTeamAccountInsights"
+ },
+ "src/api/teamResearch.js#saveTeamAccountSignals": {
+  "status": "backend",
+  "py": "backend/app/domain/team_research.py:save_team_account_signals",
+  "fe": "frontend/src/api/teamResearch.js:saveTeamAccountSignals"
+ },
+ "src/api/teamResearch.js#saveTeamAccountSignalsAndInsights": {
+  "status": "backend",
+  "py": "backend/app/domain/team_research.py:save_team_account_signals_and_insights",
+  "fe": "frontend/src/api/teamResearch.js:saveTeamAccountSignalsAndInsights"
+ },
+ "src/api/teamResearch.js#saveTeamSiteInsights": {
+  "status": "backend",
+  "py": "backend/app/domain/team_research.py:save_team_site_insights",
+  "fe": "frontend/src/api/teamResearch.js:saveTeamSiteInsights"
+ },
+ "src/api/teamResearch.js#saveTeamSiteSignals": {
+  "status": "backend",
+  "py": "backend/app/domain/team_research.py:save_team_site_signals",
+  "fe": "frontend/src/api/teamResearch.js:saveTeamSiteSignals"
+ },
+ "src/api/teamResearch.js#saveTeamSiteSignalsAndInsights": {
+  "status": "backend",
+  "py": "backend/app/domain/team_research.py:save_team_site_signals_and_insights",
+  "fe": "frontend/src/api/teamResearch.js:saveTeamSiteSignalsAndInsights"
+ },
+ "src/api/teamResearch.js#saveTeamSiteSolutionFit": {
+  "status": "backend",
+  "py": "backend/app/domain/team_research.py:save_team_site_solution_fit",
+  "fe": "frontend/src/api/teamResearch.js:saveTeamSiteSolutionFit"
+ },
+ "src/api/teamResearch.js#signalTitlesFromRows": {
+  "status": "backend",
+  "py": "backend/app/domain/team_research.py:signal_titles_from_rows",
+  "fe": "frontend/src/api/teamResearch.js:signalTitlesFromRows"
+ },
+ "src/api/workspace.js#getOrgCompanyNameForActiveTeam": {
+  "status": "backend",
+  "py": "backend/app/domain/workspace.py:get_org_company_name_for_active_team",
+  "fe": "frontend/src/api/workspace.js:getOrgCompanyNameForActiveTeam"
+ },
+ "src/api/workspace.js#listOrgsForSuperAdmin": {
+  "status": "backend",
+  "py": "backend/app/domain/workspace.py:list_orgs_for_super_admin",
+  "fe": "frontend/src/api/workspace.js:listOrgsForSuperAdmin"
+ },
+ "src/api/workspace.js#listTeamsForOrg": {
+  "status": "backend",
+  "py": "backend/app/domain/workspace.py:list_teams_for_org",
+  "fe": "frontend/src/api/workspace.js:listTeamsForOrg"
+ },
+ "src/api/workspace.js#provisionOrgTeamForSuperAdmin": {
+  "status": "backend",
+  "py": "backend/app/domain/admin.py:provision_team",
+  "fe": "frontend/src/api/workspace.js:provisionOrgTeamForSuperAdmin"
+ },
+ "src/appRoutes.js#PATH": {
+  "status": "frontend",
+  "fe": "frontend/src/appRoutes.js:PATH"
+ },
+ "src/appRoutes.js#facilityPath": {
+  "status": "frontend",
+  "fe": "frontend/src/appRoutes.js:facilityPath"
+ },
+ "src/appRoutes.js#initialAuthStep": {
+  "status": "frontend",
+  "fe": "frontend/src/appRoutes.js:initialAuthStep"
+ },
+ "src/appRoutes.js#isAuthPath": {
+  "status": "frontend",
+  "fe": "frontend/src/appRoutes.js:isAuthPath"
+ },
+ "src/appRoutes.js#isSetupPath": {
+  "status": "frontend",
+  "fe": "frontend/src/appRoutes.js:isSetupPath"
+ },
+ "src/appRoutes.js#legacyProspectRedirectPath": {
+  "status": "frontend",
+  "fe": "frontend/src/appRoutes.js:legacyProspectRedirectPath"
+ },
+ "src/appRoutes.js#navIdFromPathname": {
+  "status": "frontend",
+  "fe": "frontend/src/appRoutes.js:navIdFromPathname"
+ },
+ "src/appRoutes.js#normalizePath": {
+  "status": "frontend",
+  "fe": "frontend/src/appRoutes.js:normalizePath"
+ },
+ "src/appRoutes.js#parseSetupLocation": {
+  "status": "frontend",
+  "fe": "frontend/src/appRoutes.js:parseSetupLocation"
+ },
+ "src/appRoutes.js#pathForAuthStep": {
+  "status": "frontend",
+  "fe": "frontend/src/appRoutes.js:pathForAuthStep"
+ },
+ "src/appRoutes.js#pathForNav": {
+  "status": "frontend",
+  "fe": "frontend/src/appRoutes.js:pathForNav"
+ },
+ "src/appRoutes.js#projectIdFromPathname": {
+  "status": "frontend",
+  "fe": "frontend/src/appRoutes.js:projectIdFromPathname"
+ },
+ "src/appRoutes.js#prospectPath": {
+  "status": "frontend",
+  "fe": "frontend/src/appRoutes.js:prospectPath"
+ },
+ "src/appRoutes.js#resolveRequiredPath": {
+  "status": "frontend",
+  "fe": "frontend/src/appRoutes.js:resolveRequiredPath"
+ },
+ "src/appRoutes.js#setupStepPath": {
+  "status": "frontend",
+  "fe": "frontend/src/appRoutes.js:setupStepPath"
+ },
+ "src/appRoutes.js#siteIdFromPathname": {
+  "status": "frontend",
+  "fe": "frontend/src/appRoutes.js:siteIdFromPathname"
+ },
+ "src/authConfig.js#GETTING_STARTED_NAV_ID": {
+  "status": "frontend",
+  "fe": "frontend/src/authConfig.js:GETTING_STARTED_NAV_ID"
+ },
+ "src/authConfig.js#POST_LOGIN_NAV_ID": {
+  "status": "frontend",
+  "fe": "frontend/src/authConfig.js:POST_LOGIN_NAV_ID"
+ },
+ "src/authConfig.js#resolvePostAppNavId": {
+  "status": "frontend",
+  "fe": "frontend/src/authConfig.js:resolvePostAppNavId"
+ },
+ "src/constants/campaign.js#ACCOUNT_MESSAGING_KEY": {
+  "status": "frontend",
+  "fe": "frontend/src/constants/campaign.js:ACCOUNT_MESSAGING_KEY"
+ },
+ "src/constants/campaign.js#AREA_OF_INFLUENCE_OPTIONS": {
+  "status": "frontend",
+  "fe": "frontend/src/constants/campaign.js:AREA_OF_INFLUENCE_OPTIONS"
+ },
+ "src/constants/campaign.js#DEFAULT_PERSONALISATION_SETTINGS": {
+  "status": "frontend",
+  "fe": "frontend/src/constants/campaign.js:DEFAULT_PERSONALISATION_SETTINGS"
+ },
+ "src/constants/campaign.js#DEPARTMENTS": {
+  "status": "frontend",
+  "fe": "frontend/src/constants/campaign.js:DEPARTMENTS"
+ },
+ "src/constants/campaign.js#PERSONALISATION_LEVELS": {
+  "status": "frontend",
+  "fe": "frontend/src/constants/campaign.js:PERSONALISATION_LEVELS"
+ },
+ "src/constants/campaign.js#SENIORITIES": {
+  "status": "frontend",
+  "fe": "frontend/src/constants/campaign.js:SENIORITIES"
+ },
+ "src/constants/campaign.js#allDepartmentSeniorityPairs": {
+  "status": "frontend",
+  "fe": "frontend/src/constants/campaign.js:allDepartmentSeniorityPairs"
+ },
+ "src/constants/campaign.js#departmentsFromPeople": {
+  "status": "frontend",
+  "fe": "frontend/src/constants/campaign.js:departmentsFromPeople"
+ },
+ "src/constants/campaign.js#derivePersonalisationLevel": {
+  "status": "frontend",
+  "fe": "frontend/src/constants/campaign.js:derivePersonalisationLevel"
+ },
+ "src/constants/campaign.js#emptyPersonalisationScopeFields": {
+  "status": "frontend",
+  "fe": "frontend/src/constants/campaign.js:emptyPersonalisationScopeFields"
+ },
+ "src/constants/campaign.js#filterPeopleByPersonalisationScope": {
+  "status": "frontend",
+  "fe": "frontend/src/constants/campaign.js:filterPeopleByPersonalisationScope"
+ },
+ "src/constants/campaign.js#isAccountLevelMessagingContent": {
+  "status": "frontend",
+  "fe": "frontend/src/constants/campaign.js:isAccountLevelMessagingContent"
+ },
+ "src/constants/campaign.js#normalizePersonalisationSettings": {
+  "status": "frontend",
+  "fe": "frontend/src/constants/campaign.js:normalizePersonalisationSettings"
+ },
+ "src/constants/campaign.js#personalisationLevelAllowed": {
+  "status": "frontend",
+  "fe": "frontend/src/constants/campaign.js:personalisationLevelAllowed"
+ },
+ "src/constants/campaign.js#pruneIndividualSelection": {
+  "status": "frontend",
+  "fe": "frontend/src/constants/campaign.js:pruneIndividualSelection"
+ },
+ "src/constants/campaign.js#pruneSenioritySelection": {
+  "status": "frontend",
+  "fe": "frontend/src/constants/campaign.js:pruneSenioritySelection"
+ },
+ "src/constants/campaign.js#resolveMessagingDepartmentBlock": {
+  "status": "frontend",
+  "fe": "frontend/src/constants/campaign.js:resolveMessagingDepartmentBlock"
+ },
+ "src/constants/campaign.js#senioritiesFromPeople": {
+  "status": "frontend",
+  "fe": "frontend/src/constants/campaign.js:senioritiesFromPeople"
+ },
+ "src/constants/campaignType.js#CAMPAIGN_TYPE": {
+  "status": "frontend",
+  "fe": "frontend/src/constants/campaignType.js:CAMPAIGN_TYPE"
+ },
+ "src/constants/campaignType.js#CAMPAIGN_TYPE_LABEL": {
+  "status": "frontend",
+  "fe": "frontend/src/constants/campaignType.js:CAMPAIGN_TYPE_LABEL"
+ },
+ "src/constants/campaignType.js#CAMPAIGN_TYPE_TOOLTIP": {
+  "status": "frontend",
+  "fe": "frontend/src/constants/campaignType.js:CAMPAIGN_TYPE_TOOLTIP"
+ },
+ "src/constants/campaignType.js#campaignTypeLabel": {
+  "status": "frontend",
+  "fe": "frontend/src/constants/campaignType.js:campaignTypeLabel"
+ },
+ "src/constants/campaignType.js#inferCampaignTypeFromAccountCount": {
+  "status": "frontend",
+  "fe": "frontend/src/constants/campaignType.js:inferCampaignTypeFromAccountCount"
+ },
+ "src/constants/notification.js#NOTIFICATION_KIND": {
+  "status": "frontend",
+  "fe": "frontend/src/constants/notification.js:NOTIFICATION_KIND"
+ },
+ "src/constants/notification.js#safeAppHref": {
+  "status": "frontend",
+  "fe": "frontend/src/constants/notification.js:safeAppHref"
+ },
+ "src/facilityResearch.js#getByPath": {
+  "status": "frontend",
+  "fe": "frontend/src/facilityResearch.js:getByPath"
+ },
+ "src/facilityResearch.js#getReportUiMeta": {
+  "status": "frontend",
+  "fe": "frontend/src/facilityResearch.js:getReportUiMeta"
+ },
+ "src/facilityResearch.js#pickScopedText": {
+  "status": "frontend",
+  "fe": "frontend/src/facilityResearch.js:pickScopedText"
+ },
+ "src/facilityResearch.js#reportMetadataToFields": {
+  "status": "frontend",
+  "fe": "frontend/src/facilityResearch.js:reportMetadataToFields"
+ },
+ "src/lib/abmUser.js#USER_SELECT": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/abmUser.js:USER_SELECT"
+ },
+ "src/lib/abmUser.js#acceptUserPolicies": {
+  "status": "backend",
+  "py": "backend/app/domain/users.py:accept_user_policies",
+  "fe": "frontend/src/lib/abmUser.js:acceptUserPolicies"
+ },
+ "src/lib/abmUser.js#cacheAbmUser": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/abmUser.js:cacheAbmUser"
+ },
+ "src/lib/abmUser.js#clearAbmUserCache": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/abmUser.js:clearAbmUserCache"
+ },
+ "src/lib/abmUser.js#findUsersByEmail": {
+  "status": "backend",
+  "py": "backend/app/domain/users.py:find_users_by_email",
+  "fe": "frontend/src/lib/abmUser.js:findUsersByEmail"
+ },
+ "src/lib/abmUser.js#getCurrentAbmUser": {
+  "status": "backend",
+  "py": "backend/app/domain/users.py:get_current_abm_user",
+  "fe": "frontend/src/lib/abmUser.js:getCurrentAbmUser"
+ },
+ "src/lib/abmUser.js#getOrgId": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/abmUser.js:getOrgId"
+ },
+ "src/lib/abmUser.js#lookupUserAccess": {
+  "status": "backend",
+  "py": "backend/app/domain/users.py:lookup_user_access",
+  "fe": "frontend/src/lib/abmUser.js:lookupUserAccess"
+ },
+ "src/lib/abmUser.js#lookupUserVerified": {
+  "status": "backend",
+  "py": "backend/app/domain/users.py:lookup_user_verified",
+  "fe": "frontend/src/lib/abmUser.js:lookupUserVerified"
+ },
+ "src/lib/abmUser.js#markEmailVerified": {
+  "status": "backend",
+  "py": "backend/app/domain/users.py:mark_email_verified",
+  "fe": "frontend/src/lib/abmUser.js:markEmailVerified"
+ },
+ "src/lib/abmUser.js#recordSignupPoliciesAck": {
+  "status": "backend",
+  "py": "backend/app/domain/users.py:record_signup_policies_ack",
+  "fe": "frontend/src/lib/abmUser.js:recordSignupPoliciesAck"
+ },
+ "src/lib/abmUser.js#refreshCurrentAbmUser": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/abmUser.js:refreshCurrentAbmUser"
+ },
+ "src/lib/analytics.js#capture": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/analytics.js:capture"
+ },
+ "src/lib/analytics.js#identifyUser": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/analytics.js:identifyUser"
+ },
+ "src/lib/analytics.js#initAnalytics": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/analytics.js:initAnalytics"
+ },
+ "src/lib/analytics.js#posthog": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/analytics.js:posthog"
+ },
+ "src/lib/analytics.js#resetAnalytics": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/analytics.js:resetAnalytics"
+ },
+ "src/lib/analytics.js#useCaptureOpen": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/analytics.js:useCaptureOpen"
+ },
+ "src/lib/authGates.js#needsProductEmailVerified": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/authGates.js:needsProductEmailVerified"
+ },
+ "src/lib/authToken.js#isAuthTokenError": {
+  "status": "removed",
+  "why": "token refresh and retry on 401 now live in frontend/src/lib/apiClient.js"
+ },
+ "src/lib/authToken.js#recoverAuthTokenOnce": {
+  "status": "removed",
+  "why": "token refresh and retry on 401 now live in frontend/src/lib/apiClient.js"
+ },
+ "src/lib/campaignBuilderState.js#CAMPAIGN_STATUS": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/campaignBuilderState.js:CAMPAIGN_STATUS"
+ },
+ "src/lib/campaignBuilderState.js#campaignAppliesToAccount": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/campaignBuilderState.js:campaignAppliesToAccount"
+ },
+ "src/lib/campaignBuilderState.js#campaignBuilderSyncRevision": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/campaignBuilderState.js:campaignBuilderSyncRevision"
+ },
+ "src/lib/campaignBuilderState.js#campaignHasGeneratedSequences": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/campaignBuilderState.js:campaignHasGeneratedSequences"
+ },
+ "src/lib/campaignBuilderState.js#campaignHasStarted": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/campaignBuilderState.js:campaignHasStarted"
+ },
+ "src/lib/campaignBuilderState.js#campaignsByAccountRevision": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/campaignBuilderState.js:campaignsByAccountRevision"
+ },
+ "src/lib/campaignBuilderState.js#canAccessCampaignBuilder": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/campaignBuilderState.js:canAccessCampaignBuilder"
+ },
+ "src/lib/campaignBuilderState.js#getCampaignContextAccountId": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/campaignBuilderState.js:getCampaignContextAccountId"
+ },
+ "src/lib/campaignBuilderState.js#getCampaignPersonalisationLevel": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/campaignBuilderState.js:getCampaignPersonalisationLevel"
+ },
+ "src/lib/campaignBuilderState.js#getCohortPersonalisationLevel": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/campaignBuilderState.js:getCohortPersonalisationLevel"
+ },
+ "src/lib/campaignBuilderState.js#hasAnyFailedCampaign": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/campaignBuilderState.js:hasAnyFailedCampaign"
+ },
+ "src/lib/campaignBuilderState.js#hasCampaignSequenceBundle": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/campaignBuilderState.js:hasCampaignSequenceBundle"
+ },
+ "src/lib/campaignBuilderState.js#hasCompleteMessaging": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/campaignBuilderState.js:hasCompleteMessaging"
+ },
+ "src/lib/campaignBuilderState.js#hasPersistedCampaignBuilderWork": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/campaignBuilderState.js:hasPersistedCampaignBuilderWork"
+ },
+ "src/lib/campaignBuilderState.js#indexCampaignsByAccountId": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/campaignBuilderState.js:indexCampaignsByAccountId"
+ },
+ "src/lib/campaignBuilderState.js#inferCampaignTableAction": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/campaignBuilderState.js:inferCampaignTableAction"
+ },
+ "src/lib/campaignBuilderState.js#inferCampaignWorkflowStageFromRecord": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/campaignBuilderState.js:inferCampaignWorkflowStageFromRecord"
+ },
+ "src/lib/campaignBuilderState.js#inferEditStep": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/campaignBuilderState.js:inferEditStep"
+ },
+ "src/lib/campaignBuilderState.js#isAnyCampaignJobBusy": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/campaignBuilderState.js:isAnyCampaignJobBusy"
+ },
+ "src/lib/campaignBuilderState.js#isCampaignArchived": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/campaignBuilderState.js:isCampaignArchived"
+ },
+ "src/lib/campaignBuilderState.js#isCampaignJobBusy": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/campaignBuilderState.js:isCampaignJobBusy"
+ },
+ "src/lib/campaignBuilderState.js#isCohortArchived": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/campaignBuilderState.js:isCohortArchived"
+ },
+ "src/lib/campaignBuilderState.js#isMessagingStale": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/campaignBuilderState.js:isMessagingStale"
+ },
+ "src/lib/campaignBuilderState.js#isPeopleStepCompleted": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/campaignBuilderState.js:isPeopleStepCompleted"
+ },
+ "src/lib/campaignBuilderState.js#isSequenceBuildCurrent": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/campaignBuilderState.js:isSequenceBuildCurrent"
+ },
+ "src/lib/campaignBuilderState.js#mergeCampaignMetadata": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/campaignBuilderState.js:mergeCampaignMetadata"
+ },
+ "src/lib/campaignBuilderState.js#messagingInputsFingerprint": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/campaignBuilderState.js:messagingInputsFingerprint"
+ },
+ "src/lib/campaignBuilderState.js#normalizeCampaignMetadata": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/campaignBuilderState.js:normalizeCampaignMetadata"
+ },
+ "src/lib/campaignBuilderState.js#resolveAccountWorkflowStage": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/campaignBuilderState.js:resolveAccountWorkflowStage"
+ },
+ "src/lib/campaignBuilderState.js#resolveCampaignPanelFromCampaign": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/campaignBuilderState.js:resolveCampaignPanelFromCampaign"
+ },
+ "src/lib/campaignBuilderState.js#sequenceBuildFingerprint": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/campaignBuilderState.js:sequenceBuildFingerprint"
+ },
+ "src/lib/campaignBuilderState.js#summarizeCohortCampaigns": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/campaignBuilderState.js:summarizeCohortCampaigns"
+ },
+ "src/lib/chatArchive.js#liveSessionRows": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/chatArchive.js:liveSessionRows"
+ },
+ "src/lib/chatArchive.js#publicChatMessages": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/chatArchive.js:publicChatMessages"
+ },
+ "src/lib/chatArchive.js#selectSessionsToArchive": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/chatArchive.js:selectSessionsToArchive"
+ },
+ "src/lib/chatArchiveHint.js#archiveHintStorageKey": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/chatArchiveHint.js:archiveHintStorageKey"
+ },
+ "src/lib/chatArchiveHint.js#isArchiveHintSeen": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/chatArchiveHint.js:isArchiveHintSeen"
+ },
+ "src/lib/chatArchiveHint.js#markArchiveHintSeen": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/chatArchiveHint.js:markArchiveHintSeen"
+ },
+ "src/lib/companyDomain.js#companyDomainError": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/companyDomain.js:companyDomainError"
+ },
+ "src/lib/companyDomain.js#isValidCompanyDomain": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/companyDomain.js:isValidCompanyDomain"
+ },
+ "src/lib/companyDomain.js#normalizeCompanyDomain": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/companyDomain.js:normalizeCompanyDomain"
+ },
+ "src/lib/crisp.js#identifyCrispUser": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/crisp.js:identifyCrispUser"
+ },
+ "src/lib/crisp.js#initCrisp": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/crisp.js:initCrisp"
+ },
+ "src/lib/crisp.js#isCrispEnabled": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/crisp.js:isCrispEnabled"
+ },
+ "src/lib/crisp.js#openCrispChat": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/crisp.js:openCrispChat"
+ },
+ "src/lib/crisp.js#resetCrispIfIdentified": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/crisp.js:resetCrispIfIdentified"
+ },
+ "src/lib/dedupeInsights.js#dedupeInsightRows": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/dedupeInsights.js:dedupeInsightRows"
+ },
+ "src/lib/discoverySessionUi.js#turnsFromSessionMessages": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/discoverySessionUi.js:turnsFromSessionMessages"
+ },
+ "src/lib/facilitiesAskResearch.js#formatFacilitiesResearch": {
+  "status": "backend",
+  "py": "backend/app/domain/ask_research.py:format_facilities_research"
+ },
+ "src/lib/facilitiesAskResearch.js#selectFacilitiesResearch": {
+  "status": "backend",
+  "py": "backend/app/domain/ask_research.py:select_facilities_research"
+ },
+ "src/lib/facilityResearchState.js#buildTeamSiteResearchBySiteId": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/facilityResearchState.js:buildTeamSiteResearchBySiteId"
+ },
+ "src/lib/facilityResearchState.js#flattenAccountResearchNested": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/facilityResearchState.js:flattenAccountResearchNested"
+ },
+ "src/lib/facilityResearchState.js#hasAccountContext": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/facilityResearchState.js:hasAccountContext"
+ },
+ "src/lib/facilityResearchState.js#hasFitmentVerdict": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/facilityResearchState.js:hasFitmentVerdict"
+ },
+ "src/lib/facilityResearchState.js#hasSiteContext": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/facilityResearchState.js:hasSiteContext"
+ },
+ "src/lib/facilityResearchState.js#isFacilityPipelineComplete": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/facilityResearchState.js:isFacilityPipelineComplete"
+ },
+ "src/lib/facilityResearchState.js#isResearchReadyToView": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/facilityResearchState.js:isResearchReadyToView"
+ },
+ "src/lib/facilityResearchState.js#mergeTeamSiteResearchRow": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/facilityResearchState.js:mergeTeamSiteResearchRow"
+ },
+ "src/lib/facilityResearchState.js#parseSolutionFit": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/facilityResearchState.js:parseSolutionFit"
+ },
+ "src/lib/facilityResearchState.js#resolvePreAssessmentStatus": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/facilityResearchState.js:resolvePreAssessmentStatus"
+ },
+ "src/lib/fitSort.js#DEFAULT_FIT_SORT_DIR": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/fitSort.js:DEFAULT_FIT_SORT_DIR"
+ },
+ "src/lib/fitSort.js#ICP_FITMENT_RANK": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/fitSort.js:ICP_FITMENT_RANK"
+ },
+ "src/lib/fitSort.js#SOLUTION_FIT_RANK": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/fitSort.js:SOLUTION_FIT_RANK"
+ },
+ "src/lib/fitSort.js#applyFitSortDir": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/fitSort.js:applyFitSortDir"
+ },
+ "src/lib/fitSort.js#compareBandCountsAsc": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/fitSort.js:compareBandCountsAsc"
+ },
+ "src/lib/fitSort.js#compareIcpFitmentAsc": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/fitSort.js:compareIcpFitmentAsc"
+ },
+ "src/lib/fitSort.js#compareNullablePercentDesc": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/fitSort.js:compareNullablePercentDesc"
+ },
+ "src/lib/fitSort.js#comparePortfolioFitRowsAsc": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/fitSort.js:comparePortfolioFitRowsAsc"
+ },
+ "src/lib/fitSort.js#comparePresentFit": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/fitSort.js:comparePresentFit"
+ },
+ "src/lib/fitSort.js#compareSolutionFitAsc": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/fitSort.js:compareSolutionFitAsc"
+ },
+ "src/lib/fitSort.js#fitSortSign": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/fitSort.js:fitSortSign"
+ },
+ "src/lib/fitSort.js#icpFitmentColumnSorter": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/fitSort.js:icpFitmentColumnSorter"
+ },
+ "src/lib/fitSort.js#icpFitmentRank": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/fitSort.js:icpFitmentRank"
+ },
+ "src/lib/fitSort.js#isFitResultState": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/fitSort.js:isFitResultState"
+ },
+ "src/lib/fitSort.js#solutionFitColumnSorter": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/fitSort.js:solutionFitColumnSorter"
+ },
+ "src/lib/fitSort.js#solutionFitRank": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/fitSort.js:solutionFitRank"
+ },
+ "src/lib/fitSort.js#sortRowsByIcpFitmentDesc": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/fitSort.js:sortRowsByIcpFitmentDesc"
+ },
+ "src/lib/fitSort.js#sortRowsBySolutionFitDesc": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/fitSort.js:sortRowsBySolutionFitDesc"
+ },
+ "src/lib/googleMaps.js#buildGoogleMapsSearchLink": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/googleMaps.js:buildGoogleMapsSearchLink"
+ },
+ "src/lib/googleMaps.js#buildGoogleMapsUriFromPlaceId": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/googleMaps.js:buildGoogleMapsUriFromPlaceId"
+ },
+ "src/lib/googleMaps.js#getGoogleMapsApiKey": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/googleMaps.js:getGoogleMapsApiKey"
+ },
+ "src/lib/googleMaps.js#loadGoogleMaps": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/googleMaps.js:loadGoogleMaps"
+ },
+ "src/lib/googleMaps.js#resolveGoogleMapsUri": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/googleMaps.js:resolveGoogleMapsUri"
+ },
+ "src/lib/icpChatSession.js#buildIcpSegmentAskPlan": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/icpChatSession.js:buildIcpSegmentAskPlan"
+ },
+ "src/lib/icpChatSession.js#collectAnsweredIcpSiteIds": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/icpChatSession.js:collectAnsweredIcpSiteIds"
+ },
+ "src/lib/icpChatSession.js#currentIcpMatchSiteIds": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/icpChatSession.js:currentIcpMatchSiteIds"
+ },
+ "src/lib/icpChatSession.js#getUnansweredIcpSiteIds": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/icpChatSession.js:getUnansweredIcpSiteIds"
+ },
+ "src/lib/icpChatSession.js#isSegmentWideIcpAsk": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/icpChatSession.js:isSegmentWideIcpAsk"
+ },
+ "src/lib/icpChatSession.js#matchSiteIdFromIcpMatch": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/icpChatSession.js:matchSiteIdFromIcpMatch"
+ },
+ "src/lib/icpDraftSession.js#getIcpDraftSession": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/icpDraftSession.js:getIcpDraftSession"
+ },
+ "src/lib/icpDraftSession.js#initialIcpDraftSession": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/icpDraftSession.js:initialIcpDraftSession"
+ },
+ "src/lib/icpDraftSession.js#patchIcpDraftSession": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/icpDraftSession.js:patchIcpDraftSession"
+ },
+ "src/lib/icpDraftSession.js#resetIcpDraftSession": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/icpDraftSession.js:resetIcpDraftSession"
+ },
+ "src/lib/icpDraftSession.js#subscribeIcpDraftSession": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/icpDraftSession.js:subscribeIcpDraftSession"
+ },
+ "src/lib/icpDraftSession.js#useIcpDraftSession": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/icpDraftSession.js:useIcpDraftSession"
+ },
+ "src/lib/icpEvidence.js#filterIcpSignals": {
+  "status": "backend",
+  "py": "backend/app/domain/icp_segments.py:filter_icp_signals"
+ },
+ "src/lib/icpEvidence.js#formatIcpSignalTitles": {
+  "status": "backend",
+  "py": "backend/app/domain/icp_segments.py:format_icp_signal_titles"
+ },
+ "src/lib/icpEvidence.js#hasIcpScoringEvidence": {
+  "status": "backend",
+  "py": "backend/app/domain/icp_segments.py:has_icp_scoring_evidence"
+ },
+ "src/lib/icpEvidence.js#unpackIcpContextColumn": {
+  "status": "backend",
+  "py": "backend/app/domain/icp_segments.py:unpack_icp_context_column"
+ },
+ "src/lib/icpFlatten.js#flattenContextColumn": {
+  "status": "backend",
+  "py": "backend/app/domain/icp_pipeline.py:flatten_context_column"
+ },
+ "src/lib/icpFlatten.js#flattenTier": {
+  "status": "backend",
+  "py": "backend/app/domain/icp_pipeline.py:flatten_tier"
+ },
+ "src/lib/icpProgressMessage.js#ONBOARDING_SEED_ACCOUNTS_HEADLINE": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/icpProgressMessage.js:ONBOARDING_SEED_ACCOUNTS_HEADLINE"
+ },
+ "src/lib/icpProgressMessage.js#formatAmbiguityProgressMessage": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/icpProgressMessage.js:formatAmbiguityProgressMessage"
+ },
+ "src/lib/icpProgressMessage.js#formatRankProgressMessage": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/icpProgressMessage.js:formatRankProgressMessage"
+ },
+ "src/lib/icpProgressMessage.js#startAmbiguityProgressTicker": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/icpProgressMessage.js:startAmbiguityProgressTicker"
+ },
+ "src/lib/invokeAuthedFunction.js#invokeAuthedFunction": {
+  "status": "removed",
+  "why": "replaced by frontend/src/lib/apiClient.js (JWT + one retry after refresh on 401)"
+ },
+ "src/lib/lambdaApi.js#getLambdaBaseUrl": {
+  "status": "removed",
+  "why": "the browser no longer calls the OpenAI Lambda; all model calls go through the backend"
+ },
+ "src/lib/lambdaApi.js#getLambdaChatUrl": {
+  "status": "removed",
+  "why": "the browser no longer calls the OpenAI Lambda; all model calls go through the backend"
+ },
+ "src/lib/lambdaApi.js#getLambdaResponsesUrl": {
+  "status": "removed",
+  "why": "the browser no longer calls the OpenAI Lambda; all model calls go through the backend"
+ },
+ "src/lib/lambdaApi.js#isLambdaConfigured": {
+  "status": "removed",
+  "why": "the browser no longer calls the OpenAI Lambda; all model calls go through the backend"
+ },
+ "src/lib/mapWithConcurrency.js#mapWithConcurrency": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/mapWithConcurrency.js:mapWithConcurrency"
+ },
+ "src/lib/onboarding.js#needsOnboarding": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/onboarding.js:needsOnboarding"
+ },
+ "src/lib/onboardingApi.js#isOnboardingResearchApiAvailable": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/onboardingApi.js:isOnboardingResearchApiAvailable"
+ },
+ "src/lib/onboardingDraft.js#EMPTY_ONBOARDING_DRAFT": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/onboardingDraft.js:EMPTY_ONBOARDING_DRAFT"
+ },
+ "src/lib/onboardingDraft.js#buildIcpInputFromDraft": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/onboardingDraft.js:buildIcpInputFromDraft"
+ },
+ "src/lib/onboardingDraft.js#canEnterStep": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/onboardingDraft.js:canEnterStep"
+ },
+ "src/lib/onboardingDraft.js#canNavigateToStep": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/onboardingDraft.js:canNavigateToStep"
+ },
+ "src/lib/onboardingDraft.js#clearDownstreamFromFit": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/onboardingDraft.js:clearDownstreamFromFit"
+ },
+ "src/lib/onboardingDraft.js#clearDownstreamFromOffering": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/onboardingDraft.js:clearDownstreamFromOffering"
+ },
+ "src/lib/onboardingDraft.js#clearOnboardingDraft": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/onboardingDraft.js:clearOnboardingDraft"
+ },
+ "src/lib/onboardingDraft.js#countFitLines": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/onboardingDraft.js:countFitLines"
+ },
+ "src/lib/onboardingDraft.js#fitFetchKey": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/onboardingDraft.js:fitFetchKey"
+ },
+ "src/lib/onboardingDraft.js#fitPayloadKey": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/onboardingDraft.js:fitPayloadKey"
+ },
+ "src/lib/onboardingDraft.js#fitSideTextFromDraft": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/onboardingDraft.js:fitSideTextFromDraft"
+ },
+ "src/lib/onboardingDraft.js#fitSideTextFromResult": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/onboardingDraft.js:fitSideTextFromResult"
+ },
+ "src/lib/onboardingDraft.js#isManualOffering": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/onboardingDraft.js:isManualOffering"
+ },
+ "src/lib/onboardingDraft.js#loadOnboardingDraft": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/onboardingDraft.js:loadOnboardingDraft"
+ },
+ "src/lib/onboardingDraft.js#markIntroVideoCompleted": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/onboardingDraft.js:markIntroVideoCompleted"
+ },
+ "src/lib/onboardingDraft.js#offeringContentKey": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/onboardingDraft.js:offeringContentKey"
+ },
+ "src/lib/onboardingDraft.js#persistResearchSettled": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/onboardingDraft.js:persistResearchSettled"
+ },
+ "src/lib/onboardingDraft.js#readIntroVideoState": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/onboardingDraft.js:readIntroVideoState"
+ },
+ "src/lib/onboardingDraft.js#saveOnboardingDraft": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/onboardingDraft.js:saveOnboardingDraft"
+ },
+ "src/lib/onboardingDraft.js#segmentsKeyFromList": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/onboardingDraft.js:segmentsKeyFromList"
+ },
+ "src/lib/onboardingDraft.js#solutionsFromResearch": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/onboardingDraft.js:solutionsFromResearch"
+ },
+ "src/lib/openAiRateLimit.js#getOpenAiPausedMs": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/openAiRateLimit.js:getOpenAiPausedMs"
+ },
+ "src/lib/openAiRateLimit.js#isOpenAiCreditsExhausted": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/openAiRateLimit.js:isOpenAiCreditsExhausted"
+ },
+ "src/lib/openAiRateLimit.js#isOpenAiPaused": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/openAiRateLimit.js:isOpenAiPaused"
+ },
+ "src/lib/openAiRateLimit.js#markOpenAiCreditsExhausted": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/openAiRateLimit.js:markOpenAiCreditsExhausted"
+ },
+ "src/lib/openAiRateLimit.js#markOpenAiRateLimited": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/openAiRateLimit.js:markOpenAiRateLimited"
+ },
+ "src/lib/openAiRateLimit.js#noteOpenAiError": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/openAiRateLimit.js:noteOpenAiError"
+ },
+ "src/lib/openAiRateLimit.js#waitForOpenAiIfPaused": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/openAiRateLimit.js:waitForOpenAiIfPaused"
+ },
+ "src/lib/openAiSlot.js#withOpenAiSlot": {
+  "status": "backend",
+  "py": "backend/app/ai/openai_client.py:_semaphore"
+ },
+ "src/lib/openaiClient.js#createChatCompletion": {
+  "status": "backend",
+  "py": "backend/app/ai/openai_client.py:create_chat_completion",
+  "fe": "frontend/src/lib/openaiClient.js:createChatCompletion"
+ },
+ "src/lib/openaiClient.js#createResponse": {
+  "status": "backend",
+  "py": "backend/app/ai/openai_client.py:create_response",
+  "fe": "frontend/src/lib/openaiClient.js:createResponse"
+ },
+ "src/lib/openaiClient.js#getAssistantContent": {
+  "status": "backend",
+  "py": "backend/app/ai/openai_client.py:get_assistant_content",
+  "fe": "frontend/src/lib/openaiClient.js:getAssistantContent"
+ },
+ "src/lib/openaiModel.js#ASK_OPENAI_MODEL": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/openaiModel.js:ASK_OPENAI_MODEL"
+ },
+ "src/lib/openaiModel.js#DEFAULT_OPENAI_MODEL": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/openaiModel.js:DEFAULT_OPENAI_MODEL"
+ },
+ "src/lib/openaiModel.js#PIPELINE_OPENAI_MODEL": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/openaiModel.js:PIPELINE_OPENAI_MODEL"
+ },
+ "src/lib/openaiModel.js#REASONING_MODELS": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/openaiModel.js:REASONING_MODELS"
+ },
+ "src/lib/pendingPasswordSetup.js#clearPendingPasswordSetup": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/pendingPasswordSetup.js:clearPendingPasswordSetup"
+ },
+ "src/lib/pendingPasswordSetup.js#hasPendingPasswordSetup": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/pendingPasswordSetup.js:hasPendingPasswordSetup"
+ },
+ "src/lib/pendingPasswordSetup.js#isSelfServeSignupUser": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/pendingPasswordSetup.js:isSelfServeSignupUser"
+ },
+ "src/lib/pendingPasswordSetup.js#markPendingPasswordSetup": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/pendingPasswordSetup.js:markPendingPasswordSetup"
+ },
+ "src/lib/pendingPasswordSetup.js#needsFirstTimePasswordSetup": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/pendingPasswordSetup.js:needsFirstTimePasswordSetup"
+ },
+ "src/lib/pendingPasswordSetup.js#shouldShowPasswordSetup": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/pendingPasswordSetup.js:shouldShowPasswordSetup"
+ },
+ "src/lib/portfolioCellState.js#CELL_STATE": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/portfolioCellState.js:CELL_STATE"
+ },
+ "src/lib/portfolioCellState.js#ICP_PROCESSING_STALE_MS": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/portfolioCellState.js:ICP_PROCESSING_STALE_MS"
+ },
+ "src/lib/portfolioCellState.js#accountFacilitiesCountParts": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/portfolioCellState.js:accountFacilitiesCountParts"
+ },
+ "src/lib/portfolioCellState.js#buildAccountProcessingFlags": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/portfolioCellState.js:buildAccountProcessingFlags"
+ },
+ "src/lib/portfolioCellState.js#cohortFacilitiesCountParts": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/portfolioCellState.js:cohortFacilitiesCountParts"
+ },
+ "src/lib/portfolioCellState.js#emptyHintForKind": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/portfolioCellState.js:emptyHintForKind"
+ },
+ "src/lib/portfolioCellState.js#formatAccountFacilitiesLabel": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/portfolioCellState.js:formatAccountFacilitiesLabel"
+ },
+ "src/lib/portfolioCellState.js#isIcpProcessingActive": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/portfolioCellState.js:isIcpProcessingActive"
+ },
+ "src/lib/portfolioCellState.js#resolvePortfolioCellState": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/portfolioCellState.js:resolvePortfolioCellState"
+ },
+ "src/lib/portfolioCellState.js#siteNeedsFitmentBackfill": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/portfolioCellState.js:siteNeedsFitmentBackfill"
+ },
+ "src/lib/portfolioCellState.js#summarizeAccountSiteActivity": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/portfolioCellState.js:summarizeAccountSiteActivity"
+ },
+ "src/lib/portfolioEvents.js#notifyPortfolioChanged": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/portfolioEvents.js:notifyPortfolioChanged"
+ },
+ "src/lib/portfolioEvents.js#subscribePortfolioChanged": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/portfolioEvents.js:subscribePortfolioChanged"
+ },
+ "src/lib/portfolioTableRows.js#PLAN_DIVIDER_ROW_ID": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/portfolioTableRows.js:PLAN_DIVIDER_ROW_ID"
+ },
+ "src/lib/portfolioTableRows.js#buildPortfolioPartitionedRows": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/portfolioTableRows.js:buildPortfolioPartitionedRows"
+ },
+ "src/lib/portfolioTableRows.js#isPlanDividerRow": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/portfolioTableRows.js:isPlanDividerRow"
+ },
+ "src/lib/portfolioTableRows.js#wrapColumnForPlanDivider": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/portfolioTableRows.js:wrapColumnForPlanDivider"
+ },
+ "src/lib/recentProspectCampaign.js#clearRecentProspectCampaign": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/recentProspectCampaign.js:clearRecentProspectCampaign"
+ },
+ "src/lib/recentProspectCampaign.js#readRecentProspectCampaign": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/recentProspectCampaign.js:readRecentProspectCampaign"
+ },
+ "src/lib/recentProspectCampaign.js#writeRecentProspectCampaign": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/recentProspectCampaign.js:writeRecentProspectCampaign"
+ },
+ "src/lib/researchFieldPool.js#FACILITY_SIZE_LABEL": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/researchFieldPool.js:FACILITY_SIZE_LABEL"
+ },
+ "src/lib/researchFieldPool.js#buildResearchFieldPool": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/researchFieldPool.js:buildResearchFieldPool"
+ },
+ "src/lib/researchFieldPool.js#getResearchField": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/researchFieldPool.js:getResearchField"
+ },
+ "src/lib/researchNotify.js#notifyResearchRequest": {
+  "status": "backend",
+  "py": "backend/app/domain/research_requests.py:notify_request",
+  "fe": "frontend/src/lib/researchNotify.js:notifyResearchRequest"
+ },
+ "src/lib/researchTrigger.js#triggerResearchRun": {
+  "status": "backend",
+  "py": "backend/app/domain/research_requests.py:trigger_run",
+  "fe": "frontend/src/lib/researchTrigger.js:triggerResearchRun"
+ },
+ "src/lib/researchWindow.js#RESEARCH_WINDOW_MS": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/researchWindow.js:RESEARCH_WINDOW_MS"
+ },
+ "src/lib/researchWindow.js#formatResearchWindowLeft": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/researchWindow.js:formatResearchWindowLeft"
+ },
+ "src/lib/researchWindow.js#researchWindowRemaining": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/researchWindow.js:researchWindowRemaining"
+ },
+ "src/lib/resizableColumns.jsx#resizableTableComponents": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/resizableColumns.jsx:resizableTableComponents"
+ },
+ "src/lib/resizableColumns.jsx#useResizableColumns": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/resizableColumns.jsx:useResizableColumns"
+ },
+ "src/lib/seedTeamPortfolio.js#getDefaultApprovalPortfolio": {
+  "status": "backend",
+  "py": "backend/app/domain/seed_portfolio.py:get_default_approval_portfolio"
+ },
+ "src/lib/seedTeamPortfolio.js#linkTeamContactsForAccount": {
+  "status": "backend",
+  "py": "backend/app/domain/seed_portfolio.py:link_team_contacts"
+ },
+ "src/lib/seedTeamPortfolio.js#normalizePortfolioConfig": {
+  "status": "backend",
+  "py": "backend/app/domain/seed_portfolio.py:normalize_portfolio_config"
+ },
+ "src/lib/seedTeamPortfolio.js#rollbackNewTeam": {
+  "status": "backend",
+  "py": "backend/app/domain/seed_portfolio.py:rollback_new_team"
+ },
+ "src/lib/seedTeamPortfolio.js#seedTeamPortfolio": {
+  "status": "backend",
+  "py": "backend/app/domain/seed_portfolio.py:seed_team_portfolio"
+ },
+ "src/lib/seedTeamPortfolio.js#syncTeamAccountContacts": {
+  "status": "backend",
+  "py": "backend/app/domain/seed_portfolio.py:sync_team_account_contacts"
+ },
+ "src/lib/signalEvidenceValidate.js#validateEvidenceFields": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/signalEvidenceValidate.js:validateEvidenceFields"
+ },
+ "src/lib/signalNormalize.js#MAX_SIGNAL_COUNT": {
+  "status": "backend",
+  "py": "backend/app/domain/research_fields.py:MAX_SIGNAL_COUNT"
+ },
+ "src/lib/signalNormalize.js#TARGET_SIGNAL_COUNT": {
+  "status": "backend",
+  "py": "backend/app/domain/research_fields.py:TARGET_SIGNAL_COUNT"
+ },
+ "src/lib/signalNormalize.js#normalizeExtractedSignals": {
+  "status": "backend",
+  "py": "backend/app/domain/research_fields.py:normalize_extracted_signals"
+ },
+ "src/lib/signalNormalize.js#normalizeSignalRow": {
+  "status": "backend",
+  "py": "backend/app/domain/research_fields.py:normalize_signal_row"
+ },
+ "src/lib/signalsPairState.js#accountSignalsInsightsNeedWork": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/signalsPairState.js:accountSignalsInsightsNeedWork"
+ },
+ "src/lib/signalsPairState.js#legacySignalsWithoutEvidence": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/signalsPairState.js:legacySignalsWithoutEvidence"
+ },
+ "src/lib/signalsPairState.js#siteSignalsInsightsNeedWork": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/signalsPairState.js:siteSignalsInsightsNeedWork"
+ },
+ "src/lib/signalsPairState.js#storedAccountSignals": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/signalsPairState.js:storedAccountSignals"
+ },
+ "src/lib/signalsPairState.js#storedSiteSignals": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/signalsPairState.js:storedSiteSignals"
+ },
+ "src/lib/solutionChange.js#hasMaterialSolutionChanges": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/solutionChange.js:hasMaterialSolutionChanges"
+ },
+ "src/lib/solutionChange.js#normalizeSolutionField": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/solutionChange.js:normalizeSolutionField"
+ },
+ "src/lib/solutionChange.js#solutionsMaterialSignature": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/solutionChange.js:solutionsMaterialSignature"
+ },
+ "src/lib/solutionKeyedData.js#DEFAULT_SOLUTION_KEY": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/solutionKeyedData.js:DEFAULT_SOLUTION_KEY"
+ },
+ "src/lib/solutionKeyedData.js#flattenSolutionKeyedList": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/solutionKeyedData.js:flattenSolutionKeyedList"
+ },
+ "src/lib/solutionKeyedData.js#normalizeSolutionKeyedList": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/solutionKeyedData.js:normalizeSolutionKeyedList"
+ },
+ "src/lib/solutionKeyedData.js#solutionKeyString": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/solutionKeyedData.js:solutionKeyString"
+ },
+ "src/lib/solutionKeyedData.js#solutionKeyedListHasItems": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/solutionKeyedData.js:solutionKeyedListHasItems"
+ },
+ "src/lib/solutionKeyedData.js#toSolutionKeyedList": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/solutionKeyedData.js:toSolutionKeyedList"
+ },
+ "src/lib/staleBundleReload.js#installStaleBundleReload": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/staleBundleReload.js:installStaleBundleReload"
+ },
+ "src/lib/supabaseClient.js#consumeAuthCallbackError": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/supabaseClient.js:consumeAuthCallbackError"
+ },
+ "src/lib/supabaseClient.js#consumePendingPasswordSetup": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/supabaseClient.js:consumePendingPasswordSetup"
+ },
+ "src/lib/supabaseClient.js#supabase": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/supabaseClient.js:supabase"
+ },
+ "src/lib/supabaseClient.js#supabaseConfigError": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/supabaseClient.js:supabaseConfigError"
+ },
+ "src/lib/supabasePages.js#SUPABASE_IN_CHUNK": {
+  "status": "backend",
+  "py": "backend/app/core/pages.py:SUPABASE_IN_CHUNK"
+ },
+ "src/lib/supabasePages.js#SUPABASE_PAGE_SIZE": {
+  "status": "backend",
+  "py": "backend/app/core/pages.py:SUPABASE_PAGE_SIZE"
+ },
+ "src/lib/supabasePages.js#selectAll": {
+  "status": "backend",
+  "py": "backend/app/core/pages.py:select_all"
+ },
+ "src/lib/supabasePages.js#selectAllIn": {
+  "status": "backend",
+  "py": "backend/app/core/pages.py:select_all_in"
+ },
+ "src/lib/superAdmin.js#isSuperAdmin": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/superAdmin.js:isSuperAdmin"
+ },
+ "src/lib/teamId.js#clearTeamIdCache": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/teamId.js:clearTeamIdCache"
+ },
+ "src/lib/teamId.js#getTeamId": {
+  "status": "backend",
+  "py": "backend/app/domain/users.py:resolve_team_id",
+  "fe": "frontend/src/lib/teamId.js:getTeamId"
+ },
+ "src/lib/teamInvite.js#clearTeamInviteToken": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/teamInvite.js:clearTeamInviteToken"
+ },
+ "src/lib/teamInvite.js#previewTeamInvite": {
+  "status": "backend",
+  "py": "backend/app/domain/signup.py:preview_team_invite",
+  "fe": "frontend/src/lib/teamInvite.js:previewTeamInvite"
+ },
+ "src/lib/teamInvite.js#readInviteTokenForSession": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/teamInvite.js:readInviteTokenForSession"
+ },
+ "src/lib/teamInvite.js#readTeamInviteToken": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/teamInvite.js:readTeamInviteToken"
+ },
+ "src/lib/teamInvite.js#sendTeamInviteForSuperAdmin": {
+  "status": "backend",
+  "py": "backend/app/domain/admin.py:team_invite",
+  "fe": "frontend/src/lib/teamInvite.js:sendTeamInviteForSuperAdmin"
+ },
+ "src/lib/teamInvite.js#storeTeamInvite": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/teamInvite.js:storeTeamInvite"
+ },
+ "src/lib/teamInvite.js#storeTeamInviteToken": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/teamInvite.js:storeTeamInviteToken"
+ },
+ "src/lib/teamOnboarding.js#fetchTeamOnboardingComplete": {
+  "status": "backend",
+  "py": "backend/app/domain/team.py:fetch_team_onboarding_complete_route",
+  "fe": "frontend/src/lib/teamOnboarding.js:fetchTeamOnboardingComplete"
+ },
+ "src/lib/teamOnboarding.js#markTeamOnboardingComplete": {
+  "status": "backend",
+  "py": "backend/app/domain/team.py:mark_team_onboarding_complete",
+  "fe": "frontend/src/lib/teamOnboarding.js:markTeamOnboardingComplete"
+ },
+ "src/lib/useCampaignBuilder.js#useCampaignBuilder": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/useCampaignBuilder.js:useCampaignBuilder"
+ },
+ "src/lib/utils.js#cn": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/utils.js:cn"
+ },
+ "src/lib/wizardBusy.js#isPipelineBusy": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/wizardBusy.js:isPipelineBusy"
+ },
+ "src/lib/wizardBusy.js#isUpstreamSolutionLocked": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/wizardBusy.js:isUpstreamSolutionLocked"
+ },
+ "src/lib/wizardBusy.js#isWizardBusy": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/wizardBusy.js:isWizardBusy"
+ },
+ "src/lib/wizardBusy.js#isWizardBusyExcept": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/wizardBusy.js:isWizardBusyExcept"
+ },
+ "src/lib/wizardBusy.js#isWizardStepBusy": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/wizardBusy.js:isWizardStepBusy"
+ },
+ "src/lib/wizardBusy.js#setWizardStepBusy": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/wizardBusy.js:setWizardStepBusy"
+ },
+ "src/lib/wizardBusy.js#subscribeWizardBusy": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/wizardBusy.js:subscribeWizardBusy"
+ },
+ "src/lib/wizardBusy.js#usePipelineBusy": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/wizardBusy.js:usePipelineBusy"
+ },
+ "src/lib/wizardBusy.js#useUpstreamSolutionLocked": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/wizardBusy.js:useUpstreamSolutionLocked"
+ },
+ "src/lib/wizardBusy.js#useWizardStepBusy": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/wizardBusy.js:useWizardStepBusy"
+ },
+ "src/lib/workEmail.js#emailDomain": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/workEmail.js:emailDomain"
+ },
+ "src/lib/workEmail.js#isPersonalEmailDomain": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/workEmail.js:isPersonalEmailDomain"
+ },
+ "src/lib/workEmail.js#isWorkEmail": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/workEmail.js:isWorkEmail"
+ },
+ "src/lib/workEmail.js#workEmailError": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/workEmail.js:workEmailError"
+ },
+ "src/lib/workspaceContext.js#clearSelectedWorkspace": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/workspaceContext.js:clearSelectedWorkspace"
+ },
+ "src/lib/workspaceContext.js#getSelectedWorkspace": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/workspaceContext.js:getSelectedWorkspace"
+ },
+ "src/lib/workspaceContext.js#setSelectedWorkspace": {
+  "status": "frontend",
+  "fe": "frontend/src/lib/workspaceContext.js:setSelectedWorkspace"
+ },
+ "src/plans/assertPlan.js#PlanLimitError": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/assertPlan.js:PlanLimitError"
+ },
+ "src/plans/assertPlan.js#assertCanSaveSolutionCount": {
+  "status": "backend",
+  "py": "backend/app/domain/plans.py:assert_can_save_solution_count",
+  "fe": "frontend/src/plans/assertPlan.js:assertCanSaveSolutionCount"
+ },
+ "src/plans/backfillProcessing.js#backfillQueuedPortfolioProcessing": {
+  "status": "backend",
+  "py": "backend/app/domain/research_pipeline.py:backfill_queued_portfolio_processing",
+  "fe": "frontend/src/plans/backfillProcessing.js:backfillQueuedPortfolioProcessing"
+ },
+ "src/plans/idealFacilityProfileCount.js#IDEAL_FACILITY_PROFILE_LIMIT_KEY": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/idealFacilityProfileCount.js:IDEAL_FACILITY_PROFILE_LIMIT_KEY"
+ },
+ "src/plans/idealFacilityProfileCount.js#ONBOARDING_IFP_SOURCE": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/idealFacilityProfileCount.js:ONBOARDING_IFP_SOURCE"
+ },
+ "src/plans/idealFacilityProfileCount.js#countUserIdealFacilityProfiles": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/idealFacilityProfileCount.js:countUserIdealFacilityProfiles"
+ },
+ "src/plans/idealFacilityProfileCount.js#formatIdealFacilityProfileCapacity": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/idealFacilityProfileCount.js:formatIdealFacilityProfileCapacity"
+ },
+ "src/plans/idealFacilityProfileCount.js#idealFacilityProfileCreatedNotice": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/idealFacilityProfileCount.js:idealFacilityProfileCreatedNotice"
+ },
+ "src/plans/idealFacilityProfileCount.js#idealFacilityProfileLimit": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/idealFacilityProfileCount.js:idealFacilityProfileLimit"
+ },
+ "src/plans/idealFacilityProfileCount.js#idealFacilityProfileLimitMessage": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/idealFacilityProfileCount.js:idealFacilityProfileLimitMessage"
+ },
+ "src/plans/idealFacilityProfileCount.js#idealFacilityProfilesLeftLabel": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/idealFacilityProfileCount.js:idealFacilityProfilesLeftLabel"
+ },
+ "src/plans/idealFacilityProfileCount.js#isOnboardingIdealFacilityProfile": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/idealFacilityProfileCount.js:isOnboardingIdealFacilityProfile"
+ },
+ "src/plans/idealFacilityProfiles.js#IDEAL_FACILITY_PROFILE_LIMIT_KEY": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/idealFacilityProfiles.js:IDEAL_FACILITY_PROFILE_LIMIT_KEY"
+ },
+ "src/plans/idealFacilityProfiles.js#ONBOARDING_IFP_SOURCE": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/idealFacilityProfiles.js:ONBOARDING_IFP_SOURCE"
+ },
+ "src/plans/idealFacilityProfiles.js#assertCanCreateIdealFacilityProfile": {
+  "status": "backend",
+  "py": "backend/app/domain/plans.py:assert_can_create_ideal_facility_profile",
+  "fe": "frontend/src/plans/idealFacilityProfiles.js:assertCanCreateIdealFacilityProfile"
+ },
+ "src/plans/idealFacilityProfiles.js#countUserIdealFacilityProfiles": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/idealFacilityProfiles.js:countUserIdealFacilityProfiles"
+ },
+ "src/plans/idealFacilityProfiles.js#idealFacilityProfileLimit": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/idealFacilityProfiles.js:idealFacilityProfileLimit"
+ },
+ "src/plans/idealFacilityProfiles.js#idealFacilityProfileLimitMessage": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/idealFacilityProfiles.js:idealFacilityProfileLimitMessage"
+ },
+ "src/plans/idealFacilityProfiles.js#isOnboardingIdealFacilityProfile": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/idealFacilityProfiles.js:isOnboardingIdealFacilityProfile"
+ },
+ "src/plans/index.js#PlanLimitError": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/index.js:PlanLimitError"
+ },
+ "src/plans/index.js#assertCanSaveSolutionCount": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/index.js:assertCanSaveSolutionCount"
+ },
+ "src/plans/index.js#backfillQueuedPortfolioProcessing": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/index.js:backfillQueuedPortfolioProcessing"
+ },
+ "src/plans/index.js#buildProcessingEligibilityFromLinks": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/index.js:buildProcessingEligibilityFromLinks"
+ },
+ "src/plans/index.js#canAddMore": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/index.js:canAddMore"
+ },
+ "src/plans/index.js#canProcessSiteResearch": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/index.js:canProcessSiteResearch"
+ },
+ "src/plans/index.js#canRequestSiteResearch": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/index.js:canRequestSiteResearch"
+ },
+ "src/plans/index.js#clearProcessingEligibilityCache": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/index.js:clearProcessingEligibilityCache"
+ },
+ "src/plans/index.js#computeEligibleIds": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/index.js:computeEligibleIds"
+ },
+ "src/plans/index.js#countQueued": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/index.js:countQueued"
+ },
+ "src/plans/index.js#filterPeopleByDepartment": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/index.js:filterPeopleByDepartment"
+ },
+ "src/plans/index.js#filterPeopleForPlan": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/index.js:filterPeopleForPlan"
+ },
+ "src/plans/index.js#formatAddAccountSuccess": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/index.js:formatAddAccountSuccess"
+ },
+ "src/plans/index.js#formatAddFacilitySuccess": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/index.js:formatAddFacilitySuccess"
+ },
+ "src/plans/index.js#formatCapacityHint": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/index.js:formatCapacityHint"
+ },
+ "src/plans/index.js#formatRequestSiteSuccess": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/index.js:formatRequestSiteSuccess"
+ },
+ "src/plans/index.js#getPeopleDepartmentFilter": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/index.js:getPeopleDepartmentFilter"
+ },
+ "src/plans/index.js#getResourceCapacity": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/index.js:getResourceCapacity"
+ },
+ "src/plans/index.js#getSeedPortfolioIdSets": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/index.js:getSeedPortfolioIdSets"
+ },
+ "src/plans/index.js#getTeamPlanContext": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/index.js:getTeamPlanContext"
+ },
+ "src/plans/index.js#getTeamPlanUsage": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/index.js:getTeamPlanUsage"
+ },
+ "src/plans/index.js#getTeamProcessingEligibility": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/index.js:getTeamProcessingEligibility"
+ },
+ "src/plans/index.js#getTrialStatus": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/index.js:getTrialStatus"
+ },
+ "src/plans/index.js#hasFeature": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/index.js:hasFeature"
+ },
+ "src/plans/index.js#hasIntegration": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/index.js:hasIntegration"
+ },
+ "src/plans/index.js#isAccountEligibleForProcessing": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/index.js:isAccountEligibleForProcessing"
+ },
+ "src/plans/index.js#isAccountPeopleVisible": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/index.js:isAccountPeopleVisible"
+ },
+ "src/plans/index.js#isAccountProcessingEligible": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/index.js:isAccountProcessingEligible"
+ },
+ "src/plans/index.js#isFacilityPlanQueued": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/index.js:isFacilityPlanQueued"
+ },
+ "src/plans/index.js#isFacilityProcessingEligible": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/index.js:isFacilityProcessingEligible"
+ },
+ "src/plans/index.js#isResourceEligible": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/index.js:isResourceEligible"
+ },
+ "src/plans/index.js#isSeedAccount": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/index.js:isSeedAccount"
+ },
+ "src/plans/index.js#isSeedSite": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/index.js:isSeedSite"
+ },
+ "src/plans/index.js#isSiteEligibleForProcessing": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/index.js:isSiteEligibleForProcessing"
+ },
+ "src/plans/index.js#isSiteProcessingEligible": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/index.js:isSiteProcessingEligible"
+ },
+ "src/plans/index.js#isTrialExpired": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/index.js:isTrialExpired"
+ },
+ "src/plans/index.js#isWithinLimit": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/index.js:isWithinLimit"
+ },
+ "src/plans/index.js#loadCanProcessSiteResearch": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/index.js:loadCanProcessSiteResearch"
+ },
+ "src/plans/index.js#loadProcessingEligibility": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/index.js:loadProcessingEligibility"
+ },
+ "src/plans/index.js#loadTeamPortfolioLinks": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/index.js:loadTeamPortfolioLinks"
+ },
+ "src/plans/index.js#mergeEntitlements": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/index.js:mergeEntitlements"
+ },
+ "src/plans/index.js#normalizeFacilitySiteId": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/index.js:normalizeFacilitySiteId"
+ },
+ "src/plans/index.js#planLimitsActive": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/index.js:planLimitsActive"
+ },
+ "src/plans/index.js#processingGateFromPlanContext": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/index.js:processingGateFromPlanContext"
+ },
+ "src/plans/index.js#refreshTeamPlanContext": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/index.js:refreshTeamPlanContext"
+ },
+ "src/plans/index.js#siteCatalogRequestGate": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/index.js:siteCatalogRequestGate"
+ },
+ "src/plans/index.js#sortLinksByFifo": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/index.js:sortLinksByFifo"
+ },
+ "src/plans/mergeEntitlements.js#canAddMore": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/mergeEntitlements.js:canAddMore"
+ },
+ "src/plans/mergeEntitlements.js#isWithinLimit": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/mergeEntitlements.js:isWithinLimit"
+ },
+ "src/plans/mergeEntitlements.js#mergeEntitlements": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/mergeEntitlements.js:mergeEntitlements"
+ },
+ "src/plans/peopleFilter.js#filterPeopleByDepartment": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/peopleFilter.js:filterPeopleByDepartment"
+ },
+ "src/plans/peopleFilter.js#filterPeopleForPlan": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/peopleFilter.js:filterPeopleForPlan"
+ },
+ "src/plans/peopleFilter.js#getPeopleDepartmentFilter": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/peopleFilter.js:getPeopleDepartmentFilter"
+ },
+ "src/plans/peopleFilter.js#isAccountPeopleVisible": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/peopleFilter.js:isAccountPeopleVisible"
+ },
+ "src/plans/planUpgrade.js#PLAN_FEATURE_LOCKED_MESSAGE": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/planUpgrade.js:PLAN_FEATURE_LOCKED_MESSAGE"
+ },
+ "src/plans/planUpgrade.js#PLAN_UPGRADE_TAG_LABEL": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/planUpgrade.js:PLAN_UPGRADE_TAG_LABEL"
+ },
+ "src/plans/planUpgrade.js#PLAN_UPGRADE_TOOLTIP": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/planUpgrade.js:PLAN_UPGRADE_TOOLTIP"
+ },
+ "src/plans/planUserMessages.js#formatAddAccountSuccess": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/planUserMessages.js:formatAddAccountSuccess"
+ },
+ "src/plans/planUserMessages.js#formatAddFacilitySuccess": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/planUserMessages.js:formatAddFacilitySuccess"
+ },
+ "src/plans/planUserMessages.js#formatCapacityHint": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/planUserMessages.js:formatCapacityHint"
+ },
+ "src/plans/planUserMessages.js#formatPageCapacitySummary": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/planUserMessages.js:formatPageCapacitySummary"
+ },
+ "src/plans/planUserMessages.js#formatRequestSiteSuccess": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/planUserMessages.js:formatRequestSiteSuccess"
+ },
+ "src/plans/planUserMessages.js#getResourceCapacity": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/planUserMessages.js:getResourceCapacity"
+ },
+ "src/plans/planUserMessages.js#isResourceEligible": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/planUserMessages.js:isResourceEligible"
+ },
+ "src/plans/planUserMessages.js#planLimitsActive": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/planUserMessages.js:planLimitsActive"
+ },
+ "src/plans/planUserMessages.js#resourceLabel": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/planUserMessages.js:resourceLabel"
+ },
+ "src/plans/portfolioLinks.js#loadTeamPortfolioLinks": {
+  "status": "backend",
+  "py": "backend/app/domain/plans.py:load_team_portfolio_links",
+  "fe": "frontend/src/plans/portfolioLinks.js:loadTeamPortfolioLinks"
+ },
+ "src/plans/processingEligibility.js#buildProcessingEligibilityFromLinks": {
+  "status": "backend",
+  "py": "backend/app/domain/plans.py:build_processing_eligibility_from_links",
+  "fe": "frontend/src/plans/processingEligibility.js:buildProcessingEligibilityFromLinks"
+ },
+ "src/plans/processingEligibility.js#canProcessSiteResearch": {
+  "status": "backend",
+  "py": "backend/app/domain/plans.py:can_process_site_research",
+  "fe": "frontend/src/plans/processingEligibility.js:canProcessSiteResearch"
+ },
+ "src/plans/processingEligibility.js#canRequestSiteResearch": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/processingEligibility.js:canRequestSiteResearch"
+ },
+ "src/plans/processingEligibility.js#clearProcessingEligibilityCache": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/processingEligibility.js:clearProcessingEligibilityCache"
+ },
+ "src/plans/processingEligibility.js#getTeamProcessingEligibility": {
+  "status": "backend",
+  "py": "backend/app/domain/plans.py:get_team_processing_eligibility",
+  "fe": "frontend/src/plans/processingEligibility.js:getTeamProcessingEligibility"
+ },
+ "src/plans/processingEligibility.js#isAccountEligibleForProcessing": {
+  "status": "backend",
+  "py": "backend/app/domain/plans.py:is_account_eligible_for_processing",
+  "fe": "frontend/src/plans/processingEligibility.js:isAccountEligibleForProcessing"
+ },
+ "src/plans/processingEligibility.js#isAccountProcessingEligible": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/processingEligibility.js:isAccountProcessingEligible"
+ },
+ "src/plans/processingEligibility.js#isFacilityPlanQueued": {
+  "status": "backend",
+  "py": "backend/app/domain/plans.py:is_facility_plan_queued",
+  "fe": "frontend/src/plans/processingEligibility.js:isFacilityPlanQueued"
+ },
+ "src/plans/processingEligibility.js#isFacilityProcessingEligible": {
+  "status": "backend",
+  "py": "backend/app/domain/plans.py:is_facility_processing_eligible",
+  "fe": "frontend/src/plans/processingEligibility.js:isFacilityProcessingEligible"
+ },
+ "src/plans/processingEligibility.js#isSiteEligibleForProcessing": {
+  "status": "backend",
+  "py": "backend/app/domain/plans.py:is_site_eligible_for_processing",
+  "fe": "frontend/src/plans/processingEligibility.js:isSiteEligibleForProcessing"
+ },
+ "src/plans/processingEligibility.js#isSiteProcessingEligible": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/processingEligibility.js:isSiteProcessingEligible"
+ },
+ "src/plans/processingEligibility.js#loadCanProcessSiteResearch": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/processingEligibility.js:loadCanProcessSiteResearch"
+ },
+ "src/plans/processingEligibility.js#loadProcessingEligibility": {
+  "status": "backend",
+  "py": "backend/app/domain/plans.py:load_processing_eligibility",
+  "fe": "frontend/src/plans/processingEligibility.js:loadProcessingEligibility"
+ },
+ "src/plans/processingEligibility.js#processingGateFromPlanContext": {
+  "status": "backend",
+  "py": "backend/app/domain/plans.py:processing_gate_from_plan_context",
+  "fe": "frontend/src/plans/processingEligibility.js:processingGateFromPlanContext"
+ },
+ "src/plans/processingEligibility.js#siteCatalogRequestGate": {
+  "status": "backend",
+  "py": "backend/app/domain/plans.py:site_catalog_request_gate",
+  "fe": "frontend/src/plans/processingEligibility.js:siteCatalogRequestGate"
+ },
+ "src/plans/processingEligibility.js#siteResearchRequestGate": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/processingEligibility.js:siteResearchRequestGate"
+ },
+ "src/plans/processingSlots.js#buildProcessingEligibilityFromLinks": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/processingSlots.js:buildProcessingEligibilityFromLinks"
+ },
+ "src/plans/processingSlots.js#computeEligibleIds": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/processingSlots.js:computeEligibleIds"
+ },
+ "src/plans/processingSlots.js#countQueued": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/processingSlots.js:countQueued"
+ },
+ "src/plans/processingSlots.js#isAccountEligibleForProcessing": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/processingSlots.js:isAccountEligibleForProcessing"
+ },
+ "src/plans/processingSlots.js#isFacilityPlanQueued": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/processingSlots.js:isFacilityPlanQueued"
+ },
+ "src/plans/processingSlots.js#isFacilityProcessingEligible": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/processingSlots.js:isFacilityProcessingEligible"
+ },
+ "src/plans/processingSlots.js#isSiteEligibleForProcessing": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/processingSlots.js:isSiteEligibleForProcessing"
+ },
+ "src/plans/processingSlots.js#normalizeFacilitySiteId": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/processingSlots.js:normalizeFacilitySiteId"
+ },
+ "src/plans/processingSlots.js#processingGateFromPlanContext": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/processingSlots.js:processingGateFromPlanContext"
+ },
+ "src/plans/processingSlots.js#sortLinksByFifo": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/processingSlots.js:sortLinksByFifo"
+ },
+ "src/plans/resolveTeamPlan.js#clearTeamPlanContextCache": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/resolveTeamPlan.js:clearTeamPlanContextCache"
+ },
+ "src/plans/resolveTeamPlan.js#getTeamPlanContext": {
+  "status": "backend",
+  "py": "backend/app/domain/plans.py:get_team_plan_context",
+  "fe": "frontend/src/plans/resolveTeamPlan.js:getTeamPlanContext"
+ },
+ "src/plans/resolveTeamPlan.js#hasFeature": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/resolveTeamPlan.js:hasFeature"
+ },
+ "src/plans/resolveTeamPlan.js#hasIntegration": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/resolveTeamPlan.js:hasIntegration"
+ },
+ "src/plans/resolveTeamPlan.js#refreshTeamPlanContext": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/resolveTeamPlan.js:refreshTeamPlanContext"
+ },
+ "src/plans/seedPortfolio.js#getSeedPortfolioIdSets": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/seedPortfolio.js:getSeedPortfolioIdSets"
+ },
+ "src/plans/seedPortfolio.js#isSeedAccount": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/seedPortfolio.js:isSeedAccount"
+ },
+ "src/plans/seedPortfolio.js#isSeedSite": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/seedPortfolio.js:isSeedSite"
+ },
+ "src/plans/trialExpiry.js#getTrialStatus": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/trialExpiry.js:getTrialStatus"
+ },
+ "src/plans/trialExpiry.js#isTrialExpired": {
+  "status": "frontend",
+  "fe": "frontend/src/plans/trialExpiry.js:isTrialExpired"
+ },
+ "src/plans/usage.js#getTeamPlanUsage": {
+  "status": "backend",
+  "py": "backend/app/domain/plans.py:get_team_plan_usage",
+  "fe": "frontend/src/plans/usage.js:getTeamPlanUsage"
+ },
+ "src/services/askAutomatisorChat.js#CHAT_TOPIC": {
+  "status": "frontend",
+  "fe": "frontend/src/services/askAutomatisorChat.js:CHAT_TOPIC"
+ },
+ "src/services/askAutomatisorChat.js#ICP_ASK_INCREMENTAL_QUESTION": {
+  "status": "frontend",
+  "fe": "frontend/src/services/askAutomatisorChat.js:ICP_ASK_INCREMENTAL_QUESTION"
+ },
+ "src/services/askAutomatisorChat.js#ICP_ASK_INITIAL_QUESTION": {
+  "status": "frontend",
+  "fe": "frontend/src/services/askAutomatisorChat.js:ICP_ASK_INITIAL_QUESTION"
+ },
+ "src/services/askAutomatisorChat.js#ICP_ASK_SITE_INITIAL_QUESTION": {
+  "status": "frontend",
+  "fe": "frontend/src/services/askAutomatisorChat.js:ICP_ASK_SITE_INITIAL_QUESTION"
+ },
+ "src/services/askAutomatisorChat.js#buildIcpSegmentAskPlan": {
+  "status": "frontend",
+  "fe": "frontend/src/services/askAutomatisorChat.js:buildIcpSegmentAskPlan"
+ },
+ "src/services/askAutomatisorChat.js#createFacilitiesAskSession": {
+  "status": "frontend",
+  "fe": "frontend/src/services/askAutomatisorChat.js:createFacilitiesAskSession"
+ },
+ "src/services/askAutomatisorChat.js#createFacilityAskSession": {
+  "status": "frontend",
+  "fe": "frontend/src/services/askAutomatisorChat.js:createFacilityAskSession"
+ },
+ "src/services/askAutomatisorChat.js#isFacilitiesPortfolioTopic": {
+  "status": "backend",
+  "py": "backend/app/domain/ask_chat.py:is_facilities_portfolio_topic",
+  "fe": "frontend/src/services/askAutomatisorChat.js:isFacilitiesPortfolioTopic"
+ },
+ "src/services/askAutomatisorChat.js#isFacilityReportTopic": {
+  "status": "backend",
+  "py": "backend/app/domain/ask_chat.py:is_facility_report_topic",
+  "fe": "frontend/src/services/askAutomatisorChat.js:isFacilityReportTopic"
+ },
+ "src/services/askAutomatisorChat.js#isIcpTopic": {
+  "status": "backend",
+  "py": "backend/app/domain/ask_chat.py:is_icp_topic",
+  "fe": "frontend/src/services/askAutomatisorChat.js:isIcpTopic"
+ },
+ "src/services/askAutomatisorChat.js#isMessagingTopic": {
+  "status": "backend",
+  "py": "backend/app/domain/ask_chat.py:is_messaging_topic",
+  "fe": "frontend/src/services/askAutomatisorChat.js:isMessagingTopic"
+ },
+ "src/services/askAutomatisorChat.js#isSegmentWideIcpAsk": {
+  "status": "backend",
+  "py": "backend/app/domain/ask_chat.py:is_segment_wide_icp_ask",
+  "fe": "frontend/src/services/askAutomatisorChat.js:isSegmentWideIcpAsk"
+ },
+ "src/services/askAutomatisorChat.js#listAskSessions": {
+  "status": "frontend",
+  "fe": "frontend/src/services/askAutomatisorChat.js:listAskSessions"
+ },
+ "src/services/askAutomatisorChat.js#listFacilityAskSessions": {
+  "status": "frontend",
+  "fe": "frontend/src/services/askAutomatisorChat.js:listFacilityAskSessions"
+ },
+ "src/services/askAutomatisorChat.js#loadAskSessionMessages": {
+  "status": "frontend",
+  "fe": "frontend/src/services/askAutomatisorChat.js:loadAskSessionMessages"
+ },
+ "src/services/askAutomatisorChat.js#openAskSession": {
+  "status": "frontend",
+  "fe": "frontend/src/services/askAutomatisorChat.js:openAskSession"
+ },
+ "src/services/askAutomatisorChat.js#resolveIcpSegmentAskSeed": {
+  "status": "frontend",
+  "fe": "frontend/src/services/askAutomatisorChat.js:resolveIcpSegmentAskSeed"
+ },
+ "src/services/askAutomatisorChat.js#sendAskMessage": {
+  "status": "backend",
+  "py": "backend/app/domain/ask_chat.py:send_message",
+  "fe": "frontend/src/services/askAutomatisorChat.js:sendAskMessage"
+ },
+ "src/services/askAutomatisorChat.js#supportsSessionHistory": {
+  "status": "frontend",
+  "fe": "frontend/src/services/askAutomatisorChat.js:supportsSessionHistory"
+ },
+ "src/services/campaignBuilder.js#getCampaignBuilderSnapshot": {
+  "status": "frontend",
+  "fe": "frontend/src/services/campaignBuilder.js:getCampaignBuilderSnapshot"
+ },
+ "src/services/campaignBuilder.js#isCampaignBuilderInflight": {
+  "status": "frontend",
+  "fe": "frontend/src/services/campaignBuilder.js:isCampaignBuilderInflight"
+ },
+ "src/services/campaignBuilder.js#patchCampaignBuilderFunnel": {
+  "status": "frontend",
+  "fe": "frontend/src/services/campaignBuilder.js:patchCampaignBuilderFunnel"
+ },
+ "src/services/campaignBuilder.js#patchCampaignBuilderTab": {
+  "status": "frontend",
+  "fe": "frontend/src/services/campaignBuilder.js:patchCampaignBuilderTab"
+ },
+ "src/services/campaignBuilder.js#reconcileAllCampaignBuilderStates": {
+  "status": "frontend",
+  "fe": "frontend/src/services/campaignBuilder.js:reconcileAllCampaignBuilderStates"
+ },
+ "src/services/campaignBuilder.js#reconcileCampaignBuilderState": {
+  "status": "frontend",
+  "fe": "frontend/src/services/campaignBuilder.js:reconcileCampaignBuilderState"
+ },
+ "src/services/campaignBuilder.js#refreshAllCampaignBuilders": {
+  "status": "frontend",
+  "fe": "frontend/src/services/campaignBuilder.js:refreshAllCampaignBuilders"
+ },
+ "src/services/campaignBuilder.js#refreshCampaignBuilder": {
+  "status": "frontend",
+  "fe": "frontend/src/services/campaignBuilder.js:refreshCampaignBuilder"
+ },
+ "src/services/campaignBuilder.js#saveCampaignPreferences": {
+  "status": "frontend",
+  "fe": "frontend/src/services/campaignBuilder.js:saveCampaignPreferences"
+ },
+ "src/services/campaignBuilder.js#setCampaignBuilderSnapshot": {
+  "status": "frontend",
+  "fe": "frontend/src/services/campaignBuilder.js:setCampaignBuilderSnapshot"
+ },
+ "src/services/campaignBuilder.js#startCreateCampaigns": {
+  "status": "frontend",
+  "fe": "frontend/src/services/campaignBuilder.js:startCreateCampaigns"
+ },
+ "src/services/campaignBuilder.js#startFormulateMessaging": {
+  "status": "frontend",
+  "fe": "frontend/src/services/campaignBuilder.js:startFormulateMessaging"
+ },
+ "src/services/campaignBuilder.js#startLaunchCampaign": {
+  "status": "frontend",
+  "fe": "frontend/src/services/campaignBuilder.js:startLaunchCampaign"
+ },
+ "src/services/campaignBuilder.js#subscribeCampaignBuilder": {
+  "status": "frontend",
+  "fe": "frontend/src/services/campaignBuilder.js:subscribeCampaignBuilder"
+ },
+ "src/services/discovery/area.js#findAreaSites": {
+  "status": "backend",
+  "py": "backend/app/domain/discovery/search.py:find_area_sites"
+ },
+ "src/services/discovery/chat.js#answer": {
+  "status": "backend",
+  "py": "backend/app/domain/discovery/chat.py:answer"
+ },
+ "src/services/discovery/chat.js#resultMetadata": {
+  "status": "backend",
+  "py": "backend/app/domain/discovery/chat.py:result_metadata"
+ },
+ "src/services/discovery/index.js#NeedsSpecificAddress": {
+  "status": "backend",
+  "py": "backend/app/domain/discovery/search.py:NeedsSpecificAddress"
+ },
+ "src/services/discovery/index.js#answer": {
+  "status": "backend",
+  "py": "backend/app/domain/discovery/chat.py:answer"
+ },
+ "src/services/discovery/index.js#resultMetadata": {
+  "status": "backend",
+  "py": "backend/app/domain/discovery/chat.py:result_metadata"
+ },
+ "src/services/discovery/index.js#runDiscoveryTurn": {
+  "status": "backend",
+  "py": "backend/app/domain/discovery/chat.py:run_turn",
+  "fe": "frontend/src/services/discovery/index.js:runDiscoveryTurn"
+ },
+ "src/services/discovery/intent.js#INTENTS": {
+  "status": "backend",
+  "py": "backend/app/domain/discovery/search.py:INTENTS"
+ },
+ "src/services/discovery/intent.js#MAX_HISTORY_TURNS": {
+  "status": "backend",
+  "py": "backend/app/domain/discovery/search.py:MAX_HISTORY_TURNS"
+ },
+ "src/services/discovery/intent.js#MAX_LOCATIONS": {
+  "status": "backend",
+  "py": "backend/app/domain/discovery/search.py:MAX_LOCATIONS"
+ },
+ "src/services/discovery/intent.js#classify": {
+  "status": "backend",
+  "py": "backend/app/domain/discovery/search.py:classify"
+ },
+ "src/services/discovery/intent.js#historyBlock": {
+  "status": "backend",
+  "py": "backend/app/domain/discovery/search.py:history_block"
+ },
+ "src/services/discovery/nearby.js#NeedsSpecificAddress": {
+  "status": "backend",
+  "py": "backend/app/domain/discovery/search.py:NeedsSpecificAddress"
+ },
+ "src/services/discovery/nearby.js#findNearbySites": {
+  "status": "backend",
+  "py": "backend/app/domain/discovery/search.py:find_nearby_sites"
+ },
+ "src/services/discovery/nearby.js#resolveAnchor": {
+  "status": "backend",
+  "py": "backend/app/domain/discovery/search.py:resolve_anchor"
+ },
+ "src/services/discovery/openai.js#completeJson": {
+  "status": "backend",
+  "py": "backend/app/domain/discovery/models.py:complete_json"
+ },
+ "src/services/discovery/openai.js#researchJson": {
+  "status": "backend",
+  "py": "backend/app/domain/discovery/models.py:research_json"
+ },
+ "src/services/discovery/places.js#MAX_BIAS_MILES": {
+  "status": "backend",
+  "py": "backend/app/domain/discovery/places.py:MAX_BIAS_MILES"
+ },
+ "src/services/discovery/places.js#addressKey": {
+  "status": "backend",
+  "py": "backend/app/domain/discovery/places.py:address_key"
+ },
+ "src/services/discovery/places.js#compactPlace": {
+  "status": "backend",
+  "py": "backend/app/domain/discovery/places.py:compact_place"
+ },
+ "src/services/discovery/places.js#haversineMiles": {
+  "status": "backend",
+  "py": "backend/app/domain/discovery/places.py:haversine_miles"
+ },
+ "src/services/discovery/places.js#locationBias": {
+  "status": "backend",
+  "py": "backend/app/domain/discovery/places.py:location_bias"
+ },
+ "src/services/discovery/places.js#normalizeWebsite": {
+  "status": "backend",
+  "py": "backend/app/domain/discovery/places.py:normalize_website"
+ },
+ "src/services/discovery/places.js#searchPlaces": {
+  "status": "backend",
+  "py": "backend/app/domain/discovery/places.py:search_places"
+ },
+ "src/services/discovery/places.js#zipOf": {
+  "status": "backend",
+  "py": "backend/app/domain/discovery/places.py:zip_of"
+ },
+ "src/services/discovery/prompts.js#loadPrompt": {
+  "status": "backend",
+  "py": "backend/app/ai/prompts.py:load_prompt"
+ },
+ "src/services/discovery/relevance.js#FACILITY_TYPES": {
+  "status": "backend",
+  "py": "backend/app/domain/discovery/search.py:FACILITY_TYPES"
+ },
+ "src/services/discovery/relevance.js#checkRelevance": {
+  "status": "backend",
+  "py": "backend/app/domain/discovery/search.py:check_relevance"
+ },
+ "src/services/discovery/responses.js#researchJson": {
+  "status": "backend",
+  "py": "backend/app/domain/discovery/models.py:research_json"
+ },
+ "src/services/discovery/runTurn.js#runDiscoveryTurn": {
+  "status": "backend",
+  "py": "backend/app/domain/discovery/chat.py:run_turn",
+  "fe": "frontend/src/services/discovery/runTurn.js:runDiscoveryTurn"
+ },
+ "src/services/discovery/util.js#fillPrompt": {
+  "status": "backend",
+  "py": "backend/app/domain/discovery/search.py:fill_prompt"
+ },
+ "src/services/facilityResearch.js#enrichFacilitiesWithPlanGate": {
+  "status": "frontend",
+  "fe": "frontend/src/services/facilityResearch.js:enrichFacilitiesWithPlanGate"
+ },
+ "src/services/facilityResearch.js#fetchFacilitiesDirectory": {
+  "status": "frontend",
+  "fe": "frontend/src/services/facilityResearch.js:fetchFacilitiesDirectory"
+ },
+ "src/services/facilityResearch.js#isAnySiteProcessing": {
+  "status": "frontend",
+  "fe": "frontend/src/services/facilityResearch.js:isAnySiteProcessing"
+ },
+ "src/services/facilityResearch.js#isRowPlanQueued": {
+  "status": "frontend",
+  "fe": "frontend/src/services/facilityResearch.js:isRowPlanQueued"
+ },
+ "src/services/facilityResearch.js#kickAccountBackgroundJobsIfNeeded": {
+  "status": "frontend",
+  "fe": "frontend/src/services/facilityResearch.js:kickAccountBackgroundJobsIfNeeded"
+ },
+ "src/services/facilityResearch.js#kickDirectoryBackgroundJobsIfNeeded": {
+  "status": "frontend",
+  "fe": "frontend/src/services/facilityResearch.js:kickDirectoryBackgroundJobsIfNeeded"
+ },
+ "src/services/facilityResearch.js#processRunningFacilitiesForAccount": {
+  "status": "frontend",
+  "fe": "frontend/src/services/facilityResearch.js:processRunningFacilitiesForAccount"
+ },
+ "src/services/facilityResearch.js#promoteRunningDirectoryRows": {
+  "status": "frontend",
+  "fe": "frontend/src/services/facilityResearch.js:promoteRunningDirectoryRows"
+ },
+ "src/services/facilityResearch.js#promoteRunningFacilities": {
+  "status": "frontend",
+  "fe": "frontend/src/services/facilityResearch.js:promoteRunningFacilities"
+ },
+ "src/services/facilityResearch.js#runFacilityResearch": {
+  "status": "frontend",
+  "fe": "frontend/src/services/facilityResearch.js:runFacilityResearch"
+ },
+ "src/services/facilityResearch.js#siteNeedsBackgroundProcessing": {
+  "status": "frontend",
+  "fe": "frontend/src/services/facilityResearch.js:siteNeedsBackgroundProcessing"
+ },
+ "src/services/facilityResearch.js#siteNeedsFitmentBackfill": {
+  "status": "backend",
+  "py": "backend/app/domain/research_pipeline.py:site_needs_fitment_backfill",
+  "fe": "frontend/src/services/facilityResearch.js:siteNeedsFitmentBackfill"
+ },
+ "src/services/facilityResearch.js#startAccountBackgroundJobs": {
+  "status": "frontend",
+  "fe": "frontend/src/services/facilityResearch.js:startAccountBackgroundJobs"
+ },
+ "src/services/facilityResearch.js#startDirectoryBackgroundJobs": {
+  "status": "frontend",
+  "fe": "frontend/src/services/facilityResearch.js:startDirectoryBackgroundJobs"
+ },
+ "src/services/fitment.js#classifySiteFitment": {
+  "status": "backend",
+  "py": "backend/app/domain/fitment.py:classify_site_fitment"
+ },
+ "src/services/fitment.js#hasFitmentVerdict": {
+  "status": "backend",
+  "py": "backend/app/domain/fitment.py:has_fitment_verdict",
+  "fe": "frontend/src/services/fitment.js:hasFitmentVerdict"
+ },
+ "src/services/fitment.js#runFitmentForAccount": {
+  "status": "backend",
+  "py": "backend/app/domain/fitment.py:run_fitment_for_account",
+  "fe": "frontend/src/services/fitment.js:runFitmentForAccount"
+ },
+ "src/services/fitment.js#runFitmentForDirectoryRows": {
+  "status": "backend",
+  "py": "backend/app/domain/fitment.py:run_fitment_for_directory_rows",
+  "fe": "frontend/src/services/fitment.js:runFitmentForDirectoryRows"
+ },
+ "src/services/icpPipeline.js#CHUNK_SIZE": {
+  "status": "backend",
+  "py": "backend/app/domain/icp_pipeline.py:CHUNK_SIZE",
+  "fe": "frontend/src/services/icpPipeline.js:CHUNK_SIZE"
+ },
+ "src/services/icpPipeline.js#FREE_TEXT_OPTION": {
+  "status": "backend",
+  "py": "backend/app/domain/icp_pipeline.py:FREE_TEXT_OPTION",
+  "fe": "frontend/src/services/icpPipeline.js:FREE_TEXT_OPTION"
+ },
+ "src/services/icpPipeline.js#HIGH_AT": {
+  "status": "backend",
+  "py": "backend/app/domain/icp_pipeline.py:HIGH_AT",
+  "fe": "frontend/src/services/icpPipeline.js:HIGH_AT"
+ },
+ "src/services/icpPipeline.js#MEDIUM_AT": {
+  "status": "backend",
+  "py": "backend/app/domain/icp_pipeline.py:MEDIUM_AT",
+  "fe": "frontend/src/services/icpPipeline.js:MEDIUM_AT"
+ },
+ "src/services/icpPipeline.js#RANK_CONCURRENCY": {
+  "status": "backend",
+  "py": "backend/app/domain/icp_pipeline.py:RANK_CONCURRENCY",
+  "fe": "frontend/src/services/icpPipeline.js:RANK_CONCURRENCY"
+ },
+ "src/services/icpPipeline.js#bandFor": {
+  "status": "backend",
+  "py": "backend/app/domain/icp_pipeline.py:band_for",
+  "fe": "frontend/src/services/icpPipeline.js:bandFor"
+ },
+ "src/services/icpPipeline.js#buildQuestionLog": {
+  "status": "frontend",
+  "fe": "frontend/src/services/icpPipeline.js:buildQuestionLog"
+ },
+ "src/services/icpPipeline.js#collectAnswers": {
+  "status": "frontend",
+  "fe": "frontend/src/services/icpPipeline.js:collectAnswers"
+ },
+ "src/services/icpPipeline.js#defaultAnswers": {
+  "status": "frontend",
+  "fe": "frontend/src/services/icpPipeline.js:defaultAnswers"
+ },
+ "src/services/icpPipeline.js#findAmbiguity": {
+  "status": "backend",
+  "py": "backend/app/domain/icp_pipeline.py:find_ambiguity",
+  "fe": "frontend/src/services/icpPipeline.js:findAmbiguity"
+ },
+ "src/services/icpPipeline.js#findAnswerConflicts": {
+  "status": "backend",
+  "py": "backend/app/domain/icp_pipeline.py:find_answer_conflicts",
+  "fe": "frontend/src/services/icpPipeline.js:findAnswerConflicts"
+ },
+ "src/services/icpPipeline.js#loadTeamCorpus": {
+  "status": "backend",
+  "py": "backend/app/domain/icp_pipeline.py:load_corpus",
+  "fe": "frontend/src/services/icpPipeline.js:loadTeamCorpus"
+ },
+ "src/services/icpPipeline.js#rankByAccount": {
+  "status": "backend",
+  "py": "backend/app/domain/icp_pipeline.py:rank_by_account",
+  "fe": "frontend/src/services/icpPipeline.js:rankByAccount"
+ },
+ "src/services/icpPipeline.js#renderClarifications": {
+  "status": "backend",
+  "py": "backend/app/domain/icp_pipeline.py:render_clarifications",
+  "fe": "frontend/src/services/icpPipeline.js:renderClarifications"
+ },
+ "src/services/icpPipeline.js#settleConflict": {
+  "status": "frontend",
+  "fe": "frontend/src/services/icpPipeline.js:settleConflict"
+ },
+ "src/services/icpPipeline.js#sortByFitment": {
+  "status": "frontend",
+  "fe": "frontend/src/services/icpPipeline.js:sortByFitment"
+ },
+ "src/services/icpPipeline.js#synthesizeCriteria": {
+  "status": "backend",
+  "py": "backend/app/domain/icp_pipeline.py:synthesize_criteria",
+  "fe": "frontend/src/services/icpPipeline.js:synthesizeCriteria"
+ },
+ "src/services/icpPipeline.js#toUiMatchRow": {
+  "status": "frontend",
+  "fe": "frontend/src/services/icpPipeline.js:toUiMatchRow"
+ },
+ "src/services/icpSegments.js#aggregateFitment": {
+  "status": "backend",
+  "py": "backend/app/domain/icp_segments.py:aggregate_fitment",
+  "fe": "frontend/src/services/icpSegments.js:aggregateFitment"
+ },
+ "src/services/icpSegments.js#findIcpMatches": {
+  "status": "backend",
+  "py": "backend/app/domain/icp_segments.py:find_matches",
+  "fe": "frontend/src/services/icpSegments.js:findIcpMatches"
+ },
+ "src/services/icpSegments.js#listIcpSegments": {
+  "status": "frontend",
+  "fe": "frontend/src/services/icpSegments.js:listIcpSegments"
+ },
+ "src/services/icpSegments.js#matchSiteAgainstExistingIcpSegments": {
+  "status": "backend",
+  "py": "backend/app/domain/icp_segments.py:match_site",
+  "fe": "frontend/src/services/icpSegments.js:matchSiteAgainstExistingIcpSegments"
+ },
+ "src/services/icpSegments.js#saveIcpSegment": {
+  "status": "backend",
+  "py": "backend/app/domain/icp_segments.py:save_segment",
+  "fe": "frontend/src/services/icpSegments.js:saveIcpSegment"
+ },
+ "src/services/icpSegments.js#saveOrUpdateIcpSegmentByCriteria": {
+  "status": "backend",
+  "py": "backend/app/domain/icp_segments.py:save_or_update_by_criteria",
+  "fe": "frontend/src/services/icpSegments.js:saveOrUpdateIcpSegmentByCriteria"
+ },
+ "src/services/insightExtraction.js#buildInsights": {
+  "status": "backend",
+  "py": "backend/app/domain/signals.py:build_insights"
+ },
+ "src/services/insightExtraction.js#extractAccountInsights": {
+  "status": "backend",
+  "py": "backend/app/domain/signals.py:build_insights"
+ },
+ "src/services/insightExtraction.js#extractSiteInsights": {
+  "status": "backend",
+  "py": "backend/app/domain/signals.py:build_insights"
+ },
+ "src/services/onboarding/discoverBatch.js#batchAmbiguity": {
+  "status": "frontend",
+  "fe": "frontend/src/services/onboarding/discoverBatch.js:batchAmbiguity"
+ },
+ "src/services/onboarding/discoverBatch.js#batchConflicts": {
+  "status": "frontend",
+  "fe": "frontend/src/services/onboarding/discoverBatch.js:batchConflicts"
+ },
+ "src/services/onboarding/discoverBatch.js#batchRank": {
+  "status": "frontend",
+  "fe": "frontend/src/services/onboarding/discoverBatch.js:batchRank"
+ },
+ "src/services/onboarding/discoverBatch.js#batchSynthesize": {
+  "status": "frontend",
+  "fe": "frontend/src/services/onboarding/discoverBatch.js:batchSynthesize"
+ },
+ "src/services/onboarding/discoverBatch.js#collectAnswersPrefixed": {
+  "status": "frontend",
+  "fe": "frontend/src/services/onboarding/discoverBatch.js:collectAnswersPrefixed"
+ },
+ "src/services/onboarding/discoverBatch.js#loadTeamCorpus": {
+  "status": "frontend",
+  "fe": "frontend/src/services/onboarding/discoverBatch.js:loadTeamCorpus"
+ },
+ "src/services/onboarding/discoverBatch.js#rankSegment": {
+  "status": "frontend",
+  "fe": "frontend/src/services/onboarding/discoverBatch.js:rankSegment"
+ },
+ "src/services/onboarding/discoverBatch.js#synthesizeSegment": {
+  "status": "frontend",
+  "fe": "frontend/src/services/onboarding/discoverBatch.js:synthesizeSegment"
+ },
+ "src/services/onboarding/fit.js#buildFitProfile": {
+  "status": "backend",
+  "py": "backend/app/domain/onboarding.py:build_fit_profile",
+  "fe": "frontend/src/services/onboarding/fit.js:buildFitProfile"
+ },
+ "src/services/onboarding/icpRecommend.js#recommendIcpFromProfile": {
+  "status": "backend",
+  "py": "backend/app/domain/onboarding.py:recommend_icp_from_profile",
+  "fe": "frontend/src/services/onboarding/icpRecommend.js:recommendIcpFromProfile"
+ },
+ "src/services/onboarding/persist.js#saveOnboardingIcpSegments": {
+  "status": "frontend",
+  "fe": "frontend/src/services/onboarding/persist.js:saveOnboardingIcpSegments"
+ },
+ "src/services/onboarding/persist.js#saveOnboardingSolution": {
+  "status": "frontend",
+  "fe": "frontend/src/services/onboarding/persist.js:saveOnboardingSolution"
+ },
+ "src/services/onboarding/research.js#researchVendor": {
+  "status": "backend",
+  "py": "backend/app/domain/onboarding.py:research_vendor",
+  "fe": "frontend/src/services/onboarding/research.js:researchVendor"
+ },
+ "src/services/onboarding/researchKick.js#kickPortfolioResearchPipeline": {
+  "status": "frontend",
+  "fe": "frontend/src/services/onboarding/researchKick.js:kickPortfolioResearchPipeline"
+ },
+ "src/services/onboarding/researchKick.js#kickPortfolioResearchPipelineInBackground": {
+  "status": "frontend",
+  "fe": "frontend/src/services/onboarding/researchKick.js:kickPortfolioResearchPipelineInBackground"
+ },
+ "src/services/onboarding/responses.js#researchJson": {
+  "status": "backend",
+  "py": "backend/app/domain/onboarding.py:research_json"
+ },
+ "src/services/onboarding/schemas.js#FIT_SCHEMA": {
+  "status": "backend",
+  "py": "backend/app/domain/onboarding.py:schemas"
+ },
+ "src/services/onboarding/schemas.js#OFFERINGS_SCHEMA": {
+  "status": "backend",
+  "py": "backend/app/domain/onboarding.py:schemas"
+ },
+ "src/services/onboarding/util.js#asText": {
+  "status": "frontend",
+  "fe": "frontend/src/services/onboarding/util.js:asText"
+ },
+ "src/services/onboarding/util.js#citationLines": {
+  "status": "frontend",
+  "fe": "frontend/src/services/onboarding/util.js:citationLines"
+ },
+ "src/services/onboarding/util.js#cleanLine": {
+  "status": "frontend",
+  "fe": "frontend/src/services/onboarding/util.js:cleanLine"
+ },
+ "src/services/onboarding/util.js#cleanOfferingText": {
+  "status": "frontend",
+  "fe": "frontend/src/services/onboarding/util.js:cleanOfferingText"
+ },
+ "src/services/onboarding/util.js#fillPrompt": {
+  "status": "frontend",
+  "fe": "frontend/src/services/onboarding/util.js:fillPrompt"
+ },
+ "src/services/onboarding/util.js#hostOf": {
+  "status": "frontend",
+  "fe": "frontend/src/services/onboarding/util.js:hostOf"
+ },
+ "src/services/onboarding/util.js#proofLines": {
+  "status": "frontend",
+  "fe": "frontend/src/services/onboarding/util.js:proofLines"
+ },
+ "src/services/onboarding/util.js#siblingLines": {
+  "status": "frontend",
+  "fe": "frontend/src/services/onboarding/util.js:siblingLines"
+ },
+ "src/services/openaiGenerate.js#createAllCampaigns": {
+  "status": "backend",
+  "py": "backend/app/domain/messaging_ai.py:create_sequences",
+  "fe": "frontend/src/services/openaiGenerate.js:createAllCampaigns"
+ },
+ "src/services/openaiGenerate.js#formulateMessaging": {
+  "status": "backend",
+  "py": "backend/app/domain/messaging_ai.py:formulate_messaging",
+  "fe": "frontend/src/services/openaiGenerate.js:formulateMessaging"
+ },
+ "src/services/researchPipeline.js#processAccountPipeline": {
+  "status": "backend",
+  "py": "backend/app/domain/research_pipeline.py:process_account_pipeline",
+  "fe": "frontend/src/services/researchPipeline.js:processAccountPipeline"
+ },
+ "src/services/researchPipeline.js#processAllPendingAccountPipelines": {
+  "status": "backend",
+  "py": "backend/app/domain/research_pipeline.py:process_all_pending_account_pipelines",
+  "fe": "frontend/src/services/researchPipeline.js:processAllPendingAccountPipelines"
+ },
+ "src/services/researchPipeline.js#processPendingAccountPipelines": {
+  "status": "backend",
+  "py": "backend/app/domain/research_pipeline.py:process_pending_account_pipelines",
+  "fe": "frontend/src/services/researchPipeline.js:processPendingAccountPipelines"
+ },
+ "src/services/researchPipeline.js#processPendingFitmentSites": {
+  "status": "backend",
+  "py": "backend/app/domain/research_pipeline.py:process_pending_fitment_sites",
+  "fe": "frontend/src/services/researchPipeline.js:processPendingFitmentSites"
+ },
+ "src/services/researchPipeline.js#processPendingIcpSiteMatches": {
+  "status": "backend",
+  "py": "backend/app/domain/research_pipeline.py:process_pending_icp_site_matches",
+  "fe": "frontend/src/services/researchPipeline.js:processPendingIcpSiteMatches"
+ },
+ "src/services/researchPipeline.js#processRunningSitePipelines": {
+  "status": "backend",
+  "py": "backend/app/domain/research_pipeline.py:process_running_site_pipelines",
+  "fe": "frontend/src/services/researchPipeline.js:processRunningSitePipelines"
+ },
+ "src/services/researchPipeline.js#processSitePipeline": {
+  "status": "backend",
+  "py": "backend/app/domain/research_pipeline.py:process_site_pipeline",
+  "fe": "frontend/src/services/researchPipeline.js:processSitePipeline"
+ },
+ "src/services/researchPipeline.js#reconcileIncompleteDoneSites": {
+  "status": "backend",
+  "py": "backend/app/domain/research_pipeline.py:reconcile_incomplete_done_sites",
+  "fe": "frontend/src/services/researchPipeline.js:reconcileIncompleteDoneSites"
+ },
+ "src/services/researchPipeline.js#regenerateAllTeamSignals": {
+  "status": "backend",
+  "py": "backend/app/domain/research_pipeline.py:regenerate_all_team_signals",
+  "fe": "frontend/src/services/researchPipeline.js:regenerateAllTeamSignals"
+ },
+ "src/services/researchPipeline.js#regenerateTeamPortfolioAfterSolutionChange": {
+  "status": "backend",
+  "py": "backend/app/domain/research_pipeline.py:regenerate_team_portfolio_after_solution_change",
+  "fe": "frontend/src/services/researchPipeline.js:regenerateTeamPortfolioAfterSolutionChange"
+ },
+ "src/services/researchPipeline.js#shouldDeferIcpRetry": {
+  "status": "backend",
+  "py": "backend/app/domain/research_pipeline.py:should_defer_icp_retry",
+  "fe": "frontend/src/services/researchPipeline.js:shouldDeferIcpRetry"
+ },
+ "src/services/signalExtraction.js#MAX_SIGNAL_COUNT": {
+  "status": "backend",
+  "py": "backend/app/domain/research_fields.py:MAX_SIGNAL_COUNT"
+ },
+ "src/services/signalExtraction.js#TARGET_SIGNAL_COUNT": {
+  "status": "backend",
+  "py": "backend/app/domain/research_fields.py:TARGET_SIGNAL_COUNT"
+ },
+ "src/services/signalExtraction.js#extractAccountSignals": {
+  "status": "backend",
+  "py": "backend/app/domain/signals.py:extract_account_signals"
+ },
+ "src/services/signalExtraction.js#extractSiteSignals": {
+  "status": "backend",
+  "py": "backend/app/domain/signals.py:extract_site_signals"
+ },
+ "src/services/signalExtraction.js#validateEvidenceFields": {
+  "status": "backend",
+  "py": "backend/app/domain/research_fields.py:validate_evidence_fields"
+ },
+ "src/services/signalsInsightsRun.js#formatResearchFieldCatalog": {
+  "status": "backend",
+  "py": "backend/app/domain/signals.py:format_research_field_catalog"
+ },
+ "src/services/signalsInsightsRun.js#runAccountSignalsAndInsights": {
+  "status": "backend",
+  "py": "backend/app/domain/signals.py:run_account_signals_and_insights"
+ },
+ "src/services/signalsInsightsRun.js#runSiteSignalsAndInsights": {
+  "status": "backend",
+  "py": "backend/app/domain/signals.py:run_site_signals_and_insights"
+ },
+ "src/tagStyles.js#accentTint": {
+  "status": "frontend",
+  "fe": "frontend/src/tagStyles.js:accentTint"
+ },
+ "src/tagStyles.js#accentTintBorder": {
+  "status": "frontend",
+  "fe": "frontend/src/tagStyles.js:accentTintBorder"
+ },
+ "src/tagStyles.js#avatarMaxStyle": {
+  "status": "frontend",
+  "fe": "frontend/src/tagStyles.js:avatarMaxStyle"
+ },
+ "src/tagStyles.js#borderGray": {
+  "status": "frontend",
+  "fe": "frontend/src/tagStyles.js:borderGray"
+ },
+ "src/tagStyles.js#brandNavy": {
+  "status": "frontend",
+  "fe": "frontend/src/tagStyles.js:brandNavy"
+ },
+ "src/tagStyles.js#brandOrange": {
+  "status": "frontend",
+  "fe": "frontend/src/tagStyles.js:brandOrange"
+ },
+ "src/tagStyles.js#cardShadow": {
+  "status": "frontend",
+  "fe": "frontend/src/tagStyles.js:cardShadow"
+ },
+ "src/tagStyles.js#chatBubbleTint": {
+  "status": "frontend",
+  "fe": "frontend/src/tagStyles.js:chatBubbleTint"
+ },
+ "src/tagStyles.js#circleTagStyle": {
+  "status": "frontend",
+  "fe": "frontend/src/tagStyles.js:circleTagStyle"
+ },
+ "src/tagStyles.js#navPanelTint": {
+  "status": "frontend",
+  "fe": "frontend/src/tagStyles.js:navPanelTint"
+ },
+ "src/tagStyles.js#pillTagStyle": {
+  "status": "frontend",
+  "fe": "frontend/src/tagStyles.js:pillTagStyle"
+ },
+ "src/tagStyles.js#primaryTagStyle": {
+  "status": "frontend",
+  "fe": "frontend/src/tagStyles.js:primaryTagStyle"
+ },
+ "src/tagStyles.js#syncedIcpTagStyle": {
+  "status": "frontend",
+  "fe": "frontend/src/tagStyles.js:syncedIcpTagStyle"
+ },
+ "src/utils/addresses.js#addressesMatch": {
+  "status": "frontend",
+  "fe": "frontend/src/utils/addresses.js:addressesMatch"
+ },
+ "src/utils/addresses.js#normalizeAddress": {
+  "status": "frontend",
+  "fe": "frontend/src/utils/addresses.js:normalizeAddress"
+ },
+ "src/utils/contextSerialize.js#SCOPE_LABEL": {
+  "status": "frontend",
+  "fe": "frontend/src/utils/contextSerialize.js:SCOPE_LABEL"
+ },
+ "src/utils/contextSerialize.js#facilityAddressToScope": {
+  "status": "frontend",
+  "fe": "frontend/src/utils/contextSerialize.js:facilityAddressToScope"
+ },
+ "src/utils/contextSerialize.js#flattenContextTier": {
+  "status": "frontend",
+  "fe": "frontend/src/utils/contextSerialize.js:flattenContextTier"
+ },
+ "src/utils/contextSerialize.js#isPocFacilityAddress": {
+  "status": "frontend",
+  "fe": "frontend/src/utils/contextSerialize.js:isPocFacilityAddress"
+ },
+ "src/utils/contextSerialize.js#serializeContextTier": {
+  "status": "frontend",
+  "fe": "frontend/src/utils/contextSerialize.js:serializeContextTier"
+ },
+ "src/utils/domain.js#companyNameFromDomain": {
+  "status": "frontend",
+  "fe": "frontend/src/utils/domain.js:companyNameFromDomain"
+ },
+ "src/utils/domain.js#normalizeDomain": {
+  "status": "frontend",
+  "fe": "frontend/src/utils/domain.js:normalizeDomain"
+ },
+ "src/utils/domain.js#resolveAccountCompanyName": {
+  "status": "frontend",
+  "fe": "frontend/src/utils/domain.js:resolveAccountCompanyName"
+ },
+ "src/utils/facilityAddress.js#facilitiesAddressMatch": {
+  "status": "backend",
+  "py": "backend/app/domain/addresses.py:facilities_address_match"
+ },
+ "src/utils/logo.js#isClearbitLogoUrl": {
+  "status": "frontend",
+  "fe": "frontend/src/utils/logo.js:isClearbitLogoUrl"
+ },
+ "src/utils/logo.js#logoUrlForDomain": {
+  "status": "frontend",
+  "fe": "frontend/src/utils/logo.js:logoUrlForDomain"
+ },
+ "src/utils/logo.js#resolveAccountLogo": {
+  "status": "frontend",
+  "fe": "frontend/src/utils/logo.js:resolveAccountLogo"
+ },
+ "src/utils/placeAddress.js#canonicalFullAddress": {
+  "status": "frontend",
+  "fe": "frontend/src/utils/placeAddress.js:canonicalFullAddress"
+ },
+ "src/utils/placeAddress.js#googleMapsUrisMatch": {
+  "status": "frontend",
+  "fe": "frontend/src/utils/placeAddress.js:googleMapsUrisMatch"
+ },
+ "src/utils/placeAddress.js#isAccountSitesColumnError": {
+  "status": "frontend",
+  "fe": "frontend/src/utils/placeAddress.js:isAccountSitesColumnError"
+ },
+ "src/utils/placeAddress.js#normalizeGooglePlaceId": {
+  "status": "frontend",
+  "fe": "frontend/src/utils/placeAddress.js:normalizeGooglePlaceId"
+ },
+ "src/utils/placeAddress.js#parseAddressComponents": {
+  "status": "frontend",
+  "fe": "frontend/src/utils/placeAddress.js:parseAddressComponents"
+ },
+ "src/utils/placeAddress.js#parseFormattedUsAddress": {
+  "status": "frontend",
+  "fe": "frontend/src/utils/placeAddress.js:parseFormattedUsAddress"
+ },
+ "src/utils/placeAddress.js#placeIdsMatch": {
+  "status": "frontend",
+  "fe": "frontend/src/utils/placeAddress.js:placeIdsMatch"
+ },
+ "src/utils/placeAddress.js#stripUsCountrySuffix": {
+  "status": "frontend",
+  "fe": "frontend/src/utils/placeAddress.js:stripUsCountrySuffix"
+ },
+ "src/workflow.js#ACCOUNT_SIGNALS_DELAY_MS": {
+  "status": "frontend",
+  "fe": "frontend/src/workflow.js:ACCOUNT_SIGNALS_DELAY_MS"
+ },
+ "src/workflow.js#DISCOVER_FACILITIES_DELAY_MS": {
+  "status": "frontend",
+  "fe": "frontend/src/workflow.js:DISCOVER_FACILITIES_DELAY_MS"
+ },
+ "src/workflow.js#DISCOVER_PEOPLE_DELAY_MS": {
+  "status": "frontend",
+  "fe": "frontend/src/workflow.js:DISCOVER_PEOPLE_DELAY_MS"
+ },
+ "src/workflow.js#EDIT_STEP": {
+  "status": "frontend",
+  "fe": "frontend/src/workflow.js:EDIT_STEP"
+ },
+ "src/workflow.js#FACILITY_SIGNALS_DELAY_MS": {
+  "status": "frontend",
+  "fe": "frontend/src/workflow.js:FACILITY_SIGNALS_DELAY_MS"
+ },
+ "src/workflow.js#STAGE": {
+  "status": "frontend",
+  "fe": "frontend/src/workflow.js:STAGE"
+ },
+ "src/workflow.js#canOpenCampaignBuilder": {
+  "status": "frontend",
+  "fe": "frontend/src/workflow.js:canOpenCampaignBuilder"
+ },
+ "src/workflow.js#canShowAccountSignals": {
+  "status": "frontend",
+  "fe": "frontend/src/workflow.js:canShowAccountSignals"
+ },
+ "src/workflow.js#canShowCampaignCreate": {
+  "status": "frontend",
+  "fe": "frontend/src/workflow.js:canShowCampaignCreate"
+ },
+ "src/workflow.js#canShowCampaignLaunch": {
+  "status": "frontend",
+  "fe": "frontend/src/workflow.js:canShowCampaignLaunch"
+ },
+ "src/workflow.js#canShowCampaignProgress": {
+  "status": "frontend",
+  "fe": "frontend/src/workflow.js:canShowCampaignProgress"
+ },
+ "src/workflow.js#canShowFacilities": {
+  "status": "frontend",
+  "fe": "frontend/src/workflow.js:canShowFacilities"
+ },
+ "src/workflow.js#canShowFacilitySignals": {
+  "status": "frontend",
+  "fe": "frontend/src/workflow.js:canShowFacilitySignals"
+ },
+ "src/workflow.js#canShowPeople": {
+  "status": "frontend",
+  "fe": "frontend/src/workflow.js:canShowPeople"
+ },
+ "src/workflow.js#canStartPostSelectionDiscovery": {
+  "status": "frontend",
+  "fe": "frontend/src/workflow.js:canStartPostSelectionDiscovery"
+ },
+ "src/workflow.js#defaultCampaignPanelState": {
+  "status": "frontend",
+  "fe": "frontend/src/workflow.js:defaultCampaignPanelState"
+ },
+ "src/workflow.js#hasReached": {
+  "status": "frontend",
+  "fe": "frontend/src/workflow.js:hasReached"
+ },
+ "src/workflow.js#isCreatingCampaign": {
+  "status": "frontend",
+  "fe": "frontend/src/workflow.js:isCreatingCampaign"
+ },
+ "src/workflow.js#isDiscoveringAccountSignals": {
+  "status": "frontend",
+  "fe": "frontend/src/workflow.js:isDiscoveringAccountSignals"
+ },
+ "src/workflow.js#isDiscoveringFacilities": {
+  "status": "frontend",
+  "fe": "frontend/src/workflow.js:isDiscoveringFacilities"
+ },
+ "src/workflow.js#isDiscoveringFacilitySignals": {
+  "status": "frontend",
+  "fe": "frontend/src/workflow.js:isDiscoveringFacilitySignals"
+ },
+ "src/workflow.js#isDiscoveringPeople": {
+  "status": "frontend",
+  "fe": "frontend/src/workflow.js:isDiscoveringPeople"
+ },
+ "src/workflow.js#resolveCampaignPanelState": {
+  "status": "frontend",
+  "fe": "frontend/src/workflow.js:resolveCampaignPanelState"
+ },
+ "src/workflow.js#stageIndex": {
+  "status": "frontend",
+  "fe": "frontend/src/workflow.js:stageIndex"
+ },
+ "supabase/functions/_shared/approvalEmail.ts#sendAccessEnabledEmailForUser": {
+  "status": "backend",
+  "py": "backend/app/domain/signup.py:send_access_enabled_email_for_user"
+ },
+ "supabase/functions/_shared/approvalEmail.ts#sendApprovalEmailForUser": {
+  "status": "backend",
+  "py": "backend/app/domain/signup.py:send_approval_email_for_user"
+ },
+ "supabase/functions/_shared/approveSignupCore.ts#approveSignupRequestCore": {
+  "status": "backend",
+  "py": "backend/app/domain/signup.py:approve_signup_request_core"
+ },
+ "supabase/functions/_shared/approveSignupCore.ts#isLegacyPasswordSignup": {
+  "status": "backend",
+  "py": "backend/app/domain/signup.py:is_legacy_password_signup"
+ },
+ "supabase/functions/_shared/authLinkEmail.ts#createSetPasswordLink": {
+  "status": "backend",
+  "py": "backend/app/integrations/supabase_auth.py:create_set_password_link"
+ },
+ "supabase/functions/_shared/authLinkEmail.ts#createSignupConfirmLink": {
+  "status": "backend",
+  "py": "backend/app/integrations/supabase_auth.py:create_signup_confirm_link"
+ },
+ "supabase/functions/_shared/authLinkEmail.ts#escapeHtml": {
+  "status": "backend",
+  "py": "backend/app/integrations/email.py:escape_html"
+ },
+ "supabase/functions/_shared/authLinkEmail.ts#withSetPasswordParam": {
+  "status": "backend",
+  "py": "backend/app/integrations/supabase_auth.py:with_set_password_param"
+ },
+ "supabase/functions/_shared/chatShareEmail.ts#firstNameOf": {
+  "status": "backend",
+  "py": "backend/app/domain/chat_share.py:first_name_of"
+ },
+ "supabase/functions/_shared/chatShareEmail.ts#sendChatShareEmail": {
+  "status": "backend",
+  "py": "backend/app/domain/chat_share.py:send_chat_share_email"
+ },
+ "supabase/functions/_shared/provisionSignupTeam.ts#provisionSignupTeamForUser": {
+  "status": "backend",
+  "py": "backend/app/domain/signup.py:provision_signup_team_for_user"
+ },
+ "supabase/functions/_shared/provisionSignupTeam.ts#userHasTeam": {
+  "status": "backend",
+  "py": "backend/app/domain/signup.py:user_has_team"
+ },
+ "supabase/functions/_shared/researchAsana.ts#isResearchAsanaConfigured": {
+  "status": "removed",
+  "why": "inlined in backend/app/domain/research_requests.py sync_research_asana"
+ },
+ "supabase/functions/_shared/researchAsana.ts#syncResearchAsana": {
+  "status": "backend",
+  "py": "backend/app/domain/research_requests.py:sync_research_asana"
+ },
+ "supabase/functions/_shared/researchSlack.ts#isResearchSlackConfigured": {
+  "status": "removed",
+  "why": "inlined in backend/app/domain/research_requests.py post_research_slack"
+ },
+ "supabase/functions/_shared/researchSlack.ts#postResearchSlack": {
+  "status": "backend",
+  "py": "backend/app/domain/research_requests.py:post_research_slack"
+ },
+ "supabase/functions/_shared/seedTeamPortfolio.ts#getDefaultApprovalPortfolio": {
+  "status": "backend",
+  "py": "backend/app/domain/seed_portfolio.py:get_default_approval_portfolio"
+ },
+ "supabase/functions/_shared/seedTeamPortfolio.ts#linkTeamContactsForAccount": {
+  "status": "backend",
+  "py": "backend/app/domain/seed_portfolio.py:link_team_contacts_for_account"
+ },
+ "supabase/functions/_shared/seedTeamPortfolio.ts#normalizePortfolioConfig": {
+  "status": "backend",
+  "py": "backend/app/domain/seed_portfolio.py:normalize_portfolio_config"
+ },
+ "supabase/functions/_shared/seedTeamPortfolio.ts#rollbackNewTeam": {
+  "status": "backend",
+  "py": "backend/app/domain/seed_portfolio.py:rollback_new_team"
+ },
+ "supabase/functions/_shared/seedTeamPortfolio.ts#seedTeamPortfolio": {
+  "status": "backend",
+  "py": "backend/app/domain/seed_portfolio.py:seed_team_portfolio"
+ },
+ "supabase/functions/_shared/selectAll.ts#selectAll": {
+  "status": "backend",
+  "py": "backend/app/core/pages.py:select_all"
+ },
+ "supabase/functions/_shared/signupConfirmEmail.ts#sendSignupConfirmEmailForUser": {
+  "status": "backend",
+  "py": "backend/app/domain/signup.py:send_signup_confirm_email_for_user"
+ },
+ "supabase/functions/_shared/slackSignup.ts#SIGNUP_APPROVE_ACTION_ID": {
+  "status": "backend",
+  "py": "backend/app/domain/signup.py:SIGNUP_APPROVE_ACTION_ID"
+ },
+ "supabase/functions/_shared/slackSignup.ts#isSlackSignupConfigured": {
+  "status": "backend",
+  "py": "backend/app/domain/signup.py:is_slack_signup_configured"
+ },
+ "supabase/functions/_shared/slackSignup.ts#loadSignupCardContext": {
+  "status": "backend",
+  "py": "backend/app/domain/signup.py:load_signup_card_context"
+ },
+ "supabase/functions/_shared/slackSignup.ts#postSignupSlackNotification": {
+  "status": "backend",
+  "py": "backend/app/domain/signup.py:post_signup_slack_notification"
+ },
+ "supabase/functions/_shared/slackSignup.ts#refreshSignupSlackCard": {
+  "status": "backend",
+  "py": "backend/app/domain/signup.py:refresh_signup_slack_card_for"
+ },
+ "supabase/functions/_shared/slackSignup.ts#signupBlocks": {
+  "status": "backend",
+  "py": "backend/app/domain/signup.py:signup_blocks"
+ },
+ "supabase/functions/_shared/slackSignup.ts#updateSignupSlackApproved": {
+  "status": "backend",
+  "py": "backend/app/domain/signup.py:update_signup_slack_approved"
+ },
+ "supabase/functions/_shared/slackSignup.ts#updateSignupSlackApproving": {
+  "status": "backend",
+  "py": "backend/app/domain/signup.py:update_signup_slack_approving"
+ },
+ "supabase/functions/_shared/slackSignup.ts#updateSignupSlackFailed": {
+  "status": "backend",
+  "py": "backend/app/domain/signup.py:update_signup_slack_failed"
+ },
+ "supabase/functions/_shared/superAdmin.ts#SUPER_ADMIN_USER_IDS": {
+  "status": "backend",
+  "py": "backend/app/core/super_admin.py:SUPER_ADMIN_USER_IDS"
+ },
+ "supabase/functions/_shared/superAdmin.ts#isSuperAdminUserId": {
+  "status": "backend",
+  "py": "backend/app/core/super_admin.py:is_super_admin"
+ },
+ "supabase/functions/_shared/superAdmin.ts#parseSlackApproverIds": {
+  "status": "backend",
+  "py": "backend/app/core/super_admin.py:parse_slack_approver_ids"
+ },
+ "supabase/functions/_shared/superAdminAllowlist.ts#SUPER_ADMIN_USER_IDS": {
+  "status": "backend",
+  "py": "backend/app/core/super_admin.py:SUPER_ADMIN_USER_IDS"
+ },
+ "supabase/functions/_shared/superAdminAllowlist.ts#isSuperAdminUserId": {
+  "status": "backend",
+  "py": "backend/app/core/super_admin.py:is_super_admin"
+ },
+ "supabase/functions/_shared/superAdminCaller.ts#ForbiddenError": {
+  "status": "removed",
+  "why": "replaced by AppError(403) in backend/app/core/super_admin.py"
+ },
+ "supabase/functions/_shared/superAdminCaller.ts#assertSuperAdmin": {
+  "status": "backend",
+  "py": "backend/app/core/super_admin.py:assert_super_admin"
+ },
+ "supabase/functions/_shared/superAdminCaller.ts#resolveSuperAdminAbmUserId": {
+  "status": "backend",
+  "py": "backend/app/core/super_admin.py:resolve_super_admin_abm_user_id"
+ },
+ "supabase/functions/_shared/teamInviteEmail.ts#sendTeamInviteEmail": {
+  "status": "backend",
+  "py": "backend/app/domain/admin.py:send_team_invite_email"
+ },
+ "supabase/functions/_shared/teamInviteFulfill.ts#fulfillPendingTeamInviteForEmail": {
+  "status": "backend",
+  "py": "backend/app/domain/signup.py:fulfill_pending_team_invite_for_email"
+ },
+ "supabase/functions/approve-signup-request/index.ts#handler": {
+  "status": "backend",
+  "py": "backend/app/domain/signup.py:approve"
+ },
+ "supabase/functions/notify-research-request/index.ts#handler": {
+  "status": "backend",
+  "py": "backend/app/domain/research_requests.py:notify_request"
+ },
+ "supabase/functions/provision-signup-team/index.ts#handler": {
+  "status": "backend",
+  "py": "backend/app/domain/signup.py:provision_team"
+ },
+ "supabase/functions/refresh-signup-slack-card/index.ts#handler": {
+  "status": "backend",
+  "py": "backend/app/domain/signup.py:refresh_slack_card"
+ },
+ "supabase/functions/send-approval-email/index.ts#handler": {
+  "status": "backend",
+  "py": "backend/app/domain/signup.py:approval_email"
+ },
+ "supabase/functions/send-request-received-email/index.ts#handler": {
+  "status": "backend",
+  "py": "backend/app/domain/signup.py:notify"
+ },
+ "supabase/functions/share-ask-chat/index.ts#handler": {
+  "status": "backend",
+  "py": "backend/app/domain/chat_share.py:share"
+ },
+ "supabase/functions/slack-signup-interactivity/index.ts#handler": {
+  "status": "backend",
+  "py": "backend/app/routes/webhooks.py:slack_interactivity"
+ },
+ "supabase/functions/super-admin-provision-team/index.ts#handler": {
+  "status": "backend",
+  "py": "backend/app/domain/admin.py:provision_team"
+ },
+ "supabase/functions/super-admin-team-invite/index.ts#handler": {
+  "status": "backend",
+  "py": "backend/app/domain/admin.py:team_invite"
+ }
+}

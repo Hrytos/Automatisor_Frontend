@@ -110,13 +110,13 @@ Then paste the interactivity URL from Step 2 into the Slack app.
 | Piece | Location |
 |-------|----------|
 | App approve button | `src/api/signup.js` → `approve-signup-request` |
-| Approval engine | `supabase/functions/_shared/approveSignupCore.ts` |
-| Portfolio seed (server) | `supabase/functions/_shared/seedTeamPortfolio.ts` |
-| Slack post/update | `supabase/functions/_shared/slackSignup.ts` |
-| User approval email | `supabase/functions/_shared/approvalEmail.ts` |
+| Approval engine | `legacy/supabase/functions/_shared/approveSignupCore.ts` |
+| Portfolio seed (server) | `legacy/supabase/functions/_shared/seedTeamPortfolio.ts` |
+| Slack post/update | `legacy/supabase/functions/_shared/slackSignup.ts` |
+| User approval email | `legacy/supabase/functions/_shared/approvalEmail.ts` |
 | Browser seed (unchanged for other flows) | `src/lib/seedTeamPortfolio.js` |
 
-Keep `supabase/functions/_shared/defaultApprovalPortfolio.json` in sync with `src/config/defaultApprovalPortfolio.json`.
+Keep `backend/app/data/default_approval_portfolio.json` in sync with `frontend/src/config/defaultApprovalPortfolio.json`.
 
 ---
 

@@ -1,5 +1,5 @@
 /**
- * Smoke test: geo discovery stack is self-contained under src/ (no discovery/ sidecar imports).
+ * Smoke test: geo discovery stack is in place (backend search + frontend turn wrapper).
  * Run: node scripts/smoke-discovery.mjs
  */
 import { readFileSync, existsSync } from 'node:fs'
@@ -8,21 +8,18 @@ import { fileURLToPath } from 'node:url'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
-const PROMPTS = ['src/prompts/discovery/intent.md', 'src/prompts/discovery/area.md']
+const PROMPTS = ['backend/app/prompts/discovery/intent.md', 'backend/app/prompts/discovery/area.md']
 
 const MODULES = [
-  'src/GeoDiscoveryPage.jsx',
-  'src/services/discovery/chat.js',
-  'src/services/discovery/intent.js',
-  'src/services/discovery/nearby.js',
-  'src/services/discovery/area.js',
-  'src/services/discovery/places.js',
-  'src/services/discovery/relevance.js',
-  'src/services/discovery/runTurn.js',
-  'src/services/discovery/openai.js',
-  'src/services/discovery/responses.js',
-  'src/api/discoveryChat.js',
-  'src/api/discoveryPortfolio.js',
+  'frontend/src/GeoDiscoveryPage.jsx',
+  'frontend/src/services/discovery/runTurn.js',
+  'frontend/src/api/discoveryChat.js',
+  'frontend/src/api/discoveryPortfolio.js',
+  'backend/app/domain/discovery/chat.py',
+  'backend/app/domain/discovery/search.py',
+  'backend/app/domain/discovery/places.py',
+  'backend/app/domain/discovery/models.py',
+  'backend/app/prompts/discovery/relevance.md',
 ]
 
 let failed = 0
@@ -62,10 +59,10 @@ for (const rel of MODULES) {
   ok(rel)
 }
 
-console.log('\nNo discovery/ sidecar imports in src/')
+console.log('\nNo discovery/ sidecar imports in frontend/src/')
 const { execSync } = await import('node:child_process')
 try {
-  const hits = execSync('rg "discovery/lib" src', {
+  const hits = execSync('rg "discovery/lib" frontend/src', {
     cwd: ROOT,
     encoding: 'utf8',
     stdio: ['pipe', 'pipe', 'pipe'],
@@ -88,4 +85,4 @@ if (failed) {
   console.error(`FAILED (${failed} check(s))`)
   process.exit(1)
 }
-console.log('PASSED — geo discovery is self-contained under src/')
+console.log('PASSED — geo discovery is self-contained (frontend + backend)')

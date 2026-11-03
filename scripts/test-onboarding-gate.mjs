@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { needsOnboarding } from '../src/lib/onboarding.js'
+import { needsOnboarding } from '../frontend/src/lib/onboarding.js'
 
 const verifiedUser = {
   user_verified: true,

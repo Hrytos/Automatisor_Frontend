@@ -25,9 +25,9 @@ import {
   resolveCampaignPanelFromCampaign,
   summarizeCohortCampaigns,
 
-} from '../src/lib/campaignBuilderState.js'
+} from '../frontend/src/lib/campaignBuilderState.js'
 
-import { EDIT_STEP } from '../src/workflow.js'
+import { EDIT_STEP } from '../frontend/src/workflow.js'
 
 
 

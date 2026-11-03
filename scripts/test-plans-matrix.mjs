@@ -3,12 +3,12 @@
  * Run: node scripts/test-plans-matrix.mjs
  */
 
-import catalog from '../src/plans/catalog.json' with { type: 'json' }
-import { mergeEntitlements, canAddMore } from '../src/plans/mergeEntitlements.js'
+import catalog from '../frontend/src/plans/catalog.json' with { type: 'json' }
+import { mergeEntitlements, canAddMore } from '../frontend/src/plans/mergeEntitlements.js'
 import {
   getPeopleDepartmentFilter,
   filterPeopleByDepartment,
-} from '../src/plans/peopleFilter.js'
+} from '../frontend/src/plans/peopleFilter.js'
 import {
   buildProcessingEligibilityFromLinks,
   computeEligibleIds,
@@ -16,18 +16,18 @@ import {
   sortLinksByFifo,
   isAccountEligibleForProcessing,
   isSiteEligibleForProcessing,
-} from '../src/plans/processingSlots.js'
+} from '../frontend/src/plans/processingSlots.js'
 import {
   getSeedPortfolioIdSets,
   isSeedAccount,
   isSeedSite,
-} from '../src/plans/seedPortfolio.js'
-import { getTrialStatus, isTrialExpired } from '../src/plans/trialExpiry.js'
+} from '../frontend/src/plans/seedPortfolio.js'
+import { getTrialStatus, isTrialExpired } from '../frontend/src/plans/trialExpiry.js'
 import {
   countUserIdealFacilityProfiles,
   formatIdealFacilityProfileCapacity,
   idealFacilityProfileLimit,
-} from '../src/plans/idealFacilityProfileCount.js'
+} from '../frontend/src/plans/idealFacilityProfileCount.js'
 
 const trial = catalog.plans.find((p) => p.plan_id === 'trial').entitlements
 const starter = catalog.plans.find((p) => p.plan_id === 'starter').entitlements

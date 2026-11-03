@@ -8,7 +8,7 @@ pnpm-debug.log*
 lerna-debug.log*
 
 node_modules
-lambda/openai-chat/node_modules
+legacy/lambda/openai-chat/node_modules
 lambda/.aws-sam
 dist
 dist-ssr
@@ -30,8 +30,6 @@ testing/
 grafana/
 supabase/*
 !supabase/config.toml
-!supabase/functions/
-!supabase/functions/**
 
 src/Regulatory/
 
@@ -40,3 +38,10 @@ to-work-on/
 CLAUDE.md
 testing-mysolution/
 intent_saving_old.md
+# Backend (FastAPI)
+backend/.venv/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+backend/.env.local

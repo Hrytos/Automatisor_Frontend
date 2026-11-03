@@ -38,23 +38,38 @@ A front-end proof of concept for an account-based marketing (ABM) dashboard, bui
 
 ## Development
 
+The repo has two apps:
+
+- `frontend/` — the React + Vite app (screens and login).
+- `backend/` — the FastAPI app (all data access, OpenAI, research runs, Discover, signup, Slack, email).
+
+See [docs/migration/FASTAPI_MIGRATION_PLAN.md](docs/migration/FASTAPI_MIGRATION_PLAN.md) for how they fit together.
+
 ```bash
-npm install
-npm run dev
+# once
+npm install                      # frontend deps (npm workspaces, run from the repo root)
+cd backend && uv sync && cd ..   # backend deps (Python 3.12, https://docs.astral.sh/uv/)
+
+# two terminals
+npm run backend:dev              # FastAPI on http://localhost:8000
+npm run dev                      # Vite on http://localhost:5173, proxies /api to the backend
+
+# checks
+npm run build
+npm run lint
+npm run test:backend             # backend tests (no real Supabase/OpenAI calls)
+npm run check:migration          # every pre-migration function has a home
 ```
 
-### Environment (`.env.local`)
+### Environment
 
-```bash
-VITE_SUPABASE_URL=...
-VITE_SUPABASE_ANON_KEY=...   # anon public JWT (Dashboard → Settings → API)
-VITE_OPENAI_API_KEY=sk-...
-VITE_CRISP_WEBSITE_ID=...   # optional; in-app Support chat (see docs/CRISP.md)
-```
+- `.env` / `.env.local` at the repo root — public frontend values only (`VITE_SUPABASE_URL`,
+  `VITE_SUPABASE_ANON_KEY`, analytics, the browser Maps key). See `.env.example`.
+- `backend/.env` — every secret: Supabase service role, OpenAI, Google Places for Discover,
+  SES, Slack, Asana, and the research-trigger Lambda URL. See `backend/.env.example`.
 
-**Supabase keys in this repo:** The Vite app, Amplify hosting, and OpenAI Lambda use **anon + URL only**. Supabase Edge Functions (signup Slack, approve, provision) use `SUPABASE_SERVICE_ROLE_KEY` **on Supabase’s servers** when deployed — you do not add that to Amplify or `VITE_*`. Optional: add `SUPABASE_SERVICE_ROLE_KEY` to `.env.local` only when running admin scripts such as `scripts/restore-auth-user.mjs`.
-
-`VITE_OPENAI_API_KEY` is used by the browser for **Formulate Messaging** / **Create Campaign** (POC only — the key is exposed in the client bundle). Restart Vite after changing env vars.
+`VITE_OPENAI_API_KEY`, `VITE_OPENAI_PROXY`, `VITE_OPENAI_LAMBDA_URL` and `VITE_RESEARCH_TRIGGER_URL`
+are no longer read. Remove them from `.env` and from Amplify so the key stops shipping in the bundle.
 
 ### Campaign flow
 

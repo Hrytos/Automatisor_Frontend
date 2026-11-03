@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { PATH, resolveRequiredPath } from '../src/appRoutes.js'
+import { PATH, resolveRequiredPath } from '../frontend/src/appRoutes.js'
 
 const base = {
   session: { user: { id: 'u' } },

@@ -10,8 +10,8 @@ import {
   resolvePortfolioCellState,
   siteNeedsFitmentBackfill,
   summarizeAccountSiteActivity,
-} from '../src/lib/portfolioCellState.js'
-import { resolvePreAssessmentStatus } from '../src/lib/facilityResearchState.js'
+} from '../frontend/src/lib/portfolioCellState.js'
+import { resolvePreAssessmentStatus } from '../frontend/src/lib/facilityResearchState.js'
 
 let passed = 0
 let failed = 0

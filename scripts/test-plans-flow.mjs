@@ -3,8 +3,8 @@
  * Run: node scripts/test-plans-flow.mjs
  */
 
-import catalog from '../src/plans/catalog.json' with { type: 'json' }
-import { mergeEntitlements, canAddMore } from '../src/plans/mergeEntitlements.js'
+import catalog from '../frontend/src/plans/catalog.json' with { type: 'json' }
+import { mergeEntitlements, canAddMore } from '../frontend/src/plans/mergeEntitlements.js'
 import {
   buildProcessingEligibilityFromLinks,
   isAccountEligibleForProcessing,
@@ -12,14 +12,14 @@ import {
   isFacilityProcessingEligible,
   isSiteEligibleForProcessing,
   normalizeFacilitySiteId,
-} from '../src/plans/processingSlots.js'
+} from '../frontend/src/plans/processingSlots.js'
 import {
   filterPeopleByDepartment,
   filterPeopleForPlan,
   getPeopleDepartmentFilter,
-} from '../src/plans/peopleFilter.js'
-import { getSeedPortfolioIdSets } from '../src/plans/seedPortfolio.js'
-import { getTrialStatus, isTrialExpired } from '../src/plans/trialExpiry.js'
+} from '../frontend/src/plans/peopleFilter.js'
+import { getSeedPortfolioIdSets } from '../frontend/src/plans/seedPortfolio.js'
+import { getTrialStatus, isTrialExpired } from '../frontend/src/plans/trialExpiry.js'
 const trial = catalog.plans.find((p) => p.plan_id === 'trial').entitlements
 const starter = catalog.plans.find((p) => p.plan_id === 'starter').entitlements
 const seed = getSeedPortfolioIdSets()
