@@ -97,7 +97,29 @@ export async function apiRequest(method, path, { body, query, signal, auth = tru
 }
 
 export const apiGet = (path, query, opts) => apiRequest('GET', path, { ...opts, query })
-export const apiPost = (path, body, opts) => apiRequest('POST', path, { ...opts, body: body ?? {} })
+/**
+ * Read-only routes (list-*, get-*, fetch-*, load-*, *-bundle, project-context). When several parts
+ * of a page ask for the same one with the same body at the same moment, they share one request.
+ * Each caller gets its own copy of the result, so one caller's edits never leak into another's.
+ */
+const SHAREABLE_READ = /\/(list|get|fetch|load)-[^/]*$|-bundle$|\/project-context$/
+const inflightReads = new Map()
+
+export function apiPost(path, body, opts) {
+  const payload = body ?? {}
+  if (opts?.signal || !SHAREABLE_READ.test(path)) {
+    return apiRequest('POST', path, { ...opts, body: payload })
+  }
+  const key = `${path}\n${JSON.stringify(payload)}`
+  let pending = inflightReads.get(key)
+  if (!pending) {
+    pending = apiRequest('POST', path, { ...opts, body: payload }).finally(() => {
+      if (inflightReads.get(key) === pending) inflightReads.delete(key)
+    })
+    inflightReads.set(key, pending)
+  }
+  return pending.then((data) => (data && typeof data === 'object' ? structuredClone(data) : data))
+}
 export const apiPut = (path, body, opts) => apiRequest('PUT', path, { ...opts, body: body ?? {} })
 export const apiPatch = (path, body, opts) => apiRequest('PATCH', path, { ...opts, body: body ?? {} })
 export const apiDelete = (path, body, opts) =>
@@ -114,7 +136,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
  * @param {object} body
  * @param {{ intervalMs?: number, onProgress?: (progress: object) => void, signal?: AbortSignal }} [opts]
  */
-export async function apiJob(path, body, { intervalMs = 2000, onProgress, signal } = {}) {
+export async function apiJob(path, body, { intervalMs = 1000, onProgress, signal } = {}) {
   const { jobId } = await apiPost(path, { ...(body || {}), __job: true }, { signal })
   let lastProgress = null
   for (;;) {

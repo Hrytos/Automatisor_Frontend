@@ -15,7 +15,7 @@ from postgrest import AsyncPostgrestClient
 from app.core.auth import CurrentUser
 from app.core.db import APIError, maybe_one, one, rows
 from app.core.endpoint import endpoint
-from app.core.pages import select_all
+from app.core.pages import select_all, select_all_in
 from app.domain.plans import default_portfolio
 
 log = logging.getLogger(__name__)
@@ -82,18 +82,25 @@ def _is_duplicate(err: APIError) -> bool:
 
 async def link_team_contacts_for_account(db: AsyncPostgrestClient, team_id: str, account_id: str) -> None:
     try:
-        contacts, existing = await asyncio.gather(
-            select_all(
-                lambda: db.from_("contacts").select("id, account_id, department, seniority, metadata").eq("account_id", account_id),
-                order_column="id",
-            ),
-            select_all(lambda: db.from_("automatisor_team_contact").select("contact_id").eq("team_id", team_id), order_column="id"),
+        contacts = await select_all(
+            lambda: db.from_("contacts").select("id, account_id, department, seniority, metadata").eq("account_id", account_id),
+            order_column="id",
+        )
+        if not contacts:
+            return
+        # Only this account's links, not the team's whole contact list. A link stored under another
+        # account just means one extra upsert, which the conflict rule ignores.
+        existing = await select_all(
+            lambda: db.from_("automatisor_team_contact").select("contact_id").eq("team_id", team_id).eq("account_id", account_id),
+            order_column="id",
         )
     except APIError as err:
         raise RuntimeError(f"Failed to load contacts for {account_id}: {err.message}") from err
-    if not contacts:
-        return
-    linked = {r.get("contact_id") for r in existing}
+    await _link_missing_contacts(db, team_id, account_id, contacts, {r.get("contact_id") for r in existing})
+
+
+async def _link_missing_contacts(db: AsyncPostgrestClient, team_id: str, account_id: str, contacts: list[dict], linked: set) -> None:
+    """Attach each of the account's contacts that the team does not have yet. `linked` is updated in place."""
     for contact in contacts:
         if contact["id"] in linked:
             continue
@@ -288,9 +295,26 @@ async def sync_team_account_contacts_db(db: AsyncPostgrestClient, team_id: str) 
         data = await select_all(lambda: db.from_("automatisor_team_account").select("account_id").eq("team_id", team_id), order_column="id")
     except APIError as err:
         raise RuntimeError(f"Failed to load team accounts for contact sync: {err.message}") from err
-    for r in data:
-        if r.get("account_id"):
-            await link_team_contacts_for_account(db, team_id, r["account_id"])
+    account_ids = [r["account_id"] for r in data if r.get("account_id")]
+    if not account_ids:
+        return
+    # One read of the team's contact links and one batched read of every account's contacts,
+    # instead of both reads per account. Linking itself is unchanged.
+    try:
+        contacts, existing = await asyncio.gather(
+            select_all_in(db, "contacts", "id, account_id, department, seniority, metadata", "account_id", account_ids, order_column="id"),
+            select_all(lambda: db.from_("automatisor_team_contact").select("contact_id").eq("team_id", team_id), order_column="id"),
+        )
+    except APIError as err:
+        raise RuntimeError(f"Failed to load contacts for team {team_id}: {err.message}") from err
+    linked = {r.get("contact_id") for r in existing}
+    by_account: dict[str, list[dict]] = {}
+    for c in contacts:
+        by_account.setdefault(c.get("account_id"), []).append(c)
+    for aid in dict.fromkeys(account_ids):
+        missing = [c for c in by_account.get(aid, []) if c["id"] not in linked]
+        if missing:
+            await _link_missing_contacts(db, team_id, aid, missing, linked)
 
 
 @endpoint("portfolio")

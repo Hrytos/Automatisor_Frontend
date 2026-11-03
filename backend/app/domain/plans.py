@@ -13,6 +13,9 @@ import copy
 import json
 import math
 import re
+import time
+from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
@@ -429,9 +432,52 @@ async def get_team_processing_eligibility(db, team_id: str, limits: dict | None)
     return build_processing_eligibility_from_links(limits=limits or {}, links=links, apply_limits=apply_limits)
 
 
+# ---------- per-run cache ----------
+# Research runs check plan limits for every account and site. Inside plan_cache_scope() the
+# plan and eligibility are loaded once per team and reused for PLAN_CACHE_TTL_SECONDS, so a
+# long run still notices a plan change or a removal. Outside a scope nothing is cached.
+
+PLAN_CACHE_TTL_SECONDS = 30.0
+_plan_cache: ContextVar[dict | None] = ContextVar("plan_cache", default=None)
+
+
+@contextmanager
+def plan_cache_scope():
+    token = _plan_cache.set({}) if _plan_cache.get() is None else None
+    try:
+        yield
+    finally:
+        if token is not None:
+            _plan_cache.reset(token)
+
+
+async def _cached(key: tuple, load):
+    cache = _plan_cache.get()
+    if cache is None:
+        return await load()
+    hit = cache.get(key)
+    now = time.monotonic()
+    if hit and hit[0] > now:
+        return copy.deepcopy(await asyncio.shield(hit[1]))
+    task = asyncio.ensure_future(load())
+    cache[key] = (now + PLAN_CACHE_TTL_SECONDS, task)
+    try:
+        return copy.deepcopy(await asyncio.shield(task))
+    except BaseException:
+        if cache.get(key, (0, None))[1] is task:
+            cache.pop(key, None)
+        raise
+
+
 async def load_processing_eligibility(db, team_id: str, plan: dict | None = None) -> dict:
     if not team_id:
         raise AppError("teamId is required for processing eligibility")
+    if plan is None:
+        return await _cached(("eligibility", team_id), lambda: _load_processing_eligibility(db, team_id, None))
+    return await _load_processing_eligibility(db, team_id, plan)
+
+
+async def _load_processing_eligibility(db, team_id: str, plan: dict | None) -> dict:
     plan = plan or await load_team_plan_context(db, team_id)
     elig = await get_team_processing_eligibility(db, team_id, plan.get("limits"))
     return {"teamId": team_id, "planId": plan.get("planId"), "limits": plan.get("limits"), **elig}
@@ -442,6 +488,10 @@ async def load_processing_eligibility(db, team_id: str, plan: dict | None = None
 
 async def load_team_plan_context(db, team_id: str) -> dict:
     """Merged plan entitlements + usage + FIFO slots for one team."""
+    return await _cached(("plan", team_id), lambda: _load_team_plan_context(db, team_id))
+
+
+async def _load_team_plan_context(db, team_id: str) -> dict:
     try:
         team = await one(
             db.from_("automatisor_team").select("team_id, plan_id, plan_overrides, trial_ends_at, solution").eq("team_id", team_id)

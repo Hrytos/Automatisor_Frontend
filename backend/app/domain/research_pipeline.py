@@ -26,6 +26,7 @@ from app.domain.plans import (
     is_facility_processing_eligible,
     is_site_eligible_for_processing,
     load_processing_eligibility,
+    plan_cache_scope,
 )
 from app.domain.research_state import (
     account_signals_insights_need_work,
@@ -107,9 +108,19 @@ async def _team_still_has_account(db, team_id: str, account_id: str) -> bool:
         return True
 
 
+_contact_links_in_flight: dict[tuple[str, str], asyncio.Task] = {}
+
+
 async def _link_contacts(db, team_id: str, account_id: str) -> None:
+    """Sites of the same account processed together share one contact check."""
+    key = (team_id, account_id)
+    task = _contact_links_in_flight.get(key)
+    if task is None or task.done():
+        task = asyncio.ensure_future(link_team_contacts_for_account(db, team_id, account_id))
+        _contact_links_in_flight[key] = task
+        task.add_done_callback(lambda t, k=key: _contact_links_in_flight.pop(k, None) if _contact_links_in_flight.get(k) is t else None)
     try:
-        await link_team_contacts_for_account(db, team_id, account_id)
+        await asyncio.shield(task)
     except Exception as err:  # noqa: BLE001
         log.warning("[pipeline] Failed to link contacts after processing %s: %s", account_id, err)
 
@@ -445,7 +456,13 @@ async def process_running_site_pipelines(user: CurrentUser, team_id: str, direct
 
     async def run(r):
         try:
-            await process_site_pipeline(user, r["accountId"], _row_site_id(r), team_id, address=r.get("address"))
+            sid = _row_site_id(r)
+            result = await process_site_pipeline(user, r["accountId"], sid, team_id, address=r.get("address"))
+            # Already finished before this pass (signals, insights and Solution Fit all saved) but
+            # still marked running: mark it done, or the Facilities page keeps polling for it.
+            # ICP scoring for it, if missing, is picked up by the "icp" pass.
+            if result == {"status": "complete"}:
+                await _patch_site(user, team_id, r["accountId"], sid, {"preAssessmentStatus": "done"})
         except Exception:  # noqa: BLE001
             log.exception("[pipeline] Running row failed")
 
@@ -584,6 +601,11 @@ async def run_directory_jobs(user: CurrentUser, team_id: str, rows: list | None 
     jobs: any of reconcile, running, fitment, icp (default: those four), fitmentRows, accounts.
     """
     wanted = set(jobs or ["reconcile", "running", "fitment", "icp"])
+    with plan_cache_scope():
+        return await _run_directory_jobs(user, team_id, rows, wanted)
+
+
+async def _run_directory_jobs(user: CurrentUser, team_id: str, rows: list | None, wanted: set) -> dict:
     if "reconcile" in wanted:
         await reconcile_incomplete_done_sites(user, team_id, rows)
     if "running" in wanted:
@@ -603,10 +625,11 @@ async def run_directory_jobs(user: CurrentUser, team_id: str, rows: list | None 
 
 @endpoint("research")
 async def run_pending_accounts(user: CurrentUser, team_id: str, account_ids: list | None = None) -> dict:
-    if account_ids:
-        await process_pending_account_pipelines(user, team_id, account_ids)
-    else:
-        await process_all_pending_account_pipelines(user, team_id)
+    with plan_cache_scope():
+        if account_ids:
+            await process_pending_account_pipelines(user, team_id, account_ids)
+        else:
+            await process_all_pending_account_pipelines(user, team_id)
     return {"status": "done"}
 
 
