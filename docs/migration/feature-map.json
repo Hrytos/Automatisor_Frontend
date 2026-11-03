@@ -1,7 +1,7 @@
 {
  "lambda/openai-chat/index.js#handler": {
-  "status": "backend",
-  "py": "backend/app/domain/ai_passthrough.py:response"
+  "status": "removed",
+  "why": "Platform-Agent only; kept on the feature/platform-agent branch"
  },
  "lambda/research-trigger/index.js#handler": {
   "status": "backend",
@@ -2069,34 +2069,31 @@
  },
  "src/lib/openaiClient.js#createChatCompletion": {
   "status": "backend",
-  "py": "backend/app/ai/openai_client.py:create_chat_completion",
-  "fe": "frontend/src/lib/openaiClient.js:createChatCompletion"
+  "py": "backend/app/ai/openai_client.py:create_chat_completion"
  },
  "src/lib/openaiClient.js#createResponse": {
   "status": "backend",
-  "py": "backend/app/ai/openai_client.py:create_response",
-  "fe": "frontend/src/lib/openaiClient.js:createResponse"
+  "py": "backend/app/ai/openai_client.py:create_response"
  },
  "src/lib/openaiClient.js#getAssistantContent": {
   "status": "backend",
-  "py": "backend/app/ai/openai_client.py:get_assistant_content",
-  "fe": "frontend/src/lib/openaiClient.js:getAssistantContent"
+  "py": "backend/app/ai/openai_client.py:get_assistant_content"
  },
  "src/lib/openaiModel.js#ASK_OPENAI_MODEL": {
-  "status": "frontend",
-  "fe": "frontend/src/lib/openaiModel.js:ASK_OPENAI_MODEL"
+  "status": "removed",
+  "why": "Platform-Agent only; kept on the feature/platform-agent branch"
  },
  "src/lib/openaiModel.js#DEFAULT_OPENAI_MODEL": {
-  "status": "frontend",
-  "fe": "frontend/src/lib/openaiModel.js:DEFAULT_OPENAI_MODEL"
+  "status": "removed",
+  "why": "Platform-Agent only; kept on the feature/platform-agent branch"
  },
  "src/lib/openaiModel.js#PIPELINE_OPENAI_MODEL": {
-  "status": "frontend",
-  "fe": "frontend/src/lib/openaiModel.js:PIPELINE_OPENAI_MODEL"
+  "status": "removed",
+  "why": "Platform-Agent only; kept on the feature/platform-agent branch"
  },
  "src/lib/openaiModel.js#REASONING_MODELS": {
-  "status": "frontend",
-  "fe": "frontend/src/lib/openaiModel.js:REASONING_MODELS"
+  "status": "removed",
+  "why": "Platform-Agent only; kept on the feature/platform-agent branch"
  },
  "src/lib/pendingPasswordSetup.js#clearPendingPasswordSetup": {
   "status": "frontend",

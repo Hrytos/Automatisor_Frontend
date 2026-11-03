@@ -1,4 +1,4 @@
-"""OpenAI calls for every pipeline. Port of frontend/src/lib/{openaiClient,openAiSlot,openAiRateLimit}.js.
+"""OpenAI calls for every pipeline. Port of the old src/lib/{openaiClient,openAiSlot,openAiRateLimit}.js.
 
 Bodies are sent as-is to /v1/chat/completions or /v1/responses, so each ported pipeline
 keeps the exact request it used to send through the Lambda proxy. The key never leaves

@@ -18,7 +18,7 @@ from app.main import app
 
 UUID = "00000000-0000-4000-8000-000000000000"
 CRASH = re.compile(r"(TypeError|KeyError|NameError|AttributeError|UnboundLocalError|IndexError|ValueError|unexpected keyword|object has no attribute|not subscriptable|not iterable|missing \d+ required)", re.I)
-SKIP = {"/ai/chat-completion", "/ai/response"}  # super-admin passthrough, covered by unit tests
+SKIP: set[str] = set()
 
 
 def value_for(name: str, annotation) -> object:

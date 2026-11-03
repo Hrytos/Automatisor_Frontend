@@ -6,7 +6,6 @@ import {
   CheckSquareOutlined,
   FileSearchOutlined,
   MailOutlined,
-  RobotOutlined,
   SettingOutlined,
   UserOutlined,
   // QuestionCircleOutlined,
@@ -27,7 +26,6 @@ const WORDMARK_HEIGHT = 16
 const { Text } = Typography
 
 const mainNavItems = [
-  { id: 'automatisor-ai', label: 'Automatisor AI', icon: <RobotOutlined /> },
   { id: 'accounts', label: 'Accounts', icon: <BankOutlined /> },
   { id: 'facilities', label: 'Facilities', icon: <ShopOutlined /> },
   { id: 'people', label: 'People', icon: <TeamOutlined /> },

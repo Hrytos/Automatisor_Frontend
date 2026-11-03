@@ -11,11 +11,11 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { createSupabaseClient, loadEnvLocal, parseCliArgs, resolveTeamId } from './lib/scriptEnv.mjs'
-import { DEFAULT_OPENAI_MODEL } from '../frontend/src/lib/openaiModel.js'
 import { flattenSolutionKeyedList } from '../frontend/src/lib/solutionKeyedData.js'
 import { serializeContextTier } from '../frontend/src/utils/contextSerialize.js'
 
-const MODEL = DEFAULT_OPENAI_MODEL
+// Same default as the backend (backend/app/core/config.py).
+const MODEL = process.env.OPENAI_MODEL || 'gpt-5.6-luna'
 const DEFAULT_SOLUTION_KEY = '1'
 const VALID_VERDICTS = new Set(['Yes', 'No', 'Maybe'])
 

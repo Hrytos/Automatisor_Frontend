@@ -70,7 +70,6 @@ import { getTeamPlanContext } from './plans/index.js'
 import { clearTeamPlanContextCache } from './plans/resolveTeamPlan.js'
 import { clearProcessingEligibilityCache } from './plans/processingEligibility.js'
 import { subscribePortfolioChanged } from './lib/portfolioEvents.js'
-import AutomatisorChat from '../../Platform-Agent/ui/AutomatisorChat.jsx'
 
 function facilitySiteId(facility) {
   return String(facility?.siteId || facility?.facilityKey || '')
@@ -957,9 +956,6 @@ function App() {
             .filter(Boolean)
             .join(' ')}
         >
-        <NavKeepAlive active={activeNavId === 'automatisor-ai'}>
-          <AutomatisorChat />
-        </NavKeepAlive>
         <NavKeepAlive active={activeNavId === GETTING_STARTED_NAV_ID} preventScroll>
           <GettingStartedPage />
         </NavKeepAlive>

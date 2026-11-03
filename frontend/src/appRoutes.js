@@ -19,7 +19,6 @@ export const PATH = {
   users: '/users',
   prospect: '/prospect',
   facilities: '/facilities',
-  automatisorAi: '/automatisor-ai',
 }
 
 const LEGACY_PROSPECT_PREFIX = '/prospect-2'
@@ -27,7 +26,6 @@ const LEGACY_PROSPECT_PREFIX = '/prospect-2'
 const AUTH_PATHS = new Set([PATH.login, PATH.signup, PATH.confirmEmail, PATH.resetPassword])
 
 const NAV_TO_PATH = {
-  'automatisor-ai': PATH.automatisorAi,
   qualify: PATH.qualify,
   discovery: PATH.discover,
   accounts: PATH.accounts,
@@ -62,7 +60,6 @@ function isProspectPath(path) {
 export function navIdFromPathname(pathname) {
   const path = normalizePath(pathname)
   if (path === PATH.discover) return 'discovery'
-  if (path === PATH.automatisorAi) return 'automatisor-ai'
   if (path === PATH.users) return 'requests'
   if (isProspectPath(path)) return 'prospect'
   if (path === PATH.facilities || path.startsWith(`${PATH.facilities}/`)) return 'facilities'

@@ -15,7 +15,7 @@ class Settings(BaseSettings):
     supabase_jwt_secret: str = ""
 
     openai_api_key: str = ""
-    # Same default as frontend/src/lib/openaiModel.js.
+    # Default model for every AI feature (scripts/regenerate-team-fitment.mjs uses the same).
     openai_model: str = "gpt-5.6-luna"
 
     # Server-side Google Places key for Discover (Places API New, text search). Must not be
