@@ -22,8 +22,8 @@ function sentryPlugin() {
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), sentryPlugin()].filter(Boolean),
-  // .env and .env.local stay at the repo root.
-  envDir: path.resolve(__dirname, '..'),
+  // Reads frontend/.env and frontend/.env.local.
+  envDir: __dirname,
   build: {
     sourcemap: 'hidden',
   },

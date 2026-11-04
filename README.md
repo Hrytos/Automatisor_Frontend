@@ -63,8 +63,8 @@ npm run check:migration          # every pre-migration function has a home
 
 ### Environment
 
-- `.env` / `.env.local` at the repo root — public frontend values only (`VITE_SUPABASE_URL`,
-  `VITE_SUPABASE_ANON_KEY`, analytics, the browser Maps key). See `.env.example`.
+- `frontend/.env` (and optional `frontend/.env.local`): public frontend values only (`VITE_SUPABASE_URL`,
+  `VITE_SUPABASE_ANON_KEY`, analytics, the browser Maps key). Copy `frontend/.env.example`.
 - `backend/.env` — every secret: Supabase service role, OpenAI, Google Places for Discover,
   SES, Slack, Asana, and the research-trigger Lambda URL. See `backend/.env.example`.
 

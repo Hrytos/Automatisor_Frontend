@@ -57,7 +57,8 @@ The plan was SQLAlchemy with a direct Postgres connection. The live table defini
 frontend/                 React app (was the repo root)
   src/api/*.js            same exported functions; bodies call the backend
   src/lib/apiClient.js    apiPost / apiGet / apiJob: adds the JWT, retries once on 401
-  vite.config.js          envDir = repo root, dev proxy /api -> localhost:8000
+  vite.config.js          reads frontend/.env, dev proxy /api -> localhost:8000
+  .env.example            public frontend settings (copy to frontend/.env)
 backend/
   app/main.py             FastAPI app, /api/v1
   app/core/               config, auth, db clients, errors, jobs, paging, endpoint registry
