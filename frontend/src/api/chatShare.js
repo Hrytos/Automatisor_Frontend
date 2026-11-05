@@ -45,7 +45,7 @@ export function compactAskContext(askContext) {
   return next
 }
 
-export const MAX_SHARE_MESSAGE = 500
+export const MAX_SHARE_MESSAGE = 1000
 
 /**
  * The "Facility: Target, 2050 E Beamer St + 3 more" line of the share email.

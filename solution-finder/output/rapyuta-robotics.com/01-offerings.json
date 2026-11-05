@@ -1,0 +1,749 @@
+{
+  "domain": "rapyuta-robotics.com",
+  "vendor": "",
+  "mode": "agent",
+  "offerings": [
+    {
+      "name": "Rapyuta PA-AMR",
+      "description": "Rapyuta PA-AMR is a pick-assist autonomous mobile robot system for warehouse order picking, replenishment and fixed-point transport. The robots carry orders or totes through the facility while warehouse associates pick items; rapyuta.io and group-control AI assign routes and tasks, and the robot’s touchscreen, barcode scanner and trays guide the operator. The system can be installed without changing the warehouse layout, integrated with warehouse management systems and used alongside existing operations; the vendor says it is suited to sites with six or more picking associates. Rapyuta says the solution can double picking productivity, while an ASKUL LOGIST deployment for Nestlé reported nearly double productivity, roughly half the walking distance and half the required picking staff.",
+      "source_url": "https://www.rapyuta-robotics.com/solutions-pa-amr/",
+      "kind": "product",
+      "confidence": "High",
+      "why": "The vendor presents Rapyuta PA-AMR as a named warehouse solution with its own overview, product details, deployment guidance and customer case studies.",
+      "citations": [
+        {
+          "url": "https://www.rapyuta-robotics.com/solutions-pa-amr/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.rapyuta-robotics.com/solve-fulfillment-labor-issues/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.rapyuta-robotics.com/use-cases/case-nestle-askul-logist-1/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.rapyuta-robotics.com/use-cases/case-nestle-askul-logist-2/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.rapyuta-robotics.com/use-cases/case-rise-up/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        }
+      ],
+      "proof_points": [
+        {
+          "customer": "ASKUL LOGIST Corporation / Nestlé Japan Ltd.",
+          "result": "At the ASKUL Value Center Kansai, 12 Rapyuta PA-AMRs nearly doubled picking productivity, reduced picker walking distance by about half and reduced the number of required picking staff by half.",
+          "url": "https://www.rapyuta-robotics.com/use-cases/case-nestle-askul-logist-1/",
+          "url_ok": true
+        },
+        {
+          "customer": "ASKUL LOGIST Corporation / Nestlé Japan Ltd.",
+          "result": "During a demand surge, 12 robots allowed the operation to run with five staff members; without the robots, the customer estimated that 10 additional staff would have been required.",
+          "url": "https://www.rapyuta-robotics.com/use-cases/case-nestle-askul-logist-2/",
+          "url_ok": true
+        },
+        {
+          "customer": "Rise UP Inc.",
+          "result": "Rise UP installed 15 Rapyuta PA-AMRs at its Chiba logistics center while retaining its cart-picking process; the deployment was reported as increasing productivity and efficiency in a facility managing approximately 40,000 SKUs.",
+          "url": "https://www.rapyuta-robotics.com/use-cases/case-rise-up/",
+          "url_ok": true
+        }
+      ]
+    },
+    {
+      "name": "Rapyuta ASRS",
+      "description": "Rapyuta ASRS is a modular goods-to-person automated storage and retrieval system for warehouse storage, picking, stowing and outbound order handling. Robots retrieve individual bins and deliver them to integrated picking stations, while multi-robot control AI coordinates movement across floors; the system can also support sorting, consolidation and sequential drop-off workflows. Its anchorless structure and modular layout are intended for existing or leased warehouses, with the vendor stating that it can be reconfigured, expanded or relocated without permanent structural work; the vendor identifies larger sites above 5,000 square feet as a target fit. Rapyuta claims 10x productivity and 2.5x storage efficiency, while a Nippan deployment went live with 91 robots, about 6,000 storage bins and a 400-order-lines-per-hour target that had not yet been reached consistently at the time of the case update.",
+      "source_url": "https://www.rapyuta-robotics.com/solutions-asrs/",
+      "kind": "product",
+      "confidence": "High",
+      "why": "Rapyuta ASRS has a dedicated product taxonomy, overview, technology and operations pages, plus named warehouse deployments.",
+      "citations": [
+        {
+          "url": "https://www.rapyuta-robotics.com/solutions-asrs/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.rapyuta-robotics.com/solutions-asrs/technologies/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.rapyuta-robotics.com/solutions-asrs/operations/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.rapyuta-robotics.com/use-cases/how-alps-logistics-a-global-3pl-solved-labor-shortages-and-wms-integration-challenges-with-rapyuta-asrs/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.rapyuta-robotics.com/use-cases/how-nippan-japans-largest-book-wholesaler-tackled-labor-shortages-with-rapyuta-asrs-for-their-new-logistics-venture/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        }
+      ],
+      "proof_points": [
+        {
+          "customer": "Nippon Shuppan Hanbai Inc. (Nippan)",
+          "result": "Nippan’s N-PORT Niiza deployment went live in October 2024 with 91 robots, approximately 6,000 storage bins and three picking stations. By October 2025, the operation was consistently close to its original performance targets, although the 400 order-lines-per-hour target had not yet been reached consistently.",
+          "url": "https://www.rapyuta-robotics.com/use-cases/how-nippan-japans-largest-book-wholesaler-tackled-labor-shortages-with-rapyuta-asrs-for-their-new-logistics-venture/",
+          "url_ok": true
+        },
+        {
+          "customer": "Alps Logistics Co., Ltd.",
+          "result": "Alps Logistics deployed Rapyuta ASRS at its Daiei Warehouse in May 2025 in a configuration covering about 3,875 square feet, with nine system levels, 16 robots, four lifts, 4,000 storage bins and two picking stations. The case study identifies storage density, processing capacity, WMS flexibility and anchorless installation as the main deployment outcomes and selection factors, but does not disclose a measured productivity result.",
+          "url": "https://www.rapyuta-robotics.com/use-cases/how-alps-logistics-a-global-3pl-solved-labor-shortages-and-wms-integration-challenges-with-rapyuta-asrs/",
+          "url_ok": true
+        }
+      ]
+    },
+    {
+      "name": "Rapyuta AFL",
+      "description": "Rapyuta AFL is an autonomous forklift for pallet receiving, shipping, storage, picking and internal transport in logistics and distribution warehouses. It uses LiDAR-based self-positioning, pallet recognition and AI-based group control, so it does not require magnetic tape or reflectors; operators select pick and drop locations on a tablet, while the forklift handles pallet movement, stacking and automatic charging. The system is designed for existing indoor facilities, supports pallets of different materials and sizes, can stack two or three layers, operates in narrow clearances and can connect with a WMS. Rapyuta lists a 1.35-ton payload, 4.5-metre lifting height, automatic charging in three hours and transport rates of up to 30 pallets per hour at deployment sites.",
+      "source_url": "https://www.rapyuta-robotics.com/solutions-afl/",
+      "kind": "product",
+      "confidence": "High",
+      "why": "The vendor gives Rapyuta AFL a dedicated product page, specifications, warehouse use cases and named logistics deployments.",
+      "citations": [
+        {
+          "url": "https://www.rapyuta-robotics.com/solutions-afl/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        }
+      ],
+      "proof_points": []
+    },
+    {
+      "name": "rapyuta.io",
+      "description": "rapyuta.io is Rapyuta Robotics’ cloud-connected robotics software platform for deploying, operating and managing robot fleets in warehouse environments. It provides command-line tools for building and deploying software to robots or the cloud, a hardware-agnostic software stack for localization, motion planning, task assignment and route planning, and a browser dashboard for configuring sites, monitoring fleets and intervening in operations. The platform is the control layer behind Rapyuta’s warehouse robots, including PA-AMR and AFL, and supports multi-robot coordination rather than serving as a standalone warehouse execution system. The vendor presents it as an end-to-end DevOps platform covering continuous integration, deployment and remote fleet management.",
+      "source_url": "https://www.rapyuta-robotics.com/rapyuta-io/",
+      "kind": "software",
+      "confidence": "Medium",
+      "why": "rapyuta.io has a dedicated Platform navigation entry and product page, but the vendor also describes it as the software layer powering its warehouse robots, so its standalone commercial packaging is less explicit than the hardware offerings.",
+      "citations": [
+        {
+          "url": "https://www.rapyuta-robotics.com/rapyuta-io/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.rapyuta-robotics.com/technology/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.rapyuta-robotics.com/solutions-pa-amr/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.rapyuta-robotics.com/solutions-afl/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        }
+      ],
+      "proof_points": []
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://www.rapyuta-robotics.com/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.rapyuta-robotics.com/solutions-pa-amr/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.rapyuta-robotics.com/solve-fulfillment-labor-issues/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.rapyuta-robotics.com/solutions-pa-amr-high-capacity/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.rapyuta-robotics.com/solutions-pa-amr-weight-inspection/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.rapyuta-robotics.com/solutions-asrs/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.rapyuta-robotics.com/solutions-asrs/technologies/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.rapyuta-robotics.com/solutions-asrs/operations/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.rapyuta-robotics.com/solutions-afl/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.rapyuta-robotics.com/rapyuta-io/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.rapyuta-robotics.com/technology/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.rapyuta-robotics.com/use-cases/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.rapyuta-robotics.com/use-cases/case-rise-up/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.rapyuta-robotics.com/use-cases/case-nestle-askul-logist-1/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.rapyuta-robotics.com/use-cases/case-nestle-askul-logist-2/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.rapyuta-robotics.com/use-cases/how-alps-logistics-a-global-3pl-solved-labor-shortages-and-wms-integration-challenges-with-rapyuta-asrs/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.rapyuta-robotics.com/use-cases/how-nippan-japans-largest-book-wholesaler-tackled-labor-shortages-with-rapyuta-asrs-for-their-new-logistics-venture/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    }
+  ],
+  "stats": {
+    "searches": 6,
+    "returned": 4,
+    "citations": 17,
+    "citationsOk": 17,
+    "citationsBlocked": 0,
+    "citationsDead": 0,
+    "proofPoints": 5,
+    "repaired": false
+  },
+  "error": null,
+  "warnings": [],
+  "elapsedMs": 46540,
+  "attempts": [
+    {
+      "data": {
+        "note": "Rapyuta Robotics sells three warehouse-relevant offerings: Rapyuta PA-AMR, Rapyuta ASRS and Rapyuta AFL. Its navigation also presents rapyuta.io as a cloud-robotics platform; it is included as software because the vendor gives it a dedicated platform page and describes it as an end-to-end product for deploying and managing robot fleets. PA-AMR High Capacity and Weight Inspection are treated as variants of the PA-AMR family rather than separate offerings.",
+        "sources": [
+          "https://www.rapyuta-robotics.com/",
+          "https://www.rapyuta-robotics.com/solutions-pa-amr/",
+          "https://www.rapyuta-robotics.com/solve-fulfillment-labor-issues/",
+          "https://www.rapyuta-robotics.com/solutions-pa-amr-high-capacity/",
+          "https://www.rapyuta-robotics.com/solutions-pa-amr-weight-inspection/",
+          "https://www.rapyuta-robotics.com/solutions-asrs/",
+          "https://www.rapyuta-robotics.com/solutions-asrs/technologies/",
+          "https://www.rapyuta-robotics.com/solutions-asrs/operations/",
+          "https://www.rapyuta-robotics.com/solutions-afl/",
+          "https://www.rapyuta-robotics.com/rapyuta-io/",
+          "https://www.rapyuta-robotics.com/technology/",
+          "https://www.rapyuta-robotics.com/use-cases/",
+          "https://www.rapyuta-robotics.com/use-cases/case-rise-up/",
+          "https://www.rapyuta-robotics.com/use-cases/case-nestle-askul-logist-1/",
+          "https://www.rapyuta-robotics.com/use-cases/case-nestle-askul-logist-2/",
+          "https://www.rapyuta-robotics.com/use-cases/how-alps-logistics-a-global-3pl-solved-labor-shortages-and-wms-integration-challenges-with-rapyuta-asrs/",
+          "https://www.rapyuta-robotics.com/use-cases/how-nippan-japans-largest-book-wholesaler-tackled-labor-shortages-with-rapyuta-asrs-for-their-new-logistics-venture/"
+        ],
+        "offerings": [
+          {
+            "name": "Rapyuta PA-AMR",
+            "description": "Rapyuta PA-AMR is a pick-assist autonomous mobile robot system for warehouse order picking, replenishment and fixed-point transport. The robots carry orders or totes through the facility while warehouse associates pick items; rapyuta.io and group-control AI assign routes and tasks, and the robot’s touchscreen, barcode scanner and trays guide the operator. The system can be installed without changing the warehouse layout, integrated with warehouse management systems and used alongside existing operations; the vendor says it is suited to sites with six or more picking associates. Rapyuta says the solution can double picking productivity, while an ASKUL LOGIST deployment for Nestlé reported nearly double productivity, roughly half the walking distance and half the required picking staff.",
+            "source_url": "https://www.rapyuta-robotics.com/solutions-pa-amr/",
+            "kind": "product",
+            "confidence": "High",
+            "why": "The vendor presents Rapyuta PA-AMR as a named warehouse solution with its own overview, product details, deployment guidance and customer case studies.",
+            "citations": [
+              "https://www.rapyuta-robotics.com/solutions-pa-amr/",
+              "https://www.rapyuta-robotics.com/solve-fulfillment-labor-issues/",
+              "https://www.rapyuta-robotics.com/use-cases/case-nestle-askul-logist-1/",
+              "https://www.rapyuta-robotics.com/use-cases/case-nestle-askul-logist-2/",
+              "https://www.rapyuta-robotics.com/use-cases/case-rise-up/"
+            ],
+            "proof_points": [
+              {
+                "customer": "ASKUL LOGIST Corporation / Nestlé Japan Ltd.",
+                "result": "At the ASKUL Value Center Kansai, 12 Rapyuta PA-AMRs nearly doubled picking productivity, reduced picker walking distance by about half and reduced the number of required picking staff by half.",
+                "url": "https://www.rapyuta-robotics.com/use-cases/case-nestle-askul-logist-1/"
+              },
+              {
+                "customer": "ASKUL LOGIST Corporation / Nestlé Japan Ltd.",
+                "result": "During a demand surge, 12 robots allowed the operation to run with five staff members; without the robots, the customer estimated that 10 additional staff would have been required.",
+                "url": "https://www.rapyuta-robotics.com/use-cases/case-nestle-askul-logist-2/"
+              },
+              {
+                "customer": "Rise UP Inc.",
+                "result": "Rise UP installed 15 Rapyuta PA-AMRs at its Chiba logistics center while retaining its cart-picking process; the deployment was reported as increasing productivity and efficiency in a facility managing approximately 40,000 SKUs.",
+                "url": "https://www.rapyuta-robotics.com/use-cases/case-rise-up/"
+              }
+            ]
+          },
+          {
+            "name": "Rapyuta ASRS",
+            "description": "Rapyuta ASRS is a modular goods-to-person automated storage and retrieval system for warehouse storage, picking, stowing and outbound order handling. Robots retrieve individual bins and deliver them to integrated picking stations, while multi-robot control AI coordinates movement across floors; the system can also support sorting, consolidation and sequential drop-off workflows. Its anchorless structure and modular layout are intended for existing or leased warehouses, with the vendor stating that it can be reconfigured, expanded or relocated without permanent structural work; the vendor identifies larger sites above 5,000 square feet as a target fit. Rapyuta claims 10x productivity and 2.5x storage efficiency, while a Nippan deployment went live with 91 robots, about 6,000 storage bins and a 400-order-lines-per-hour target that had not yet been reached consistently at the time of the case update.",
+            "source_url": "https://www.rapyuta-robotics.com/solutions-asrs/",
+            "kind": "product",
+            "confidence": "High",
+            "why": "Rapyuta ASRS has a dedicated product taxonomy, overview, technology and operations pages, plus named warehouse deployments.",
+            "citations": [
+              "https://www.rapyuta-robotics.com/solutions-asrs/",
+              "https://www.rapyuta-robotics.com/solutions-asrs/technologies/",
+              "https://www.rapyuta-robotics.com/solutions-asrs/operations/",
+              "https://www.rapyuta-robotics.com/use-cases/how-alps-logistics-a-global-3pl-solved-labor-shortages-and-wms-integration-challenges-with-rapyuta-asrs/",
+              "https://www.rapyuta-robotics.com/use-cases/how-nippan-japans-largest-book-wholesaler-tackled-labor-shortages-with-rapyuta-asrs-for-their-new-logistics-venture/"
+            ],
+            "proof_points": [
+              {
+                "customer": "Nippon Shuppan Hanbai Inc. (Nippan)",
+                "result": "Nippan’s N-PORT Niiza deployment went live in October 2024 with 91 robots, approximately 6,000 storage bins and three picking stations. By October 2025, the operation was consistently close to its original performance targets, although the 400 order-lines-per-hour target had not yet been reached consistently.",
+                "url": "https://www.rapyuta-robotics.com/use-cases/how-nippan-japans-largest-book-wholesaler-tackled-labor-shortages-with-rapyuta-asrs-for-their-new-logistics-venture/"
+              },
+              {
+                "customer": "Alps Logistics Co., Ltd.",
+                "result": "Alps Logistics deployed Rapyuta ASRS at its Daiei Warehouse in May 2025 in a configuration covering about 3,875 square feet, with nine system levels, 16 robots, four lifts, 4,000 storage bins and two picking stations. The case study identifies storage density, processing capacity, WMS flexibility and anchorless installation as the main deployment outcomes and selection factors, but does not disclose a measured productivity result.",
+                "url": "https://www.rapyuta-robotics.com/use-cases/how-alps-logistics-a-global-3pl-solved-labor-shortages-and-wms-integration-challenges-with-rapyuta-asrs/"
+              }
+            ]
+          },
+          {
+            "name": "Rapyuta AFL",
+            "description": "Rapyuta AFL is an autonomous forklift for pallet receiving, shipping, storage, picking and internal transport in logistics and distribution warehouses. It uses LiDAR-based self-positioning, pallet recognition and AI-based group control, so it does not require magnetic tape or reflectors; operators select pick and drop locations on a tablet, while the forklift handles pallet movement, stacking and automatic charging. The system is designed for existing indoor facilities, supports pallets of different materials and sizes, can stack two or three layers, operates in narrow clearances and can connect with a WMS. Rapyuta lists a 1.35-ton payload, 4.5-metre lifting height, automatic charging in three hours and transport rates of up to 30 pallets per hour at deployment sites.",
+            "source_url": "https://www.rapyuta-robotics.com/solutions-afl/",
+            "kind": "product",
+            "confidence": "High",
+            "why": "The vendor gives Rapyuta AFL a dedicated product page, specifications, warehouse use cases and named logistics deployments.",
+            "citations": [
+              "https://www.rapyuta-robotics.com/solutions-afl/"
+            ],
+            "proof_points": []
+          },
+          {
+            "name": "rapyuta.io",
+            "description": "rapyuta.io is Rapyuta Robotics’ cloud-connected robotics software platform for deploying, operating and managing robot fleets in warehouse environments. It provides command-line tools for building and deploying software to robots or the cloud, a hardware-agnostic software stack for localization, motion planning, task assignment and route planning, and a browser dashboard for configuring sites, monitoring fleets and intervening in operations. The platform is the control layer behind Rapyuta’s warehouse robots, including PA-AMR and AFL, and supports multi-robot coordination rather than serving as a standalone warehouse execution system. The vendor presents it as an end-to-end DevOps platform covering continuous integration, deployment and remote fleet management.",
+            "source_url": "https://www.rapyuta-robotics.com/rapyuta-io/",
+            "kind": "software",
+            "confidence": "Medium",
+            "why": "rapyuta.io has a dedicated Platform navigation entry and product page, but the vendor also describes it as the software layer powering its warehouse robots, so its standalone commercial packaging is less explicit than the hardware offerings.",
+            "citations": [
+              "https://www.rapyuta-robotics.com/rapyuta-io/",
+              "https://www.rapyuta-robotics.com/technology/",
+              "https://www.rapyuta-robotics.com/solutions-pa-amr/",
+              "https://www.rapyuta-robotics.com/solutions-afl/"
+            ],
+            "proof_points": []
+          }
+        ]
+      },
+      "offerings": [
+        {
+          "name": "Rapyuta PA-AMR",
+          "description": "Rapyuta PA-AMR is a pick-assist autonomous mobile robot system for warehouse order picking, replenishment and fixed-point transport. The robots carry orders or totes through the facility while warehouse associates pick items; rapyuta.io and group-control AI assign routes and tasks, and the robot’s touchscreen, barcode scanner and trays guide the operator. The system can be installed without changing the warehouse layout, integrated with warehouse management systems and used alongside existing operations; the vendor says it is suited to sites with six or more picking associates. Rapyuta says the solution can double picking productivity, while an ASKUL LOGIST deployment for Nestlé reported nearly double productivity, roughly half the walking distance and half the required picking staff.",
+          "source_url": "https://www.rapyuta-robotics.com/solutions-pa-amr/",
+          "kind": "product",
+          "confidence": "High",
+          "why": "The vendor presents Rapyuta PA-AMR as a named warehouse solution with its own overview, product details, deployment guidance and customer case studies.",
+          "citations": [
+            {
+              "url": "https://www.rapyuta-robotics.com/solutions-pa-amr/",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://www.rapyuta-robotics.com/solve-fulfillment-labor-issues/",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://www.rapyuta-robotics.com/use-cases/case-nestle-askul-logist-1/",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://www.rapyuta-robotics.com/use-cases/case-nestle-askul-logist-2/",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://www.rapyuta-robotics.com/use-cases/case-rise-up/",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            }
+          ],
+          "proof_points": [
+            {
+              "customer": "ASKUL LOGIST Corporation / Nestlé Japan Ltd.",
+              "result": "At the ASKUL Value Center Kansai, 12 Rapyuta PA-AMRs nearly doubled picking productivity, reduced picker walking distance by about half and reduced the number of required picking staff by half.",
+              "url": "https://www.rapyuta-robotics.com/use-cases/case-nestle-askul-logist-1/",
+              "url_ok": true
+            },
+            {
+              "customer": "ASKUL LOGIST Corporation / Nestlé Japan Ltd.",
+              "result": "During a demand surge, 12 robots allowed the operation to run with five staff members; without the robots, the customer estimated that 10 additional staff would have been required.",
+              "url": "https://www.rapyuta-robotics.com/use-cases/case-nestle-askul-logist-2/",
+              "url_ok": true
+            },
+            {
+              "customer": "Rise UP Inc.",
+              "result": "Rise UP installed 15 Rapyuta PA-AMRs at its Chiba logistics center while retaining its cart-picking process; the deployment was reported as increasing productivity and efficiency in a facility managing approximately 40,000 SKUs.",
+              "url": "https://www.rapyuta-robotics.com/use-cases/case-rise-up/",
+              "url_ok": true
+            }
+          ]
+        },
+        {
+          "name": "Rapyuta ASRS",
+          "description": "Rapyuta ASRS is a modular goods-to-person automated storage and retrieval system for warehouse storage, picking, stowing and outbound order handling. Robots retrieve individual bins and deliver them to integrated picking stations, while multi-robot control AI coordinates movement across floors; the system can also support sorting, consolidation and sequential drop-off workflows. Its anchorless structure and modular layout are intended for existing or leased warehouses, with the vendor stating that it can be reconfigured, expanded or relocated without permanent structural work; the vendor identifies larger sites above 5,000 square feet as a target fit. Rapyuta claims 10x productivity and 2.5x storage efficiency, while a Nippan deployment went live with 91 robots, about 6,000 storage bins and a 400-order-lines-per-hour target that had not yet been reached consistently at the time of the case update.",
+          "source_url": "https://www.rapyuta-robotics.com/solutions-asrs/",
+          "kind": "product",
+          "confidence": "High",
+          "why": "Rapyuta ASRS has a dedicated product taxonomy, overview, technology and operations pages, plus named warehouse deployments.",
+          "citations": [
+            {
+              "url": "https://www.rapyuta-robotics.com/solutions-asrs/",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://www.rapyuta-robotics.com/solutions-asrs/technologies/",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://www.rapyuta-robotics.com/solutions-asrs/operations/",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://www.rapyuta-robotics.com/use-cases/how-alps-logistics-a-global-3pl-solved-labor-shortages-and-wms-integration-challenges-with-rapyuta-asrs/",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://www.rapyuta-robotics.com/use-cases/how-nippan-japans-largest-book-wholesaler-tackled-labor-shortages-with-rapyuta-asrs-for-their-new-logistics-venture/",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            }
+          ],
+          "proof_points": [
+            {
+              "customer": "Nippon Shuppan Hanbai Inc. (Nippan)",
+              "result": "Nippan’s N-PORT Niiza deployment went live in October 2024 with 91 robots, approximately 6,000 storage bins and three picking stations. By October 2025, the operation was consistently close to its original performance targets, although the 400 order-lines-per-hour target had not yet been reached consistently.",
+              "url": "https://www.rapyuta-robotics.com/use-cases/how-nippan-japans-largest-book-wholesaler-tackled-labor-shortages-with-rapyuta-asrs-for-their-new-logistics-venture/",
+              "url_ok": true
+            },
+            {
+              "customer": "Alps Logistics Co., Ltd.",
+              "result": "Alps Logistics deployed Rapyuta ASRS at its Daiei Warehouse in May 2025 in a configuration covering about 3,875 square feet, with nine system levels, 16 robots, four lifts, 4,000 storage bins and two picking stations. The case study identifies storage density, processing capacity, WMS flexibility and anchorless installation as the main deployment outcomes and selection factors, but does not disclose a measured productivity result.",
+              "url": "https://www.rapyuta-robotics.com/use-cases/how-alps-logistics-a-global-3pl-solved-labor-shortages-and-wms-integration-challenges-with-rapyuta-asrs/",
+              "url_ok": true
+            }
+          ]
+        },
+        {
+          "name": "Rapyuta AFL",
+          "description": "Rapyuta AFL is an autonomous forklift for pallet receiving, shipping, storage, picking and internal transport in logistics and distribution warehouses. It uses LiDAR-based self-positioning, pallet recognition and AI-based group control, so it does not require magnetic tape or reflectors; operators select pick and drop locations on a tablet, while the forklift handles pallet movement, stacking and automatic charging. The system is designed for existing indoor facilities, supports pallets of different materials and sizes, can stack two or three layers, operates in narrow clearances and can connect with a WMS. Rapyuta lists a 1.35-ton payload, 4.5-metre lifting height, automatic charging in three hours and transport rates of up to 30 pallets per hour at deployment sites.",
+          "source_url": "https://www.rapyuta-robotics.com/solutions-afl/",
+          "kind": "product",
+          "confidence": "High",
+          "why": "The vendor gives Rapyuta AFL a dedicated product page, specifications, warehouse use cases and named logistics deployments.",
+          "citations": [
+            {
+              "url": "https://www.rapyuta-robotics.com/solutions-afl/",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            }
+          ],
+          "proof_points": []
+        },
+        {
+          "name": "rapyuta.io",
+          "description": "rapyuta.io is Rapyuta Robotics’ cloud-connected robotics software platform for deploying, operating and managing robot fleets in warehouse environments. It provides command-line tools for building and deploying software to robots or the cloud, a hardware-agnostic software stack for localization, motion planning, task assignment and route planning, and a browser dashboard for configuring sites, monitoring fleets and intervening in operations. The platform is the control layer behind Rapyuta’s warehouse robots, including PA-AMR and AFL, and supports multi-robot coordination rather than serving as a standalone warehouse execution system. The vendor presents it as an end-to-end DevOps platform covering continuous integration, deployment and remote fleet management.",
+          "source_url": "https://www.rapyuta-robotics.com/rapyuta-io/",
+          "kind": "software",
+          "confidence": "Medium",
+          "why": "rapyuta.io has a dedicated Platform navigation entry and product page, but the vendor also describes it as the software layer powering its warehouse robots, so its standalone commercial packaging is less explicit than the hardware offerings.",
+          "citations": [
+            {
+              "url": "https://www.rapyuta-robotics.com/rapyuta-io/",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://www.rapyuta-robotics.com/technology/",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://www.rapyuta-robotics.com/solutions-pa-amr/",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://www.rapyuta-robotics.com/solutions-afl/",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            }
+          ],
+          "proof_points": []
+        }
+      ],
+      "sources": [
+        {
+          "url": "https://www.rapyuta-robotics.com/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.rapyuta-robotics.com/solutions-pa-amr/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.rapyuta-robotics.com/solve-fulfillment-labor-issues/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.rapyuta-robotics.com/solutions-pa-amr-high-capacity/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.rapyuta-robotics.com/solutions-pa-amr-weight-inspection/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.rapyuta-robotics.com/solutions-asrs/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.rapyuta-robotics.com/solutions-asrs/technologies/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.rapyuta-robotics.com/solutions-asrs/operations/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.rapyuta-robotics.com/solutions-afl/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.rapyuta-robotics.com/rapyuta-io/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.rapyuta-robotics.com/technology/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.rapyuta-robotics.com/use-cases/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.rapyuta-robotics.com/use-cases/case-rise-up/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.rapyuta-robotics.com/use-cases/case-nestle-askul-logist-1/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.rapyuta-robotics.com/use-cases/case-nestle-askul-logist-2/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.rapyuta-robotics.com/use-cases/how-alps-logistics-a-global-3pl-solved-labor-shortages-and-wms-integration-challenges-with-rapyuta-asrs/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.rapyuta-robotics.com/use-cases/how-nippan-japans-largest-book-wholesaler-tackled-labor-shortages-with-rapyuta-asrs-for-their-new-logistics-venture/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        }
+      ],
+      "searches": 6,
+      "problems": [],
+      "actions": [
+        {
+          "kind": "search",
+          "value": "site:rapyuta-robotics.com products warehouse distribution Rapyuta Robotics",
+          "status": "completed"
+        },
+        {
+          "kind": "search",
+          "value": "site:rapyuta-robotics.com platform solution warehouse Rapyuta Robotics",
+          "status": "completed"
+        },
+        {
+          "kind": "search",
+          "value": "Rapyuta Robotics customer warehouse deployment results",
+          "status": "completed"
+        },
+        {
+          "kind": "search",
+          "value": "Rapyuta Robotics warehouse customer case study",
+          "status": "completed"
+        },
+        {
+          "kind": "open",
+          "value": "https://www.rapyuta-robotics.com/",
+          "status": "completed"
+        },
+        {
+          "kind": "open",
+          "value": "https://www.rapyuta-robotics.com/",
+          "status": "completed"
+        },
+        {
+          "kind": "open",
+          "value": "https://www.rapyuta-robotics.com/solutions-afl/",
+          "status": "completed"
+        },
+        {
+          "kind": "find_in_page",
+          "value": "https://www.rapyuta-robotics.com/use-cases/how-alps-logistics-a-global-3pl-solved-labor-shortages-and-wms-integration-challenges-with-rapyuta-asrs/",
+          "status": "completed"
+        },
+        {
+          "kind": "search",
+          "value": "Rapyuta Robotics PA-AMR Nestle ASKUL productivity half workforce",
+          "status": "completed"
+        },
+        {
+          "kind": "search",
+          "value": "Rapyuta Robotics AFL TOTO logistics center pallets per hour",
+          "status": "completed"
+        },
+        {
+          "kind": "search",
+          "value": "Rapyuta Robotics ASRS Nippan 400 order lines per hour",
+          "status": "completed"
+        },
+        {
+          "kind": "search",
+          "value": "Rapyuta Robotics PA-AMR Yasuda 180% production efficiency",
+          "status": "completed"
+        }
+      ],
+      "usage": {
+        "inputTokens": 63597,
+        "outputTokens": 3759,
+        "reasoningTokens": 1441,
+        "cachedTokens": 0,
+        "totalTokens": 67356
+      },
+      "model": "gpt-5.6-luna",
+      "reason": "initial"
+    }
+  ]
+}

@@ -62,7 +62,7 @@ Deno.serve(async (req) => {
     const teamName = String(prepared?.team_name || 'your team')
     const openPath = `/qualify?chat=${sessionId}`
     const openUrl = `${appUrl}${openPath}`
-    const message = String(body.message || '').trim().slice(0, 500)
+    const message = String(body.message || '').trim().slice(0, 1000)
     const detail =
       body.detail && typeof body.detail === 'object'
         ? { label: String(body.detail.label || ''), value: String(body.detail.value || '') }

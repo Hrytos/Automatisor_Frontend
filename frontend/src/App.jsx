@@ -23,7 +23,7 @@ import SharedAskChat from './SharedAskChat.jsx'
 import TeamInviteSwitchModal from './TeamInviteSwitchModal.jsx'
 import { listFacilitiesDirectory } from './api/facilities.js'
 import { getSession, onAuthStateChange, signOut } from './api/auth.js'
-import { supabase } from './lib/supabaseClient.js'
+import { supabase, supabaseConfigError } from './lib/supabaseClient.js'
 import { provisionSignupTeam } from './api/signup.js'
 import {
   GETTING_STARTED_NAV_ID,
@@ -804,6 +804,14 @@ function App() {
       { replace: true },
     )
   }, [requiredPath, pathname, navigate, location.search])
+
+  if (supabaseConfigError) {
+    return (
+      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh', padding: 24 }}>
+        <Alert type="error" showIcon title="Supabase is not configured" description={supabaseConfigError} />
+      </div>
+    )
+  }
 
   if (session === undefined || (session && abmUserLoading && !abmUser)) {
     return (

@@ -1,0 +1,784 @@
+{
+  "domain": "cartesiankinetics.com",
+  "vendor": "Cartesian Kinetics",
+  "mode": "agent",
+  "offerings": [
+    {
+      "name": "Cartesian Platform",
+      "description": "The Cartesian Platform is the vendor’s software foundation for connecting warehouse systems, operating context, digital-twin validation, operational intelligence, orchestration and physical execution. It brings together orders, inventory, WMS and OMS data, facility constraints, workflows, resources and existing automation so the operation can be modeled, coordinated and progressively automated. In practice, the platform connects through APIs, events, connectors, data mapping and master-data synchronization, then passes coordinated work to Carte+, connected automation and human workflows. It is suited to brownfield warehouses that want to retain existing WMS, OMS, ERP, TMS, racking and automation rather than replace the whole operating stack.",
+      "source_url": "https://cartesiankinetics.com/platform-overview/",
+      "kind": "software",
+      "confidence": "High",
+      "why": "The vendor presents the Cartesian Platform as a named software-defined foundation spanning warehouse context, intelligence, orchestration and execution.",
+      "citations": [
+        {
+          "url": "https://cartesiankinetics.com/platform-overview/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://cartesiankinetics.com/platform-architecture/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://cartesiankinetics.com/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        }
+      ],
+      "proof_points": []
+    },
+    {
+      "name": "eCarte+",
+      "description": "eCarte+ is Cartesian Kinetics’ warehouse Digital Twin for modeling the current operation and testing proposed automation before physical deployment. It represents facility layout, racks, inventory, workflows, labor patterns, demand, resources and constraints, then simulates order profiles, SKU behavior, volume changes, routing, queues and automation configurations. The system can evaluate throughput, utilization, bottlenecks, system sizing and implementation phases, and can also support virtual commissioning of interfaces, task sequences, routing logic and exception handling. It suits warehouse operators that need to validate a brownfield automation design and business case before installing equipment.",
+      "source_url": "https://cartesiankinetics.com/digital-twin/",
+      "kind": "software",
+      "confidence": "High",
+      "why": "eCarte+ has its own product name and page, appears in the vendor’s platform taxonomy, and is described as a module that can be introduced before physical automation.",
+      "citations": [
+        {
+          "url": "https://cartesiankinetics.com/digital-twin/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://cartesiankinetics.com/modules/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://cartesiankinetics.com/faqs/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://cartesiankinetics.com/digital-twins-for-warehouses/",
+          "ok": false,
+          "state": "dead",
+          "status": 404
+        }
+      ],
+      "proof_points": []
+    },
+    {
+      "name": "CarteCloud",
+      "description": "CarteCloud is the shared operating-context and planning module in the Cartesian Platform. It brings orders, inventory, priorities, operating rules, commitments, constraints and capacity into a common warehouse context so enterprise demand can be translated into sequenced executable work. Its inputs include operational data from existing enterprise systems and warehouse workflows; the output is the planning context used by the platform’s orchestration and execution layers. It is suited to distribution and fulfillment operations that need a common planning layer without replacing the host WMS or other enterprise systems.",
+      "source_url": "https://cartesiankinetics.com/modules/",
+      "kind": "software",
+      "confidence": "Medium",
+      "why": "The vendor names CarteCloud as a specialized module and says customers can start with the module needed today and add others later.",
+      "citations": [
+        {
+          "url": "https://cartesiankinetics.com/modules/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://cartesiankinetics.com/platform-architecture/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://cartesiankinetics.com/platform-overview/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        }
+      ],
+      "proof_points": []
+    },
+    {
+      "name": "CarteEdge",
+      "description": "CarteEdge is the platform’s orchestration and responsive local-execution module. It dispatches tasks, assigns resources, adapts routes and synchronizes robots, lifts, transfer paths and connected automation close to the live warehouse operation. CarteEdge uses current priorities, inventory, workflow state, exceptions and resource availability to determine what should happen next, while its embedded CarteLogic capability handles equipment-level command, state, protection and movement logic. It is suited to warehouses coordinating multiple automation types and human workflows around changing demand and exceptions.",
+      "source_url": "https://cartesiankinetics.com/modules/",
+      "kind": "software",
+      "confidence": "Medium",
+      "why": "CarteEdge is listed as a separate platform module for orchestration and control, while CarteLogic is explicitly nested inside it.",
+      "citations": [
+        {
+          "url": "https://cartesiankinetics.com/modules/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://cartesiankinetics.com/platform-architecture/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://cartesiankinetics.com/platform-overview/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        }
+      ],
+      "proof_points": []
+    },
+    {
+      "name": "CarteIntel",
+      "description": "CarteIntel is Cartesian Kinetics’ operational-intelligence module for turning live events and telemetry into warehouse performance visibility. It organizes information across throughput, utilization, equipment health, exceptions, bottlenecks and modeled-versus-live performance so operators can understand what changed and inform the next decision. The module depends on execution data from Carte+, connected automation and warehouse workflows, and feeds operating outcomes back into the platform’s planning, orchestration and Digital Twin loop. It is suited to distribution and fulfillment sites that need ongoing measurement and improvement after go-live.",
+      "source_url": "https://cartesiankinetics.com/modules/",
+      "kind": "software",
+      "confidence": "Medium",
+      "why": "The vendor lists CarteIntel as a named platform module with its own role—measure and improve—rather than only describing operational intelligence as a generic feature.",
+      "citations": [
+        {
+          "url": "https://cartesiankinetics.com/modules/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://cartesiankinetics.com/platform-architecture/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://cartesiankinetics.com/platform-overview/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        }
+      ],
+      "proof_points": []
+    },
+    {
+      "name": "Carte+",
+      "description": "Carte+ is a rack-native warehouse automation system that automates storage, retrieval, vertical movement and aisle-to-aisle transfer in compatible existing rack environments. Robots shuttle totes or cartons across rack levels; modular rails mount to existing racks; an overhead Bot Path transfers robots between aisles; integrated lifts move loads between elevations; and Cartesian software coordinates robots, lifts, routing, inventory movement and workflow priorities while connecting to WMS and OMS systems. The system is designed for brownfield warehouses, mezzanines and multi-level storage, can be deployed by aisle, workflow or area, and does not require wholesale rack replacement; the vendor says it can go live in approximately 6–8 weeks after equipment arrives and the facility is ready. Cartesian’s published examples include a four-level mezzanine with eight-foot clearances, 16 robots and a 4,410-square-foot footprint, reporting 1,100 units per hour, 85% labor reduction and a 1.5-year projected ROI.",
+      "source_url": "https://cartesiankinetics.com/carte/",
+      "kind": "product",
+      "confidence": "High",
+      "why": "Carte+ is the vendor’s named physical Omni Rack Robotics system, with a dedicated product page, components, deployment model and warehouse use cases.",
+      "citations": [
+        {
+          "url": "https://cartesiankinetics.com/carte/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://cartesiankinetics.com/faqs/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://cartesiankinetics.com/case-studies/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://cartesiankinetics.com/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.plantservices.com/voices/what-works/article/55341244/case-study-retrofittable-robotic-automation-system-modernizes-existing-warehouse-operations",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.prweb.com/releases/hji-supply-chain-solutions-selects-cartesian-kinetics-carte-robotic-solution-to-increase-throughput-by-5x-302680932.html",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        }
+      ],
+      "proof_points": [
+        {
+          "customer": "North Bay Distribution",
+          "result": "Plant Services reported a customer-facility result of a 5x increase in worker productivity and a 10x decrease in worker error rates; the article identifies North Bay Distribution as the 3PL partner using Carte+ for multi-tenant B2C piece-picking fulfillment.",
+          "url": "https://www.plantservices.com/voices/what-works/article/55341244/case-study-retrofittable-robotic-automation-system-modernizes-existing-warehouse-operations",
+          "url_ok": true
+        },
+        {
+          "customer": "HJI Supply Chain Solutions",
+          "result": "Cartesian Kinetics announced a Carte+ deployment at HJI’s Louisville fulfillment center targeting up to a 5x throughput increase and a 50% reduction in labor requirements while retaining the existing warehouse footprint. The announcement described the system as in deployment, so these are announced deployment results rather than independently verified post-go-live results.",
+          "url": "https://www.prweb.com/releases/hji-supply-chain-solutions-selects-cartesian-kinetics-carte-robotic-solution-to-increase-throughput-by-5x-302680932.html",
+          "url_ok": true
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://cartesiankinetics.com/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://cartesiankinetics.com/platform-overview/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://cartesiankinetics.com/platform-architecture/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://cartesiankinetics.com/modules/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://cartesiankinetics.com/carte/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://cartesiankinetics.com/digital-twin/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://cartesiankinetics.com/digital-twins-for-warehouses/",
+      "ok": false,
+      "state": "dead",
+      "status": 404
+    },
+    {
+      "url": "https://cartesiankinetics.com/case-studies/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://cartesiankinetics.com/faqs/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://cartesiankinetics.com/solutions-by-workflow/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.plantservices.com/voices/what-works/article/55341244/case-study-retrofittable-robotic-automation-system-modernizes-existing-warehouse-operations",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.prweb.com/releases/hji-supply-chain-solutions-selects-cartesian-kinetics-carte-robotic-solution-to-increase-throughput-by-5x-302680932.html",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    }
+  ],
+  "stats": {
+    "searches": 5,
+    "returned": 6,
+    "citations": 12,
+    "citationsOk": 11,
+    "citationsBlocked": 0,
+    "citationsDead": 1,
+    "proofPoints": 2,
+    "repaired": false
+  },
+  "error": null,
+  "warnings": [
+    "1 cited URL(s) did not resolve"
+  ],
+  "elapsedMs": 37235,
+  "attempts": [
+    {
+      "data": {
+        "note": "Cartesian Kinetics sells warehouse-focused software modules and the Carte+ physical automation system. I counted the Cartesian Platform as an umbrella software offering because the vendor presents it as a deployable foundation, and counted eCarte+, CarteCloud, CarteEdge, CarteIntel and Carte+ separately because the vendor says customers can start with the module they need and add capabilities later. CarteLogic was not counted separately because Cartesian explicitly describes it as a control capability inside CarteEdge. Industry pages, workflow pages, connected-automation references and professional services were excluded as markets, capabilities or services rather than standalone offerings.",
+        "sources": [
+          "https://cartesiankinetics.com/",
+          "https://cartesiankinetics.com/platform-overview/",
+          "https://cartesiankinetics.com/platform-architecture/",
+          "https://cartesiankinetics.com/modules/",
+          "https://cartesiankinetics.com/carte/",
+          "https://cartesiankinetics.com/digital-twin/",
+          "https://cartesiankinetics.com/digital-twins-for-warehouses/",
+          "https://cartesiankinetics.com/case-studies/",
+          "https://cartesiankinetics.com/faqs/",
+          "https://cartesiankinetics.com/solutions-by-workflow/",
+          "https://www.plantservices.com/voices/what-works/article/55341244/case-study-retrofittable-robotic-automation-system-modernizes-existing-warehouse-operations",
+          "https://www.prweb.com/releases/hji-supply-chain-solutions-selects-cartesian-kinetics-carte-robotic-solution-to-increase-throughput-by-5x-302680932.html"
+        ],
+        "offerings": [
+          {
+            "name": "Cartesian Platform",
+            "description": "The Cartesian Platform is the vendor’s software foundation for connecting warehouse systems, operating context, digital-twin validation, operational intelligence, orchestration and physical execution. It brings together orders, inventory, WMS and OMS data, facility constraints, workflows, resources and existing automation so the operation can be modeled, coordinated and progressively automated. In practice, the platform connects through APIs, events, connectors, data mapping and master-data synchronization, then passes coordinated work to Carte+, connected automation and human workflows. It is suited to brownfield warehouses that want to retain existing WMS, OMS, ERP, TMS, racking and automation rather than replace the whole operating stack.",
+            "source_url": "https://cartesiankinetics.com/platform-overview/",
+            "kind": "software",
+            "confidence": "High",
+            "why": "The vendor presents the Cartesian Platform as a named software-defined foundation spanning warehouse context, intelligence, orchestration and execution.",
+            "citations": [
+              "https://cartesiankinetics.com/platform-overview/",
+              "https://cartesiankinetics.com/platform-architecture/",
+              "https://cartesiankinetics.com/"
+            ],
+            "proof_points": []
+          },
+          {
+            "name": "eCarte+",
+            "description": "eCarte+ is Cartesian Kinetics’ warehouse Digital Twin for modeling the current operation and testing proposed automation before physical deployment. It represents facility layout, racks, inventory, workflows, labor patterns, demand, resources and constraints, then simulates order profiles, SKU behavior, volume changes, routing, queues and automation configurations. The system can evaluate throughput, utilization, bottlenecks, system sizing and implementation phases, and can also support virtual commissioning of interfaces, task sequences, routing logic and exception handling. It suits warehouse operators that need to validate a brownfield automation design and business case before installing equipment.",
+            "source_url": "https://cartesiankinetics.com/digital-twin/",
+            "kind": "software",
+            "confidence": "High",
+            "why": "eCarte+ has its own product name and page, appears in the vendor’s platform taxonomy, and is described as a module that can be introduced before physical automation.",
+            "citations": [
+              "https://cartesiankinetics.com/digital-twin/",
+              "https://cartesiankinetics.com/modules/",
+              "https://cartesiankinetics.com/faqs/",
+              "https://cartesiankinetics.com/digital-twins-for-warehouses/"
+            ],
+            "proof_points": []
+          },
+          {
+            "name": "CarteCloud",
+            "description": "CarteCloud is the shared operating-context and planning module in the Cartesian Platform. It brings orders, inventory, priorities, operating rules, commitments, constraints and capacity into a common warehouse context so enterprise demand can be translated into sequenced executable work. Its inputs include operational data from existing enterprise systems and warehouse workflows; the output is the planning context used by the platform’s orchestration and execution layers. It is suited to distribution and fulfillment operations that need a common planning layer without replacing the host WMS or other enterprise systems.",
+            "source_url": "https://cartesiankinetics.com/modules/",
+            "kind": "software",
+            "confidence": "Medium",
+            "why": "The vendor names CarteCloud as a specialized module and says customers can start with the module needed today and add others later.",
+            "citations": [
+              "https://cartesiankinetics.com/modules/",
+              "https://cartesiankinetics.com/platform-architecture/",
+              "https://cartesiankinetics.com/platform-overview/"
+            ],
+            "proof_points": []
+          },
+          {
+            "name": "CarteEdge",
+            "description": "CarteEdge is the platform’s orchestration and responsive local-execution module. It dispatches tasks, assigns resources, adapts routes and synchronizes robots, lifts, transfer paths and connected automation close to the live warehouse operation. CarteEdge uses current priorities, inventory, workflow state, exceptions and resource availability to determine what should happen next, while its embedded CarteLogic capability handles equipment-level command, state, protection and movement logic. It is suited to warehouses coordinating multiple automation types and human workflows around changing demand and exceptions.",
+            "source_url": "https://cartesiankinetics.com/modules/",
+            "kind": "software",
+            "confidence": "Medium",
+            "why": "CarteEdge is listed as a separate platform module for orchestration and control, while CarteLogic is explicitly nested inside it.",
+            "citations": [
+              "https://cartesiankinetics.com/modules/",
+              "https://cartesiankinetics.com/platform-architecture/",
+              "https://cartesiankinetics.com/platform-overview/"
+            ],
+            "proof_points": []
+          },
+          {
+            "name": "CarteIntel",
+            "description": "CarteIntel is Cartesian Kinetics’ operational-intelligence module for turning live events and telemetry into warehouse performance visibility. It organizes information across throughput, utilization, equipment health, exceptions, bottlenecks and modeled-versus-live performance so operators can understand what changed and inform the next decision. The module depends on execution data from Carte+, connected automation and warehouse workflows, and feeds operating outcomes back into the platform’s planning, orchestration and Digital Twin loop. It is suited to distribution and fulfillment sites that need ongoing measurement and improvement after go-live.",
+            "source_url": "https://cartesiankinetics.com/modules/",
+            "kind": "software",
+            "confidence": "Medium",
+            "why": "The vendor lists CarteIntel as a named platform module with its own role—measure and improve—rather than only describing operational intelligence as a generic feature.",
+            "citations": [
+              "https://cartesiankinetics.com/modules/",
+              "https://cartesiankinetics.com/platform-architecture/",
+              "https://cartesiankinetics.com/platform-overview/"
+            ],
+            "proof_points": []
+          },
+          {
+            "name": "Carte+",
+            "description": "Carte+ is a rack-native warehouse automation system that automates storage, retrieval, vertical movement and aisle-to-aisle transfer in compatible existing rack environments. Robots shuttle totes or cartons across rack levels; modular rails mount to existing racks; an overhead Bot Path transfers robots between aisles; integrated lifts move loads between elevations; and Cartesian software coordinates robots, lifts, routing, inventory movement and workflow priorities while connecting to WMS and OMS systems. The system is designed for brownfield warehouses, mezzanines and multi-level storage, can be deployed by aisle, workflow or area, and does not require wholesale rack replacement; the vendor says it can go live in approximately 6–8 weeks after equipment arrives and the facility is ready. Cartesian’s published examples include a four-level mezzanine with eight-foot clearances, 16 robots and a 4,410-square-foot footprint, reporting 1,100 units per hour, 85% labor reduction and a 1.5-year projected ROI.",
+            "source_url": "https://cartesiankinetics.com/carte/",
+            "kind": "product",
+            "confidence": "High",
+            "why": "Carte+ is the vendor’s named physical Omni Rack Robotics system, with a dedicated product page, components, deployment model and warehouse use cases.",
+            "citations": [
+              "https://cartesiankinetics.com/carte/",
+              "https://cartesiankinetics.com/faqs/",
+              "https://cartesiankinetics.com/case-studies/",
+              "https://cartesiankinetics.com/",
+              "https://www.plantservices.com/voices/what-works/article/55341244/case-study-retrofittable-robotic-automation-system-modernizes-existing-warehouse-operations",
+              "https://www.prweb.com/releases/hji-supply-chain-solutions-selects-cartesian-kinetics-carte-robotic-solution-to-increase-throughput-by-5x-302680932.html"
+            ],
+            "proof_points": [
+              {
+                "customer": "North Bay Distribution",
+                "result": "Plant Services reported a customer-facility result of a 5x increase in worker productivity and a 10x decrease in worker error rates; the article identifies North Bay Distribution as the 3PL partner using Carte+ for multi-tenant B2C piece-picking fulfillment.",
+                "url": "https://www.plantservices.com/voices/what-works/article/55341244/case-study-retrofittable-robotic-automation-system-modernizes-existing-warehouse-operations"
+              },
+              {
+                "customer": "HJI Supply Chain Solutions",
+                "result": "Cartesian Kinetics announced a Carte+ deployment at HJI’s Louisville fulfillment center targeting up to a 5x throughput increase and a 50% reduction in labor requirements while retaining the existing warehouse footprint. The announcement described the system as in deployment, so these are announced deployment results rather than independently verified post-go-live results.",
+                "url": "https://www.prweb.com/releases/hji-supply-chain-solutions-selects-cartesian-kinetics-carte-robotic-solution-to-increase-throughput-by-5x-302680932.html"
+              }
+            ]
+          }
+        ]
+      },
+      "offerings": [
+        {
+          "name": "Cartesian Platform",
+          "description": "The Cartesian Platform is the vendor’s software foundation for connecting warehouse systems, operating context, digital-twin validation, operational intelligence, orchestration and physical execution. It brings together orders, inventory, WMS and OMS data, facility constraints, workflows, resources and existing automation so the operation can be modeled, coordinated and progressively automated. In practice, the platform connects through APIs, events, connectors, data mapping and master-data synchronization, then passes coordinated work to Carte+, connected automation and human workflows. It is suited to brownfield warehouses that want to retain existing WMS, OMS, ERP, TMS, racking and automation rather than replace the whole operating stack.",
+          "source_url": "https://cartesiankinetics.com/platform-overview/",
+          "kind": "software",
+          "confidence": "High",
+          "why": "The vendor presents the Cartesian Platform as a named software-defined foundation spanning warehouse context, intelligence, orchestration and execution.",
+          "citations": [
+            {
+              "url": "https://cartesiankinetics.com/platform-overview/",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://cartesiankinetics.com/platform-architecture/",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://cartesiankinetics.com/",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            }
+          ],
+          "proof_points": []
+        },
+        {
+          "name": "eCarte+",
+          "description": "eCarte+ is Cartesian Kinetics’ warehouse Digital Twin for modeling the current operation and testing proposed automation before physical deployment. It represents facility layout, racks, inventory, workflows, labor patterns, demand, resources and constraints, then simulates order profiles, SKU behavior, volume changes, routing, queues and automation configurations. The system can evaluate throughput, utilization, bottlenecks, system sizing and implementation phases, and can also support virtual commissioning of interfaces, task sequences, routing logic and exception handling. It suits warehouse operators that need to validate a brownfield automation design and business case before installing equipment.",
+          "source_url": "https://cartesiankinetics.com/digital-twin/",
+          "kind": "software",
+          "confidence": "High",
+          "why": "eCarte+ has its own product name and page, appears in the vendor’s platform taxonomy, and is described as a module that can be introduced before physical automation.",
+          "citations": [
+            {
+              "url": "https://cartesiankinetics.com/digital-twin/",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://cartesiankinetics.com/modules/",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://cartesiankinetics.com/faqs/",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://cartesiankinetics.com/digital-twins-for-warehouses/",
+              "ok": false,
+              "state": "dead",
+              "status": 404
+            }
+          ],
+          "proof_points": []
+        },
+        {
+          "name": "CarteCloud",
+          "description": "CarteCloud is the shared operating-context and planning module in the Cartesian Platform. It brings orders, inventory, priorities, operating rules, commitments, constraints and capacity into a common warehouse context so enterprise demand can be translated into sequenced executable work. Its inputs include operational data from existing enterprise systems and warehouse workflows; the output is the planning context used by the platform’s orchestration and execution layers. It is suited to distribution and fulfillment operations that need a common planning layer without replacing the host WMS or other enterprise systems.",
+          "source_url": "https://cartesiankinetics.com/modules/",
+          "kind": "software",
+          "confidence": "Medium",
+          "why": "The vendor names CarteCloud as a specialized module and says customers can start with the module needed today and add others later.",
+          "citations": [
+            {
+              "url": "https://cartesiankinetics.com/modules/",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://cartesiankinetics.com/platform-architecture/",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://cartesiankinetics.com/platform-overview/",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            }
+          ],
+          "proof_points": []
+        },
+        {
+          "name": "CarteEdge",
+          "description": "CarteEdge is the platform’s orchestration and responsive local-execution module. It dispatches tasks, assigns resources, adapts routes and synchronizes robots, lifts, transfer paths and connected automation close to the live warehouse operation. CarteEdge uses current priorities, inventory, workflow state, exceptions and resource availability to determine what should happen next, while its embedded CarteLogic capability handles equipment-level command, state, protection and movement logic. It is suited to warehouses coordinating multiple automation types and human workflows around changing demand and exceptions.",
+          "source_url": "https://cartesiankinetics.com/modules/",
+          "kind": "software",
+          "confidence": "Medium",
+          "why": "CarteEdge is listed as a separate platform module for orchestration and control, while CarteLogic is explicitly nested inside it.",
+          "citations": [
+            {
+              "url": "https://cartesiankinetics.com/modules/",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://cartesiankinetics.com/platform-architecture/",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://cartesiankinetics.com/platform-overview/",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            }
+          ],
+          "proof_points": []
+        },
+        {
+          "name": "CarteIntel",
+          "description": "CarteIntel is Cartesian Kinetics’ operational-intelligence module for turning live events and telemetry into warehouse performance visibility. It organizes information across throughput, utilization, equipment health, exceptions, bottlenecks and modeled-versus-live performance so operators can understand what changed and inform the next decision. The module depends on execution data from Carte+, connected automation and warehouse workflows, and feeds operating outcomes back into the platform’s planning, orchestration and Digital Twin loop. It is suited to distribution and fulfillment sites that need ongoing measurement and improvement after go-live.",
+          "source_url": "https://cartesiankinetics.com/modules/",
+          "kind": "software",
+          "confidence": "Medium",
+          "why": "The vendor lists CarteIntel as a named platform module with its own role—measure and improve—rather than only describing operational intelligence as a generic feature.",
+          "citations": [
+            {
+              "url": "https://cartesiankinetics.com/modules/",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://cartesiankinetics.com/platform-architecture/",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://cartesiankinetics.com/platform-overview/",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            }
+          ],
+          "proof_points": []
+        },
+        {
+          "name": "Carte+",
+          "description": "Carte+ is a rack-native warehouse automation system that automates storage, retrieval, vertical movement and aisle-to-aisle transfer in compatible existing rack environments. Robots shuttle totes or cartons across rack levels; modular rails mount to existing racks; an overhead Bot Path transfers robots between aisles; integrated lifts move loads between elevations; and Cartesian software coordinates robots, lifts, routing, inventory movement and workflow priorities while connecting to WMS and OMS systems. The system is designed for brownfield warehouses, mezzanines and multi-level storage, can be deployed by aisle, workflow or area, and does not require wholesale rack replacement; the vendor says it can go live in approximately 6–8 weeks after equipment arrives and the facility is ready. Cartesian’s published examples include a four-level mezzanine with eight-foot clearances, 16 robots and a 4,410-square-foot footprint, reporting 1,100 units per hour, 85% labor reduction and a 1.5-year projected ROI.",
+          "source_url": "https://cartesiankinetics.com/carte/",
+          "kind": "product",
+          "confidence": "High",
+          "why": "Carte+ is the vendor’s named physical Omni Rack Robotics system, with a dedicated product page, components, deployment model and warehouse use cases.",
+          "citations": [
+            {
+              "url": "https://cartesiankinetics.com/carte/",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://cartesiankinetics.com/faqs/",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://cartesiankinetics.com/case-studies/",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://cartesiankinetics.com/",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://www.plantservices.com/voices/what-works/article/55341244/case-study-retrofittable-robotic-automation-system-modernizes-existing-warehouse-operations",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://www.prweb.com/releases/hji-supply-chain-solutions-selects-cartesian-kinetics-carte-robotic-solution-to-increase-throughput-by-5x-302680932.html",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            }
+          ],
+          "proof_points": [
+            {
+              "customer": "North Bay Distribution",
+              "result": "Plant Services reported a customer-facility result of a 5x increase in worker productivity and a 10x decrease in worker error rates; the article identifies North Bay Distribution as the 3PL partner using Carte+ for multi-tenant B2C piece-picking fulfillment.",
+              "url": "https://www.plantservices.com/voices/what-works/article/55341244/case-study-retrofittable-robotic-automation-system-modernizes-existing-warehouse-operations",
+              "url_ok": true
+            },
+            {
+              "customer": "HJI Supply Chain Solutions",
+              "result": "Cartesian Kinetics announced a Carte+ deployment at HJI’s Louisville fulfillment center targeting up to a 5x throughput increase and a 50% reduction in labor requirements while retaining the existing warehouse footprint. The announcement described the system as in deployment, so these are announced deployment results rather than independently verified post-go-live results.",
+              "url": "https://www.prweb.com/releases/hji-supply-chain-solutions-selects-cartesian-kinetics-carte-robotic-solution-to-increase-throughput-by-5x-302680932.html",
+              "url_ok": true
+            }
+          ]
+        }
+      ],
+      "sources": [
+        {
+          "url": "https://cartesiankinetics.com/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://cartesiankinetics.com/platform-overview/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://cartesiankinetics.com/platform-architecture/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://cartesiankinetics.com/modules/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://cartesiankinetics.com/carte/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://cartesiankinetics.com/digital-twin/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://cartesiankinetics.com/digital-twins-for-warehouses/",
+          "ok": false,
+          "state": "dead",
+          "status": 404
+        },
+        {
+          "url": "https://cartesiankinetics.com/case-studies/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://cartesiankinetics.com/faqs/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://cartesiankinetics.com/solutions-by-workflow/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.plantservices.com/voices/what-works/article/55341244/case-study-retrofittable-robotic-automation-system-modernizes-existing-warehouse-operations",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.prweb.com/releases/hji-supply-chain-solutions-selects-cartesian-kinetics-carte-robotic-solution-to-increase-throughput-by-5x-302680932.html",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        }
+      ],
+      "searches": 5,
+      "problems": [],
+      "actions": [
+        {
+          "kind": "search",
+          "value": "site:cartesiankinetics.com Cartesian Kinetics products warehouse distribution",
+          "status": "completed"
+        },
+        {
+          "kind": "search",
+          "value": "site:cartesiankinetics.com Cartesian Kinetics platform solutions warehouse",
+          "status": "completed"
+        },
+        {
+          "kind": "search",
+          "value": "Cartesian Kinetics customer warehouse deployment case study",
+          "status": "completed"
+        },
+        {
+          "kind": "open",
+          "value": "https://cartesiankinetics.com/carte/",
+          "status": "completed"
+        },
+        {
+          "kind": "open",
+          "value": "https://cartesiankinetics.com/case-studies/",
+          "status": "completed"
+        },
+        {
+          "kind": "search",
+          "value": "site:cartesiankinetics.com/cartecloud CarteCloud Cartesian Kinetics",
+          "status": "completed"
+        },
+        {
+          "kind": "search",
+          "value": "site:cartesiankinetics.com/modules Cartesian Kinetics modules",
+          "status": "completed"
+        },
+        {
+          "kind": "search",
+          "value": "site:cartesiankinetics.com \"eCarte+\"",
+          "status": "completed"
+        },
+        {
+          "kind": "search",
+          "value": "site:cartesiankinetics.com HJI Supply Chain Solutions Carte+ results",
+          "status": "completed"
+        },
+        {
+          "kind": "search",
+          "value": "\"Cartesian Kinetics\" \"HJI Supply Chain Solutions\"",
+          "status": "completed"
+        },
+        {
+          "kind": "search",
+          "value": "\"Cartesian Kinetics\" customer deployment warehouse",
+          "status": "completed"
+        }
+      ],
+      "usage": {
+        "inputTokens": 46857,
+        "outputTokens": 3156,
+        "reasoningTokens": 1079,
+        "cachedTokens": 6908,
+        "totalTokens": 50013
+      },
+      "model": "gpt-5.6-luna",
+      "reason": "initial"
+    }
+  ]
+}

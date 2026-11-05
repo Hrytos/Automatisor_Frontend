@@ -1,0 +1,70 @@
+{
+  "domain": "matthewsautomation.com",
+  "vendor": "",
+  "at": "2026-09-10T09:27:58.832Z",
+  "elapsedMs": 20431,
+  "model": "gpt-5.6-luna",
+  "outcome": {
+    "name": "Conveyor and Sorter Controls / Re-Control",
+    "goodFit": [
+      "Omni-channel distribution centre",
+      "High-volume distributor",
+      "Conveyors, sorters, ASRS, robotics, put walls, or picking systems requiring coordinated control",
+      "Automation equipment from multiple vendors or previously separate control systems",
+      "New automation installation, retrofit of existing equipment, or a combination of new and existing equipment"
+    ],
+    "badFit": [
+      "No conveyors, sorters, ASRS, robotics, put walls, or picking systems to connect and control",
+      "Fully manual material flow with no automated equipment interfaces",
+      "No warehouse software or host system available for control-data integration",
+      "Single isolated automation asset with no requirement to coordinate equipment flow across systems"
+    ],
+    "citations": 4,
+    "citationsOk": 0,
+    "warnings": [
+      "4 cited URL(s) are behind bot protection — content unconfirmed"
+    ]
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "reason": "initial",
+      "searches": [],
+      "opened": [
+        "https://matthewsautomation.com/product-solutions/",
+        "https://matthewsautomation.com/product-solutions/",
+        "https://matthewsautomation.com/mas-brands/pyramid/"
+      ],
+      "usage": {
+        "inputTokens": 18193,
+        "outputTokens": 1988,
+        "reasoningTokens": 1245,
+        "cachedTokens": 0,
+        "totalTokens": 20181
+      },
+      "problems": []
+    }
+  ],
+  "citations": [
+    {
+      "url": "https://matthewsautomation.com/product-solutions/",
+      "state": "blocked",
+      "status": 403
+    },
+    {
+      "url": "https://matthewsautomation.com/solutions/",
+      "state": "blocked",
+      "status": 403
+    },
+    {
+      "url": "https://matthewsautomation.com/modex-2018-achieve-balanced-order-fulfillment-flow-pyramid-director-wes-wcs-software-controls/",
+      "state": "blocked",
+      "status": 403
+    },
+    {
+      "url": "https://matthewsautomation.com/mas-brands/pyramid/",
+      "state": "blocked",
+      "status": 403
+    }
+  ]
+}

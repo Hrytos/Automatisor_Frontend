@@ -1,0 +1,70 @@
+{
+  "step": 5,
+  "mode": "discover",
+  "ok": true,
+  "criteria": "2M+ cases moved annually",
+  "segment": {
+    "rank": 3,
+    "name": "Annual Case Volume",
+    "axis": "scale",
+    "criteria": "2M+ cases moved annually",
+    "why": "This vendor-published volume bar identifies operations large enough to justify prioritizing CaseFlow."
+  },
+  "corpus": {
+    "accounts": 2,
+    "sites": 3,
+    "siteIds": [
+      "779ae75c-49d5-4845-b011-6f8f24293d39",
+      "fd1a7e7b-fa3c-4fa6-ad04-885e5c4e93e1",
+      "a6eeddb5-2dfa-4587-a98b-e8e6a89040b1"
+    ]
+  },
+  "clarifications": [
+    {
+      "id": "q1",
+      "question": "When the research reports annual carton throughput rather than cases, should those cartons count as cases for this criterion?",
+      "answer": "Count only volumes explicitly labeled cases; do not treat carton counts as case counts."
+    }
+  ],
+  "resolvedCriteria": "At least 2 million cases moved annually, counting only volumes explicitly labeled as cases and not carton counts.",
+  "assumptions": [],
+  "rankings": [
+    {
+      "siteId": "a6eeddb5-2dfa-4587-a98b-e8e6a89040b1",
+      "accountId": "a44a399c-e27f-48ab-b47f-d3dfb09637a6",
+      "accountName": "Account a44a399c",
+      "address": "1680 Tide Ct, Woodland, CA 95776",
+      "score": 0.25,
+      "fitment": "Low",
+      "evidence": "The site-level research states that the Woodland facility supports retail and wholesale fulfillment of “cases and pallet loads,” and reports a trailer-unloading robot operating at 300–650 cases per hour. However, it provides no annual case volume for this address. The account-level figure of more than 30 million units shipped annually is not site-specific and is not explicitly labeled as cases, while carton counts are excluded by the criterion; therefore the required threshold of at least 2 million annually is unestablished."
+    },
+    {
+      "siteId": "fd1a7e7b-fa3c-4fa6-ad04-885e5c4e93e1",
+      "accountId": "e68c4248-ee65-48e2-ac20-221aefd5bd1a",
+      "accountName": "Target Corporation is identified as the company's registered legal entity name.",
+      "address": "1100 Valley Rd, Oconomowoc, WI 53066",
+      "score": 0.1,
+      "fitment": "Low",
+      "evidence": "Business Insider reports that this site processes about 40 million outbound cartons annually, with typical weekly volume of about 600,000 cartons and holiday volume above 1 million cartons. However, the criteria excludes carton counts and requires volumes explicitly labeled as cases; no annual case count is provided, so the 40-million-carton figure cannot establish the threshold."
+    },
+    {
+      "siteId": "779ae75c-49d5-4845-b011-6f8f24293d39",
+      "accountId": "e68c4248-ee65-48e2-ac20-221aefd5bd1a",
+      "accountName": "Target Corporation is identified as the company's registered legal entity name.",
+      "address": "7551 W Morris St, Indianapolis, IN 46231",
+      "score": 0.05,
+      "fitment": "Low",
+      "evidence": "The site-level research establishes regional replenishment, distribution, receiving, and picking activity, but provides no annual volume explicitly labeled as cases. The references to a 1.4-million-square-foot facility, pallet racking, and ongoing replenishment do not establish that at least 2 million cases are moved annually."
+    }
+  ],
+  "stats": {
+    "ranked": 3,
+    "unranked": 0,
+    "high": 0,
+    "medium": 0,
+    "low": 3
+  },
+  "elapsedMs": 6710,
+  "model": "gpt-5.6-luna",
+  "domain": "vecnarobotics.com"
+}

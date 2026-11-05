@@ -101,30 +101,25 @@ const isValidHttpUrl = (value) => {
   }
 }
 
-export const supabaseConfigError =
-  !supabaseUrl || !supabaseAnonKey
-    ? 'Missing VITE_SUPABASE_URL or VITE_SUPABASE_ANON_KEY in .env.local'
-    : !isValidHttpUrl(supabaseUrl)
-      ? 'VITE_SUPABASE_URL must be a valid https:// URL (e.g. https://xxxx.supabase.co). Update .env.local and restart npm run dev.'
-      : null
-
-function warnIfServiceRoleInBrowser(key) {
-  if (typeof window === 'undefined' || !key) return
+function jwtRole(key) {
+  if (!key) return ''
   try {
-    const payload = JSON.parse(atob(key.split('.')[1] || ''))
-    if (payload?.role === 'service_role') {
-      console.error(
-        '[supabase] VITE_SUPABASE_ANON_KEY decodes as service_role, not anon. ' +
-          'The browser must use the anon public key (Dashboard → Project Settings → API → anon). ' +
-          'That is correct even when RLS is off — service_role belongs in server secrets only (edge functions, local scripts). ' +
-          'Auth signup/confirm emails will misbehave with service_role in the client. Rotate the service_role secret if it was ever shipped in a frontend bundle.',
-      )
-    }
+    return JSON.parse(atob(key.split('.')[1] || ''))?.role || ''
   } catch {
-    // ignore
+    return ''
   }
 }
 
+const serviceRoleInBrowser = jwtRole(supabaseAnonKey) === 'service_role'
+
+export const supabaseConfigError = serviceRoleInBrowser
+  ? 'VITE_SUPABASE_ANON_KEY is the service_role secret. Use the anon public key (Supabase → Project Settings → API → anon). The service_role key belongs in backend/.env only.'
+  : !supabaseUrl || !supabaseAnonKey
+    ? 'Missing VITE_SUPABASE_URL or VITE_SUPABASE_ANON_KEY in frontend/.env.local'
+    : !isValidHttpUrl(supabaseUrl)
+      ? 'VITE_SUPABASE_URL must be a valid https:// URL (e.g. https://xxxx.supabase.co). Update frontend/.env.local and restart npm run dev.'
+      : null
+
 export const supabase = supabaseConfigError
   ? null
-  : (warnIfServiceRoleInBrowser(supabaseAnonKey), createClient(supabaseUrl, supabaseAnonKey))
+  : createClient(supabaseUrl, supabaseAnonKey)

@@ -62,7 +62,7 @@ export async function sendChatShareEmail({
   const first = firstNameOf(actorName) || 'A teammate'
   const company = clean(companyName, 120)
   const title = clean(chatTitle, 160) || 'Ask chat'
-  const note = String(message || '').trim().slice(0, 500)
+  const note = String(message || '').trim().slice(0, 1000)
   const detailLabel = clean(detail?.label, 40)
   const detailValue = clean(detail?.value, 300)
   const hasDetail = !!(detailLabel && detailValue)

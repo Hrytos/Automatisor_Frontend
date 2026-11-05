@@ -1,0 +1,751 @@
+{
+  "domain": "matthewsautomation.com",
+  "vendor": "",
+  "mode": "agent",
+  "offerings": [
+    {
+      "name": "NEXUS WES Software",
+      "description": "NEXUS is a warehouse execution system that acts as a centralized intelligence layer for distribution-centre operations. It takes real-time inputs from automation and from inventory, order, labour and transportation activity, then coordinates automated subsystems, balances work and manages material flow. The platform is intended to sit below a WMS and integrate with conveyors, sorters, robotics, picking systems and other warehouse equipment. A Pyramid WES deployment described by the vendor increased order throughput fivefold and SKU count fourfold for an unnamed e-grocery brand, but the source does not identify the customer by name.",
+      "source_url": "https://matthewsautomation.com/warehouse-execution-systems/",
+      "kind": "software",
+      "confidence": "High",
+      "why": "The vendor gives NEXUS its own WES product identity and describes it as a deployable platform for distribution-centre operations.",
+      "citations": [
+        {
+          "url": "https://matthewsautomation.com/warehouse-execution-systems/",
+          "ok": false,
+          "state": "blocked",
+          "status": 403
+        },
+        {
+          "url": "https://matthewsautomation.com/",
+          "ok": false,
+          "state": "blocked",
+          "status": 403
+        },
+        {
+          "url": "https://matthewsautomation.com/solutions/",
+          "ok": false,
+          "state": "blocked",
+          "status": 403
+        },
+        {
+          "url": "https://matthewsautomation.com/wp-content/uploads/2015/12/Pyramid_AppBrief_E-Grocery.pdf",
+          "ok": false,
+          "state": "blocked",
+          "status": 403
+        }
+      ],
+      "proof_points": []
+    },
+    {
+      "name": "Pyramid Director WCS",
+      "description": "Pyramid Director is a warehouse control system combining software and controls to supervise and manage distribution-centre operations. It integrates with WMS platforms and controls equipment such as conveyors, sorters, scanners, print-and-apply lines, autobaggers and other automated material-handling systems. In an apparel e-commerce application, Director WCS downloaded orders from a Manhattan WMS, tracked merchandise by barcode, coordinated invoice and collateral insertion, and controlled package verification and routing to shipping. The vendor’s case-study page reports that a separate ecommerce apparel deployment increased insertion, bagging and labelling output to 20 orders per minute, but it does not name the customer.",
+      "source_url": "https://matthewsautomation.com/product-solutions/",
+      "kind": "software",
+      "confidence": "High",
+      "why": "Pyramid Director is explicitly named by the vendor as its Warehouse Control System and is described as combining software and controls for DC operations.",
+      "citations": [
+        {
+          "url": "https://matthewsautomation.com/product-solutions/",
+          "ok": false,
+          "state": "blocked",
+          "status": 403
+        },
+        {
+          "url": "https://matthewsautomation.com/",
+          "ok": false,
+          "state": "blocked",
+          "status": 403
+        },
+        {
+          "url": "https://matthewsautomation.com/wp-content/uploads/2015/12/2024_AppBrief_E-CommerceAutobaggerRecontrol.pdf",
+          "ok": false,
+          "state": "blocked",
+          "status": 403
+        },
+        {
+          "url": "https://matthewsautomation.com/case-studies/",
+          "ok": false,
+          "state": "blocked",
+          "status": 403
+        }
+      ],
+      "proof_points": []
+    },
+    {
+      "name": "Conveyor and Sorter Controls / Re-Control",
+      "description": "This offering connects and controls conveyors, sorters and other material-handling technologies in a distribution centre. Pyramid uses PLC-based controls to manage equipment flow and can apply the system to new installations, retrofit projects or combinations of new and existing equipment. The controls can connect conveyors, sorters, ASRS, robotics, put walls and picking systems, with integration to warehouse software and automation equipment. The vendor does not publish a standard installation duration or a named customer result for this offering.",
+      "source_url": "https://matthewsautomation.com/product-solutions/",
+      "kind": "product",
+      "confidence": "High",
+      "why": "The vendor lists Conveyor and Sorter Controls / Re-Control as a distinct order-fulfilment product solution covering both new deployments and retrofits.",
+      "citations": [
+        {
+          "url": "https://matthewsautomation.com/product-solutions/",
+          "ok": false,
+          "state": "blocked",
+          "status": 403
+        },
+        {
+          "url": "https://matthewsautomation.com/solutions/",
+          "ok": false,
+          "state": "blocked",
+          "status": 403
+        },
+        {
+          "url": "https://matthewsautomation.com/modex-2018-achieve-balanced-order-fulfillment-flow-pyramid-director-wes-wcs-software-controls/",
+          "ok": false,
+          "state": "blocked",
+          "status": 403
+        }
+      ],
+      "proof_points": []
+    },
+    {
+      "name": "Lightning Pick",
+      "description": "Lightning Pick is a light-directed order-fulfilment system for broken-case and piece picking, kitting, assembly, put-to-light, pack-to-light and related warehouse tasks. Light modules mounted to shelving, flow rack, workstations or other material-handling media illuminate the required location and quantity; the operator confirms the task at the module, while Lightning Pick software manages products, locations, work zones, order priorities and productivity data. Its hardware modules operate independently, which the vendor says supports installation, reconfiguration, maintenance and expansion, and the software integrates with WMS, WES, WCS, ERP and other host systems. In a named eBay Enterprise distribution-centre deployment, RF batch picking fed a conveyor and put-to-light wall, where lights directed items into order cubbies and alerted packers when orders were complete; the source describes productivity and accuracy gains but gives no measured figure.",
+      "source_url": "https://matthewsautomation.com/wp-content/uploads/2023/02/Pick-to-Light-LightningPick_Matthews.pdf",
+      "kind": "product",
+      "confidence": "High",
+      "why": "Lightning Pick is presented as the vendor’s distinct light-directed fulfilment product family with its own hardware, execution software and warehouse applications.",
+      "citations": [
+        {
+          "url": "https://matthewsautomation.com/wp-content/uploads/2023/02/Pick-to-Light-LightningPick_Matthews.pdf",
+          "ok": false,
+          "state": "blocked",
+          "status": 403
+        },
+        {
+          "url": "https://matthewsautomation.com/solutions/",
+          "ok": false,
+          "state": "blocked",
+          "status": 403
+        },
+        {
+          "url": "https://matthewsautomation.com/product-solutions/",
+          "ok": false,
+          "state": "blocked",
+          "status": 403
+        },
+        {
+          "url": "https://matthewsautomation.com/wp-content/uploads/2023/12/direct-sales-company-application-brief-pick-web.pdf",
+          "ok": false,
+          "state": "blocked",
+          "status": 403
+        },
+        {
+          "url": "https://matthewsautomation.com/lightning-pick-pyramid-solutions-installed-at-ebay-enterprise-facility/",
+          "ok": false,
+          "state": "blocked",
+          "status": 403
+        }
+      ],
+      "proof_points": []
+    },
+    {
+      "name": "Material Handling Automation Controls",
+      "description": "Material Handling Automation Controls are customized control systems for automated warehouse equipment, including ASRS, palletizers, light-directed picking, automatic identification and data capture, autonomous vehicles, merges, diverts and scanners. The controls are intended to coordinate individual machines with the wider material-handling and warehouse-control environment rather than operate as standalone conveyance hardware. The vendor does not specify a standard building requirement, installation time or quantified customer result for this offering.",
+      "source_url": "https://matthewsautomation.com/product-solutions/",
+      "kind": "product",
+      "confidence": "Medium",
+      "why": "The vendor lists this as a separate order-fulfilment control offering covering multiple classes of warehouse automation equipment.",
+      "citations": [
+        {
+          "url": "https://matthewsautomation.com/product-solutions/",
+          "ok": false,
+          "state": "blocked",
+          "status": 403
+        },
+        {
+          "url": "https://matthewsautomation.com/solutions/",
+          "ok": false,
+          "state": "blocked",
+          "status": 403
+        }
+      ],
+      "proof_points": []
+    },
+    {
+      "name": "Order Finishing Systems",
+      "description": "Order Finishing Systems are integrated software-and-controls deployments for end-of-line warehouse shipping equipment. The scope includes automatic bag and box filling, packing-slip and collateral insertion, and print-and-apply labelling. In the vendor’s described process, control software coordinates scanners, printers, inserters, baggers, verification and discharge conveyors so completed orders can move to shipping. A case-study page reports output of 20 orders per minute for an unnamed ecommerce apparel retailer, so no named-customer proof point is available.",
+      "source_url": "https://matthewsautomation.com/product-solutions/",
+      "kind": "product",
+      "confidence": "Medium",
+      "why": "The vendor lists Order Finishing Systems as a distinct order-fulfilment solution covering integrated end-of-line equipment and controls.",
+      "citations": [
+        {
+          "url": "https://matthewsautomation.com/product-solutions/",
+          "ok": false,
+          "state": "blocked",
+          "status": 403
+        },
+        {
+          "url": "https://matthewsautomation.com/case-studies/",
+          "ok": false,
+          "state": "blocked",
+          "status": 403
+        },
+        {
+          "url": "https://matthewsautomation.com/wp-content/uploads/2015/12/2024_AppBrief_E-CommerceAutobaggerRecontrol.pdf",
+          "ok": false,
+          "state": "blocked",
+          "status": 403
+        }
+      ],
+      "proof_points": []
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://matthewsautomation.com/",
+      "ok": false,
+      "state": "blocked",
+      "status": 403
+    },
+    {
+      "url": "https://matthewsautomation.com/product-solutions/",
+      "ok": false,
+      "state": "blocked",
+      "status": 403
+    },
+    {
+      "url": "https://matthewsautomation.com/solutions/",
+      "ok": false,
+      "state": "blocked",
+      "status": 403
+    },
+    {
+      "url": "https://matthewsautomation.com/case-studies/",
+      "ok": false,
+      "state": "blocked",
+      "status": 403
+    },
+    {
+      "url": "https://matthewsautomation.com/matthews-automation-now-pyramid/",
+      "ok": false,
+      "state": "blocked",
+      "status": 403
+    },
+    {
+      "url": "https://matthewsautomation.com/wp-content/uploads/2023/02/WES-Software-NEXUS_Matthews.pdf",
+      "ok": false,
+      "state": "blocked",
+      "status": 403
+    },
+    {
+      "url": "https://matthewsautomation.com/wp-content/uploads/2023/02/Pick-to-Light-LightningPick_Matthews.pdf",
+      "ok": false,
+      "state": "blocked",
+      "status": 403
+    },
+    {
+      "url": "https://matthewsautomation.com/wp-content/uploads/2023/12/direct-sales-company-application-brief-pick-web.pdf",
+      "ok": false,
+      "state": "blocked",
+      "status": 403
+    },
+    {
+      "url": "https://matthewsautomation.com/wp-content/uploads/2015/12/Pyramid_AppBrief_E-Grocery.pdf",
+      "ok": false,
+      "state": "blocked",
+      "status": 403
+    },
+    {
+      "url": "https://matthewsautomation.com/lightning-pick-pyramid-solutions-installed-at-ebay-enterprise-facility/",
+      "ok": false,
+      "state": "blocked",
+      "status": 403
+    },
+    {
+      "url": "https://matthewsautomation.com/wp-content/uploads/2024/12/2024_AppBrief_E-CommerceAutobaggerRecontrol.pdf",
+      "ok": false,
+      "state": "blocked",
+      "status": 403
+    },
+    {
+      "url": "https://matthewsautomation.com/projection-picking/",
+      "ok": false,
+      "state": "blocked",
+      "status": 403
+    },
+    {
+      "url": "https://matthewsautomation.com/warehouse-execution-systems/",
+      "ok": false,
+      "state": "blocked",
+      "status": 403
+    },
+    {
+      "url": "https://matthewsautomation.com/wp-content/uploads/2015/12/2024_AppBrief_E-CommerceAutobaggerRecontrol.pdf",
+      "ok": false,
+      "state": "blocked",
+      "status": 403
+    },
+    {
+      "url": "https://matthewsautomation.com/modex-2018-achieve-balanced-order-fulfillment-flow-pyramid-director-wes-wcs-software-controls/",
+      "ok": false,
+      "state": "blocked",
+      "status": 403
+    }
+  ],
+  "stats": {
+    "searches": 3,
+    "returned": 6,
+    "citations": 15,
+    "citationsOk": 0,
+    "citationsBlocked": 15,
+    "citationsDead": 0,
+    "proofPoints": 0,
+    "repaired": false
+  },
+  "error": null,
+  "warnings": [
+    "15 cited URL(s) are behind bot protection — content unconfirmed"
+  ],
+  "elapsedMs": 35890,
+  "attempts": [
+    {
+      "data": {
+        "note": "The supplied domain now presents the business as Pyramid, formerly Matthews Automation Solutions, following Duravant’s acquisition and April 9, 2026 rebrand announcement. I included only warehouse, distribution-centre and fulfilment-centre offerings presented on the vendor’s current site; marking products and non-warehouse applications were excluded.",
+        "sources": [
+          "https://matthewsautomation.com/",
+          "https://matthewsautomation.com/product-solutions/",
+          "https://matthewsautomation.com/solutions/",
+          "https://matthewsautomation.com/case-studies/",
+          "https://matthewsautomation.com/matthews-automation-now-pyramid/",
+          "https://matthewsautomation.com/wp-content/uploads/2023/02/WES-Software-NEXUS_Matthews.pdf",
+          "https://matthewsautomation.com/wp-content/uploads/2023/02/Pick-to-Light-LightningPick_Matthews.pdf",
+          "https://matthewsautomation.com/wp-content/uploads/2023/12/direct-sales-company-application-brief-pick-web.pdf",
+          "https://matthewsautomation.com/wp-content/uploads/2015/12/Pyramid_AppBrief_E-Grocery.pdf",
+          "https://matthewsautomation.com/lightning-pick-pyramid-solutions-installed-at-ebay-enterprise-facility/",
+          "https://matthewsautomation.com/wp-content/uploads/2024/12/2024_AppBrief_E-CommerceAutobaggerRecontrol.pdf",
+          "https://matthewsautomation.com/projection-picking/",
+          "https://matthewsautomation.com/warehouse-execution-systems/"
+        ],
+        "offerings": [
+          {
+            "name": "NEXUS WES Software",
+            "description": "NEXUS is a warehouse execution system that acts as a centralized intelligence layer for distribution-centre operations. It takes real-time inputs from automation and from inventory, order, labour and transportation activity, then coordinates automated subsystems, balances work and manages material flow. The platform is intended to sit below a WMS and integrate with conveyors, sorters, robotics, picking systems and other warehouse equipment. A Pyramid WES deployment described by the vendor increased order throughput fivefold and SKU count fourfold for an unnamed e-grocery brand, but the source does not identify the customer by name.",
+            "source_url": "https://matthewsautomation.com/warehouse-execution-systems/",
+            "kind": "software",
+            "confidence": "High",
+            "why": "The vendor gives NEXUS its own WES product identity and describes it as a deployable platform for distribution-centre operations.",
+            "citations": [
+              "https://matthewsautomation.com/",
+              "https://matthewsautomation.com/solutions/",
+              "https://matthewsautomation.com/warehouse-execution-systems/",
+              "https://matthewsautomation.com/wp-content/uploads/2015/12/Pyramid_AppBrief_E-Grocery.pdf"
+            ],
+            "proof_points": []
+          },
+          {
+            "name": "Pyramid Director WCS",
+            "description": "Pyramid Director is a warehouse control system combining software and controls to supervise and manage distribution-centre operations. It integrates with WMS platforms and controls equipment such as conveyors, sorters, scanners, print-and-apply lines, autobaggers and other automated material-handling systems. In an apparel e-commerce application, Director WCS downloaded orders from a Manhattan WMS, tracked merchandise by barcode, coordinated invoice and collateral insertion, and controlled package verification and routing to shipping. The vendor’s case-study page reports that a separate ecommerce apparel deployment increased insertion, bagging and labelling output to 20 orders per minute, but it does not name the customer.",
+            "source_url": "https://matthewsautomation.com/product-solutions/",
+            "kind": "software",
+            "confidence": "High",
+            "why": "Pyramid Director is explicitly named by the vendor as its Warehouse Control System and is described as combining software and controls for DC operations.",
+            "citations": [
+              "https://matthewsautomation.com/product-solutions/",
+              "https://matthewsautomation.com/",
+              "https://matthewsautomation.com/wp-content/uploads/2015/12/2024_AppBrief_E-CommerceAutobaggerRecontrol.pdf",
+              "https://matthewsautomation.com/case-studies/"
+            ],
+            "proof_points": []
+          },
+          {
+            "name": "Conveyor and Sorter Controls / Re-Control",
+            "description": "This offering connects and controls conveyors, sorters and other material-handling technologies in a distribution centre. Pyramid uses PLC-based controls to manage equipment flow and can apply the system to new installations, retrofit projects or combinations of new and existing equipment. The controls can connect conveyors, sorters, ASRS, robotics, put walls and picking systems, with integration to warehouse software and automation equipment. The vendor does not publish a standard installation duration or a named customer result for this offering.",
+            "source_url": "https://matthewsautomation.com/product-solutions/",
+            "kind": "product",
+            "confidence": "High",
+            "why": "The vendor lists Conveyor and Sorter Controls / Re-Control as a distinct order-fulfilment product solution covering both new deployments and retrofits.",
+            "citations": [
+              "https://matthewsautomation.com/product-solutions/",
+              "https://matthewsautomation.com/solutions/",
+              "https://matthewsautomation.com/modex-2018-achieve-balanced-order-fulfillment-flow-pyramid-director-wes-wcs-software-controls/"
+            ],
+            "proof_points": []
+          },
+          {
+            "name": "Lightning Pick",
+            "description": "Lightning Pick is a light-directed order-fulfilment system for broken-case and piece picking, kitting, assembly, put-to-light, pack-to-light and related warehouse tasks. Light modules mounted to shelving, flow rack, workstations or other material-handling media illuminate the required location and quantity; the operator confirms the task at the module, while Lightning Pick software manages products, locations, work zones, order priorities and productivity data. Its hardware modules operate independently, which the vendor says supports installation, reconfiguration, maintenance and expansion, and the software integrates with WMS, WES, WCS, ERP and other host systems. In a named eBay Enterprise distribution-centre deployment, RF batch picking fed a conveyor and put-to-light wall, where lights directed items into order cubbies and alerted packers when orders were complete; the source describes productivity and accuracy gains but gives no measured figure.",
+            "source_url": "https://matthewsautomation.com/wp-content/uploads/2023/02/Pick-to-Light-LightningPick_Matthews.pdf",
+            "kind": "product",
+            "confidence": "High",
+            "why": "Lightning Pick is presented as the vendor’s distinct light-directed fulfilment product family with its own hardware, execution software and warehouse applications.",
+            "citations": [
+              "https://matthewsautomation.com/wp-content/uploads/2023/02/Pick-to-Light-LightningPick_Matthews.pdf",
+              "https://matthewsautomation.com/solutions/",
+              "https://matthewsautomation.com/product-solutions/",
+              "https://matthewsautomation.com/wp-content/uploads/2023/12/direct-sales-company-application-brief-pick-web.pdf",
+              "https://matthewsautomation.com/lightning-pick-pyramid-solutions-installed-at-ebay-enterprise-facility/"
+            ],
+            "proof_points": []
+          },
+          {
+            "name": "Material Handling Automation Controls",
+            "description": "Material Handling Automation Controls are customized control systems for automated warehouse equipment, including ASRS, palletizers, light-directed picking, automatic identification and data capture, autonomous vehicles, merges, diverts and scanners. The controls are intended to coordinate individual machines with the wider material-handling and warehouse-control environment rather than operate as standalone conveyance hardware. The vendor does not specify a standard building requirement, installation time or quantified customer result for this offering.",
+            "source_url": "https://matthewsautomation.com/product-solutions/",
+            "kind": "product",
+            "confidence": "Medium",
+            "why": "The vendor lists this as a separate order-fulfilment control offering covering multiple classes of warehouse automation equipment.",
+            "citations": [
+              "https://matthewsautomation.com/product-solutions/",
+              "https://matthewsautomation.com/solutions/"
+            ],
+            "proof_points": []
+          },
+          {
+            "name": "Order Finishing Systems",
+            "description": "Order Finishing Systems are integrated software-and-controls deployments for end-of-line warehouse shipping equipment. The scope includes automatic bag and box filling, packing-slip and collateral insertion, and print-and-apply labelling. In the vendor’s described process, control software coordinates scanners, printers, inserters, baggers, verification and discharge conveyors so completed orders can move to shipping. A case-study page reports output of 20 orders per minute for an unnamed ecommerce apparel retailer, so no named-customer proof point is available.",
+            "source_url": "https://matthewsautomation.com/product-solutions/",
+            "kind": "product",
+            "confidence": "Medium",
+            "why": "The vendor lists Order Finishing Systems as a distinct order-fulfilment solution covering integrated end-of-line equipment and controls.",
+            "citations": [
+              "https://matthewsautomation.com/product-solutions/",
+              "https://matthewsautomation.com/case-studies/",
+              "https://matthewsautomation.com/wp-content/uploads/2015/12/2024_AppBrief_E-CommerceAutobaggerRecontrol.pdf"
+            ],
+            "proof_points": []
+          }
+        ]
+      },
+      "offerings": [
+        {
+          "name": "NEXUS WES Software",
+          "description": "NEXUS is a warehouse execution system that acts as a centralized intelligence layer for distribution-centre operations. It takes real-time inputs from automation and from inventory, order, labour and transportation activity, then coordinates automated subsystems, balances work and manages material flow. The platform is intended to sit below a WMS and integrate with conveyors, sorters, robotics, picking systems and other warehouse equipment. A Pyramid WES deployment described by the vendor increased order throughput fivefold and SKU count fourfold for an unnamed e-grocery brand, but the source does not identify the customer by name.",
+          "source_url": "https://matthewsautomation.com/warehouse-execution-systems/",
+          "kind": "software",
+          "confidence": "High",
+          "why": "The vendor gives NEXUS its own WES product identity and describes it as a deployable platform for distribution-centre operations.",
+          "citations": [
+            {
+              "url": "https://matthewsautomation.com/warehouse-execution-systems/",
+              "ok": false,
+              "state": "blocked",
+              "status": 403
+            },
+            {
+              "url": "https://matthewsautomation.com/",
+              "ok": false,
+              "state": "blocked",
+              "status": 403
+            },
+            {
+              "url": "https://matthewsautomation.com/solutions/",
+              "ok": false,
+              "state": "blocked",
+              "status": 403
+            },
+            {
+              "url": "https://matthewsautomation.com/wp-content/uploads/2015/12/Pyramid_AppBrief_E-Grocery.pdf",
+              "ok": false,
+              "state": "blocked",
+              "status": 403
+            }
+          ],
+          "proof_points": []
+        },
+        {
+          "name": "Pyramid Director WCS",
+          "description": "Pyramid Director is a warehouse control system combining software and controls to supervise and manage distribution-centre operations. It integrates with WMS platforms and controls equipment such as conveyors, sorters, scanners, print-and-apply lines, autobaggers and other automated material-handling systems. In an apparel e-commerce application, Director WCS downloaded orders from a Manhattan WMS, tracked merchandise by barcode, coordinated invoice and collateral insertion, and controlled package verification and routing to shipping. The vendor’s case-study page reports that a separate ecommerce apparel deployment increased insertion, bagging and labelling output to 20 orders per minute, but it does not name the customer.",
+          "source_url": "https://matthewsautomation.com/product-solutions/",
+          "kind": "software",
+          "confidence": "High",
+          "why": "Pyramid Director is explicitly named by the vendor as its Warehouse Control System and is described as combining software and controls for DC operations.",
+          "citations": [
+            {
+              "url": "https://matthewsautomation.com/product-solutions/",
+              "ok": false,
+              "state": "blocked",
+              "status": 403
+            },
+            {
+              "url": "https://matthewsautomation.com/",
+              "ok": false,
+              "state": "blocked",
+              "status": 403
+            },
+            {
+              "url": "https://matthewsautomation.com/wp-content/uploads/2015/12/2024_AppBrief_E-CommerceAutobaggerRecontrol.pdf",
+              "ok": false,
+              "state": "blocked",
+              "status": 403
+            },
+            {
+              "url": "https://matthewsautomation.com/case-studies/",
+              "ok": false,
+              "state": "blocked",
+              "status": 403
+            }
+          ],
+          "proof_points": []
+        },
+        {
+          "name": "Conveyor and Sorter Controls / Re-Control",
+          "description": "This offering connects and controls conveyors, sorters and other material-handling technologies in a distribution centre. Pyramid uses PLC-based controls to manage equipment flow and can apply the system to new installations, retrofit projects or combinations of new and existing equipment. The controls can connect conveyors, sorters, ASRS, robotics, put walls and picking systems, with integration to warehouse software and automation equipment. The vendor does not publish a standard installation duration or a named customer result for this offering.",
+          "source_url": "https://matthewsautomation.com/product-solutions/",
+          "kind": "product",
+          "confidence": "High",
+          "why": "The vendor lists Conveyor and Sorter Controls / Re-Control as a distinct order-fulfilment product solution covering both new deployments and retrofits.",
+          "citations": [
+            {
+              "url": "https://matthewsautomation.com/product-solutions/",
+              "ok": false,
+              "state": "blocked",
+              "status": 403
+            },
+            {
+              "url": "https://matthewsautomation.com/solutions/",
+              "ok": false,
+              "state": "blocked",
+              "status": 403
+            },
+            {
+              "url": "https://matthewsautomation.com/modex-2018-achieve-balanced-order-fulfillment-flow-pyramid-director-wes-wcs-software-controls/",
+              "ok": false,
+              "state": "blocked",
+              "status": 403
+            }
+          ],
+          "proof_points": []
+        },
+        {
+          "name": "Lightning Pick",
+          "description": "Lightning Pick is a light-directed order-fulfilment system for broken-case and piece picking, kitting, assembly, put-to-light, pack-to-light and related warehouse tasks. Light modules mounted to shelving, flow rack, workstations or other material-handling media illuminate the required location and quantity; the operator confirms the task at the module, while Lightning Pick software manages products, locations, work zones, order priorities and productivity data. Its hardware modules operate independently, which the vendor says supports installation, reconfiguration, maintenance and expansion, and the software integrates with WMS, WES, WCS, ERP and other host systems. In a named eBay Enterprise distribution-centre deployment, RF batch picking fed a conveyor and put-to-light wall, where lights directed items into order cubbies and alerted packers when orders were complete; the source describes productivity and accuracy gains but gives no measured figure.",
+          "source_url": "https://matthewsautomation.com/wp-content/uploads/2023/02/Pick-to-Light-LightningPick_Matthews.pdf",
+          "kind": "product",
+          "confidence": "High",
+          "why": "Lightning Pick is presented as the vendor’s distinct light-directed fulfilment product family with its own hardware, execution software and warehouse applications.",
+          "citations": [
+            {
+              "url": "https://matthewsautomation.com/wp-content/uploads/2023/02/Pick-to-Light-LightningPick_Matthews.pdf",
+              "ok": false,
+              "state": "blocked",
+              "status": 403
+            },
+            {
+              "url": "https://matthewsautomation.com/solutions/",
+              "ok": false,
+              "state": "blocked",
+              "status": 403
+            },
+            {
+              "url": "https://matthewsautomation.com/product-solutions/",
+              "ok": false,
+              "state": "blocked",
+              "status": 403
+            },
+            {
+              "url": "https://matthewsautomation.com/wp-content/uploads/2023/12/direct-sales-company-application-brief-pick-web.pdf",
+              "ok": false,
+              "state": "blocked",
+              "status": 403
+            },
+            {
+              "url": "https://matthewsautomation.com/lightning-pick-pyramid-solutions-installed-at-ebay-enterprise-facility/",
+              "ok": false,
+              "state": "blocked",
+              "status": 403
+            }
+          ],
+          "proof_points": []
+        },
+        {
+          "name": "Material Handling Automation Controls",
+          "description": "Material Handling Automation Controls are customized control systems for automated warehouse equipment, including ASRS, palletizers, light-directed picking, automatic identification and data capture, autonomous vehicles, merges, diverts and scanners. The controls are intended to coordinate individual machines with the wider material-handling and warehouse-control environment rather than operate as standalone conveyance hardware. The vendor does not specify a standard building requirement, installation time or quantified customer result for this offering.",
+          "source_url": "https://matthewsautomation.com/product-solutions/",
+          "kind": "product",
+          "confidence": "Medium",
+          "why": "The vendor lists this as a separate order-fulfilment control offering covering multiple classes of warehouse automation equipment.",
+          "citations": [
+            {
+              "url": "https://matthewsautomation.com/product-solutions/",
+              "ok": false,
+              "state": "blocked",
+              "status": 403
+            },
+            {
+              "url": "https://matthewsautomation.com/solutions/",
+              "ok": false,
+              "state": "blocked",
+              "status": 403
+            }
+          ],
+          "proof_points": []
+        },
+        {
+          "name": "Order Finishing Systems",
+          "description": "Order Finishing Systems are integrated software-and-controls deployments for end-of-line warehouse shipping equipment. The scope includes automatic bag and box filling, packing-slip and collateral insertion, and print-and-apply labelling. In the vendor’s described process, control software coordinates scanners, printers, inserters, baggers, verification and discharge conveyors so completed orders can move to shipping. A case-study page reports output of 20 orders per minute for an unnamed ecommerce apparel retailer, so no named-customer proof point is available.",
+          "source_url": "https://matthewsautomation.com/product-solutions/",
+          "kind": "product",
+          "confidence": "Medium",
+          "why": "The vendor lists Order Finishing Systems as a distinct order-fulfilment solution covering integrated end-of-line equipment and controls.",
+          "citations": [
+            {
+              "url": "https://matthewsautomation.com/product-solutions/",
+              "ok": false,
+              "state": "blocked",
+              "status": 403
+            },
+            {
+              "url": "https://matthewsautomation.com/case-studies/",
+              "ok": false,
+              "state": "blocked",
+              "status": 403
+            },
+            {
+              "url": "https://matthewsautomation.com/wp-content/uploads/2015/12/2024_AppBrief_E-CommerceAutobaggerRecontrol.pdf",
+              "ok": false,
+              "state": "blocked",
+              "status": 403
+            }
+          ],
+          "proof_points": []
+        }
+      ],
+      "sources": [
+        {
+          "url": "https://matthewsautomation.com/",
+          "ok": false,
+          "state": "blocked",
+          "status": 403
+        },
+        {
+          "url": "https://matthewsautomation.com/product-solutions/",
+          "ok": false,
+          "state": "blocked",
+          "status": 403
+        },
+        {
+          "url": "https://matthewsautomation.com/solutions/",
+          "ok": false,
+          "state": "blocked",
+          "status": 403
+        },
+        {
+          "url": "https://matthewsautomation.com/case-studies/",
+          "ok": false,
+          "state": "blocked",
+          "status": 403
+        },
+        {
+          "url": "https://matthewsautomation.com/matthews-automation-now-pyramid/",
+          "ok": false,
+          "state": "blocked",
+          "status": 403
+        },
+        {
+          "url": "https://matthewsautomation.com/wp-content/uploads/2023/02/WES-Software-NEXUS_Matthews.pdf",
+          "ok": false,
+          "state": "blocked",
+          "status": 403
+        },
+        {
+          "url": "https://matthewsautomation.com/wp-content/uploads/2023/02/Pick-to-Light-LightningPick_Matthews.pdf",
+          "ok": false,
+          "state": "blocked",
+          "status": 403
+        },
+        {
+          "url": "https://matthewsautomation.com/wp-content/uploads/2023/12/direct-sales-company-application-brief-pick-web.pdf",
+          "ok": false,
+          "state": "blocked",
+          "status": 403
+        },
+        {
+          "url": "https://matthewsautomation.com/wp-content/uploads/2015/12/Pyramid_AppBrief_E-Grocery.pdf",
+          "ok": false,
+          "state": "blocked",
+          "status": 403
+        },
+        {
+          "url": "https://matthewsautomation.com/lightning-pick-pyramid-solutions-installed-at-ebay-enterprise-facility/",
+          "ok": false,
+          "state": "blocked",
+          "status": 403
+        },
+        {
+          "url": "https://matthewsautomation.com/wp-content/uploads/2024/12/2024_AppBrief_E-CommerceAutobaggerRecontrol.pdf",
+          "ok": false,
+          "state": "blocked",
+          "status": 403
+        },
+        {
+          "url": "https://matthewsautomation.com/projection-picking/",
+          "ok": false,
+          "state": "blocked",
+          "status": 403
+        },
+        {
+          "url": "https://matthewsautomation.com/warehouse-execution-systems/",
+          "ok": false,
+          "state": "blocked",
+          "status": 403
+        },
+        {
+          "url": "https://matthewsautomation.com/wp-content/uploads/2015/12/2024_AppBrief_E-CommerceAutobaggerRecontrol.pdf",
+          "ok": false,
+          "state": "blocked",
+          "status": 403
+        },
+        {
+          "url": "https://matthewsautomation.com/modex-2018-achieve-balanced-order-fulfillment-flow-pyramid-director-wes-wcs-software-controls/",
+          "ok": false,
+          "state": "blocked",
+          "status": 403
+        }
+      ],
+      "searches": 3,
+      "problems": [],
+      "actions": [
+        {
+          "kind": "search",
+          "value": "site:matthewsautomation.com products warehouse distribution Matthews Automation",
+          "status": "completed"
+        },
+        {
+          "kind": "search",
+          "value": "site:matthewsautomation.com solutions warehouse fulfillment Matthews Automation",
+          "status": "completed"
+        },
+        {
+          "kind": "search",
+          "value": "site:matthewsautomation.com \"Lightning Pick\" warehouse",
+          "status": "completed"
+        },
+        {
+          "kind": "search",
+          "value": "site:matthewsautomation.com \"Pyramid Director\" WCS",
+          "status": "completed"
+        },
+        {
+          "kind": "search",
+          "value": "site:matthewsautomation.com \"CORS\" warehouse",
+          "status": "completed"
+        },
+        {
+          "kind": "search",
+          "value": "site:matthewsautomation.com \"pick-to-light\"",
+          "status": "completed"
+        },
+        {
+          "kind": "open",
+          "value": "https://matthewsautomation.com/case-studies/",
+          "status": "completed"
+        }
+      ],
+      "usage": {
+        "inputTokens": 28434,
+        "outputTokens": 3303,
+        "reasoningTokens": 1469,
+        "cachedTokens": 4531,
+        "totalTokens": 31737
+      },
+      "model": "gpt-5.6-luna",
+      "reason": "initial"
+    }
+  ]
+}

@@ -9,7 +9,7 @@ import {
 } from '@ant-design/icons'
 import { brandOrange } from './tagStyles.js'
 import { listAccounts } from './api/accounts.js'
-import { computeAccountIcpFitCounts, computeAccountIcpFitPercent, listIcpSegments } from './api/icp.js'
+import { computeAccountIcpFitCounts, computeAccountIcpFitPercent, accountFitmentInSegment, listIcpSegments } from './api/icp.js'
 import AddAccountModal from './AddAccountModal.jsx'
 import Drawer from './AppDrawer.jsx'
 import FacilitiesPanel from './FacilitiesPanel.jsx'
@@ -18,8 +18,9 @@ import SignalsInsightsIcon from './SignalsInsightsIcon.jsx'
 import NotesPanel from './NotesPanel.jsx'
 import AccountIcpFitPanel from './AccountIcpFitPanel.jsx'
 import PeopleCountCell from './PeopleCountCell.jsx'
-import { FitCell, FitCountBars, ICP_FIT_BANDS, SOLUTION_FIT_BANDS } from './FitCountBars.jsx'
+import { FitCell, FitCountBars, ICP_FIT_BANDS, ICP_FIT_TAG, SOLUTION_FIT_BANDS } from './FitCountBars.jsx'
 import {
+  compareIcpFitmentAsc,
   comparePortfolioFitRowsAsc,
   comparePresentFit,
   DEFAULT_FIT_SORT_DIR,
@@ -358,11 +359,15 @@ function AccountsPage({
   const icpFitSortDir = activeFitSort.column === 'icp' ? activeFitSort.dir : null
 
   let sortedAccounts = accounts
-  if (filter?.segment) {
-    const seg = segments.find((s) => s.segment === filter.segment)
-    const ids = new Set((seg?.matches || []).map((m) => m.account_id).filter(Boolean))
+  const filteredSegment = filter?.segment
+    ? segments.find((segment) => segment.segment === filter.segment) || null
+    : null
+  if (filteredSegment) {
+    const ids = new Set((filteredSegment.matches || []).map((m) => m.account_id).filter(Boolean))
     if (ids.size) sortedAccounts = sortedAccounts.filter((row) => ids.has(row.id))
   }
+  const accountSegmentFit = (row) =>
+    filteredSegment ? accountFitmentInSegment(filteredSegment, row.id) : null
   const accountFitState = (row, kind) =>
     resolvePortfolioCellState({
       kind,
@@ -387,6 +392,13 @@ function AccountsPage({
     }
     if (icpFitSortDir) {
       const sign = fitSortSign(icpFitSortDir)
+      if (filteredSegment) {
+        return comparePresentFit(
+          Boolean(accountSegmentFit(a)),
+          Boolean(accountSegmentFit(b)),
+          sign * compareIcpFitmentAsc(accountSegmentFit(a), accountSegmentFit(b)),
+        )
+      }
       return comparePresentFit(
         isFitResultState(accountFitState(a, 'icpFit')),
         isFitResultState(accountFitState(b, 'icpFit')),
@@ -519,6 +531,19 @@ function AccountsPage({
             })
         if (!aiPaused && awaitingResearch && state === 'processing') {
           return <Text type="secondary">—</Text>
+        }
+        if (filteredSegment) {
+          const fitment = accountSegmentFit(row)
+          if (!fitment) return <Text type="secondary">—</Text>
+          return (
+            <Tag
+              color={ICP_FIT_TAG[fitment]}
+              style={{ cursor: 'pointer', marginInlineEnd: 0 }}
+              onClick={() => openPanel('icpFit', row)}
+            >
+              {fitment}
+            </Tag>
+          )
         }
         return (
           <PortfolioMetricCell

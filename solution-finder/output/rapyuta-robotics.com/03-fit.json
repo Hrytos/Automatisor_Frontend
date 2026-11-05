@@ -1,0 +1,261 @@
+{
+  "domain": "rapyuta-robotics.com",
+  "vendor": "",
+  "mode": "agent",
+  "step": 3,
+  "name": "rapyuta.io",
+  "description": "rapyuta.io is Rapyuta Robotics’ cloud-connected robotics software platform for deploying, operating and managing robot fleets in warehouse environments. It provides command-line tools for building and deploying software to robots or the cloud, a hardware-agnostic software stack for localization, motion planning, task assignment and route planning, and a browser dashboard for configuring sites, monitoring fleets and intervening in operations. The platform is the control layer behind Rapyuta’s warehouse robots, including PA-AMR and AFL, and supports multi-robot coordination rather than serving as a standalone warehouse execution system. The vendor presents it as an end-to-end DevOps platform covering continuous integration, deployment and remote fleet management.",
+  "source_url": "https://www.rapyuta-robotics.com/rapyuta-io/",
+  "goodFit": [
+    {
+      "line": "Cloud-connected robot fleet",
+      "source": "published",
+      "why": "Vendor describes rapyuta.io as a platform for cloud-connected robots and remote robot-fleet management.",
+      "url": "https://www.rapyuta-robotics.com/rapyuta-io/",
+      "url_ok": true,
+      "url_state": "ok"
+    },
+    {
+      "line": "Multi-robot operation requiring task assignment and route planning",
+      "source": "published",
+      "why": "Vendor states that the software stack covers task assignment and route planning for multi-robot systems.",
+      "url": "https://www.rapyuta-robotics.com/rapyuta-io/",
+      "url_ok": true,
+      "url_state": "ok"
+    },
+    {
+      "line": "Robotics operation requiring continuous integration, deployment and remote fleet management",
+      "source": "published",
+      "why": "Vendor lists end-to-end tooling from continuous integration and deployment through remote management of physical robot fleets.",
+      "url": "https://www.rapyuta-robotics.com/rapyuta-io/",
+      "url_ok": true,
+      "url_state": "ok"
+    }
+  ],
+  "badFit": [
+    {
+      "line": "No robots or robot fleet at the site",
+      "source": "derived",
+      "why": "The platform exists to deploy, operate and manage cloud-connected robots and robot fleets.",
+      "url": "https://www.rapyuta-robotics.com/rapyuta-io/",
+      "url_ok": true,
+      "url_state": "ok"
+    },
+    {
+      "line": "Site cannot provide cloud connectivity for robot software and fleet management",
+      "source": "derived",
+      "why": "The offering is explicitly positioned as a cloud-connected robotics platform with cloud deployment and remote fleet management.",
+      "url": "https://www.rapyuta-robotics.com/rapyuta-io/",
+      "url_ok": true,
+      "url_state": "ok"
+    },
+    {
+      "line": "Site needs a standalone warehouse execution system rather than a robot control layer",
+      "source": "derived",
+      "why": "The offering description identifies rapyuta.io as a robotics control and fleet-management layer, not a standalone warehouse execution system.",
+      "url": "",
+      "url_ok": false,
+      "url_state": ""
+    }
+  ],
+  "goodFitText": "Cloud-connected robot fleet\nMulti-robot operation requiring task assignment and route planning\nRobotics operation requiring continuous integration, deployment and remote fleet management",
+  "badFitText": "No robots or robot fleet at the site\nSite cannot provide cloud connectivity for robot software and fleet management\nSite needs a standalone warehouse execution system rather than a robot control layer",
+  "citations": [
+    {
+      "url": "https://www.rapyuta-robotics.com/rapyuta-io/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.rapyuta-robotics.com/technology/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://www.rapyuta-robotics.com/rapyuta-io/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.rapyuta-robotics.com/technology/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    }
+  ],
+  "stats": {
+    "searches": 1,
+    "citations": 2,
+    "citationsOk": 2,
+    "citationsBlocked": 0,
+    "citationsDead": 0,
+    "goodFit": 3,
+    "badFit": 3,
+    "derived": 3,
+    "repaired": false
+  },
+  "error": null,
+  "note": "",
+  "warnings": [],
+  "elapsedMs": 20879,
+  "attempts": [
+    {
+      "data": {
+        "note": "",
+        "name": "rapyuta.io",
+        "goodFit": [
+          {
+            "line": "Cloud-connected robot fleet",
+            "source": "published",
+            "why": "Vendor describes rapyuta.io as a platform for cloud-connected robots and remote robot-fleet management.",
+            "url": "https://www.rapyuta-robotics.com/rapyuta-io/"
+          },
+          {
+            "line": "Multi-robot operation requiring task assignment and route planning",
+            "source": "published",
+            "why": "Vendor states that the software stack covers task assignment and route planning for multi-robot systems.",
+            "url": "https://www.rapyuta-robotics.com/rapyuta-io/"
+          },
+          {
+            "line": "Robotics operation requiring continuous integration, deployment and remote fleet management",
+            "source": "published",
+            "why": "Vendor lists end-to-end tooling from continuous integration and deployment through remote management of physical robot fleets.",
+            "url": "https://www.rapyuta-robotics.com/rapyuta-io/"
+          }
+        ],
+        "badFit": [
+          {
+            "line": "No robots or robot fleet at the site",
+            "source": "derived",
+            "why": "The platform exists to deploy, operate and manage cloud-connected robots and robot fleets.",
+            "url": "https://www.rapyuta-robotics.com/rapyuta-io/"
+          },
+          {
+            "line": "Site cannot provide cloud connectivity for robot software and fleet management",
+            "source": "derived",
+            "why": "The offering is explicitly positioned as a cloud-connected robotics platform with cloud deployment and remote fleet management.",
+            "url": "https://www.rapyuta-robotics.com/rapyuta-io/"
+          },
+          {
+            "line": "Site needs a standalone warehouse execution system rather than a robot control layer",
+            "source": "derived",
+            "why": "The offering description identifies rapyuta.io as a robotics control and fleet-management layer, not a standalone warehouse execution system.",
+            "url": ""
+          }
+        ],
+        "citations": [
+          "https://www.rapyuta-robotics.com/rapyuta-io/",
+          "https://www.rapyuta-robotics.com/technology/"
+        ],
+        "sources": [
+          "https://www.rapyuta-robotics.com/rapyuta-io/",
+          "https://www.rapyuta-robotics.com/technology/"
+        ]
+      },
+      "name": "rapyuta.io",
+      "goodFit": [
+        {
+          "line": "Cloud-connected robot fleet",
+          "source": "published",
+          "why": "Vendor describes rapyuta.io as a platform for cloud-connected robots and remote robot-fleet management.",
+          "url": "https://www.rapyuta-robotics.com/rapyuta-io/",
+          "url_ok": true,
+          "url_state": "ok"
+        },
+        {
+          "line": "Multi-robot operation requiring task assignment and route planning",
+          "source": "published",
+          "why": "Vendor states that the software stack covers task assignment and route planning for multi-robot systems.",
+          "url": "https://www.rapyuta-robotics.com/rapyuta-io/",
+          "url_ok": true,
+          "url_state": "ok"
+        },
+        {
+          "line": "Robotics operation requiring continuous integration, deployment and remote fleet management",
+          "source": "published",
+          "why": "Vendor lists end-to-end tooling from continuous integration and deployment through remote management of physical robot fleets.",
+          "url": "https://www.rapyuta-robotics.com/rapyuta-io/",
+          "url_ok": true,
+          "url_state": "ok"
+        }
+      ],
+      "badFit": [
+        {
+          "line": "No robots or robot fleet at the site",
+          "source": "derived",
+          "why": "The platform exists to deploy, operate and manage cloud-connected robots and robot fleets.",
+          "url": "https://www.rapyuta-robotics.com/rapyuta-io/",
+          "url_ok": true,
+          "url_state": "ok"
+        },
+        {
+          "line": "Site cannot provide cloud connectivity for robot software and fleet management",
+          "source": "derived",
+          "why": "The offering is explicitly positioned as a cloud-connected robotics platform with cloud deployment and remote fleet management.",
+          "url": "https://www.rapyuta-robotics.com/rapyuta-io/",
+          "url_ok": true,
+          "url_state": "ok"
+        },
+        {
+          "line": "Site needs a standalone warehouse execution system rather than a robot control layer",
+          "source": "derived",
+          "why": "The offering description identifies rapyuta.io as a robotics control and fleet-management layer, not a standalone warehouse execution system.",
+          "url": "",
+          "url_ok": false,
+          "url_state": ""
+        }
+      ],
+      "citations": [
+        {
+          "url": "https://www.rapyuta-robotics.com/rapyuta-io/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.rapyuta-robotics.com/technology/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        }
+      ],
+      "sources": [
+        {
+          "url": "https://www.rapyuta-robotics.com/rapyuta-io/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://www.rapyuta-robotics.com/technology/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        }
+      ],
+      "searches": 1,
+      "problems": [],
+      "actions": [
+        {
+          "kind": "open",
+          "value": "https://www.rapyuta-robotics.com/rapyuta-io/",
+          "status": "completed"
+        }
+      ],
+      "usage": {
+        "inputTokens": 13527,
+        "outputTokens": 1961,
+        "reasoningTokens": 1520,
+        "cachedTokens": 4525,
+        "totalTokens": 15488
+      },
+      "model": "gpt-5.6-luna",
+      "reason": "initial"
+    }
+  ]
+}

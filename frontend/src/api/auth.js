@@ -135,12 +135,14 @@ export async function signInWithPassword(email, password) {
 }
 
 export async function getSession() {
+  if (!supabase) return null
   const { data, error } = await supabase.auth.getSession()
   if (error) throw error
   return data.session
 }
 
 export function onAuthStateChange(callback) {
+  if (!supabase) return { unsubscribe() {} }
   const {
     data: { subscription },
   } = supabase.auth.onAuthStateChange((event, session) => {

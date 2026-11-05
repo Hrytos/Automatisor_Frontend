@@ -36,6 +36,17 @@ def normalize_domain(raw) -> str:
     return value.strip()
 
 
+def domain_match_key(raw) -> str:
+    """Host used to decide two websites are the same account.
+
+    Strips the port and a trailing dot that normalize_domain keeps, so
+    target.com:443 and target.com. match target.com. A subdomain stays different.
+    """
+    value = normalize_domain(raw)
+    value = re.sub(r":\d+$", "", value)
+    return value.rstrip(".")
+
+
 def company_name_from_domain(raw) -> str:
     """target.com -> Target, acme-corp.com -> Acme Corp."""
     domain = normalize_domain(raw)

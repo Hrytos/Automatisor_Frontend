@@ -1,0 +1,141 @@
+{
+  "domain": "rapyuta-robotics.com",
+  "vendor": "",
+  "at": "2026-09-09T13:42:29.790Z",
+  "elapsedMs": 46540,
+  "model": "gpt-5.6-luna",
+  "outcome": {
+    "offerings": [
+      "Rapyuta PA-AMR",
+      "Rapyuta ASRS",
+      "Rapyuta AFL",
+      "rapyuta.io"
+    ],
+    "proofPoints": 5,
+    "citations": 17,
+    "citationsOk": 17,
+    "warnings": []
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "reason": "initial",
+      "searches": [
+        "site:rapyuta-robotics.com products warehouse distribution Rapyuta Robotics",
+        "site:rapyuta-robotics.com platform solution warehouse Rapyuta Robotics",
+        "Rapyuta Robotics customer warehouse deployment results",
+        "Rapyuta Robotics warehouse customer case study",
+        "Rapyuta Robotics PA-AMR Nestle ASKUL productivity half workforce",
+        "Rapyuta Robotics AFL TOTO logistics center pallets per hour",
+        "Rapyuta Robotics ASRS Nippan 400 order lines per hour",
+        "Rapyuta Robotics PA-AMR Yasuda 180% production efficiency"
+      ],
+      "opened": [
+        "https://www.rapyuta-robotics.com/",
+        "https://www.rapyuta-robotics.com/",
+        "https://www.rapyuta-robotics.com/solutions-afl/"
+      ],
+      "usage": {
+        "inputTokens": 63597,
+        "outputTokens": 3759,
+        "reasoningTokens": 1441,
+        "cachedTokens": 0,
+        "totalTokens": 67356
+      },
+      "returned": [
+        "Rapyuta PA-AMR",
+        "Rapyuta ASRS",
+        "Rapyuta AFL",
+        "rapyuta.io"
+      ],
+      "problems": []
+    }
+  ],
+  "citations": [
+    {
+      "url": "https://www.rapyuta-robotics.com/",
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.rapyuta-robotics.com/solutions-pa-amr/",
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.rapyuta-robotics.com/solve-fulfillment-labor-issues/",
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.rapyuta-robotics.com/solutions-pa-amr-high-capacity/",
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.rapyuta-robotics.com/solutions-pa-amr-weight-inspection/",
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.rapyuta-robotics.com/solutions-asrs/",
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.rapyuta-robotics.com/solutions-asrs/technologies/",
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.rapyuta-robotics.com/solutions-asrs/operations/",
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.rapyuta-robotics.com/solutions-afl/",
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.rapyuta-robotics.com/rapyuta-io/",
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.rapyuta-robotics.com/technology/",
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.rapyuta-robotics.com/use-cases/",
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.rapyuta-robotics.com/use-cases/case-rise-up/",
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.rapyuta-robotics.com/use-cases/case-nestle-askul-logist-1/",
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.rapyuta-robotics.com/use-cases/case-nestle-askul-logist-2/",
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.rapyuta-robotics.com/use-cases/how-alps-logistics-a-global-3pl-solved-labor-shortages-and-wms-integration-challenges-with-rapyuta-asrs/",
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.rapyuta-robotics.com/use-cases/how-nippan-japans-largest-book-wholesaler-tackled-labor-shortages-with-rapyuta-asrs-for-their-new-logistics-venture/",
+      "state": "ok",
+      "status": 200
+    }
+  ]
+}

@@ -18,6 +18,8 @@ from app.integrations.email import escape_html, send_email
 
 log = logging.getLogger(__name__)
 
+SHARE_MESSAGE_LIMIT = 1000
+
 
 def first_name_of(full_name: str | None) -> str:
     """'dana smith' -> 'Dana'. An email address or empty name returns ''."""
@@ -47,7 +49,7 @@ async def send_chat_share_email(
     first = first_name_of(actor_name) or "A teammate"
     company = _clean(company_name, 120)
     title = _clean(chat_title, 160) or "Ask chat"
-    note = str(message or "").strip()[:500]
+    note = str(message or "").strip()[:SHARE_MESSAGE_LIMIT]
     detail_label = _clean((detail or {}).get("label"), 40)
     detail_value = _clean((detail or {}).get("value"), 300)
     has_detail = bool(detail_label and detail_value)
@@ -124,7 +126,7 @@ async def share(
     team_name = str(prepared.get("team_name") or "your team")
     open_path = f"/qualify?chat={sid}"
     open_url = f"{app_url}{open_path}"
-    note = str(message or "").strip()[:500]
+    note = str(message or "").strip()[:SHARE_MESSAGE_LIMIT]
     det = (
         {"label": str(detail.get("label") or ""), "value": str(detail.get("value") or "")}
         if isinstance(detail, dict)

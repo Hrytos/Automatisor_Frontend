@@ -16,6 +16,124 @@ def facilities_address_match(a, b) -> bool:
     return na == nb or na.startswith(nb) or nb.startswith(na)
 
 
+# Street words that mean the same place. The value is the form we compare.
+_STREET_WORDS = {
+    "street": "st",
+    "str": "st",
+    "avenue": "ave",
+    "av": "ave",
+    "road": "rd",
+    "boulevard": "blvd",
+    "drive": "dr",
+    "lane": "ln",
+    "court": "ct",
+    "place": "pl",
+    "parkway": "pkwy",
+    "pky": "pkwy",
+    "highway": "hwy",
+    "terrace": "ter",
+    "circle": "cir",
+    "suite": "ste",
+    "apartment": "apt",
+    "north": "n",
+    "south": "s",
+    "east": "e",
+    "west": "w",
+    "northeast": "ne",
+    "northwest": "nw",
+    "southeast": "se",
+    "southwest": "sw",
+    "saint": "st",
+}
+_STREET_SUFFIXES = set(_STREET_WORDS.values())
+_STATE_NAMES = {
+    "alabama": "al", "alaska": "ak", "arizona": "az", "arkansas": "ar", "california": "ca",
+    "colorado": "co", "connecticut": "ct", "delaware": "de", "florida": "fl", "georgia": "ga",
+    "hawaii": "hi", "idaho": "id", "illinois": "il", "indiana": "in", "iowa": "ia",
+    "kansas": "ks", "kentucky": "ky", "louisiana": "la", "maine": "me", "maryland": "md",
+    "massachusetts": "ma", "michigan": "mi", "minnesota": "mn", "mississippi": "ms", "missouri": "mo",
+    "montana": "mt", "nebraska": "ne", "nevada": "nv", "newhampshire": "nh", "newjersey": "nj",
+    "newmexico": "nm", "newyork": "ny", "northcarolina": "nc", "northdakota": "nd", "ohio": "oh",
+    "oklahoma": "ok", "oregon": "or", "pennsylvania": "pa", "rhodeisland": "ri", "southcarolina": "sc",
+    "southdakota": "sd", "tennessee": "tn", "texas": "tx", "utah": "ut", "vermont": "vt",
+    "virginia": "va", "washington": "wa", "westvirginia": "wv", "wisconsin": "wi", "wyoming": "wy",
+    "districtofcolumbia": "dc",
+}
+_STATE_ABBR = set(_STATE_NAMES.values())
+
+
+def _address_tokens(value) -> list[str]:
+    text = strip_us_country_suffix(value).lower()
+    text = text.replace("&", " and ")
+    text = re.sub(r"[#.,/]", " ", text)
+    text = re.sub(r"[^a-z0-9\s]", " ", text)
+    tokens = []
+    for raw in text.split():
+        word = _STREET_WORDS.get(raw, raw)
+        word = _STATE_NAMES.get(word, word)
+        tokens.append(word)
+    folded = []
+    index = 0
+    while index < len(tokens):
+        pair = "".join(tokens[index:index + 2])
+        triple = "".join(tokens[index:index + 3])
+        if triple in _STATE_NAMES:
+            folded.append(_STATE_NAMES[triple])
+            index += 3
+        elif pair in _STATE_NAMES:
+            folded.append(_STATE_NAMES[pair])
+            index += 2
+        else:
+            folded.append(tokens[index])
+            index += 1
+    return folded
+
+
+def _zip5(tokens: list[str]) -> str:
+    for token in tokens:
+        if re.fullmatch(r"\d{5}", token):
+            return token
+    return ""
+
+
+def _street_signature(tokens: list[str]) -> tuple[str, ...]:
+    """Street number plus name, with St/Street already collapsed. Stops at the city."""
+    number = next((token for token in tokens if re.fullmatch(r"\d+[a-z]?", token)), "")
+    if not number:
+        return tuple()
+    rest = tokens[tokens.index(number):]
+    signature = [rest[0]]
+    for index, token in enumerate(rest[1:], start=1):
+        if re.fullmatch(r"\d{5}", token):
+            break
+        if token in _STATE_ABBR and any(re.fullmatch(r"\d{5}", item) for item in rest[index + 1:index + 3]):
+            break
+        signature.append(token)
+        if token in _STREET_SUFFIXES and index > 1:
+            break
+    return tuple(signature)
+
+
+def same_facility_address(a, b) -> bool:
+    """True when two writings are the same facility.
+
+    Requires the same street number and the same normalized street. When both
+    have a ZIP, those must match too, so 123 Main St in another city stays separate.
+    """
+    left, right = _address_tokens(a), _address_tokens(b)
+    if not left or not right:
+        return False
+    if left == right:
+        return True
+    left_street, right_street = _street_signature(left), _street_signature(right)
+    if not left_street or left_street != right_street:
+        return False
+    left_zip, right_zip = _zip5(left), _zip5(right)
+    if left_zip and right_zip:
+        return left_zip == right_zip
+    return False
+
+
 def _component_name(component: dict | None, short: bool = False) -> str:
     if not component:
         return ""

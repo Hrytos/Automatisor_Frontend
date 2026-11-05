@@ -1,0 +1,53 @@
+{
+  "domain": "rapyuta-robotics.com",
+  "vendor": "",
+  "at": "2026-09-11T10:08:30.374Z",
+  "elapsedMs": 20879,
+  "model": "gpt-5.6-luna",
+  "outcome": {
+    "name": "rapyuta.io",
+    "goodFit": [
+      "Cloud-connected robot fleet",
+      "Multi-robot operation requiring task assignment and route planning",
+      "Robotics operation requiring continuous integration, deployment and remote fleet management"
+    ],
+    "badFit": [
+      "No robots or robot fleet at the site",
+      "Site cannot provide cloud connectivity for robot software and fleet management",
+      "Site needs a standalone warehouse execution system rather than a robot control layer"
+    ],
+    "citations": 2,
+    "citationsOk": 2,
+    "warnings": []
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "reason": "initial",
+      "searches": [],
+      "opened": [
+        "https://www.rapyuta-robotics.com/rapyuta-io/"
+      ],
+      "usage": {
+        "inputTokens": 13527,
+        "outputTokens": 1961,
+        "reasoningTokens": 1520,
+        "cachedTokens": 4525,
+        "totalTokens": 15488
+      },
+      "problems": []
+    }
+  ],
+  "citations": [
+    {
+      "url": "https://www.rapyuta-robotics.com/rapyuta-io/",
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.rapyuta-robotics.com/technology/",
+      "state": "ok",
+      "status": 200
+    }
+  ]
+}

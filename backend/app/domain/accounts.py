@@ -8,8 +8,9 @@ from app.core.auth import CurrentUser
 from app.core.db import APIError, maybe_one, one, rows
 from app.core.endpoint import endpoint
 from app.core.errors import AppError
+from app.core.pages import select_all
 from app.core.tasks import spawn
-from app.domain.domains import normalize_domain, resolve_account_company_name
+from app.domain.domains import domain_match_key, resolve_account_company_name
 from app.domain.plans import (
     assert_campaign_account_links_allowed,
     is_account_eligible_for_processing,
@@ -24,13 +25,26 @@ log = logging.getLogger(__name__)
 
 
 def _domain_to_store(stored, normalized: str) -> str | None:
-    """Fill an empty domain, or replace a full URL with the same host. Leave a different host alone."""
+    """Fill an empty domain, or replace another writing of the same host. Leave a different host alone."""
     if not normalized:
         return None
-    current = normalize_domain(stored)
-    if not current or current == normalized:
-        return normalized
+    current = domain_match_key(stored)
+    incoming = domain_match_key(normalized)
+    if not current or current == incoming:
+        return incoming or normalized
     return None
+
+
+async def _find_account_by_domain(db, domain: str) -> dict | None:
+    """The existing account for this host, including www, a scheme, a port, or a trailing dot."""
+    key = domain_match_key(domain)
+    if not key:
+        return None
+    candidates = await select_all(
+        lambda: db.from_("accounts").select("account_id, account_domain, company_name").ilike("account_domain", f"%{key}%"),
+        order_column="account_id",
+    )
+    return next((row for row in candidates if domain_match_key(row.get("account_domain")) == key), None)
 
 
 async def notify_research_request(user: CurrentUser, team_id: str, account_id: str, site_id: str | None = None) -> None:
@@ -57,16 +71,13 @@ async def add_accounts(user: CurrentUser, team_id: str, accounts: list | None = 
     db = user.db
     created = []
     for r in accounts or []:
-        domain = normalize_domain(r.get("domain")) or None
+        domain = domain_match_key(r.get("domain")) or None
         name = resolve_account_company_name(r.get("name"), domain)
         if not name:
             continue
         account_id = stored_domain = stored_name = None
         if domain:
-            existing = await rows(
-                db.from_("accounts").select("account_id, account_domain, company_name").ilike("account_domain", f"%{domain}%").limit(20)
-            )
-            match = next((x for x in existing if normalize_domain(x.get("account_domain")) == domain), None)
+            match = await _find_account_by_domain(db, domain)
             if match:
                 account_id, stored_domain, stored_name = match["account_id"], match.get("account_domain"), match.get("company_name")
         if not account_id and not domain:

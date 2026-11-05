@@ -1,0 +1,245 @@
+{
+  "domain": "cartesiankinetics.com",
+  "vendor": "Cartesian Kinetics",
+  "mode": "agent",
+  "step": 3,
+  "name": "CarteIntel",
+  "description": "CarteIntel is Cartesian Kinetics’ operational-intelligence module for turning live events and telemetry into warehouse performance visibility. It organizes information across throughput, utilization, equipment health, exceptions, bottlenecks and modeled-versus-live performance so operators can understand what changed and inform the next decision. The module depends on execution data from Carte+, connected automation and warehouse workflows, and feeds operating outcomes back into the platform’s planning, orchestration and Digital Twin loop. It is suited to distribution and fulfillment sites that need ongoing measurement and improvement after go-live.",
+  "source_url": "https://cartesiankinetics.com/modules/",
+  "goodFit": [],
+  "badFit": [
+    {
+      "line": "No live execution events or telemetry available for ingestion",
+      "source": "derived",
+      "why": "CarteIntel is described as organizing live events and telemetry to measure throughput, utilization, health, exceptions, bottlenecks, and modeled-versus-live performance.",
+      "url": "https://cartesiankinetics.com/modules/",
+      "url_ok": true,
+      "url_state": "ok"
+    },
+    {
+      "line": "No Carte+, connected automation, or warehouse workflow producing execution data",
+      "source": "derived",
+      "why": "The offering description states that CarteIntel depends on execution data from Carte+, connected automation, and warehouse workflows.",
+      "url": "",
+      "url_ok": false,
+      "url_state": ""
+    },
+    {
+      "line": "No supported interface to WMS, OMS, ERP, TMS, or other operating systems that hold warehouse data",
+      "source": "derived",
+      "why": "The architecture requires an Integration Fabric using supported APIs, events, connectors, files, transactions, mapping, or synchronized operational data to connect enterprise systems.",
+      "url": "https://cartesiankinetics.com/platform-architecture/",
+      "url_ok": true,
+      "url_state": "ok"
+    },
+    {
+      "line": "One-time analysis only, with no post-go-live measurement or continuous-improvement process",
+      "source": "derived",
+      "why": "CarteIntel is positioned in the measure-and-improve layer, where live operating outcomes feed the next planning, orchestration, modeling, or control decision.",
+      "url": "https://cartesiankinetics.com/modules/",
+      "url_ok": true,
+      "url_state": "ok"
+    }
+  ],
+  "goodFitText": "",
+  "badFitText": "No live execution events or telemetry available for ingestion\nNo Carte+, connected automation, or warehouse workflow producing execution data\nNo supported interface to WMS, OMS, ERP, TMS, or other operating systems that hold warehouse data\nOne-time analysis only, with no post-go-live measurement or continuous-improvement process",
+  "citations": [
+    {
+      "url": "https://cartesiankinetics.com/modules/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://cartesiankinetics.com/platform-architecture/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://cartesiankinetics.com/platform-overview/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://cartesiankinetics.com/modules/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://cartesiankinetics.com/platform-architecture/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://cartesiankinetics.com/platform-overview/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    }
+  ],
+  "stats": {
+    "searches": 2,
+    "citations": 3,
+    "citationsOk": 3,
+    "citationsBlocked": 0,
+    "citationsDead": 0,
+    "goodFit": 0,
+    "badFit": 4,
+    "derived": 4,
+    "repaired": false
+  },
+  "error": null,
+  "note": "No vendor-published ideal-customer thresholds or workflow fit list was found on the opened CarteIntel pages. Good-fit lines are therefore empty. Bad-fit lines are derived only from CarteIntel's stated dependence on live execution data, telemetry, connected automation, warehouse workflows, and supported system interfaces.",
+  "warnings": [],
+  "elapsedMs": 14026,
+  "attempts": [
+    {
+      "data": {
+        "note": "No vendor-published ideal-customer thresholds or workflow fit list was found on the opened CarteIntel pages. Good-fit lines are therefore empty. Bad-fit lines are derived only from CarteIntel's stated dependence on live execution data, telemetry, connected automation, warehouse workflows, and supported system interfaces.",
+        "name": "CarteIntel",
+        "goodFit": [],
+        "badFit": [
+          {
+            "line": "No live execution events or telemetry available for ingestion",
+            "source": "derived",
+            "why": "CarteIntel is described as organizing live events and telemetry to measure throughput, utilization, health, exceptions, bottlenecks, and modeled-versus-live performance.",
+            "url": "https://cartesiankinetics.com/modules/"
+          },
+          {
+            "line": "No Carte+, connected automation, or warehouse workflow producing execution data",
+            "source": "derived",
+            "why": "The offering description states that CarteIntel depends on execution data from Carte+, connected automation, and warehouse workflows.",
+            "url": ""
+          },
+          {
+            "line": "No supported interface to WMS, OMS, ERP, TMS, or other operating systems that hold warehouse data",
+            "source": "derived",
+            "why": "The architecture requires an Integration Fabric using supported APIs, events, connectors, files, transactions, mapping, or synchronized operational data to connect enterprise systems.",
+            "url": "https://cartesiankinetics.com/platform-architecture/"
+          },
+          {
+            "line": "One-time analysis only, with no post-go-live measurement or continuous-improvement process",
+            "source": "derived",
+            "why": "CarteIntel is positioned in the measure-and-improve layer, where live operating outcomes feed the next planning, orchestration, modeling, or control decision.",
+            "url": "https://cartesiankinetics.com/modules/"
+          }
+        ],
+        "citations": [
+          "https://cartesiankinetics.com/modules/",
+          "https://cartesiankinetics.com/platform-architecture/",
+          "https://cartesiankinetics.com/platform-overview/"
+        ],
+        "sources": [
+          "https://cartesiankinetics.com/modules/",
+          "https://cartesiankinetics.com/platform-architecture/",
+          "https://cartesiankinetics.com/platform-overview/"
+        ]
+      },
+      "name": "CarteIntel",
+      "goodFit": [],
+      "badFit": [
+        {
+          "line": "No live execution events or telemetry available for ingestion",
+          "source": "derived",
+          "why": "CarteIntel is described as organizing live events and telemetry to measure throughput, utilization, health, exceptions, bottlenecks, and modeled-versus-live performance.",
+          "url": "https://cartesiankinetics.com/modules/",
+          "url_ok": true,
+          "url_state": "ok"
+        },
+        {
+          "line": "No Carte+, connected automation, or warehouse workflow producing execution data",
+          "source": "derived",
+          "why": "The offering description states that CarteIntel depends on execution data from Carte+, connected automation, and warehouse workflows.",
+          "url": "",
+          "url_ok": false,
+          "url_state": ""
+        },
+        {
+          "line": "No supported interface to WMS, OMS, ERP, TMS, or other operating systems that hold warehouse data",
+          "source": "derived",
+          "why": "The architecture requires an Integration Fabric using supported APIs, events, connectors, files, transactions, mapping, or synchronized operational data to connect enterprise systems.",
+          "url": "https://cartesiankinetics.com/platform-architecture/",
+          "url_ok": true,
+          "url_state": "ok"
+        },
+        {
+          "line": "One-time analysis only, with no post-go-live measurement or continuous-improvement process",
+          "source": "derived",
+          "why": "CarteIntel is positioned in the measure-and-improve layer, where live operating outcomes feed the next planning, orchestration, modeling, or control decision.",
+          "url": "https://cartesiankinetics.com/modules/",
+          "url_ok": true,
+          "url_state": "ok"
+        }
+      ],
+      "citations": [
+        {
+          "url": "https://cartesiankinetics.com/modules/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://cartesiankinetics.com/platform-architecture/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://cartesiankinetics.com/platform-overview/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        }
+      ],
+      "sources": [
+        {
+          "url": "https://cartesiankinetics.com/modules/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://cartesiankinetics.com/platform-architecture/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://cartesiankinetics.com/platform-overview/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        }
+      ],
+      "searches": 2,
+      "problems": [],
+      "actions": [
+        {
+          "kind": "open",
+          "value": "https://cartesiankinetics.com/modules/",
+          "status": "completed"
+        },
+        {
+          "kind": "find_in_page",
+          "value": "https://cartesiankinetics.com/platform-overview/",
+          "status": "completed"
+        }
+      ],
+      "usage": {
+        "inputTokens": 24810,
+        "outputTokens": 1128,
+        "reasoningTokens": 712,
+        "cachedTokens": 7111,
+        "totalTokens": 25938
+      },
+      "model": "gpt-5.6-luna",
+      "reason": "initial"
+    }
+  ]
+}

@@ -53,8 +53,8 @@ import AddFacilityPanel from './AddFacilityPanel.jsx'
 
 import { updateFacility } from './api/facilities.js'
 
-import { listIcpSegments, computeSiteIcpFitCounts, computeSiteIcpFitPercent, segmentMatchedSiteIds } from './api/icp.js'
-import { FitCell, FitCountBars, hasFitCounts, ICP_FIT_BANDS, SOLUTION_FIT_FILTERS, SOLUTION_FIT_TAG } from './FitCountBars.jsx'
+import { listIcpSegments, computeSiteIcpFitCounts, computeSiteIcpFitPercent, segmentMatchedSiteIds, siteFitmentInSegment } from './api/icp.js'
+import { FitCell, FitCountBars, hasFitCounts, ICP_FIT_BANDS, ICP_FIT_TAG, SOLUTION_FIT_FILTERS, SOLUTION_FIT_TAG } from './FitCountBars.jsx'
 import PortfolioMetricCell from './PortfolioMetricCell.jsx'
 import { resolvePortfolioCellState } from './lib/portfolioCellState.js'
 import { isOpenAiCreditsExhausted } from './lib/openAiRateLimit.js'
@@ -62,6 +62,7 @@ import { isOpenAiCreditsExhausted } from './lib/openAiRateLimit.js'
 import { hasFitmentVerdict } from './services/fitment.js'
 import {
   compareBandCountsAsc,
+  compareIcpFitmentAsc,
   comparePresentFit,
   compareSolutionFitAsc,
   DEFAULT_FIT_SORT_DIR,
@@ -673,8 +674,15 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
 
 
   const icpFitFor = (row) =>
-
     computeSiteIcpFitPercent(row.accountId, row.siteId || row.facilityKey, icpSegments)
+
+  const filteredSegment = filter?.segment
+    ? icpSegments.find((segment) => segment.segment === filter.segment) || null
+    : null
+  const siteSegmentFit = (row) =>
+    filteredSegment
+      ? siteFitmentInSegment(filteredSegment, row.accountId, row.siteId || row.facilityKey)
+      : null
 
 
 
@@ -750,6 +758,13 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
     }
     if (icpFitSortDir) {
       const sign = fitSortSign(icpFitSortDir)
+      if (filteredSegment) {
+        return comparePresentFit(
+          Boolean(siteSegmentFit(a)),
+          Boolean(siteSegmentFit(b)),
+          sign * compareIcpFitmentAsc(siteSegmentFit(a), siteSegmentFit(b)),
+        )
+      }
       const rankedIcp = (left, right) => {
         const pctCmp = (icpFitFor(right) ?? -1) - (icpFitFor(left) ?? -1)
         if (pctCmp !== 0) return pctCmp
@@ -1006,6 +1021,19 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
         const planQueued = row.planQueued ?? isFacilityQueued(row)
         if (!planQueued && row.preAssessmentStatus === 'running') {
           return <Text type="secondary">—</Text>
+        }
+        if (filteredSegment) {
+          const fitment = siteSegmentFit(row)
+          if (!fitment) return <Text type="secondary">—</Text>
+          return (
+            <Tag
+              color={ICP_FIT_TAG[fitment]}
+              style={{ cursor: 'pointer', marginInlineEnd: 0 }}
+              onClick={() => setIcpFitPanelRow(row)}
+            >
+              {fitment}
+            </Tag>
+          )
         }
         const counts = computeSiteIcpFitCounts(row.accountId, row.siteId || row.facilityKey, icpSegments)
         const state = isOpenAiCreditsExhausted()

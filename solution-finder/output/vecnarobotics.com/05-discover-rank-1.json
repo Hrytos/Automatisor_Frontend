@@ -1,0 +1,70 @@
+{
+  "step": 5,
+  "mode": "discover",
+  "ok": true,
+  "criteria": "Case picking into pallets",
+  "segment": {
+    "rank": 1,
+    "name": "Case-to-Pallet Workflow",
+    "axis": "workflow",
+    "criteria": "Case picking into pallets",
+    "why": "This is the core workflow CaseFlow is designed to automate, making it the sharpest initial hunting lens."
+  },
+  "corpus": {
+    "accounts": 2,
+    "sites": 3,
+    "siteIds": [
+      "779ae75c-49d5-4845-b011-6f8f24293d39",
+      "fd1a7e7b-fa3c-4fa6-ad04-885e5c4e93e1",
+      "a6eeddb5-2dfa-4587-a98b-e8e6a89040b1"
+    ]
+  },
+  "clarifications": [
+    {
+      "id": "q1",
+      "question": "For a site to meet “case picking into pallets,” what evidence should qualify: must the site research directly name that linked workflow, or may separate case-picking and pallet-building evidence be combined?",
+      "answer": "Accept site-level evidence of case-level picking and separate pallet building, even when the source does not explicitly link the two steps."
+    }
+  ],
+  "resolvedCriteria": "Case picking into pallets qualifies when site-level evidence shows case-level picking and separate pallet building, even if the source does not explicitly link the two steps.",
+  "assumptions": [],
+  "rankings": [
+    {
+      "siteId": "a6eeddb5-2dfa-4587-a98b-e8e6a89040b1",
+      "accountId": "a44a399c-e27f-48ab-b47f-d3dfb09637a6",
+      "accountName": "Account a44a399c",
+      "address": "1680 Tide Ct, Woodland, CA 95776",
+      "score": 0.35,
+      "fitment": "Low",
+      "evidence": "The site-level Picking research documents scan-guided, barcode-driven picking workflows, SKU-velocity slotting, and same-day pick/pack/ship, but it does not establish that the picking is at case level. The separate Palletization research does establish pallet building: the facility supports “cases and pallet loads,” performs palletized build/break processes, and builds, stacks, stretch-wraps, and labels pallets. Because case-level picking is not evidenced at this address, the two required elements are not both established."
+    },
+    {
+      "siteId": "779ae75c-49d5-4845-b011-6f8f24293d39",
+      "accountId": "e68c4248-ee65-48e2-ac20-221aefd5bd1a",
+      "accountName": "Target Corporation is identified as the company's registered legal entity name.",
+      "address": "7551 W Morris St, Indianapolis, IN 46231",
+      "score": 0.2,
+      "fitment": "Low",
+      "evidence": "The site-level Picking research states that specialized e-commerce fulfillment picking closed in 2025 and that current picking is restricted to regional replenishment and bulk inventory for stores. Although the site has pallet racking and handles replenishment distribution, the research does not establish case-level picking or a separate pallet-building step; pallet racking is storage infrastructure, not evidence of pallet building."
+    },
+    {
+      "siteId": "fd1a7e7b-fa3c-4fa6-ad04-885e5c4e93e1",
+      "accountId": "e68c4248-ee65-48e2-ac20-221aefd5bd1a",
+      "accountName": "Target Corporation is identified as the company's registered legal entity name.",
+      "address": "1100 Valley Rd, Oconomowoc, WI 53066",
+      "score": 0.2,
+      "fitment": "Low",
+      "evidence": "The site-level research describes order-picking and general warehouse openings, conveyor-based sortation, and manual depalletization during live unloads. It does not establish case-level picking into pallets or a separate pallet-building operation: breaking pallets down and counting pieces is the opposite handling direction, while pallet racking evidences storage rather than pallet building."
+    }
+  ],
+  "stats": {
+    "ranked": 3,
+    "unranked": 0,
+    "high": 0,
+    "medium": 0,
+    "low": 3
+  },
+  "elapsedMs": 7332,
+  "model": "gpt-5.6-luna",
+  "domain": "vecnarobotics.com"
+}

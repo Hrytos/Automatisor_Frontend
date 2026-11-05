@@ -19,6 +19,7 @@ export const SOLUTION_FIT_COLOR = {
 }
 
 export const SOLUTION_FIT_TAG = { Yes: 'green', Maybe: 'gold', No: 'red' }
+export const ICP_FIT_TAG = { High: 'green', Medium: 'gold', Low: 'red' }
 
 export const SOLUTION_FIT_FILTERS = [
   { text: 'Yes', value: 'Yes' },

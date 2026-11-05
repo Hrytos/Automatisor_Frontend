@@ -246,21 +246,21 @@ function AddAccountModal({ open, onClose, onAdded, projectId }) {
       children: (
         <div className="add-account-manual">
           <div className="add-account-row add-account-row--header">
-            <Text type="secondary">Company name (optional)</Text>
             <Text type="secondary">Company domain</Text>
+            <Text type="secondary">Company name (optional)</Text>
             <span aria-hidden />
           </div>
           {rows.map((row, i) => (
             <div key={i} className="add-account-row">
               <Input
-                placeholder="e.g. Acme Corp"
-                value={row.companyName}
-                onChange={(e) => updateRow(i, 'companyName', e.target.value)}
-              />
-              <Input
                 placeholder="e.g. acme.com"
                 value={row.companyDomain}
                 onChange={(e) => updateRow(i, 'companyDomain', e.target.value)}
+              />
+              <Input
+                placeholder="e.g. Acme Corp"
+                value={row.companyName}
+                onChange={(e) => updateRow(i, 'companyName', e.target.value)}
               />
               <Button
                 type="text"

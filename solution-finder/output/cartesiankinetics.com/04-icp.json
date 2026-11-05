@@ -1,0 +1,63 @@
+{
+  "domain": "cartesiankinetics.com",
+  "vendor": "Cartesian Kinetics",
+  "mode": "agent",
+  "step": 4,
+  "name": "CaseFlow",
+  "description": "CaseFlow is Vecna’s end-to-end case picking solution. Autonomous pallet-handling robots absorb the travel, humans stay focused on high-value picking, and software choreographs both in real time.\\n\\nIt orchestrates a fleet of pallet jack robots that perform all the pallet-based travel while directing human pickers, equipped with connected wearables, with tasks generated from the site’s existing WMS. Vecna’s Pivotal orchestration software continuously prioritizes orders and optimizes robot routes and picking tasks, and dynamically adjusts worker picking zones to keep goods flowing and maximize UPH. So the robot handles the long hauls, the picker works a compressed zone, and Pivotal is constantly rebalancing which picker is assigned where based on live demand. That dynamic, directed zone picking is the mechanism that removes manual driving and drives the throughput lift.\\n\\nNo fixed infrastructure required. It integrates with your WMS to build a real-time view of warehouse demand, then coordinates workers, robots, and tasks across the operation. Continuous operation is maintained via hot-swappable robot batteries.\\n\\nCaseFlow Console is the telemetry and analytics layer, real-time plus historical, for tracking performance and trends. The Pivotal Command Center provides 24/7 remote monitoring, issue resolution, and teleoperation support to keep the fleet running. Teleop matters technically, since a human can remotely resolve an edge case rather than stalling the line.\\n\\nRobots cover up to 90% of warehouse travel. Result is a 2x+ improvement in units picked per hour, sub-12-month ROI on RaaS pricing, under 4 weeks to implement, and a 50% cut in new-hire training time. At GEODIS Indianapolis, picking efficiency rose over 100% with improved worker retention and safety.",
+  "source_url": "",
+  "goodFitText": "200k+ sqft DC\n10+ pickers per shift",
+  "badFitText": "Less than 7 pickers per shift\nPicking majority of case volume from high racking (using a high reach truck for case picking) or multi-level case picking\nLess than 100k sqft",
+  "segments": [
+    {
+      "rank": 1,
+      "name": "Pallet-Based Case Picking",
+      "axis": "workflow",
+      "criteria": "Case picking operation with pallet-based travel between pick faces and staging",
+      "why": "This is the core workflow mechanism CaseFlow automates, making it the sharpest initial hunting lens."
+    },
+    {
+      "rank": 2,
+      "name": "Picker Count Per Shift",
+      "axis": "operation",
+      "criteria": "10+ case pickers per shift",
+      "why": "This is a published good-fit threshold and indicates enough labor activity to benefit from directed robotic travel."
+    },
+    {
+      "rank": 3,
+      "name": "Large Distribution Center",
+      "axis": "scale",
+      "criteria": "200k+ sqft distribution center",
+      "why": "This is a published facility-size threshold supporting the economics and operational scale of CaseFlow."
+    },
+    {
+      "rank": 4,
+      "name": "Ground-Level Case Picking",
+      "axis": "workflow",
+      "criteria": "Majority of case volume picked from ground-level locations",
+      "why": "Ground-level case picking is a compatible inverse of the stated high-racking and multi-level bad-fit pattern."
+    }
+  ],
+  "stats": {
+    "segments": 4,
+    "axes": {
+      "workflow": 2,
+      "operation": 1,
+      "scale": 1
+    }
+  },
+  "error": null,
+  "note": "",
+  "warnings": [
+    "multiple segments share axis: workflow"
+  ],
+  "elapsedMs": 6836,
+  "usage": {
+    "inputTokens": 1636,
+    "outputTokens": 567,
+    "reasoningTokens": 350,
+    "cachedTokens": 1633,
+    "totalTokens": 2203
+  },
+  "model": "gpt-5.6-luna"
+}

@@ -260,6 +260,17 @@ export function accountFitmentInSegment(segment, accountId) {
   return bestFitment(accountMatches.map((m) => m.fitment)) || null
 }
 
+/** This facility's High / Medium / Low inside one ideal facility profile. */
+export function siteFitmentInSegment(segment, accountId, siteId) {
+  const sid = normalizeSiteIdFilter(siteId)
+  if (!segment || !accountId || !sid) return null
+  const match = (segment.matches || []).find(
+    (m) => matchAccountId(m, accountId) && icpMatchSiteId(m) === sid,
+  )
+  const fitment = match?.fitment
+  return VALID_FITMENT.has(fitment) ? fitment : null
+}
+
 /** site_id set from metadata.site_ids, with matches as fallback. */
 export function segmentMatchedSiteIds(segment) {
   if (!segment) return new Set()

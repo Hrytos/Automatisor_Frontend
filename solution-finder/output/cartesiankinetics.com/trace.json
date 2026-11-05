@@ -1,0 +1,122 @@
+{
+  "domain": "cartesiankinetics.com",
+  "vendor": "Cartesian Kinetics",
+  "at": "2026-09-11T08:20:47.300Z",
+  "elapsedMs": 37235,
+  "model": "gpt-5.6-luna",
+  "outcome": {
+    "offerings": [
+      "Cartesian Platform",
+      "eCarte+",
+      "CarteCloud",
+      "CarteEdge",
+      "CarteIntel",
+      "Carte+"
+    ],
+    "proofPoints": 2,
+    "citations": 12,
+    "citationsOk": 11,
+    "warnings": [
+      "1 cited URL(s) did not resolve"
+    ]
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "reason": "initial",
+      "searches": [
+        "site:cartesiankinetics.com Cartesian Kinetics products warehouse distribution",
+        "site:cartesiankinetics.com Cartesian Kinetics platform solutions warehouse",
+        "Cartesian Kinetics customer warehouse deployment case study",
+        "site:cartesiankinetics.com/cartecloud CarteCloud Cartesian Kinetics",
+        "site:cartesiankinetics.com/modules Cartesian Kinetics modules",
+        "site:cartesiankinetics.com \"eCarte+\"",
+        "site:cartesiankinetics.com HJI Supply Chain Solutions Carte+ results",
+        "\"Cartesian Kinetics\" \"HJI Supply Chain Solutions\"",
+        "\"Cartesian Kinetics\" customer deployment warehouse"
+      ],
+      "opened": [
+        "https://cartesiankinetics.com/carte/",
+        "https://cartesiankinetics.com/case-studies/"
+      ],
+      "usage": {
+        "inputTokens": 46857,
+        "outputTokens": 3156,
+        "reasoningTokens": 1079,
+        "cachedTokens": 6908,
+        "totalTokens": 50013
+      },
+      "returned": [
+        "Cartesian Platform",
+        "eCarte+",
+        "CarteCloud",
+        "CarteEdge",
+        "CarteIntel",
+        "Carte+"
+      ],
+      "problems": []
+    }
+  ],
+  "citations": [
+    {
+      "url": "https://cartesiankinetics.com/",
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://cartesiankinetics.com/platform-overview/",
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://cartesiankinetics.com/platform-architecture/",
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://cartesiankinetics.com/modules/",
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://cartesiankinetics.com/carte/",
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://cartesiankinetics.com/digital-twin/",
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://cartesiankinetics.com/digital-twins-for-warehouses/",
+      "state": "dead",
+      "status": 404
+    },
+    {
+      "url": "https://cartesiankinetics.com/case-studies/",
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://cartesiankinetics.com/faqs/",
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://cartesiankinetics.com/solutions-by-workflow/",
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.plantservices.com/voices/what-works/article/55341244/case-study-retrofittable-robotic-automation-system-modernizes-existing-warehouse-operations",
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://www.prweb.com/releases/hji-supply-chain-solutions-selects-cartesian-kinetics-carte-robotic-solution-to-increase-throughput-by-5x-302680932.html",
+      "state": "ok",
+      "status": 200
+    }
+  ]
+}

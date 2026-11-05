@@ -1,0 +1,38 @@
+{
+  "domain": "cartesiankinetics.com",
+  "vendor": "Cartesian Kinetics",
+  "at": "2026-09-11T10:28:38.208Z",
+  "elapsedMs": 6836,
+  "model": "gpt-5.6-luna",
+  "outcome": {
+    "name": "CaseFlow",
+    "segments": [
+      {
+        "name": "Pallet-Based Case Picking",
+        "axis": "workflow"
+      },
+      {
+        "name": "Picker Count Per Shift",
+        "axis": "operation"
+      },
+      {
+        "name": "Large Distribution Center",
+        "axis": "scale"
+      },
+      {
+        "name": "Ground-Level Case Picking",
+        "axis": "workflow"
+      }
+    ],
+    "warnings": [
+      "multiple segments share axis: workflow"
+    ]
+  },
+  "usage": {
+    "inputTokens": 1636,
+    "outputTokens": 567,
+    "reasoningTokens": 350,
+    "cachedTokens": 1633,
+    "totalTokens": 2203
+  }
+}

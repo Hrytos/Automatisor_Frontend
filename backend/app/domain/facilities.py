@@ -16,15 +16,16 @@ from app.core.errors import AppError
 from app.core.pages import select_all
 from app.core.tasks import spawn
 from app.domain.accounts import add_accounts, notify_research_request
+from app.domain.discovery.places import PlacesError, compact_place, search_places
 from app.domain.domains import normalize_domain, resolve_account_company_name
 from app.domain.addresses import (
     canonical_full_address,
-    facilities_address_match,
     google_maps_uris_match,
     is_account_sites_column_error,
     normalize_google_place_id,
     place_ids_match,
     resolve_google_maps_uri,
+    same_facility_address,
 )
 from app.domain.plans import (
     is_account_eligible_for_processing,
@@ -211,15 +212,31 @@ def _site_maps_uri(site: dict) -> str:
     return str(site.get("google_maps_uri") or _meta(site.get("metadata")).get("google_map_url") or "").strip()
 
 
+def _site_address_texts(site: dict) -> list[str]:
+    """Stored address writings. Parts cover a row whose full_address is empty or stale."""
+    texts = []
+    full = str(site.get("full_address") or "").strip()
+    if full:
+        texts.append(full)
+    composed = ", ".join(str(site[key]).strip() for key in ("street", "city", "state", "zip") if str(site.get(key) or "").strip())
+    if composed:
+        texts.append(composed)
+    return texts
+
+
 def _find_duplicate(sites: list, place_id, google_maps_uri, full_address) -> dict | None:
     norm_place = normalize_google_place_id(place_id)
     norm_uri = str(google_maps_uri or "").strip()
     for s in sites or []:
         if norm_place and place_ids_match(norm_place, _site_place_id(s)):
             return s
+    for s in sites or []:
+        if any(same_facility_address(stored, full_address) for stored in _site_address_texts(s)):
+            return s
+    for s in sites or []:
         if norm_uri and google_maps_uris_match(norm_uri, _site_maps_uri(s)):
             return s
-    return next((s for s in sites or [] if facilities_address_match(s.get("full_address"), full_address)), None)
+    return None
 
 
 async def _list_account_sites(db, account_id: str) -> list[dict]:
@@ -236,7 +253,44 @@ async def _list_account_sites(db, account_id: str) -> list[dict]:
         return await select_all(lambda: db.from_("account_sites").select("site_id, full_address, metadata").eq("account_id", account_id), order_column="site_id")
 
 
-def build_account_site_record(account_id: str, formatted_address: str, address_parts: dict | None = None, place_id=None, google_map_url=None, domain=None) -> dict:
+def business_maps_match(saved_address: str, place: dict | None) -> dict | None:
+    """The business place when Google's result is this same facility.
+
+    Text search for "company, street, city" returns the listing whose Maps link
+    opens the company. A street-only autocomplete place fails this check.
+    """
+    found = str((place or {}).get("address") or "").strip()
+    if not str(saved_address or "").strip() or not found or not same_facility_address(saved_address, found):
+        return None
+    uri = str((place or {}).get("mapsUri") or "").strip()
+    pid = normalize_google_place_id((place or {}).get("placeId"))
+    if not uri and not pid:
+        return None
+    return {"place_id": pid or None, "google_map_url": uri or None}
+
+
+async def _lookup_business_maps(company: str, address: str, parts: dict | None) -> dict | None:
+    """Places text search for the company at this street. None keeps the address link."""
+    street = str((parts or {}).get("street") or "").strip()
+    city = str((parts or {}).get("city") or "").strip()
+    located = ", ".join(part for part in (street, city) if part) or str(address or "").strip()
+    label = str(company or "").strip()
+    if not label or not located:
+        return None
+    try:
+        found = await search_places(f"{label}, {located}", max_result_count=1)
+    except PlacesError as err:
+        log.warning("[facilities] Business map lookup failed: %s", err)
+        return None
+    except Exception as err:  # noqa: BLE001
+        log.warning("[facilities] Business map lookup failed: %s", err)
+        return None
+    if not found:
+        return None
+    return business_maps_match(address, compact_place(found[0]))
+
+
+def build_account_site_record(account_id: str, formatted_address: str, address_parts: dict | None = None, place_id=None, google_map_url=None, company_name=None) -> dict:
     parts = address_parts or {}
     trimmed = str(formatted_address or "").strip()
     full_address = canonical_full_address(trimmed, parts)
@@ -246,7 +300,7 @@ def build_account_site_record(account_id: str, formatted_address: str, address_p
     def part(k):
         return str(parts[k]).strip() if parts.get(k) else None
 
-    company = resolve_account_company_name(None, domain) or None
+    company = str(company_name or "").strip() or None
     return {
         "account_id": account_id,
         "full_address": full_address,
@@ -278,7 +332,7 @@ def _insert_attempts(record: dict) -> list[dict]:
     ]
 
 
-async def _backfill_account_site_fields(db, site_id: str, record: dict) -> None:
+async def _backfill_account_site_fields(db, site_id: str, record: dict, *, prefer_business_maps: bool = False) -> None:
     existing = None
     try:
         existing = await maybe_one(
@@ -298,15 +352,25 @@ async def _backfill_account_site_fields(db, site_id: str, record: dict) -> None:
     for k in ("street", "city", "state", "zip", "country"):
         if not existing.get(k) and record.get(k):
             patch[k] = record[k]
-    existing_company = existing.get("company_name") or str(meta.get("company_name") or "").strip() or None
-    if not existing_company and record.get("company_name"):
-        patch["company_name"] = record["company_name"]
-    if not existing.get("google_maps_uri") and record.get("google_maps_uri"):
-        patch["google_maps_uri"] = record["google_maps_uri"]
+    incoming_company = str(record.get("company_name") or "").strip()
+    existing_company = str(existing.get("company_name") or meta.get("company_name") or "").strip()
+    if incoming_company and incoming_company != existing_company:
+        patch["company_name"] = incoming_company
+    new_uri = str(record.get("google_maps_uri") or "").strip()
+    existing_uri = str(existing.get("google_maps_uri") or "").strip()
+    if new_uri and (not existing_uri or (prefer_business_maps and new_uri != existing_uri)):
+        patch["google_maps_uri"] = new_uri
+    incoming_meta = record.get("metadata") or {}
     meta_patch, changed = dict(meta), False
     for k in ("place_id", "google_map_url", "company_name"):
-        if not meta.get(k) and (record.get("metadata") or {}).get(k):
-            meta_patch[k] = record["metadata"][k]
+        incoming = incoming_meta.get(k)
+        if not incoming:
+            continue
+        replace = meta.get(k) != incoming and (
+            k == "company_name" or (prefer_business_maps and k in ("place_id", "google_map_url"))
+        )
+        if replace or not meta.get(k):
+            meta_patch[k] = incoming
             changed = True
     if changed:
         patch["metadata"] = meta_patch
@@ -335,8 +399,8 @@ async def _insert_account_site(db, record: dict) -> dict:
     raise last or AppError("Failed to insert account site")
 
 
-async def _finish_existing(user: CurrentUser, team_id: str, account_id: str, site_id: str, record: dict, site_address: str) -> dict:
-    await _backfill_account_site_fields(user.db, site_id, record)
+async def _finish_existing(user: CurrentUser, team_id: str, account_id: str, site_id: str, record: dict, site_address: str, *, prefer_business_maps: bool = False) -> dict:
+    await _backfill_account_site_fields(user.db, site_id, record, prefer_business_maps=prefer_business_maps)
     try:
         await promote_site_to_team_portfolio(user, team_id, account_id, site_id, site_address)
     except Exception as err:  # noqa: BLE001
@@ -372,25 +436,38 @@ async def add_facility_for_customer(
     account_id = (created[0] if created else {}).get("id")
     if not account_id:
         raise AppError("Failed to resolve account")
-    record = build_account_site_record(account_id, trimmed, parts, place_id, google_map_url, normalized)
+    account_row = await maybe_one(user.db.from_("accounts").select("company_name").eq("account_id", account_id))
+    account_company = str((account_row or {}).get("company_name") or "").strip() or name
+    site_address = canonical_full_address(trimmed, parts)
+    business = await _lookup_business_maps(account_company, site_address, parts)
+    business_url = (business or {}).get("google_map_url") or ""
+    business_place = (business or {}).get("place_id") or ""
+    if business_url or (business_place and not google_map_url):
+        saved_place = business_place or place_id
+        saved_url = business_url or None
+        prefer_business_maps = True
+    else:
+        saved_place = place_id
+        saved_url = google_map_url
+        prefer_business_maps = False
+    record = build_account_site_record(account_id, trimmed, parts, saved_place, saved_url, company_name=account_company)
     site_address = record["full_address"]
     db = user.db
     sites = await _list_account_sites(db, account_id)
     had_sites = len(sites) > 0
-    dup = _find_duplicate(sites, place_id, record["google_maps_uri"], site_address)
+    dup = _find_duplicate(sites, saved_place, record["google_maps_uri"], site_address)
     if dup:
-        return await _finish_existing(user, team_id, account_id, dup["site_id"], record, site_address)
+        return await _finish_existing(user, team_id, account_id, dup["site_id"], record, site_address, prefer_business_maps=prefer_business_maps)
     try:
         inserted = await _insert_account_site(db, record)
     except APIError as err:
         if err.code == "23505":
-            clash = next((s for s in sites if s.get("full_address") == record["full_address"]), None) or next(
-                (s for s in await _list_account_sites(db, account_id) if s.get("full_address") == record["full_address"]), None
-            )
+            fresh = await _list_account_sites(db, account_id)
+            clash = _find_duplicate(sites + fresh, saved_place, record["google_maps_uri"], site_address)
             if clash:
-                return await _finish_existing(user, team_id, account_id, clash["site_id"], record, site_address)
+                return await _finish_existing(user, team_id, account_id, clash["site_id"], record, site_address, prefer_business_maps=prefer_business_maps)
         raise
-    await _backfill_account_site_fields(db, inserted["site_id"], record)
+    await _backfill_account_site_fields(db, inserted["site_id"], record, prefer_business_maps=prefer_business_maps)
     try:
         await promote_site_to_team_portfolio(user, team_id, account_id, inserted["site_id"], site_address)
     except Exception as err:  # noqa: BLE001

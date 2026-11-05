@@ -1,0 +1,1307 @@
+{
+  "domain": "deposco.com",
+  "vendor": "",
+  "mode": "agent",
+  "offerings": [
+    {
+      "name": "Bright Suite",
+      "description": "Bright Suite is Deposco's cloud platform for integrated supply-chain planning, warehouse management, order management and fulfillment. It connects planning applications such as Bright Forecast, Bright Inventory and Bright Source with execution applications including Bright Warehouse and Bright Order, using shared inventory and order data. Deposco states that its applications can be implemented as an end-to-end planning and fulfillment solution or used across individual operational areas. In a RestorixHealth deployment using Deposco's planning and fulfillment solution, planning-team efficiency increased 90%, inventory accuracy reached 99.5% and stock-outs fell 20%.",
+      "source_url": "https://deposco.com/resources/product-brochures/bright-suite/",
+      "kind": "software",
+      "confidence": "High",
+      "why": "Deposco names Bright Suite as its platform of supply-chain fulfillment products and separately lists the applications that sit within it.",
+      "citations": [
+        {
+          "url": "https://deposco.com/resources/product-brochures/bright-suite/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://deposco.com/blog/deposco-launches-end-to-end-omnichannel-planning-and-fulfillment-platform/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        }
+      ],
+      "proof_points": [
+        {
+          "customer": "RestorixHealth | AMT",
+          "result": "The end-to-end Deposco planning and fulfillment solution produced a 90% increase in planning-team efficiency, 99.5% inventory accuracy and 20% fewer stock-outs.",
+          "url": "https://deposco.com/blog/deposco-launches-end-to-end-omnichannel-planning-and-fulfillment-platform/",
+          "url_ok": true
+        }
+      ]
+    },
+    {
+      "name": "Bright Warehouse",
+      "description": "Bright Warehouse is Deposco's warehouse management system for receiving, putaway, replenishment, picking, packing, shipping, returns, cycle counting and inventory control. It supports waved and waveless fulfillment, batch, bulk, case and pallet picking, cartonization, barcoding, labeling, cross-docking and integration with robotics, pick-to-light, print-and-apply and sortation equipment. The system can connect directly with carriers and with other Deposco applications such as Bright Order. Deposco says Tyndale went live in three months, while Lifeguard Press increased peak-season production 40% and raised off-peak labour efficiency 60%.",
+      "source_url": "https://deposco.com/solutions/supply-chain-execution/warehouse-management/",
+      "kind": "software",
+      "confidence": "High",
+      "why": "Deposco presents Bright Warehouse as a named warehouse-management application with its own product page, brochure and customer deployments.",
+      "citations": [
+        {
+          "url": "https://deposco.com/solutions/supply-chain-execution/warehouse-management/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://deposco.com/resources/success-stories/lifeguard-press/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://deposco.com/resources/success-stories/tyndale/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        }
+      ],
+      "proof_points": [
+        {
+          "customer": "Lifeguard Press",
+          "result": "After implementing Deposco as its WMS, peak-season production increased 40%, off-peak employee efficiency increased 60%, and required shifts fell from three to two.",
+          "url": "https://deposco.com/resources/success-stories/lifeguard-press/",
+          "url_ok": true
+        },
+        {
+          "customer": "Tyndale",
+          "result": "Deposco implemented the WMS within three months, before Tyndale's new warehouse opened.",
+          "url": "https://deposco.com/resources/success-stories/tyndale/",
+          "url_ok": true
+        }
+      ]
+    },
+    {
+      "name": "Bright Order",
+      "description": "Bright Order is Deposco's order-management and distributed-order-management software for sourcing, allocating, routing and tracking orders across warehouses, 3PL providers, stores and suppliers. Its rules engine checks inventory, dates, prices, fulfillment time and order-splitting requirements, then selects fulfillment locations and manages exceptions, returns, substitutions and drop-ship decisions. It provides a network-wide view of inventory and works with Bright Warehouse or other WMS systems. National Roper's Supply reported a 40% decrease in weekly labour hours after deployment while volume increased 23%.",
+      "source_url": "https://deposco.com/solutions/supply-chain-execution/order-management-dom/",
+      "kind": "software",
+      "confidence": "High",
+      "why": "Deposco gives Bright Order its own product page and describes it as an OMS and DOM application that can work with Bright Warehouse or another WMS.",
+      "citations": [
+        {
+          "url": "https://deposco.com/solutions/supply-chain-execution/order-management-dom/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://deposco.com/resources/success-stories/national-ropers-supply/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        }
+      ],
+      "proof_points": [
+        {
+          "customer": "National Roper's Supply",
+          "result": "After implementation, weekly labour hours fell 40%; year over year, shipping-department volume rose 23% while staff hours fell by 700 for the comparable week.",
+          "url": "https://deposco.com/resources/success-stories/national-ropers-supply/",
+          "url_ok": true
+        }
+      ]
+    },
+    {
+      "name": "Bright Shipping",
+      "description": "Bright Shipping is Deposco's shipping-management and cost-optimization application for warehouse and fulfillment operations. It consolidates compatible orders, applies shipping rules and compliance requirements, optimizes cartons and packing space, and connects to a wider carrier network through pre-built integrations. The application is designed to work alongside a WMS and includes carrier-rate selection and order-consolidation workflows. Deposco reports average customer savings of 15-30% on shipping and up to 25% lower packing-material use on its shipping-management page.",
+      "source_url": "https://deposco.com/solutions/supply-chain-execution/shipping-parcel-management/",
+      "kind": "software",
+      "confidence": "High",
+      "why": "Deposco presents Bright Shipping as a named shipping-management application with its own product page and brochure.",
+      "citations": [
+        {
+          "url": "https://deposco.com/solutions/supply-chain-execution/shipping-parcel-management/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://deposco.com/resources/success-stories/lazyone/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        }
+      ],
+      "proof_points": [
+        {
+          "customer": "LazyOne",
+          "result": "After moving to Deposco, LazyOne reported a 135% increase in daily labour efficiency and a 72% increase in orders shipped per day.",
+          "url": "https://deposco.com/resources/success-stories/lazyone/",
+          "url_ok": true
+        }
+      ]
+    },
+    {
+      "name": "Rate Shopping",
+      "description": "Rate Shopping is Deposco's application for comparing carrier rates and selecting shipping options for warehouse outbound orders. It uses real-time rate data from multiple carriers and applies cost, service-level and shipment requirements to choose an option. The tool is presented as a separate Deposco product brochure and is also integrated into Bright Shipping and Bright Warehouse workflows. Deposco says its average customer saves 2-20% per shipment and reduces transit time by 34%, but it does not identify a named customer for those figures in the pages reviewed.",
+      "source_url": "https://deposco.com/resources/product-brochures/rate-shopping/",
+      "kind": "software",
+      "confidence": "Medium",
+      "why": "Deposco lists Rate Shopping as a separately named product brochure, although its solution pages also describe it as an integrated shipping capability.",
+      "citations": [
+        {
+          "url": "https://deposco.com/resources/product-brochures/rate-shopping/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://deposco.com/solutions/supply-chain-execution/shipping-parcel-management/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://deposco.com/blog/wms-rate-shopping-reduce-shipping-costs/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        }
+      ],
+      "proof_points": []
+    },
+    {
+      "name": "Bright Forecast",
+      "description": "Bright Forecast is Deposco's demand-planning and forecasting application for setting expected demand by item, location and channel. Users can select time-series and machine-learning algorithms, mask outliers, import custom datasets, and route reviewed forecasts through an approval process with notes and comments. The forecasts can feed inventory planning and replenishment decisions across a warehouse network. Deposco's RestorixHealth | AMT deployment reported a 90% increase in planning-team efficiency and 20% fewer stock-outs.",
+      "source_url": "https://deposco.com/solutions/supply-chain-planning/demand-planning/",
+      "kind": "software",
+      "confidence": "High",
+      "why": "Deposco gives Bright Forecast a distinct product page and brochure and describes it as a planning application within Bright Suite.",
+      "citations": [
+        {
+          "url": "https://deposco.com/solutions/supply-chain-planning/demand-planning/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://deposco.com/blog/deposco-launches-end-to-end-omnichannel-planning-and-fulfillment-platform/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://pages.deposco.com/hubfs/content_case-studies/deposco_success-stories_restorixhealth-amt.pdf",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        }
+      ],
+      "proof_points": [
+        {
+          "customer": "RestorixHealth | AMT",
+          "result": "The Deposco planning and fulfillment implementation increased planning-team efficiency 90% and reduced stock-outs by 20%.",
+          "url": "https://pages.deposco.com/hubfs/content_case-studies/deposco_success-stories_restorixhealth-amt.pdf",
+          "url_ok": true
+        }
+      ]
+    },
+    {
+      "name": "Bright Inventory",
+      "description": "Bright Inventory is Deposco's supply-planning application for translating demand forecasts into replenishment and stocking plans across fulfillment locations. It uses forecasts, lead times, on-hand inventory, reorder points, time-phased policies and safety-stock calculations to determine what each SKU location should hold. It also supports seasonal planning, product phase-in and phase-out, kit planning, low-inventory alerts and excess-inventory management. Deposco's RestorixHealth | AMT case reported 99.5% inventory accuracy and 20% fewer stock-outs after integrating planning with warehouse fulfillment.",
+      "source_url": "https://deposco.com/solutions/supply-chain-planning/inventory-planning/",
+      "kind": "software",
+      "confidence": "High",
+      "why": "Deposco names Bright Inventory as a distinct inventory-planning application with its own solution page and brochure.",
+      "citations": [
+        {
+          "url": "https://deposco.com/solutions/supply-chain-planning/inventory-planning/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://pages.deposco.com/hubfs/content_case-studies/deposco_success-stories_restorixhealth-amt.pdf",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        }
+      ],
+      "proof_points": [
+        {
+          "customer": "RestorixHealth | AMT",
+          "result": "The Deposco implementation reached 99.5% inventory accuracy and reduced stock-outs by 20%.",
+          "url": "https://pages.deposco.com/hubfs/content_case-studies/deposco_success-stories_restorixhealth-amt.pdf",
+          "url_ok": true
+        }
+      ]
+    },
+    {
+      "name": "Bright Source",
+      "description": "Bright Source is Deposco's sourcing, purchasing and replenishment application for managing suppliers and purchase orders. It stores supplier payment terms, reorder points, minimum purchase amounts, unit costs, lead times and vendor SKUs, while allowing buyers to create draft purchase orders, submit them for bidding and collaborate with suppliers. Warehouse receipt data and third-party logistics inventory can be surfaced to purchasing teams so future orders can be adjusted using current stock and sales information. Deposco presents Bright Source as a separate application but the pages reviewed did not provide a named customer deployment with a measured result.",
+      "source_url": "https://deposco.com/solutions/supply-chain-planning/sourcing-purchasing/",
+      "kind": "software",
+      "confidence": "High",
+      "why": "Deposco gives Bright Source a distinct sourcing-and-purchasing page and brochure and describes its supplier and purchase-order workflows.",
+      "citations": [
+        {
+          "url": "https://deposco.com/solutions/supply-chain-planning/sourcing-purchasing/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://deposco.com/resources/product-brochures/bright-source/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        }
+      ],
+      "proof_points": []
+    },
+    {
+      "name": "Bright Performance",
+      "description": "Bright Performance is Deposco's real-time analytics and reporting application for warehouse, fulfillment and supply-chain operations. It combines operational dashboards, KPI tracking, user-activity data, inventory and shipment metrics, automated alerts and self-service custom reports. Teams can monitor picking, packing, cycle counts, order counts, top-selling items and channel-level fulfillment performance from the same reporting environment. Deposco's Nimbl customer story reports a four-day reduction in billing-cycle time, a 64% increase in order volume over three months and a 25% improvement in cycle-count accuracy after implementing Deposco.",
+      "source_url": "https://deposco.com/platform/analytics-reporting/",
+      "kind": "software",
+      "confidence": "High",
+      "why": "Deposco presents Bright Performance as a named analytics-and-reporting platform with its own solution page and brochure.",
+      "citations": [
+        {
+          "url": "https://deposco.com/platform/analytics-reporting/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://deposco.com/resources/success-stories/nimbl-fulfillment/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        }
+      ],
+      "proof_points": [
+        {
+          "customer": "Nimbl Fulfillment",
+          "result": "Nimbl reduced its billing cycle by four days, increased order volume 64% in three months and improved cycle-count accuracy 25%.",
+          "url": "https://deposco.com/resources/success-stories/nimbl-fulfillment/",
+          "url_ok": true
+        }
+      ]
+    },
+    {
+      "name": "Bright Socket",
+      "description": "Bright Socket is Deposco's integration application for connecting warehouse, order, inventory and supply-chain systems. It links ERP, CRM, marketplaces, carriers, shipping systems, transportation systems and material-handling equipment through pre-built connectors and documented integration points. Deposco says the connectors can synchronize orders, inventory and tracking data and reduce the need for file transfers, manual entry and custom development. The current integration page lists more than 150 pre-built connectors and claims deployments can be up to 70% faster, but the pages reviewed did not identify a named customer with a measured Bright Socket result.",
+      "source_url": "https://deposco.com/platform/software-integrations/",
+      "kind": "software",
+      "confidence": "High",
+      "why": "Deposco gives Bright Socket a dedicated integrations page and brochure and describes it as an application with its own connector library.",
+      "citations": [
+        {
+          "url": "https://deposco.com/platform/software-integrations/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://deposco.com/resources/product-brochures/bright-socket/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        }
+      ],
+      "proof_points": []
+    },
+    {
+      "name": "Bright Portal",
+      "description": "Bright Portal is Deposco's 3PL client-portal application for giving warehouse and fulfillment customers self-service access to inventory, orders and service-level information. It combines real-time inventory and order visibility with SLA dashboards, alerts, collaborative forecasting, configurable permissions, white-label branding and an AI-powered client assistant. The portal is built natively into Deposco, so existing Deposco WMS customers do not need a separate implementation project; 3PL teams configure client views and permissions without development resources. Deposco launched Bright Portal on April 1, 2026, and the pages reviewed did not provide a named deployment with a measured result.",
+      "source_url": "https://deposco.com/solutions/3pl-client-portal/",
+      "kind": "software",
+      "confidence": "High",
+      "why": "Deposco describes Bright Portal as a premium, purpose-built product for 3PL customers and gives it a dedicated product page.",
+      "citations": [
+        {
+          "url": "https://deposco.com/solutions/3pl-client-portal/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://deposco.com/blog/deposco-launches-bright-portal/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        }
+      ],
+      "proof_points": []
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://deposco.com/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://deposco.com/resources/product-brochures/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://deposco.com/resources/product-brochures/bright-suite/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://deposco.com/solutions/supply-chain-execution/warehouse-management/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://deposco.com/solutions/supply-chain-execution/order-management-dom/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://deposco.com/solutions/supply-chain-execution/shipping-parcel-management/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://deposco.com/resources/product-brochures/rate-shopping/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://deposco.com/solutions/supply-chain-planning/demand-planning/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://deposco.com/solutions/supply-chain-planning/inventory-planning/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://deposco.com/solutions/supply-chain-planning/sourcing-purchasing/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://deposco.com/platform/analytics-reporting/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://deposco.com/platform/software-integrations/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://deposco.com/solutions/3pl-client-portal/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://deposco.com/blog/deposco-launches-end-to-end-omnichannel-planning-and-fulfillment-platform/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://deposco.com/resources/success-stories/lifeguard-press/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://deposco.com/resources/success-stories/medusa/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://deposco.com/resources/success-stories/tyndale/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://deposco.com/resources/success-stories/national-ropers-supply/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://deposco.com/resources/success-stories/lazyone/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://deposco.com/resources/success-stories/nimbl-fulfillment/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://pages.deposco.com/hubfs/content_case-studies/deposco_success-stories_restorixhealth-amt.pdf",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://deposco.com/blog/deposco-launches-bright-portal/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://deposco.com/blog/wms-rate-shopping-reduce-shipping-costs/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://deposco.com/resources/product-brochures/bright-source/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://deposco.com/resources/product-brochures/bright-socket/",
+      "ok": true,
+      "state": "ok",
+      "status": 200
+    }
+  ],
+  "stats": {
+    "searches": 5,
+    "returned": 11,
+    "citations": 25,
+    "citationsOk": 25,
+    "citationsBlocked": 0,
+    "citationsDead": 0,
+    "proofPoints": 8,
+    "repaired": false
+  },
+  "error": null,
+  "warnings": [],
+  "elapsedMs": 51984,
+  "attempts": [
+    {
+      "data": {
+        "note": "Deposco sells a warehouse and distribution software portfolio under the Bright Suite platform. I included named software applications that Deposco presents as distinct products and that support warehouse, distribution, fulfillment, 3PL, or supply-network operations. I excluded Bright Store because its primary use is retail-store inventory and fulfillment rather than warehouse or distribution-centre operations, and excluded training and professional services.",
+        "sources": [
+          "https://deposco.com/",
+          "https://deposco.com/resources/product-brochures/",
+          "https://deposco.com/resources/product-brochures/bright-suite/",
+          "https://deposco.com/solutions/supply-chain-execution/warehouse-management/",
+          "https://deposco.com/solutions/supply-chain-execution/order-management-dom/",
+          "https://deposco.com/solutions/supply-chain-execution/shipping-parcel-management/",
+          "https://deposco.com/resources/product-brochures/rate-shopping/",
+          "https://deposco.com/solutions/supply-chain-planning/demand-planning/",
+          "https://deposco.com/solutions/supply-chain-planning/inventory-planning/",
+          "https://deposco.com/solutions/supply-chain-planning/sourcing-purchasing/",
+          "https://deposco.com/platform/analytics-reporting/",
+          "https://deposco.com/platform/software-integrations/",
+          "https://deposco.com/solutions/3pl-client-portal/",
+          "https://deposco.com/blog/deposco-launches-end-to-end-omnichannel-planning-and-fulfillment-platform/",
+          "https://deposco.com/resources/success-stories/lifeguard-press/",
+          "https://deposco.com/resources/success-stories/medusa/",
+          "https://deposco.com/resources/success-stories/tyndale/",
+          "https://deposco.com/resources/success-stories/national-ropers-supply/",
+          "https://deposco.com/resources/success-stories/lazyone/",
+          "https://deposco.com/resources/success-stories/nimbl-fulfillment/",
+          "https://pages.deposco.com/hubfs/content_case-studies/deposco_success-stories_restorixhealth-amt.pdf",
+          "https://deposco.com/blog/deposco-launches-bright-portal/"
+        ],
+        "offerings": [
+          {
+            "name": "Bright Suite",
+            "description": "Bright Suite is Deposco's cloud platform for integrated supply-chain planning, warehouse management, order management and fulfillment. It connects planning applications such as Bright Forecast, Bright Inventory and Bright Source with execution applications including Bright Warehouse and Bright Order, using shared inventory and order data. Deposco states that its applications can be implemented as an end-to-end planning and fulfillment solution or used across individual operational areas. In a RestorixHealth deployment using Deposco's planning and fulfillment solution, planning-team efficiency increased 90%, inventory accuracy reached 99.5% and stock-outs fell 20%.",
+            "source_url": "https://deposco.com/resources/product-brochures/bright-suite/",
+            "kind": "software",
+            "confidence": "High",
+            "why": "Deposco names Bright Suite as its platform of supply-chain fulfillment products and separately lists the applications that sit within it.",
+            "citations": [
+              "https://deposco.com/resources/product-brochures/bright-suite/",
+              "https://deposco.com/blog/deposco-launches-end-to-end-omnichannel-planning-and-fulfillment-platform/"
+            ],
+            "proof_points": [
+              {
+                "customer": "RestorixHealth | AMT",
+                "result": "The end-to-end Deposco planning and fulfillment solution produced a 90% increase in planning-team efficiency, 99.5% inventory accuracy and 20% fewer stock-outs.",
+                "url": "https://deposco.com/blog/deposco-launches-end-to-end-omnichannel-planning-and-fulfillment-platform/"
+              }
+            ]
+          },
+          {
+            "name": "Bright Warehouse",
+            "description": "Bright Warehouse is Deposco's warehouse management system for receiving, putaway, replenishment, picking, packing, shipping, returns, cycle counting and inventory control. It supports waved and waveless fulfillment, batch, bulk, case and pallet picking, cartonization, barcoding, labeling, cross-docking and integration with robotics, pick-to-light, print-and-apply and sortation equipment. The system can connect directly with carriers and with other Deposco applications such as Bright Order. Deposco says Tyndale went live in three months, while Lifeguard Press increased peak-season production 40% and raised off-peak labour efficiency 60%.",
+            "source_url": "https://deposco.com/solutions/supply-chain-execution/warehouse-management/",
+            "kind": "software",
+            "confidence": "High",
+            "why": "Deposco presents Bright Warehouse as a named warehouse-management application with its own product page, brochure and customer deployments.",
+            "citations": [
+              "https://deposco.com/solutions/supply-chain-execution/warehouse-management/",
+              "https://deposco.com/resources/success-stories/lifeguard-press/",
+              "https://deposco.com/resources/success-stories/tyndale/"
+            ],
+            "proof_points": [
+              {
+                "customer": "Lifeguard Press",
+                "result": "After implementing Deposco as its WMS, peak-season production increased 40%, off-peak employee efficiency increased 60%, and required shifts fell from three to two.",
+                "url": "https://deposco.com/resources/success-stories/lifeguard-press/"
+              },
+              {
+                "customer": "Tyndale",
+                "result": "Deposco implemented the WMS within three months, before Tyndale's new warehouse opened.",
+                "url": "https://deposco.com/resources/success-stories/tyndale/"
+              }
+            ]
+          },
+          {
+            "name": "Bright Order",
+            "description": "Bright Order is Deposco's order-management and distributed-order-management software for sourcing, allocating, routing and tracking orders across warehouses, 3PL providers, stores and suppliers. Its rules engine checks inventory, dates, prices, fulfillment time and order-splitting requirements, then selects fulfillment locations and manages exceptions, returns, substitutions and drop-ship decisions. It provides a network-wide view of inventory and works with Bright Warehouse or other WMS systems. National Roper's Supply reported a 40% decrease in weekly labour hours after deployment while volume increased 23%.",
+            "source_url": "https://deposco.com/solutions/supply-chain-execution/order-management-dom/",
+            "kind": "software",
+            "confidence": "High",
+            "why": "Deposco gives Bright Order its own product page and describes it as an OMS and DOM application that can work with Bright Warehouse or another WMS.",
+            "citations": [
+              "https://deposco.com/solutions/supply-chain-execution/order-management-dom/",
+              "https://deposco.com/resources/success-stories/national-ropers-supply/"
+            ],
+            "proof_points": [
+              {
+                "customer": "National Roper's Supply",
+                "result": "After implementation, weekly labour hours fell 40%; year over year, shipping-department volume rose 23% while staff hours fell by 700 for the comparable week.",
+                "url": "https://deposco.com/resources/success-stories/national-ropers-supply/"
+              }
+            ]
+          },
+          {
+            "name": "Bright Shipping",
+            "description": "Bright Shipping is Deposco's shipping-management and cost-optimization application for warehouse and fulfillment operations. It consolidates compatible orders, applies shipping rules and compliance requirements, optimizes cartons and packing space, and connects to a wider carrier network through pre-built integrations. The application is designed to work alongside a WMS and includes carrier-rate selection and order-consolidation workflows. Deposco reports average customer savings of 15-30% on shipping and up to 25% lower packing-material use on its shipping-management page.",
+            "source_url": "https://deposco.com/solutions/supply-chain-execution/shipping-parcel-management/",
+            "kind": "software",
+            "confidence": "High",
+            "why": "Deposco presents Bright Shipping as a named shipping-management application with its own product page and brochure.",
+            "citations": [
+              "https://deposco.com/solutions/supply-chain-execution/shipping-parcel-management/",
+              "https://deposco.com/resources/success-stories/lazyone/"
+            ],
+            "proof_points": [
+              {
+                "customer": "LazyOne",
+                "result": "After moving to Deposco, LazyOne reported a 135% increase in daily labour efficiency and a 72% increase in orders shipped per day.",
+                "url": "https://deposco.com/resources/success-stories/lazyone/"
+              }
+            ]
+          },
+          {
+            "name": "Rate Shopping",
+            "description": "Rate Shopping is Deposco's application for comparing carrier rates and selecting shipping options for warehouse outbound orders. It uses real-time rate data from multiple carriers and applies cost, service-level and shipment requirements to choose an option. The tool is presented as a separate Deposco product brochure and is also integrated into Bright Shipping and Bright Warehouse workflows. Deposco says its average customer saves 2-20% per shipment and reduces transit time by 34%, but it does not identify a named customer for those figures in the pages reviewed.",
+            "source_url": "https://deposco.com/resources/product-brochures/rate-shopping/",
+            "kind": "software",
+            "confidence": "Medium",
+            "why": "Deposco lists Rate Shopping as a separately named product brochure, although its solution pages also describe it as an integrated shipping capability.",
+            "citations": [
+              "https://deposco.com/resources/product-brochures/rate-shopping/",
+              "https://deposco.com/solutions/supply-chain-execution/shipping-parcel-management/",
+              "https://deposco.com/blog/wms-rate-shopping-reduce-shipping-costs/"
+            ],
+            "proof_points": []
+          },
+          {
+            "name": "Bright Forecast",
+            "description": "Bright Forecast is Deposco's demand-planning and forecasting application for setting expected demand by item, location and channel. Users can select time-series and machine-learning algorithms, mask outliers, import custom datasets, and route reviewed forecasts through an approval process with notes and comments. The forecasts can feed inventory planning and replenishment decisions across a warehouse network. Deposco's RestorixHealth | AMT deployment reported a 90% increase in planning-team efficiency and 20% fewer stock-outs.",
+            "source_url": "https://deposco.com/solutions/supply-chain-planning/demand-planning/",
+            "kind": "software",
+            "confidence": "High",
+            "why": "Deposco gives Bright Forecast a distinct product page and brochure and describes it as a planning application within Bright Suite.",
+            "citations": [
+              "https://deposco.com/solutions/supply-chain-planning/demand-planning/",
+              "https://deposco.com/blog/deposco-launches-end-to-end-omnichannel-planning-and-fulfillment-platform/",
+              "https://pages.deposco.com/hubfs/content_case-studies/deposco_success-stories_restorixhealth-amt.pdf"
+            ],
+            "proof_points": [
+              {
+                "customer": "RestorixHealth | AMT",
+                "result": "The Deposco planning and fulfillment implementation increased planning-team efficiency 90% and reduced stock-outs by 20%.",
+                "url": "https://pages.deposco.com/hubfs/content_case-studies/deposco_success-stories_restorixhealth-amt.pdf"
+              }
+            ]
+          },
+          {
+            "name": "Bright Inventory",
+            "description": "Bright Inventory is Deposco's supply-planning application for translating demand forecasts into replenishment and stocking plans across fulfillment locations. It uses forecasts, lead times, on-hand inventory, reorder points, time-phased policies and safety-stock calculations to determine what each SKU location should hold. It also supports seasonal planning, product phase-in and phase-out, kit planning, low-inventory alerts and excess-inventory management. Deposco's RestorixHealth | AMT case reported 99.5% inventory accuracy and 20% fewer stock-outs after integrating planning with warehouse fulfillment.",
+            "source_url": "https://deposco.com/solutions/supply-chain-planning/inventory-planning/",
+            "kind": "software",
+            "confidence": "High",
+            "why": "Deposco names Bright Inventory as a distinct inventory-planning application with its own solution page and brochure.",
+            "citations": [
+              "https://deposco.com/solutions/supply-chain-planning/inventory-planning/",
+              "https://pages.deposco.com/hubfs/content_case-studies/deposco_success-stories_restorixhealth-amt.pdf"
+            ],
+            "proof_points": [
+              {
+                "customer": "RestorixHealth | AMT",
+                "result": "The Deposco implementation reached 99.5% inventory accuracy and reduced stock-outs by 20%.",
+                "url": "https://pages.deposco.com/hubfs/content_case-studies/deposco_success-stories_restorixhealth-amt.pdf"
+              }
+            ]
+          },
+          {
+            "name": "Bright Source",
+            "description": "Bright Source is Deposco's sourcing, purchasing and replenishment application for managing suppliers and purchase orders. It stores supplier payment terms, reorder points, minimum purchase amounts, unit costs, lead times and vendor SKUs, while allowing buyers to create draft purchase orders, submit them for bidding and collaborate with suppliers. Warehouse receipt data and third-party logistics inventory can be surfaced to purchasing teams so future orders can be adjusted using current stock and sales information. Deposco presents Bright Source as a separate application but the pages reviewed did not provide a named customer deployment with a measured result.",
+            "source_url": "https://deposco.com/solutions/supply-chain-planning/sourcing-purchasing/",
+            "kind": "software",
+            "confidence": "High",
+            "why": "Deposco gives Bright Source a distinct sourcing-and-purchasing page and brochure and describes its supplier and purchase-order workflows.",
+            "citations": [
+              "https://deposco.com/solutions/supply-chain-planning/sourcing-purchasing/",
+              "https://deposco.com/resources/product-brochures/bright-source/"
+            ],
+            "proof_points": []
+          },
+          {
+            "name": "Bright Performance",
+            "description": "Bright Performance is Deposco's real-time analytics and reporting application for warehouse, fulfillment and supply-chain operations. It combines operational dashboards, KPI tracking, user-activity data, inventory and shipment metrics, automated alerts and self-service custom reports. Teams can monitor picking, packing, cycle counts, order counts, top-selling items and channel-level fulfillment performance from the same reporting environment. Deposco's Nimbl customer story reports a four-day reduction in billing-cycle time, a 64% increase in order volume over three months and a 25% improvement in cycle-count accuracy after implementing Deposco.",
+            "source_url": "https://deposco.com/platform/analytics-reporting/",
+            "kind": "software",
+            "confidence": "High",
+            "why": "Deposco presents Bright Performance as a named analytics-and-reporting platform with its own solution page and brochure.",
+            "citations": [
+              "https://deposco.com/platform/analytics-reporting/",
+              "https://deposco.com/resources/success-stories/nimbl-fulfillment/"
+            ],
+            "proof_points": [
+              {
+                "customer": "Nimbl Fulfillment",
+                "result": "Nimbl reduced its billing cycle by four days, increased order volume 64% in three months and improved cycle-count accuracy 25%.",
+                "url": "https://deposco.com/resources/success-stories/nimbl-fulfillment/"
+              }
+            ]
+          },
+          {
+            "name": "Bright Socket",
+            "description": "Bright Socket is Deposco's integration application for connecting warehouse, order, inventory and supply-chain systems. It links ERP, CRM, marketplaces, carriers, shipping systems, transportation systems and material-handling equipment through pre-built connectors and documented integration points. Deposco says the connectors can synchronize orders, inventory and tracking data and reduce the need for file transfers, manual entry and custom development. The current integration page lists more than 150 pre-built connectors and claims deployments can be up to 70% faster, but the pages reviewed did not identify a named customer with a measured Bright Socket result.",
+            "source_url": "https://deposco.com/platform/software-integrations/",
+            "kind": "software",
+            "confidence": "High",
+            "why": "Deposco gives Bright Socket a dedicated integrations page and brochure and describes it as an application with its own connector library.",
+            "citations": [
+              "https://deposco.com/platform/software-integrations/",
+              "https://deposco.com/resources/product-brochures/bright-socket/"
+            ],
+            "proof_points": []
+          },
+          {
+            "name": "Bright Portal",
+            "description": "Bright Portal is Deposco's 3PL client-portal application for giving warehouse and fulfillment customers self-service access to inventory, orders and service-level information. It combines real-time inventory and order visibility with SLA dashboards, alerts, collaborative forecasting, configurable permissions, white-label branding and an AI-powered client assistant. The portal is built natively into Deposco, so existing Deposco WMS customers do not need a separate implementation project; 3PL teams configure client views and permissions without development resources. Deposco launched Bright Portal on April 1, 2026, and the pages reviewed did not provide a named deployment with a measured result.",
+            "source_url": "https://deposco.com/solutions/3pl-client-portal/",
+            "kind": "software",
+            "confidence": "High",
+            "why": "Deposco describes Bright Portal as a premium, purpose-built product for 3PL customers and gives it a dedicated product page.",
+            "citations": [
+              "https://deposco.com/solutions/3pl-client-portal/",
+              "https://deposco.com/blog/deposco-launches-bright-portal/"
+            ],
+            "proof_points": []
+          }
+        ]
+      },
+      "offerings": [
+        {
+          "name": "Bright Suite",
+          "description": "Bright Suite is Deposco's cloud platform for integrated supply-chain planning, warehouse management, order management and fulfillment. It connects planning applications such as Bright Forecast, Bright Inventory and Bright Source with execution applications including Bright Warehouse and Bright Order, using shared inventory and order data. Deposco states that its applications can be implemented as an end-to-end planning and fulfillment solution or used across individual operational areas. In a RestorixHealth deployment using Deposco's planning and fulfillment solution, planning-team efficiency increased 90%, inventory accuracy reached 99.5% and stock-outs fell 20%.",
+          "source_url": "https://deposco.com/resources/product-brochures/bright-suite/",
+          "kind": "software",
+          "confidence": "High",
+          "why": "Deposco names Bright Suite as its platform of supply-chain fulfillment products and separately lists the applications that sit within it.",
+          "citations": [
+            {
+              "url": "https://deposco.com/resources/product-brochures/bright-suite/",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://deposco.com/blog/deposco-launches-end-to-end-omnichannel-planning-and-fulfillment-platform/",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            }
+          ],
+          "proof_points": [
+            {
+              "customer": "RestorixHealth | AMT",
+              "result": "The end-to-end Deposco planning and fulfillment solution produced a 90% increase in planning-team efficiency, 99.5% inventory accuracy and 20% fewer stock-outs.",
+              "url": "https://deposco.com/blog/deposco-launches-end-to-end-omnichannel-planning-and-fulfillment-platform/",
+              "url_ok": true
+            }
+          ]
+        },
+        {
+          "name": "Bright Warehouse",
+          "description": "Bright Warehouse is Deposco's warehouse management system for receiving, putaway, replenishment, picking, packing, shipping, returns, cycle counting and inventory control. It supports waved and waveless fulfillment, batch, bulk, case and pallet picking, cartonization, barcoding, labeling, cross-docking and integration with robotics, pick-to-light, print-and-apply and sortation equipment. The system can connect directly with carriers and with other Deposco applications such as Bright Order. Deposco says Tyndale went live in three months, while Lifeguard Press increased peak-season production 40% and raised off-peak labour efficiency 60%.",
+          "source_url": "https://deposco.com/solutions/supply-chain-execution/warehouse-management/",
+          "kind": "software",
+          "confidence": "High",
+          "why": "Deposco presents Bright Warehouse as a named warehouse-management application with its own product page, brochure and customer deployments.",
+          "citations": [
+            {
+              "url": "https://deposco.com/solutions/supply-chain-execution/warehouse-management/",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://deposco.com/resources/success-stories/lifeguard-press/",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://deposco.com/resources/success-stories/tyndale/",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            }
+          ],
+          "proof_points": [
+            {
+              "customer": "Lifeguard Press",
+              "result": "After implementing Deposco as its WMS, peak-season production increased 40%, off-peak employee efficiency increased 60%, and required shifts fell from three to two.",
+              "url": "https://deposco.com/resources/success-stories/lifeguard-press/",
+              "url_ok": true
+            },
+            {
+              "customer": "Tyndale",
+              "result": "Deposco implemented the WMS within three months, before Tyndale's new warehouse opened.",
+              "url": "https://deposco.com/resources/success-stories/tyndale/",
+              "url_ok": true
+            }
+          ]
+        },
+        {
+          "name": "Bright Order",
+          "description": "Bright Order is Deposco's order-management and distributed-order-management software for sourcing, allocating, routing and tracking orders across warehouses, 3PL providers, stores and suppliers. Its rules engine checks inventory, dates, prices, fulfillment time and order-splitting requirements, then selects fulfillment locations and manages exceptions, returns, substitutions and drop-ship decisions. It provides a network-wide view of inventory and works with Bright Warehouse or other WMS systems. National Roper's Supply reported a 40% decrease in weekly labour hours after deployment while volume increased 23%.",
+          "source_url": "https://deposco.com/solutions/supply-chain-execution/order-management-dom/",
+          "kind": "software",
+          "confidence": "High",
+          "why": "Deposco gives Bright Order its own product page and describes it as an OMS and DOM application that can work with Bright Warehouse or another WMS.",
+          "citations": [
+            {
+              "url": "https://deposco.com/solutions/supply-chain-execution/order-management-dom/",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://deposco.com/resources/success-stories/national-ropers-supply/",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            }
+          ],
+          "proof_points": [
+            {
+              "customer": "National Roper's Supply",
+              "result": "After implementation, weekly labour hours fell 40%; year over year, shipping-department volume rose 23% while staff hours fell by 700 for the comparable week.",
+              "url": "https://deposco.com/resources/success-stories/national-ropers-supply/",
+              "url_ok": true
+            }
+          ]
+        },
+        {
+          "name": "Bright Shipping",
+          "description": "Bright Shipping is Deposco's shipping-management and cost-optimization application for warehouse and fulfillment operations. It consolidates compatible orders, applies shipping rules and compliance requirements, optimizes cartons and packing space, and connects to a wider carrier network through pre-built integrations. The application is designed to work alongside a WMS and includes carrier-rate selection and order-consolidation workflows. Deposco reports average customer savings of 15-30% on shipping and up to 25% lower packing-material use on its shipping-management page.",
+          "source_url": "https://deposco.com/solutions/supply-chain-execution/shipping-parcel-management/",
+          "kind": "software",
+          "confidence": "High",
+          "why": "Deposco presents Bright Shipping as a named shipping-management application with its own product page and brochure.",
+          "citations": [
+            {
+              "url": "https://deposco.com/solutions/supply-chain-execution/shipping-parcel-management/",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://deposco.com/resources/success-stories/lazyone/",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            }
+          ],
+          "proof_points": [
+            {
+              "customer": "LazyOne",
+              "result": "After moving to Deposco, LazyOne reported a 135% increase in daily labour efficiency and a 72% increase in orders shipped per day.",
+              "url": "https://deposco.com/resources/success-stories/lazyone/",
+              "url_ok": true
+            }
+          ]
+        },
+        {
+          "name": "Rate Shopping",
+          "description": "Rate Shopping is Deposco's application for comparing carrier rates and selecting shipping options for warehouse outbound orders. It uses real-time rate data from multiple carriers and applies cost, service-level and shipment requirements to choose an option. The tool is presented as a separate Deposco product brochure and is also integrated into Bright Shipping and Bright Warehouse workflows. Deposco says its average customer saves 2-20% per shipment and reduces transit time by 34%, but it does not identify a named customer for those figures in the pages reviewed.",
+          "source_url": "https://deposco.com/resources/product-brochures/rate-shopping/",
+          "kind": "software",
+          "confidence": "Medium",
+          "why": "Deposco lists Rate Shopping as a separately named product brochure, although its solution pages also describe it as an integrated shipping capability.",
+          "citations": [
+            {
+              "url": "https://deposco.com/resources/product-brochures/rate-shopping/",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://deposco.com/solutions/supply-chain-execution/shipping-parcel-management/",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://deposco.com/blog/wms-rate-shopping-reduce-shipping-costs/",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            }
+          ],
+          "proof_points": []
+        },
+        {
+          "name": "Bright Forecast",
+          "description": "Bright Forecast is Deposco's demand-planning and forecasting application for setting expected demand by item, location and channel. Users can select time-series and machine-learning algorithms, mask outliers, import custom datasets, and route reviewed forecasts through an approval process with notes and comments. The forecasts can feed inventory planning and replenishment decisions across a warehouse network. Deposco's RestorixHealth | AMT deployment reported a 90% increase in planning-team efficiency and 20% fewer stock-outs.",
+          "source_url": "https://deposco.com/solutions/supply-chain-planning/demand-planning/",
+          "kind": "software",
+          "confidence": "High",
+          "why": "Deposco gives Bright Forecast a distinct product page and brochure and describes it as a planning application within Bright Suite.",
+          "citations": [
+            {
+              "url": "https://deposco.com/solutions/supply-chain-planning/demand-planning/",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://deposco.com/blog/deposco-launches-end-to-end-omnichannel-planning-and-fulfillment-platform/",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://pages.deposco.com/hubfs/content_case-studies/deposco_success-stories_restorixhealth-amt.pdf",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            }
+          ],
+          "proof_points": [
+            {
+              "customer": "RestorixHealth | AMT",
+              "result": "The Deposco planning and fulfillment implementation increased planning-team efficiency 90% and reduced stock-outs by 20%.",
+              "url": "https://pages.deposco.com/hubfs/content_case-studies/deposco_success-stories_restorixhealth-amt.pdf",
+              "url_ok": true
+            }
+          ]
+        },
+        {
+          "name": "Bright Inventory",
+          "description": "Bright Inventory is Deposco's supply-planning application for translating demand forecasts into replenishment and stocking plans across fulfillment locations. It uses forecasts, lead times, on-hand inventory, reorder points, time-phased policies and safety-stock calculations to determine what each SKU location should hold. It also supports seasonal planning, product phase-in and phase-out, kit planning, low-inventory alerts and excess-inventory management. Deposco's RestorixHealth | AMT case reported 99.5% inventory accuracy and 20% fewer stock-outs after integrating planning with warehouse fulfillment.",
+          "source_url": "https://deposco.com/solutions/supply-chain-planning/inventory-planning/",
+          "kind": "software",
+          "confidence": "High",
+          "why": "Deposco names Bright Inventory as a distinct inventory-planning application with its own solution page and brochure.",
+          "citations": [
+            {
+              "url": "https://deposco.com/solutions/supply-chain-planning/inventory-planning/",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://pages.deposco.com/hubfs/content_case-studies/deposco_success-stories_restorixhealth-amt.pdf",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            }
+          ],
+          "proof_points": [
+            {
+              "customer": "RestorixHealth | AMT",
+              "result": "The Deposco implementation reached 99.5% inventory accuracy and reduced stock-outs by 20%.",
+              "url": "https://pages.deposco.com/hubfs/content_case-studies/deposco_success-stories_restorixhealth-amt.pdf",
+              "url_ok": true
+            }
+          ]
+        },
+        {
+          "name": "Bright Source",
+          "description": "Bright Source is Deposco's sourcing, purchasing and replenishment application for managing suppliers and purchase orders. It stores supplier payment terms, reorder points, minimum purchase amounts, unit costs, lead times and vendor SKUs, while allowing buyers to create draft purchase orders, submit them for bidding and collaborate with suppliers. Warehouse receipt data and third-party logistics inventory can be surfaced to purchasing teams so future orders can be adjusted using current stock and sales information. Deposco presents Bright Source as a separate application but the pages reviewed did not provide a named customer deployment with a measured result.",
+          "source_url": "https://deposco.com/solutions/supply-chain-planning/sourcing-purchasing/",
+          "kind": "software",
+          "confidence": "High",
+          "why": "Deposco gives Bright Source a distinct sourcing-and-purchasing page and brochure and describes its supplier and purchase-order workflows.",
+          "citations": [
+            {
+              "url": "https://deposco.com/solutions/supply-chain-planning/sourcing-purchasing/",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://deposco.com/resources/product-brochures/bright-source/",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            }
+          ],
+          "proof_points": []
+        },
+        {
+          "name": "Bright Performance",
+          "description": "Bright Performance is Deposco's real-time analytics and reporting application for warehouse, fulfillment and supply-chain operations. It combines operational dashboards, KPI tracking, user-activity data, inventory and shipment metrics, automated alerts and self-service custom reports. Teams can monitor picking, packing, cycle counts, order counts, top-selling items and channel-level fulfillment performance from the same reporting environment. Deposco's Nimbl customer story reports a four-day reduction in billing-cycle time, a 64% increase in order volume over three months and a 25% improvement in cycle-count accuracy after implementing Deposco.",
+          "source_url": "https://deposco.com/platform/analytics-reporting/",
+          "kind": "software",
+          "confidence": "High",
+          "why": "Deposco presents Bright Performance as a named analytics-and-reporting platform with its own solution page and brochure.",
+          "citations": [
+            {
+              "url": "https://deposco.com/platform/analytics-reporting/",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://deposco.com/resources/success-stories/nimbl-fulfillment/",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            }
+          ],
+          "proof_points": [
+            {
+              "customer": "Nimbl Fulfillment",
+              "result": "Nimbl reduced its billing cycle by four days, increased order volume 64% in three months and improved cycle-count accuracy 25%.",
+              "url": "https://deposco.com/resources/success-stories/nimbl-fulfillment/",
+              "url_ok": true
+            }
+          ]
+        },
+        {
+          "name": "Bright Socket",
+          "description": "Bright Socket is Deposco's integration application for connecting warehouse, order, inventory and supply-chain systems. It links ERP, CRM, marketplaces, carriers, shipping systems, transportation systems and material-handling equipment through pre-built connectors and documented integration points. Deposco says the connectors can synchronize orders, inventory and tracking data and reduce the need for file transfers, manual entry and custom development. The current integration page lists more than 150 pre-built connectors and claims deployments can be up to 70% faster, but the pages reviewed did not identify a named customer with a measured Bright Socket result.",
+          "source_url": "https://deposco.com/platform/software-integrations/",
+          "kind": "software",
+          "confidence": "High",
+          "why": "Deposco gives Bright Socket a dedicated integrations page and brochure and describes it as an application with its own connector library.",
+          "citations": [
+            {
+              "url": "https://deposco.com/platform/software-integrations/",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://deposco.com/resources/product-brochures/bright-socket/",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            }
+          ],
+          "proof_points": []
+        },
+        {
+          "name": "Bright Portal",
+          "description": "Bright Portal is Deposco's 3PL client-portal application for giving warehouse and fulfillment customers self-service access to inventory, orders and service-level information. It combines real-time inventory and order visibility with SLA dashboards, alerts, collaborative forecasting, configurable permissions, white-label branding and an AI-powered client assistant. The portal is built natively into Deposco, so existing Deposco WMS customers do not need a separate implementation project; 3PL teams configure client views and permissions without development resources. Deposco launched Bright Portal on April 1, 2026, and the pages reviewed did not provide a named deployment with a measured result.",
+          "source_url": "https://deposco.com/solutions/3pl-client-portal/",
+          "kind": "software",
+          "confidence": "High",
+          "why": "Deposco describes Bright Portal as a premium, purpose-built product for 3PL customers and gives it a dedicated product page.",
+          "citations": [
+            {
+              "url": "https://deposco.com/solutions/3pl-client-portal/",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            },
+            {
+              "url": "https://deposco.com/blog/deposco-launches-bright-portal/",
+              "ok": true,
+              "state": "ok",
+              "status": 200
+            }
+          ],
+          "proof_points": []
+        }
+      ],
+      "sources": [
+        {
+          "url": "https://deposco.com/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://deposco.com/resources/product-brochures/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://deposco.com/resources/product-brochures/bright-suite/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://deposco.com/solutions/supply-chain-execution/warehouse-management/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://deposco.com/solutions/supply-chain-execution/order-management-dom/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://deposco.com/solutions/supply-chain-execution/shipping-parcel-management/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://deposco.com/resources/product-brochures/rate-shopping/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://deposco.com/solutions/supply-chain-planning/demand-planning/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://deposco.com/solutions/supply-chain-planning/inventory-planning/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://deposco.com/solutions/supply-chain-planning/sourcing-purchasing/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://deposco.com/platform/analytics-reporting/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://deposco.com/platform/software-integrations/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://deposco.com/solutions/3pl-client-portal/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://deposco.com/blog/deposco-launches-end-to-end-omnichannel-planning-and-fulfillment-platform/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://deposco.com/resources/success-stories/lifeguard-press/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://deposco.com/resources/success-stories/medusa/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://deposco.com/resources/success-stories/tyndale/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://deposco.com/resources/success-stories/national-ropers-supply/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://deposco.com/resources/success-stories/lazyone/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://deposco.com/resources/success-stories/nimbl-fulfillment/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://pages.deposco.com/hubfs/content_case-studies/deposco_success-stories_restorixhealth-amt.pdf",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://deposco.com/blog/deposco-launches-bright-portal/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://deposco.com/blog/wms-rate-shopping-reduce-shipping-costs/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://deposco.com/resources/product-brochures/bright-source/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        },
+        {
+          "url": "https://deposco.com/resources/product-brochures/bright-socket/",
+          "ok": true,
+          "state": "ok",
+          "status": 200
+        }
+      ],
+      "searches": 5,
+      "problems": [],
+      "actions": [
+        {
+          "kind": "search",
+          "value": "site:deposco.com Deposco products platform solutions warehouse management order management inventory optimization",
+          "status": "completed"
+        },
+        {
+          "kind": "search",
+          "value": "site:deposco.com Deposco customer case study warehouse results",
+          "status": "completed"
+        },
+        {
+          "kind": "search",
+          "value": "site:deposco.com Deposco products navigation",
+          "status": "completed"
+        },
+        {
+          "kind": "search",
+          "value": "site:deposco.com/solutions Deposco \"Bright Order\"",
+          "status": "completed"
+        },
+        {
+          "kind": "search",
+          "value": "site:deposco.com/solutions Deposco \"Bright Store\"",
+          "status": "completed"
+        },
+        {
+          "kind": "search",
+          "value": "site:deposco.com/solutions Deposco \"Bright Shipping\"",
+          "status": "completed"
+        },
+        {
+          "kind": "search",
+          "value": "site:deposco.com/solutions Deposco \"Bright Forecast\"",
+          "status": "completed"
+        },
+        {
+          "kind": "search",
+          "value": "site:deposco.com/solutions Deposco \"Bright Performance Analytics\"",
+          "status": "completed"
+        },
+        {
+          "kind": "search",
+          "value": "site:deposco.com/solutions Deposco \"Bright Source\"",
+          "status": "completed"
+        },
+        {
+          "kind": "search",
+          "value": "site:deposco.com/solutions Deposco \"Bright Socket\"",
+          "status": "completed"
+        },
+        {
+          "kind": "search",
+          "value": "site:deposco.com/solutions Deposco \"Bright Portal\"",
+          "status": "completed"
+        },
+        {
+          "kind": "search",
+          "value": "site:deposco.com \"Bright Performance\" Deposco analytics reporting",
+          "status": "completed"
+        },
+        {
+          "kind": "search",
+          "value": "site:deposco.com \"Bright Inventory\" Deposco",
+          "status": "completed"
+        },
+        {
+          "kind": "search",
+          "value": "site:deposco.com \"Rate Shopping\" Deposco product",
+          "status": "completed"
+        },
+        {
+          "kind": "search",
+          "value": "site:deposco.com/resources/success-stories \"National Roper's Supply\" Deposco",
+          "status": "completed"
+        },
+        {
+          "kind": "search",
+          "value": "site:deposco.com/resources/success-stories LazyOne Deposco 40%",
+          "status": "completed"
+        },
+        {
+          "kind": "search",
+          "value": "site:deposco.com/resources/success-stories \"RestorixHealth\" Deposco",
+          "status": "completed"
+        },
+        {
+          "kind": "search",
+          "value": "site:deposco.com/resources/success-stories Nimbl Deposco 99.9",
+          "status": "completed"
+        }
+      ],
+      "usage": {
+        "inputTokens": 48104,
+        "outputTokens": 5123,
+        "reasoningTokens": 1643,
+        "cachedTokens": 4531,
+        "totalTokens": 53227
+      },
+      "model": "gpt-5.6-luna",
+      "reason": "initial"
+    }
+  ]
+}

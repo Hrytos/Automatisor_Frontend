@@ -1,0 +1,320 @@
+{
+  "step": 5,
+  "mode": "discover-batch",
+  "corpus": {
+    "accounts": 2,
+    "sites": 3,
+    "siteIds": [
+      "779ae75c-49d5-4845-b011-6f8f24293d39",
+      "fd1a7e7b-fa3c-4fa6-ad04-885e5c4e93e1",
+      "a6eeddb5-2dfa-4587-a98b-e8e6a89040b1"
+    ]
+  },
+  "segments": [
+    {
+      "step": 5,
+      "mode": "discover",
+      "ok": true,
+      "criteria": "Case picking into pallets",
+      "segment": {
+        "rank": 1,
+        "name": "Case-to-Pallet Workflow",
+        "axis": "workflow",
+        "criteria": "Case picking into pallets",
+        "why": "This is the core workflow CaseFlow is designed to automate, making it the sharpest initial hunting lens."
+      },
+      "corpus": {
+        "accounts": 2,
+        "sites": 3,
+        "siteIds": [
+          "779ae75c-49d5-4845-b011-6f8f24293d39",
+          "fd1a7e7b-fa3c-4fa6-ad04-885e5c4e93e1",
+          "a6eeddb5-2dfa-4587-a98b-e8e6a89040b1"
+        ]
+      },
+      "clarifications": [
+        {
+          "id": "q1",
+          "question": "For a site to meet “case picking into pallets,” what evidence should qualify: must the site research directly name that linked workflow, or may separate case-picking and pallet-building evidence be combined?",
+          "answer": "Accept site-level evidence of case-level picking and separate pallet building, even when the source does not explicitly link the two steps."
+        }
+      ],
+      "resolvedCriteria": "Case picking into pallets qualifies when site-level evidence shows case-level picking and separate pallet building, even if the source does not explicitly link the two steps.",
+      "assumptions": [],
+      "rankings": [
+        {
+          "siteId": "a6eeddb5-2dfa-4587-a98b-e8e6a89040b1",
+          "accountId": "a44a399c-e27f-48ab-b47f-d3dfb09637a6",
+          "accountName": "Account a44a399c",
+          "address": "1680 Tide Ct, Woodland, CA 95776",
+          "score": 0.35,
+          "fitment": "Low",
+          "evidence": "The site-level Picking research documents scan-guided, barcode-driven picking workflows, SKU-velocity slotting, and same-day pick/pack/ship, but it does not establish that the picking is at case level. The separate Palletization research does establish pallet building: the facility supports “cases and pallet loads,” performs palletized build/break processes, and builds, stacks, stretch-wraps, and labels pallets. Because case-level picking is not evidenced at this address, the two required elements are not both established."
+        },
+        {
+          "siteId": "779ae75c-49d5-4845-b011-6f8f24293d39",
+          "accountId": "e68c4248-ee65-48e2-ac20-221aefd5bd1a",
+          "accountName": "Target Corporation is identified as the company's registered legal entity name.",
+          "address": "7551 W Morris St, Indianapolis, IN 46231",
+          "score": 0.2,
+          "fitment": "Low",
+          "evidence": "The site-level Picking research states that specialized e-commerce fulfillment picking closed in 2025 and that current picking is restricted to regional replenishment and bulk inventory for stores. Although the site has pallet racking and handles replenishment distribution, the research does not establish case-level picking or a separate pallet-building step; pallet racking is storage infrastructure, not evidence of pallet building."
+        },
+        {
+          "siteId": "fd1a7e7b-fa3c-4fa6-ad04-885e5c4e93e1",
+          "accountId": "e68c4248-ee65-48e2-ac20-221aefd5bd1a",
+          "accountName": "Target Corporation is identified as the company's registered legal entity name.",
+          "address": "1100 Valley Rd, Oconomowoc, WI 53066",
+          "score": 0.2,
+          "fitment": "Low",
+          "evidence": "The site-level research describes order-picking and general warehouse openings, conveyor-based sortation, and manual depalletization during live unloads. It does not establish case-level picking into pallets or a separate pallet-building operation: breaking pallets down and counting pieces is the opposite handling direction, while pallet racking evidences storage rather than pallet building."
+        }
+      ],
+      "stats": {
+        "ranked": 3,
+        "unranked": 0,
+        "high": 0,
+        "medium": 0,
+        "low": 3
+      },
+      "elapsedMs": 7332,
+      "model": "gpt-5.6-luna"
+    },
+    {
+      "step": 5,
+      "mode": "discover",
+      "ok": true,
+      "criteria": "80%+ of case picking from ground level",
+      "segment": {
+        "rank": 2,
+        "name": "Ground-Level Picking",
+        "axis": "workflow",
+        "criteria": "80%+ of case picking from ground level",
+        "why": "The published ground-level threshold aligns the facility layout with CaseFlow’s operating mechanism."
+      },
+      "corpus": {
+        "accounts": 2,
+        "sites": 3,
+        "siteIds": [
+          "779ae75c-49d5-4845-b011-6f8f24293d39",
+          "fd1a7e7b-fa3c-4fa6-ad04-885e5c4e93e1",
+          "a6eeddb5-2dfa-4587-a98b-e8e6a89040b1"
+        ]
+      },
+      "clarifications": [
+        {
+          "id": "q1",
+          "question": "What should count as case picking for the 80% test?",
+          "answer": "Count only mixed-case picks where a sealed case or carton is selected, excluding full-pallet and item-level picks"
+        },
+        {
+          "id": "q2",
+          "question": "When you say 'from ground level,' which physical operating condition should qualify a case pick?",
+          "answer": "The case may be in the lowest rack or shelf level, as long as it is reachable from the floor"
+        },
+        {
+          "id": "q3",
+          "question": "What evidence should be sufficient to conclude that at least 80% of case picking is from ground level when the research does not state that percentage directly?",
+          "answer": "Allow site-level evidence plus supporting account-level evidence for the same operation, but require the site evidence to describe case picking"
+        }
+      ],
+      "resolvedCriteria": "At least 80% of mixed-case picks must involve selecting a sealed case or carton from ground level, including the lowest rack or shelf level when reachable from the floor, excluding full-pallet and item-level picks; this may be established through site-level evidence describing case picking, supplemented by supporting account-level evidence for the same operation.",
+      "assumptions": [],
+      "rankings": [
+        {
+          "siteId": "a6eeddb5-2dfa-4587-a98b-e8e6a89040b1",
+          "accountId": "a44a399c-e27f-48ab-b47f-d3dfb09637a6",
+          "accountName": "Account a44a399c",
+          "address": "1680 Tide Ct, Woodland, CA 95776",
+          "score": 0.3,
+          "fitment": "Low",
+          "evidence": "The site research establishes scan-guided, SKU-velocity-based picking for DTC and B2B fulfillment, while the shared account research describes shelving and bins supporting each- or case-level order picking. However, this address is not documented as performing mixed-case picks from ground level or the lowest reachable rack/shelf level; no percentage establishes that at least 80% meet that condition, and the research does not distinguish these picks from full-pallet or item-level picks. The evidence therefore supports general and case-level picking activity but not the specific ground-level share required."
+        },
+        {
+          "siteId": "fd1a7e7b-fa3c-4fa6-ad04-885e5c4e93e1",
+          "accountId": "e68c4248-ee65-48e2-ac20-221aefd5bd1a",
+          "accountName": "Target Corporation is identified as the company's registered legal entity name.",
+          "address": "1100 Valley Rd, Oconomowoc, WI 53066",
+          "score": 0.25,
+          "fitment": "Low",
+          "evidence": "Site-level research identifies Warehouse Worker openings supporting 'order-picking and general warehouse operations' and reports handling up to 2,000 cartons daily, but it does not describe selecting sealed cases or cartons from ground level, including the lowest reachable rack or shelf level. No site-level percentage establishes that at least 80% of mixed-case picks meet the required ground-level condition, and the account-level mixed-case evidence does not supply that missing site-specific qualifier."
+        },
+        {
+          "siteId": "779ae75c-49d5-4845-b011-6f8f24293d39",
+          "accountId": "e68c4248-ee65-48e2-ac20-221aefd5bd1a",
+          "accountName": "Target Corporation is identified as the company's registered legal entity name.",
+          "address": "7551 W Morris St, Indianapolis, IN 46231",
+          "score": 0.15,
+          "fitment": "Low",
+          "evidence": "The site-level Picking research states that specialized e-commerce fulfillment picking closed in 2025 and that current picking is restricted to regional replenishment, using personnel and material-handling equipment to supply bulk inventory to Midwest stores. This does not establish mixed-case picking involving sealed cases or cartons, any ground-level or lowest-rack selection, or an at-least-80% share; the account-level mixed-case description is not tied to this continuing site operation."
+        }
+      ],
+      "stats": {
+        "ranked": 3,
+        "unranked": 0,
+        "high": 0,
+        "medium": 0,
+        "low": 3
+      },
+      "elapsedMs": 10528,
+      "model": "gpt-5.6-luna"
+    },
+    {
+      "step": 5,
+      "mode": "discover",
+      "ok": true,
+      "criteria": "2M+ cases moved annually",
+      "segment": {
+        "rank": 3,
+        "name": "Annual Case Volume",
+        "axis": "scale",
+        "criteria": "2M+ cases moved annually",
+        "why": "This vendor-published volume bar identifies operations large enough to justify prioritizing CaseFlow."
+      },
+      "corpus": {
+        "accounts": 2,
+        "sites": 3,
+        "siteIds": [
+          "779ae75c-49d5-4845-b011-6f8f24293d39",
+          "fd1a7e7b-fa3c-4fa6-ad04-885e5c4e93e1",
+          "a6eeddb5-2dfa-4587-a98b-e8e6a89040b1"
+        ]
+      },
+      "clarifications": [
+        {
+          "id": "q1",
+          "question": "When the research reports annual carton throughput rather than cases, should those cartons count as cases for this criterion?",
+          "answer": "Count only volumes explicitly labeled cases; do not treat carton counts as case counts."
+        }
+      ],
+      "resolvedCriteria": "At least 2 million cases moved annually, counting only volumes explicitly labeled as cases and not carton counts.",
+      "assumptions": [],
+      "rankings": [
+        {
+          "siteId": "a6eeddb5-2dfa-4587-a98b-e8e6a89040b1",
+          "accountId": "a44a399c-e27f-48ab-b47f-d3dfb09637a6",
+          "accountName": "Account a44a399c",
+          "address": "1680 Tide Ct, Woodland, CA 95776",
+          "score": 0.25,
+          "fitment": "Low",
+          "evidence": "The site-level research states that the Woodland facility supports retail and wholesale fulfillment of “cases and pallet loads,” and reports a trailer-unloading robot operating at 300–650 cases per hour. However, it provides no annual case volume for this address. The account-level figure of more than 30 million units shipped annually is not site-specific and is not explicitly labeled as cases, while carton counts are excluded by the criterion; therefore the required threshold of at least 2 million annually is unestablished."
+        },
+        {
+          "siteId": "fd1a7e7b-fa3c-4fa6-ad04-885e5c4e93e1",
+          "accountId": "e68c4248-ee65-48e2-ac20-221aefd5bd1a",
+          "accountName": "Target Corporation is identified as the company's registered legal entity name.",
+          "address": "1100 Valley Rd, Oconomowoc, WI 53066",
+          "score": 0.1,
+          "fitment": "Low",
+          "evidence": "Business Insider reports that this site processes about 40 million outbound cartons annually, with typical weekly volume of about 600,000 cartons and holiday volume above 1 million cartons. However, the criteria excludes carton counts and requires volumes explicitly labeled as cases; no annual case count is provided, so the 40-million-carton figure cannot establish the threshold."
+        },
+        {
+          "siteId": "779ae75c-49d5-4845-b011-6f8f24293d39",
+          "accountId": "e68c4248-ee65-48e2-ac20-221aefd5bd1a",
+          "accountName": "Target Corporation is identified as the company's registered legal entity name.",
+          "address": "7551 W Morris St, Indianapolis, IN 46231",
+          "score": 0.05,
+          "fitment": "Low",
+          "evidence": "The site-level research establishes regional replenishment, distribution, receiving, and picking activity, but provides no annual volume explicitly labeled as cases. The references to a 1.4-million-square-foot facility, pallet racking, and ongoing replenishment do not establish that at least 2 million cases are moved annually."
+        }
+      ],
+      "stats": {
+        "ranked": 3,
+        "unranked": 0,
+        "high": 0,
+        "medium": 0,
+        "low": 3
+      },
+      "elapsedMs": 6710,
+      "model": "gpt-5.6-luna"
+    },
+    {
+      "step": 5,
+      "mode": "discover",
+      "ok": true,
+      "criteria": "10+ case-picking workers per shift",
+      "segment": {
+        "rank": 4,
+        "name": "Picker Staffing",
+        "axis": "operation",
+        "criteria": "10+ case-picking workers per shift",
+        "why": "The published staffing threshold indicates sufficient concurrent work for the coordinated robot-and-picker workflow."
+      },
+      "corpus": {
+        "accounts": 2,
+        "sites": 3,
+        "siteIds": [
+          "779ae75c-49d5-4845-b011-6f8f24293d39",
+          "fd1a7e7b-fa3c-4fa6-ad04-885e5c4e93e1",
+          "a6eeddb5-2dfa-4587-a98b-e8e6a89040b1"
+        ]
+      },
+      "clarifications": [
+        {
+          "id": "q1",
+          "question": "What should count as a case-picking worker: a worker assigned to pick full cases or cartons even when the shift also includes item picking, only a worker primarily dedicated to full-case or carton picking, only workers doing case picking for store replenishment, or workers operating or supporting an automated case-pick process?",
+          "answer": "Count only workers picking full cases or cartons for store replenishment, excluding ecommerce or item-level picking."
+        },
+        {
+          "id": "q2",
+          "question": "What evidence should establish that a site has 10+ case-picking workers when the research describes case or carton activity but does not give a case-picking headcount?",
+          "answer": "Allow account-level case-picking or workforce evidence to establish the threshold for a site when the site record does not provide its own count."
+        },
+        {
+          "id": "q3",
+          "question": "How should 'per shift' be applied when a site has multiple operating shifts or seasonal staffing changes?",
+          "answer": "Require 10+ case-picking workers on every regularly scheduled operating shift."
+        }
+      ],
+      "resolvedCriteria": "A site qualifies if it has at least 10 workers on every regularly scheduled operating shift who pick full cases or cartons for store replenishment, excluding ecommerce or item-level picking; site-level evidence may establish the threshold, or account-level case-picking or workforce evidence may establish it when the site record does not provide its own count.",
+      "assumptions": [],
+      "rankings": [
+        {
+          "siteId": "fd1a7e7b-fa3c-4fa6-ad04-885e5c4e93e1",
+          "accountId": "e68c4248-ee65-48e2-ac20-221aefd5bd1a",
+          "accountName": "Target Corporation is identified as the company's registered legal entity name.",
+          "address": "1100 Valley Rd, Oconomowoc, WI 53066",
+          "score": 0.7,
+          "fitment": "Medium",
+          "evidence": "The site is a regional distribution center serving 81 stores, with replenishment operations that sort merchandise from suppliers and send store-specific quantities. It reports more than 1,050 employees, and site volume is about 40 million outbound cartons annually, with holiday weeks exceeding one million cartons; account-level research also establishes Target mixed-case and carton-pick operations. These facts support store-replenishment case/carton activity, but the site does not state that at least 10 such workers are present on every regularly scheduled operating shift. Its only stated shift detail is an early-morning inbound/stocking shift beginning around 4:00 AM."
+        },
+        {
+          "siteId": "779ae75c-49d5-4845-b011-6f8f24293d39",
+          "accountId": "e68c4248-ee65-48e2-ac20-221aefd5bd1a",
+          "accountName": "Target Corporation is identified as the company's registered legal entity name.",
+          "address": "7551 W Morris St, Indianapolis, IN 46231",
+          "score": 0.6,
+          "fitment": "Medium",
+          "evidence": "The site is a regional replenishment distribution center, and its picking is described as restricted to replenishment, using personnel and equipment to supply bulk inventory to Midwest retail stores; the former ecommerce fulfillment operation closed. Account-level research also establishes Target mixed-case and carton-pick operations, which the criteria permits when the site record lacks its own detail. However, this address provides no headcount showing at least 10 workers on every regularly scheduled operating shift, and its 24/7, 12-hour shift pattern does not establish that threshold."
+        },
+        {
+          "siteId": "a6eeddb5-2dfa-4587-a98b-e8e6a89040b1",
+          "accountId": "a44a399c-e27f-48ab-b47f-d3dfb09637a6",
+          "accountName": "Account a44a399c",
+          "address": "1680 Tide Ct, Woodland, CA 95776",
+          "score": 0.25,
+          "fitment": "Low",
+          "evidence": "The site research records scan-guided picking for both DTC and B2B fulfillment, while the palletization section states that the Woodland facility supports retail and wholesale fulfillment of cases and pallet loads. Account-level research also describes each- or case-level picking and retail distribution. However, no site or account evidence states that at least 10 workers pick full cases or cartons for store replenishment on every regularly scheduled operating shift. The reported Monday–Friday 7:00 AM–4:00 PM receiving hours are operating hours, not a shift headcount, and the account-wide 51–200 employee estimate cannot establish this site's per-shift threshold."
+        }
+      ],
+      "stats": {
+        "ranked": 3,
+        "unranked": 0,
+        "high": 0,
+        "medium": 2,
+        "low": 1
+      },
+      "elapsedMs": 17557,
+      "model": "gpt-5.6-luna"
+    }
+  ],
+  "summary": {
+    "total": 4,
+    "ok": 4,
+    "failed": 0,
+    "line": "4/4 segment(s) ranked"
+  },
+  "elapsedMs": 44440,
+  "model": "gpt-5.6-luna",
+  "domain": "vecnarobotics.com"
+}

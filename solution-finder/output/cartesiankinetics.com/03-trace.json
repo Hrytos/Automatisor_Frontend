@@ -1,0 +1,55 @@
+{
+  "domain": "cartesiankinetics.com",
+  "vendor": "Cartesian Kinetics",
+  "at": "2026-09-11T10:09:42.754Z",
+  "elapsedMs": 14026,
+  "model": "gpt-5.6-luna",
+  "outcome": {
+    "name": "CarteIntel",
+    "goodFit": [],
+    "badFit": [
+      "No live execution events or telemetry available for ingestion",
+      "No Carte+, connected automation, or warehouse workflow producing execution data",
+      "No supported interface to WMS, OMS, ERP, TMS, or other operating systems that hold warehouse data",
+      "One-time analysis only, with no post-go-live measurement or continuous-improvement process"
+    ],
+    "citations": 3,
+    "citationsOk": 3,
+    "warnings": []
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "reason": "initial",
+      "searches": [],
+      "opened": [
+        "https://cartesiankinetics.com/modules/"
+      ],
+      "usage": {
+        "inputTokens": 24810,
+        "outputTokens": 1128,
+        "reasoningTokens": 712,
+        "cachedTokens": 7111,
+        "totalTokens": 25938
+      },
+      "problems": []
+    }
+  ],
+  "citations": [
+    {
+      "url": "https://cartesiankinetics.com/modules/",
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://cartesiankinetics.com/platform-architecture/",
+      "state": "ok",
+      "status": 200
+    },
+    {
+      "url": "https://cartesiankinetics.com/platform-overview/",
+      "state": "ok",
+      "status": 200
+    }
+  ]
+}

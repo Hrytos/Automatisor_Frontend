@@ -100,23 +100,23 @@ function AddFacilityPanel({ open, onClose, onAdded }) {
       <Space orientation="vertical" size={20} style={{ width: '100%' }}>
         <div>
           <Text strong style={{ display: 'block', marginBottom: 8 }}>
-            Account name (optional)
+            Account domain
           </Text>
           <Input
-            placeholder="Derived from website when left blank"
-            value={accountName}
-            onChange={(e) => setAccountName(e.target.value)}
+            placeholder="e.g. www.target.com"
+            value={website}
+            onChange={(e) => setWebsite(e.target.value)}
           />
         </div>
 
         <div>
           <Text strong style={{ display: 'block', marginBottom: 8 }}>
-            Account website
+            Account name (optional)
           </Text>
           <Input
-            placeholder="Eg: www.target.com"
-            value={website}
-            onChange={(e) => setWebsite(e.target.value)}
+            placeholder="Derived from domain when left blank"
+            value={accountName}
+            onChange={(e) => setAccountName(e.target.value)}
           />
         </div>
 
