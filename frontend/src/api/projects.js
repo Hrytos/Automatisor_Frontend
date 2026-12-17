@@ -337,3 +337,17 @@ export async function createSyncedCampaignsFromIfp({
 
   return { projects, primaryId: projects[0]?.id }
 }
+
+/**
+ * Create a campaign from a fixed list of sites (Accounts and Facilities pages).
+ * sites: [{ accountId, siteId? }]. A row without a siteId adds just the account.
+ */
+export async function createCampaignFromSites({ name, sites = [] } = {}) {
+  const accountIds = [...new Set(sites.map((s) => String(s.accountId || '').trim()).filter(Boolean))]
+  if (!accountIds.length) throw new Error('Pick at least one account.')
+  return createProject({
+    name,
+    accountIds,
+    sites: sites.filter((s) => s.accountId && s.siteId).map((s) => ({ accountId: s.accountId, siteId: s.siteId })),
+  })
+}

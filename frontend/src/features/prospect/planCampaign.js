@@ -1,4 +1,5 @@
 import { canAddMore } from '../../plans/mergeEntitlements.js'
+import { CAMPAIGN_OUTBOUND_LAUNCH_ENABLED } from './config.js'
 /** Shown when the user tries to link more accounts than their plan allows per campaign. */
 export const CAMPAIGN_MULTI_ACCOUNT_PLAN_MESSAGE =
   'Upgrade your plan to add more accounts to a campaign.'
@@ -21,7 +22,12 @@ export function hasCampaignDepartmentPicker(planContext) {
 
 /** Outbound launch (email automation integration). */
 export function hasCampaignLaunch(planContext) {
+  if (!CAMPAIGN_OUTBOUND_LAUNCH_ENABLED) return false
   return Boolean(planContext?.features?.integrations?.email_automation)
+}
+
+export function isCampaignLaunchIntegrationReady() {
+  return CAMPAIGN_OUTBOUND_LAUNCH_ENABLED
 }
 
 /** `multiple` when the plan allows more than one account per campaign project. */

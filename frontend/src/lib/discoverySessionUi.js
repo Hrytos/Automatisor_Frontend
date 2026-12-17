@@ -3,6 +3,7 @@
 function mapStoredSite(site) {
   if (!site) return site
   return {
+    siteId: site.site_id ?? site.siteId ?? '',
     placeId: site.place_id ?? site.placeId,
     name: site.name,
     address: site.address,
@@ -19,6 +20,7 @@ function mapStoredSite(site) {
     addressDisputed: site.address_disputed ?? site.addressDisputed,
     claimedAddress: site.claimed_address ?? site.claimedAddress,
     verified: site.verified,
+    sources: site.sources || [],
   }
 }
 
@@ -27,6 +29,10 @@ function resultFromAssistantMessage(assistant) {
   const md = assistant?.metadata
   if (!md?.kind) {
     return text ? { text, kind: 'message' } : null
+  }
+
+  if (md.kind === 'message') {
+    return { text, kind: 'message', searchMore: md.search_more || null }
   }
 
   if (md.kind === 'choose') {
@@ -38,6 +44,8 @@ function resultFromAssistantMessage(assistant) {
     return {
       text,
       kind: 'sites',
+      source: md.source || 'search',
+      searchMore: md.search_more || null,
       resolvedAddress: md.resolved_address,
       zip: md.zip,
       radiusMiles: md.radius_miles,
@@ -80,6 +88,8 @@ export function turnsFromSessionMessages(messages) {
     turns.push({
       id: `${msg.created_at || 'turn'}-${i}`,
       query,
+      // A background "find more sites" search: shown without a question bubble.
+      auto: Boolean(msg.metadata?.auto),
       status: 'done',
       progress: null,
       result,

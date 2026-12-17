@@ -1,4 +1,5 @@
 import { apiPost } from '../lib/apiClient.js'
+import { notifyPortfolioChanged } from '../lib/portfolioEvents.js'
 import { getTeamId } from '../lib/teamId.js'
 import { clearProcessingEligibilityCache } from '../plans/processingEligibility.js'
 
@@ -19,15 +20,23 @@ export async function listAccountsForProject(projectId) {
  * rows: [{ name, domain }] — when domain is set, company_name is derived from domain.
  * The backend links contacts, notifies research, and starts the account pipeline.
  */
-export async function addAccounts(rows, { projectId, notify = true } = {}) {
+// startResearch: false links the account without starting account research.
+export async function addAccounts(rows, { projectId, notify = true, startResearch = true } = {}) {
   const teamId = await getTeamId()
   const created = await apiPost('/accounts/add-accounts', {
     teamId,
     accounts: rows || [],
     projectId: projectId || null,
     notify,
+    startResearch,
   })
   clearProcessingEligibilityCache()
+  if ((created || []).some((row) => row.isNewLink)) notifyPortfolioChanged()
+  if (created?.length) {
+    // Send the new accounts to HubSpot. Quiet when HubSpot is not connected.
+    const { pushAccountsToHubspot } = await import('./hubspot.js')
+    pushAccountsToHubspot(created.map((row) => row.id))
+  }
   return created || []
 }
 

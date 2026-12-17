@@ -3,30 +3,17 @@ import { createClient } from '@supabase/supabase-js'
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
 
-const AUTH_CALLBACK_TYPES = new Set(['invite', 'recovery', 'signup', 'magiclink', 'email'])
-const PASSWORD_SETUP_CALLBACK_TYPES = new Set(['invite', 'recovery'])
-
 function readParam(search, hash, key) {
   return hash.get(key) || search.get(key) || ''
 }
 
 function readAuthCallback() {
   if (typeof window === 'undefined') {
-    return { setPassword: false, fromAuthLink: false, isPasswordSetupLink: false, errorDescription: '' }
+    return { errorDescription: '' }
   }
   const search = new URLSearchParams(window.location.search)
   const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''))
-  const type = readParam(search, hash, 'type')
-  const fromAuthLink = Boolean(
-    hash.get('access_token') ||
-      hash.get('refresh_token') ||
-      search.get('code') ||
-      AUTH_CALLBACK_TYPES.has(type),
-  )
   return {
-    setPassword: search.get('setPassword') === '1',
-    fromAuthLink,
-    isPasswordSetupLink: fromAuthLink && PASSWORD_SETUP_CALLBACK_TYPES.has(type),
     errorDescription: readParam(search, hash, 'error_description').trim(),
   }
 }
@@ -68,13 +55,9 @@ function stripSetPasswordFlag() {
 }
 
 const authCallbackAtLoad = readAuthCallback()
-// Approval links use ?setPassword=1; forgot-password uses type=recovery in the hash.
-let pendingPasswordSetup =
-  authCallbackAtLoad.fromAuthLink &&
-  (authCallbackAtLoad.setPassword || authCallbackAtLoad.isPasswordSetupLink)
 let authCallbackError = authCallbackAtLoad.errorDescription
 // Drop the error from the URL before the auth client reads it, so a failed
-// confirm link cannot be replayed on every load.
+// link cannot be replayed on every load. Old approval links used ?setPassword=1.
 stripAuthCallbackError()
 stripSetPasswordFlag()
 
@@ -83,13 +66,6 @@ export function consumeAuthCallbackError() {
   const message = authCallbackError
   authCallbackError = ''
   return message
-}
-
-/** True once if this page load came from an invite/recovery link. */
-export function consumePendingPasswordSetup() {
-  const pending = pendingPasswordSetup
-  pendingPasswordSetup = false
-  return pending
 }
 
 const isValidHttpUrl = (value) => {

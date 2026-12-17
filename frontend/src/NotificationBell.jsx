@@ -160,7 +160,9 @@ function NotificationBell({ collapsed = false }) {
     <Popover
       content={content}
       trigger="click"
-      placement={collapsed ? 'rightBottom' : 'topLeft'}
+      placement="rightBottom"
+      align={{ offset: [8, 0] }}
+      zIndex={1200}
       open={open}
       onOpenChange={handleOpenChange}
     >

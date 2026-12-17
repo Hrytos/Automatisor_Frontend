@@ -29,13 +29,19 @@ export async function findIcpMatches(criteria) {
 }
 
 /** Persist ICP segment (facility matches keyed by site_id). */
-export async function saveIcpSegment({ segmentName, criteria, matches }) {
+export async function saveIcpSegment({ segmentName, criteria, matches, criteriaDisplay = null }) {
   const teamId = await getTeamId()
-  return apiPost('/icp/save-segment', { teamId, segmentName, criteria, matches: matches || [] })
+  return apiPost('/icp/save-segment', { teamId, segmentName, criteria, matches: matches || [], criteriaDisplay })
 }
 
 /** Update matches when criteria already exists — avoids duplicate segment rows. */
-export async function saveOrUpdateIcpSegmentByCriteria({ segmentName, criteria, matches, source } = {}) {
+export async function saveOrUpdateIcpSegmentByCriteria({
+  segmentName,
+  criteria,
+  matches,
+  source,
+  criteriaDisplay = null,
+} = {}) {
   const teamId = await getTeamId()
   return apiPost('/icp/save-or-update-by-criteria', {
     teamId,
@@ -43,6 +49,7 @@ export async function saveOrUpdateIcpSegmentByCriteria({ segmentName, criteria, 
     criteria: criteria || null,
     matches: matches || [],
     source: source || null,
+    criteriaDisplay,
   })
 }
 

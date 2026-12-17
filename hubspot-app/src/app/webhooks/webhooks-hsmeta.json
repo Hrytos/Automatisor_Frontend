@@ -1,0 +1,19 @@
+{
+  "uid": "automatisor-webhooks",
+  "type": "webhooks",
+  "config": {
+    "settings": {
+      "targetUrl": "https://jzcgtkvelmcrgoyuurko.supabase.co/functions/v1/hubspot-webhook",
+      "maxConcurrentRequests": 10
+    },
+    "subscriptions": {
+      "crmObjects": [
+        {
+          "subscriptionType": "object.creation",
+          "objectType": "company",
+          "active": true
+        }
+      ]
+    }
+  }
+}

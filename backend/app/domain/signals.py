@@ -53,12 +53,12 @@ def _fill(template: str, solution, context, field_catalog) -> str:
 
 
 async def extract_account_signals(solution, account_context, account_report, field_catalog: str = "") -> list[dict]:
-    prompt = _fill(load_prompt("extract-account-signals.md"), solution, account_context, field_catalog)
+    prompt = _fill(load_prompt("signals/extract-account.md"), solution, account_context, field_catalog)
     return validate_evidence_fields(await _call_extraction_prompt(prompt), account_report, account_context, "account")
 
 
 async def extract_site_signals(solution, site_context, site_report, site_label, field_catalog: str = "") -> list[dict]:
-    template = load_prompt("extract-site-signals.md").replace("{{SITE_LABEL}}", text(site_label) or "Site")
+    template = load_prompt("signals/extract-site.md").replace("{{SITE_LABEL}}", text(site_label) or "Site")
     prompt = _fill(template, solution, site_context, field_catalog)
     validated = validate_evidence_fields(await _call_extraction_prompt(prompt), site_report, site_context, "site")
     label = text(site_label)

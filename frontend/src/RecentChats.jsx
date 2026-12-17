@@ -21,6 +21,7 @@ const TOPIC_LABEL = {
   [CHAT_TOPIC.ICP]: 'Ideal facility profile',
   [CHAT_TOPIC.FACILITY_ICP]: 'Ideal facility profile',
   [CHAT_TOPIC.FACILITIES]: 'Facilities',
+  [CHAT_TOPIC.REPLY_DRAFT]: 'Reply draft',
 }
 
 function timeAgo(value) {

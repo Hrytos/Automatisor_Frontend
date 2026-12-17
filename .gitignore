@@ -45,3 +45,8 @@ __pycache__/
 .mypy_cache/
 .ruff_cache/
 backend/.env.local
+test-later.md
+# Personal notes (prices and plans): not project files.
+plan.md
+RESULTS.md
+CLAUDE.md

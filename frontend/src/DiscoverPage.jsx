@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Typography, Table, Tag, Tooltip, Space, Button, Spin, Alert, message } from 'antd'
+import { Typography, Table, Tag, Tooltip, Space, Button, Spin, Alert, message, Modal, Input } from 'antd'
 import {
   FolderAddFilled,
   FolderOpenOutlined,
@@ -7,6 +7,8 @@ import {
   StarFilled,
   LeftSquareOutlined,
   PlusOutlined,
+  InboxOutlined,
+  EditOutlined,
 } from '@ant-design/icons'
 import { brandOrange } from './tagStyles.js'
 import AddIcpSegmentPanel from './AddIcpSegmentPanel.jsx'
@@ -16,6 +18,8 @@ import { icpSegmentContextScope } from './api/icpAskContext.js'
 import { useIcpDraftSession } from './lib/icpDraftSession.js'
 import { CHAT_TOPIC, ICP_ASK_INITIAL_QUESTION } from './services/askAutomatisorChat.js'
 import { listIcpSegments } from './services/icpSegments.js'
+import { archiveIcpSegment, updateIcpSegmentName } from './api/icp.js'
+import IfpSegmentCriteriaExpand from './components/IfpSegmentCriteriaExpand.jsx'
 import { getTeamPlanContext } from './plans/resolveTeamPlan.js'
 import {
   countUserIdealFacilityProfiles,
@@ -26,22 +30,53 @@ import {
   accountIdsFromIcpMatches,
   countTeamSitesByAccount,
   filterIcpMatchesByFitment,
+  icpFitmentCounts,
   segmentIcpId,
   withLiveFacilitiesTotals,
 } from './api/icp.js'
+import { FitCell, FitCountBars, ICP_FIT_BANDS } from './FitCountBars.jsx'
 import { createSyncedCampaignsFromIfp, listIcpLinkedProjectIds } from './api/projects.js'
 import SyncedCohortModal from './SyncedCohortModal.jsx'
-import { resizableTableComponents, useResizableColumns } from './lib/resizableColumns.jsx'
 import { capture } from './lib/analytics.js'
 import { subscribePortfolioChanged } from './lib/portfolioEvents.js'
-import { icpFitmentColumnSorter, sortRowsByIcpFitmentDesc } from './lib/fitSort.js'
+import { icpFitmentColumnSorter } from './lib/fitSort.js'
+import {
+  readRecentIcpOrder,
+  removeRecentIcp,
+  sortRowsByRecentIcp,
+  touchRecentIcp,
+} from './lib/recentIcpSegment.js'
+import { getTeamId } from './lib/teamId.js'
 
 const { Title, Text } = Typography
 
 const fitmentColor = { High: 'green', Medium: 'gold', Low: 'red' }
+const { defaultSortOrder: _ifpDefaultSort, ...ifpFitmentTableSorter } = icpFitmentColumnSorter
 
-function SegmentActions({ projectId, onCreateCohort, onOpenCohort }) {
+function SegmentActions({ projectId, onCreateCohort, onOpenCohort, onArchive, onRename }) {
   const [starred, setStarred] = useState(false)
+  const [archiving, setArchiving] = useState(false)
+
+  const handleArchive = () => {
+    if (archiving) return
+    Modal.confirm({
+      title: 'Archive this ideal facility profile?',
+      content: 'It leaves this list and stays saved. Campaigns already created from it are not archived.',
+      okText: 'Archive',
+      okButtonProps: { danger: true },
+      onOk: async () => {
+        setArchiving(true)
+        try {
+          await onArchive?.()
+        } catch (err) {
+          message.error(err.message || 'Failed to archive ideal facility profile')
+          throw err
+        } finally {
+          setArchiving(false)
+        }
+      },
+    })
+  }
 
   return (
     <Space size={14} style={{ fontSize: 16 }}>
@@ -54,6 +89,15 @@ function SegmentActions({ projectId, onCreateCohort, onOpenCohort }) {
           <FolderAddFilled style={{ cursor: 'pointer' }} onClick={onCreateCohort} />
         </Tooltip>
       )}
+      <Tooltip title="Rename profile">
+        <EditOutlined style={{ cursor: 'pointer' }} onClick={onRename} />
+      </Tooltip>
+      <Tooltip title="Archive">
+        <InboxOutlined
+          style={{ cursor: archiving ? 'default' : 'pointer', opacity: archiving ? 0.5 : 1 }}
+          onClick={handleArchive}
+        />
+      </Tooltip>
       <Tooltip title="Star">
         {starred ? (
           <StarFilled style={{ cursor: 'pointer', color: brandOrange }} onClick={() => setStarred(false)} />
@@ -66,7 +110,7 @@ function SegmentActions({ projectId, onCreateCohort, onOpenCohort }) {
 }
 
 function DiscoverPage({
-  initialActiveTab = 'create',
+  initialActiveTab = 'segments',
   onOpenAccountsForSegment,
   onOpenFacilitiesForSegment,
   onOpenCohort,
@@ -76,14 +120,63 @@ function DiscoverPage({
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [activeTab, setActiveTab] = useState(initialActiveTab)
+  useEffect(() => {
+    setActiveTab(initialActiveTab)
+  }, [initialActiveTab])
   const [createPhase, setCreatePhase] = useState('input')
   const [chatKey, setChatKey] = useState(null)
   const [icpProjects, setIcpProjects] = useState({})
   const [syncSegment, setSyncSegment] = useState(null)
   const [creatingCohort, setCreatingCohort] = useState(false)
+  const [recentIcpOrder, setRecentIcpOrder] = useState([])
+  const [renameRow, setRenameRow] = useState(null)
+  const [renameDraft, setRenameDraft] = useState('')
+  const [renameSaving, setRenameSaving] = useState(false)
   const icpDraft = useIcpDraftSession()
   const isExpandedPhase = ['researching', 'clarifying', 'conflict', 'progress', 'results'].includes(createPhase)
-  const sortedSegments = useMemo(() => sortRowsByIcpFitmentDesc(segments), [segments])
+  const sortedSegments = useMemo(
+    () => sortRowsByRecentIcp(segments, recentIcpOrder),
+    [segments, recentIcpOrder],
+  )
+
+  const bumpRecentIcp = useCallback(async (icpId) => {
+    const id = String(icpId || '').trim()
+    if (!id) return
+    const teamId = await getTeamId()
+    setRecentIcpOrder(touchRecentIcp(teamId, id))
+  }, [])
+
+  const patchSegmentRow = useCallback((updated) => {
+    const id = segmentIcpId(updated)
+    if (!id) return
+    setSegments((prev) => prev.map((row) => (segmentIcpId(row) === id ? { ...row, ...updated } : row)))
+  }, [])
+
+  const openRenameModal = useCallback((row) => {
+    setRenameRow(row)
+    setRenameDraft(String(row?.segment || '').trim())
+  }, [])
+
+  const submitRename = async () => {
+    if (!renameRow || renameSaving) return
+    const name = renameDraft.trim()
+    if (!name) {
+      message.warning('Enter a profile name')
+      return
+    }
+    const icpId = segmentIcpId(renameRow)
+    setRenameSaving(true)
+    try {
+      const updated = await updateIcpSegmentName(icpId, name)
+      patchSegmentRow(updated)
+      message.success('Profile renamed')
+      setRenameRow(null)
+    } catch (err) {
+      message.error(err.message || 'Failed to rename profile')
+    } finally {
+      setRenameSaving(false)
+    }
+  }
   const chatRow = sortedSegments.find((row) => row.key === chatKey) || null
   const icpAnchorAccountId = chatRow?.matches?.[0]?.account_id || null
 
@@ -118,7 +211,19 @@ function DiscoverPage({
       console.warn('[qualify] ICP cohort lookup failed:', err.message)
       setIcpProjects({})
     }
-    return cap
+    return { cap, rows }
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    getTeamId()
+      .then((teamId) => {
+        if (!cancelled) setRecentIcpOrder(readRecentIcpOrder(teamId))
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
   }, [])
 
   const handleCreateSyncedCohort = async ({ fitments, name: campaignName }) => {
@@ -197,23 +302,48 @@ function DiscoverPage({
 
   const columns = [
     {
-      title: 'Ideal Facility Profile',
+      title: (
+        <span>
+          Ideal Facility Profile{' '}
+          <Text type="secondary" style={{ fontWeight: 400 }}>
+            ({sortedSegments.length})
+          </Text>
+        </span>
+      ),
       dataIndex: 'segment',
       key: 'segment',
-      width: 320,
-      render: (segment) => <span className="wrap-cell">{segment}</span>,
+      ellipsis: true,
+      render: (segment) => (
+        <Tooltip title={segment} placement="topLeft">
+          <span className="ellipsis-cell">{segment}</span>
+        </Tooltip>
+      ),
     },
     {
       title: 'Fitment',
       dataIndex: 'fitment',
       key: 'fitment',
-      width: 160,
-      ...icpFitmentColumnSorter,
+      width: 168,
+      align: 'center',
+      ...ifpFitmentTableSorter,
+      onHeaderCell: () => ({ style: { textAlign: 'center' } }),
+      onCell: () => ({ style: { textAlign: 'center' } }),
       render: (fitment, row) => (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-          <Tag color={fitmentColor[fitment]}>{fitment}</Tag>
+        <div
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 10,
+            maxWidth: '100%',
+          }}
+        >
+          <Tag color={fitmentColor[fitment]} style={{ marginInlineEnd: 0 }}>
+            {fitment}
+          </Tag>
           <AskTag
             onClick={async () => {
+              void bumpRecentIcp(segmentIcpId(row))
               try {
                 await loadSegments()
               } catch (err) {
@@ -229,9 +359,18 @@ function DiscoverPage({
       title: 'Accounts',
       dataIndex: 'accounts',
       key: 'accounts',
-      width: 100,
+      width: 96,
+      align: 'center',
+      onHeaderCell: () => ({ style: { textAlign: 'center' } }),
+      onCell: () => ({ style: { textAlign: 'center' } }),
       render: (accounts, row) => (
-        <span style={{ cursor: 'pointer' }} onClick={() => onOpenAccountsForSegment?.(row.segment)}>
+        <span
+          style={{ cursor: 'pointer' }}
+          onClick={() => {
+            void bumpRecentIcp(segmentIcpId(row))
+            onOpenAccountsForSegment?.(row.segment)
+          }}
+        >
           {accounts}
         </span>
       ),
@@ -239,28 +378,57 @@ function DiscoverPage({
     {
       title: 'Facilities',
       key: 'facilities',
-      width: 110,
-      render: (_, row) => (
-        <span style={{ cursor: 'pointer' }} onClick={() => onOpenFacilitiesForSegment?.(row.segment)}>
-          {row.facilitiesActive} of {row.facilitiesTotal}
-        </span>
-      ),
+      width: 132,
+      align: 'center',
+      onHeaderCell: () => ({ style: { textAlign: 'center' } }),
+      onCell: () => ({ style: { textAlign: 'center' } }),
+      render: (_, row) => {
+        const counts = icpFitmentCounts(row.matches)
+        return (
+          <FitCell
+            onClick={() => {
+              void bumpRecentIcp(segmentIcpId(row))
+              onOpenFacilitiesForSegment?.(row.segment)
+            }}
+          >
+            <FitCountBars counts={counts} bands={ICP_FIT_BANDS} />
+          </FitCell>
+        )
+      },
     },
     {
       title: 'Actions',
       key: 'actions',
-      width: 110,
+      width: 168,
+      align: 'center',
+      onHeaderCell: () => ({ style: { textAlign: 'center' } }),
+      onCell: () => ({ style: { textAlign: 'center' } }),
       render: (_, row) => (
-        <SegmentActions
-          projectId={icpProjects[segmentIcpId(row)]}
-          onCreateCohort={() => setSyncSegment(row)}
-          onOpenCohort={onOpenCohort}
-        />
+        <div style={{ display: 'flex', justifyContent: 'center' }}>
+          <SegmentActions
+            projectId={icpProjects[segmentIcpId(row)]}
+            onRename={() => openRenameModal(row)}
+          onCreateCohort={() => {
+            void bumpRecentIcp(segmentIcpId(row))
+            setSyncSegment(row)
+          }}
+          onOpenCohort={(projectId) => {
+            void bumpRecentIcp(segmentIcpId(row))
+            onOpenCohort?.(projectId)
+          }}
+          onArchive={async () => {
+            const icpId = segmentIcpId(row)
+            await archiveIcpSegment(icpId)
+            message.success(`Archived “${row.segment}”`)
+            setSegments((prev) => prev.filter((item) => segmentIcpId(item) !== icpId))
+            const teamId = await getTeamId()
+            setRecentIcpOrder(removeRecentIcp(teamId, icpId))
+          }}
+          />
+        </div>
       ),
     },
   ]
-
-  const resizableColumns = useResizableColumns(columns)
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'auto' }}>
@@ -326,7 +494,9 @@ function DiscoverPage({
               onPhaseChange={setCreatePhase}
               onCreated={async () => {
                 try {
-                  const cap = await loadSegments()
+                  const { cap, rows } = await loadSegments()
+                  const newestId = rows?.[0] ? segmentIcpId(rows[0]) : ''
+                  if (newestId) void bumpRecentIcp(newestId)
                   const remaining = cap ? Math.max(0, cap.limit - cap.used) : null
                   message.success(
                     remaining == null
@@ -368,16 +538,21 @@ function DiscoverPage({
             <Alert type="error" showIcon title={error} />
           ) : (
             <Table
-              className="app-table-bordered"
+              className="app-table-bordered ifp-segments-table"
               size="middle"
               tableLayout="fixed"
-              components={resizableTableComponents}
-              columns={resizableColumns}
+              columns={columns}
               dataSource={sortedSegments}
               rowKey="key"
-              pagination={false}
+              pagination={{ defaultPageSize: 20, showSizeChanger: true, pageSizeOptions: [10, 20, 50] }}
               bordered
               locale={{ emptyText: 'No ideal facility profiles yet. Create one to get started.' }}
+              expandable={{
+                expandedRowRender: (record) => (
+                  <IfpSegmentCriteriaExpand row={record} onDisplaySaved={patchSegmentRow} />
+                ),
+                rowExpandable: (record) => Boolean(String(record.criteria || '').trim()),
+              }}
             />
           )}
         </>
@@ -410,6 +585,32 @@ function DiscoverPage({
         onCancel={() => setSyncSegment(null)}
         onCreate={handleCreateSyncedCohort}
       />
+      <Modal
+        title="Rename ideal facility profile"
+        open={!!renameRow}
+        onCancel={() => !renameSaving && setRenameRow(null)}
+        footer={[
+          <Button key="cancel" disabled={renameSaving} onClick={() => setRenameRow(null)}>
+            Cancel
+          </Button>,
+          <Button key="save" type="primary" loading={renameSaving} onClick={() => void submitRename()}>
+            Save
+          </Button>,
+        ]}
+        destroyOnClose
+      >
+        <Text type="secondary" style={{ display: 'block', marginBottom: 12 }}>
+          Criteria and matches stay the same — only this label changes.
+        </Text>
+        <Input
+          value={renameDraft}
+          onChange={(e) => setRenameDraft(e.target.value)}
+          maxLength={120}
+          placeholder="Profile name"
+          onPressEnter={() => void submitRename()}
+          autoFocus
+        />
+      </Modal>
     </div>
   )
 }

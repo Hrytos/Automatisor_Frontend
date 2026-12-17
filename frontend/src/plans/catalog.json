@@ -21,7 +21,7 @@
     "user_accounts": "Accounts the team adds. Seed accounts do not count. The number is how many are processed at once; more can wait in the queue.",
     "user_facilities": "Facilities the team adds. Seed facilities do not count. Same processing queue as accounts.",
     "solutions": "Offerings saved in Settings. This is not the ideal facility profile count.",
-    "user_ideal_facility_profiles": "Ideal facility profiles created after setup. Profiles saved during setup do not count. Free Trial is 10 and blocks another one. Starter is null, which means unlimited.",
+    "user_ideal_facility_profiles": "Ideal facility profiles created after setup. Profiles saved during setup do not count. Free Trial is 10 and blocks another one. Starter is also 10.",
     "campaign_accounts_per_project": "Accounts linked to one Prospect campaign (project). Free Trial and Starter allow 1. Higher plans may allow more."
   },
   "plans": [
@@ -65,7 +65,7 @@
     {
       "plan_id": "starter",
       "name": "Starter",
-      "description": "Individual plan with higher account and facility limits, unlimited ideal facility profiles, full People Sense, and list-building and outreach integrations.",
+      "description": "Individual plan with 100 accounts, 20 researched facilities, 10 ideal facility profiles, 1 solution profile, full People Sense, and list-building and outreach integrations.",
       "active": true,
       "sort_order": 2,
       "trial_days": null,
@@ -76,10 +76,10 @@
       },
       "entitlements": {
         "limits": {
-          "user_accounts": 10,
-          "user_facilities": 100,
-          "user_ideal_facility_profiles": null,
-          "solutions": 3,
+          "user_accounts": 100,
+          "user_facilities": 20,
+          "user_ideal_facility_profiles": 10,
+          "solutions": 1,
           "campaign_accounts_per_project": 1
         },
         "features": {
@@ -93,7 +93,7 @@
           "solution_portfolio": true,
           "people_departments": "all",
           "integrations": {
-            "crm": false,
+            "crm": true,
             "account_list_building": true,
             "email_automation": true,
             "linkedin_automation": true,

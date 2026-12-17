@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 import re
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 from app.core.config import get_settings
 from app.core.db import http_client
@@ -53,6 +53,78 @@ async def search_places(text_query: str, location_bias: dict | None = None, max_
     return places if isinstance(places, list) else []
 
 
+# Hosts that are never a company's own website: maps, social and review sites, and website
+# builders / listing hosts that give a business a page on their own domain
+# (m-w-distribution.keeq.io). Port of NOT_COMPANY_SITES in services/discovery/relevance.js.
+NOT_COMPANY_SITES = re.compile(
+    r"(^|\.)("
+    + "|".join(
+        [
+            r"google\.[a-z.]+", r"goo\.gl", r"business\.site", r"facebook\.com", r"linkedin\.com", r"yelp\.com",
+            r"mapquest\.com", r"bbb\.org", r"instagram\.com", r"x\.com", r"twitter\.com", r"keeq\.io",
+            r"wixsite\.com", r"wix\.com", r"godaddysites\.com", r"square\.site", r"weebly\.com", r"carrd\.co",
+            r"webflow\.io", r"squarespace\.com", r"wordpress\.com", r"blogspot\.com", r"site123\.me",
+            r"jimdosite\.com", r"strikingly\.com", r"mystrikingly\.com", r"myshopify\.com", r"linktr\.ee",
+            r"yellowpages\.com", r"manta\.com",
+        ]
+    )
+    + r")$",
+    re.I,
+)
+
+
+def clean_domain(raw) -> str:
+    """A bare company domain ("kroger.com"), or '' for anything that is not one."""
+    text = str(raw or "").strip()
+    if not text:
+        return ""
+    try:
+        host = urlparse(text if re.match(r"^https?:", text, re.I) else f"https://{text}").hostname or ""
+    except ValueError:
+        return ""
+    host = re.sub(r"^www\.", "", host, flags=re.I).lower()
+    if not re.match(r"^[a-z0-9-]+(\.[a-z0-9-]+)+$", host) or NOT_COMPANY_SITES.search(host):
+        return ""
+    return host
+
+
+def is_company_website(raw) -> bool:
+    """True when the link is the company's own website, not a map, social, directory or builder page."""
+    return bool(clean_domain(raw))
+
+
+PLACE_DETAILS_FIELDS = "id,displayName,formattedAddress,location,viewport,businessStatus,types,primaryType,websiteUri,googleMapsUri,photos"
+
+
+async def get_place_details(place_id: str, fields: str = PLACE_DETAILS_FIELDS) -> dict:
+    """One place by its Google id. The compact shape plus primaryType and viewport."""
+    pid = str(place_id or "").strip()
+    if not pid:
+        raise PlacesError("Missing place id.")
+    key = get_settings().google_maps_server_key.strip()
+    if not key:
+        raise PlacesError("GOOGLE_MAPS_SERVER_KEY is not configured on the backend")
+    res = await http_client().get(
+        f"https://places.googleapis.com/v1/places/{quote(pid, safe='')}",
+        headers={"X-Goog-Api-Key": key, "X-Goog-FieldMask": fields},
+    )
+    try:
+        payload = res.json()
+    except ValueError:
+        payload = {}
+    if res.status_code >= 400:
+        raise PlacesError(((payload or {}).get("error") or {}).get("message") or f"Google Places failed ({res.status_code})")
+    vp = (payload or {}).get("viewport") or {}
+    low, high = vp.get("low"), vp.get("high")
+    return {
+        **compact_place(payload or {}),
+        "primaryType": (payload or {}).get("primaryType") or "",
+        "viewport": {"south": low["latitude"], "west": low["longitude"], "north": high["latitude"], "east": high["longitude"]}
+        if low and high
+        else None,
+    }
+
+
 def compact_place(place: dict) -> dict:
     loc = place.get("location") or {}
     lat, lng = loc.get("latitude"), loc.get("longitude")
@@ -62,7 +134,8 @@ def compact_place(place: dict) -> dict:
         "address": place.get("formattedAddress") or "",
         "lat": lat if isinstance(lat, (int, float)) and not isinstance(lat, bool) else None,
         "lng": lng if isinstance(lng, (int, float)) and not isinstance(lng, bool) else None,
-        "website": place.get("websiteUri") or "",
+        # Only the company's own site. A Facebook, directory or website-builder page counts as none.
+        "website": place.get("websiteUri") if is_company_website(place.get("websiteUri")) else "",
         "businessStatus": place.get("businessStatus") or "",
         "types": place.get("types") or [],
         "mapsUri": place.get("googleMapsUri") or "",

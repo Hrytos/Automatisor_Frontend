@@ -12,14 +12,13 @@ export function formatRankProgressMessage({ account, address } = {}) {
 
 const AMBIGUITY_TICK_MS = 2500
 
-/** User-facing status while ambiguity runs (UI only). */
-export function formatAmbiguityProgressMessage({ segmentLabel, account, address } = {}) {
-  const segment = String(segmentLabel || '').trim() || 'ideal facility profile'
+/** User-facing status while ambiguity runs (UI only). Site only — never embed criteria rubric. */
+export function formatAmbiguityProgressMessage({ account, address } = {}) {
   const acct = String(account || '').trim()
   const addr = String(address || '').trim()
-  if (acct && addr) return `Reviewing criteria for ${segment} — ${acct} — ${addr}`
-  if (acct) return `Reviewing criteria for ${segment} — ${acct}`
-  return `Reviewing criteria for ${segment}…`
+  if (acct && addr) return `Reviewing criteria for sites — ${acct} — ${addr}`
+  if (acct) return `Reviewing criteria for sites — ${acct}`
+  return 'Reviewing criteria for sites…'
 }
 
 function siteAccountLabel(site) {
@@ -30,10 +29,10 @@ function siteAccountLabel(site) {
  * UI-only: rotate portfolio sites while an ambiguity LLM call is in flight.
  * Does not change scoring — gives the user a single updating status line.
  */
-export function startAmbiguityProgressTicker(sites, { segmentLabel, onTick }) {
+export function startAmbiguityProgressTicker(sites, { onTick } = {}) {
   const list = sites || []
   if (!list.length) {
-    onTick?.(formatAmbiguityProgressMessage({ segmentLabel }))
+    onTick?.(formatAmbiguityProgressMessage())
     return () => {}
   }
 
@@ -43,7 +42,6 @@ export function startAmbiguityProgressTicker(sites, { segmentLabel, onTick }) {
     index += 1
     onTick?.(
       formatAmbiguityProgressMessage({
-        segmentLabel,
         account: siteAccountLabel(site),
         address: site.address,
       }),

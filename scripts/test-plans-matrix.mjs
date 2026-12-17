@@ -53,9 +53,9 @@ console.log('\n=== Plan matrix tests ===\n')
 
 console.log('1. Catalog limits (trial vs starter)')
 ok('trial: 1 account, 5 facilities, 1 solution', trial.limits.user_accounts === 1 && trial.limits.user_facilities === 5 && trial.limits.solutions === 1)
-ok('starter: 10 / 100 / 3', starter.limits.user_accounts === 10 && starter.limits.user_facilities === 100 && starter.limits.solutions === 3)
+ok('starter: 100 / 20 / 1', starter.limits.user_accounts === 100 && starter.limits.user_facilities === 20 && starter.limits.solutions === 1)
 ok('trial: 10 ideal facility profiles besides setup', trial.limits.user_ideal_facility_profiles === 10)
-ok('starter: ideal facility profiles unlimited', idealFacilityProfileLimit({ limits: starter.limits }) === null)
+ok('starter: 10 ideal facility profiles besides setup', idealFacilityProfileLimit({ limits: starter.limits }) === 10)
 ok(
   'capacity line shows how many are left',
   formatIdealFacilityProfileCapacity({ planName: 'Free Trial', used: 2, limit: 10 }) ===
@@ -151,8 +151,8 @@ ok('user site eligible within limit', isSiteEligibleForProcessing('user-site-1',
 console.log('\n7. canAddMore — solutions (hard cap)')
 ok('trial allows 1 solution', canAddMore(0, 1, trial.limits.solutions))
 ok('trial rejects 2 solutions', !canAddMore(0, 2, trial.limits.solutions))
-ok('starter allows 3 solutions', canAddMore(0, 3, starter.limits.solutions))
-ok('starter rejects 4 solutions', !canAddMore(0, 4, starter.limits.solutions))
+ok('starter allows 1 solution', canAddMore(0, 1, starter.limits.solutions))
+ok('starter rejects 2 solutions', !canAddMore(0, 2, starter.limits.solutions))
 
 console.log('\n8. plan_overrides — internal / exempt team pattern')
 const unlimited = mergeEntitlements(trial, {

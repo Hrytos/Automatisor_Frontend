@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Typography, Breadcrumb, Table, Switch, Space, Tag, Spin, Alert } from 'antd'
+import { Typography, Breadcrumb, Table, Switch, Space, Tag, Spin, Alert, Button, Tooltip } from 'antd'
+import { FileTextOutlined } from '@ant-design/icons'
 import { getReportUiMeta, reportMetadataToFields } from './facilityResearch.js'
 import {
   getFacilityReportMetadata,
@@ -7,6 +8,8 @@ import {
 } from './api/teamResearch.js'
 import AskButton from './AskButton.jsx'
 import AskAutomatisorPanel from './AskAutomatisorPanel.jsx'
+import Drawer from './AppDrawer.jsx'
+import NotesPanel from './NotesPanel.jsx'
 import { CHAT_TOPIC } from './services/askAutomatisorChat.js'
 import { facilityAddressToScope } from './utils/contextSerialize.js'
 
@@ -56,6 +59,7 @@ function FacilityResearchPage({ accountId, accountName, address, siteId, onBackT
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [askOpen, setAskOpen] = useState(false)
+  const [notesOpen, setNotesOpen] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -166,7 +170,12 @@ function FacilityResearchPage({ accountId, accountName, address, siteId, onBackT
               'Automatisor executes a deep research about the account and facility to identify insights related to various aspects - operations, labor, business, finance, customer, infra etc.'}
           </Text>
         </div>
-        <div style={{ flexShrink: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+          <Tooltip title="Notes for this account">
+            <Button icon={<FileTextOutlined />} disabled={!accountId} onClick={() => setNotesOpen(true)}>
+              Notes
+            </Button>
+          </Tooltip>
           <AskButton onClick={() => setAskOpen(true)} />
         </div>
       </div>
@@ -215,6 +224,9 @@ function FacilityResearchPage({ accountId, accountName, address, siteId, onBackT
           locale={{ emptyText: 'No fields match the selected scope / confidence.' }}
         />
       )}
+      <Drawer title="Notes" open={notesOpen} onClose={() => setNotesOpen(false)}>
+        {notesOpen && accountId ? <NotesPanel accountId={accountId} /> : null}
+      </Drawer>
       <AskAutomatisorPanel
         open={askOpen}
         onClose={() => setAskOpen(false)}

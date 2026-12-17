@@ -1,16 +1,29 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { Typography, Table, Tag, Avatar, Space, Tooltip, Button, Spin, Alert, message, Modal } from 'antd'
 import {
   FileTextOutlined,
+  FolderAddOutlined,
   StarOutlined,
   StarFilled,
   SyncOutlined,
   DeleteOutlined,
 } from '@ant-design/icons'
-import { brandOrange } from './tagStyles.js'
+import { brandNavy, brandOrange } from './tagStyles.js'
 import { listAccounts } from './api/accounts.js'
-import { computeAccountIcpFitCounts, computeAccountIcpFitPercent, accountFitmentInSegment, listIcpSegments } from './api/icp.js'
+import { getHubspotStatus, syncHubspotNow } from './api/hubspot.js'
+import HubspotSyncModal from './components/HubspotSyncModal.jsx'
+import CreateCampaignDrawer from './components/CreateCampaignDrawer.jsx'
+import {
+  computeAccountIcpFitCounts,
+  computeAccountIcpFitPercent,
+  accountFitmentInSegment,
+  listIcpSegments,
+} from './api/icp.js'
+
+let lastHubspotSyncAt = 0
 import AddAccountModal from './AddAccountModal.jsx'
+import { PATH } from './appRoutes.js'
 import Drawer from './AppDrawer.jsx'
 import FacilitiesPanel from './FacilitiesPanel.jsx'
 import AccountLevelSignalsPanel from './AccountLevelSignalsPanel.jsx'
@@ -42,13 +55,14 @@ import FacilitiesCountLabel from './components/FacilitiesCountLabel.jsx'
 import {
   getTeamPlanContext,
   hasIntegration,
-  isSeedAccount,
+  isAccountPlanQueued,
   refreshTeamPlanContext,
 } from './plans/index.js'
 import { capture } from './lib/analytics.js'
 import { removeAccountFromPortfolio, removalFollowUp } from './api/portfolioRemoval.js'
 import { subscribePortfolioChanged } from './lib/portfolioEvents.js'
 import { isOpenAiCreditsExhausted, isOpenAiPaused } from './lib/openAiRateLimit.js'
+import { MapPin } from 'lucide-react'
 
 const { Title, Text } = Typography
 
@@ -59,7 +73,7 @@ function hasBandCounts(counts, bands) {
 /** Keep polling when rollups may have updated server-side but local row is stale. */
 function accountNeedsPolling(row, segments) {
   if (
-    row.processing?.accountSignalsProcessing ||
+    row.processing?.accountResearchPending ||
     row.processing?.solutionFitProcessing ||
     row.processing?.icpFitProcessing
   ) {
@@ -80,40 +94,68 @@ function accountNeedsPolling(row, segments) {
   return false
 }
 
-function FacilitiesCell({ row, onOpen, planQueued }) {
+/** Opens the account's sites on the Discover map. */
+function FacilitiesMapButton({ onClick }) {
+  return (
+    <Tooltip title="Show on map">
+      <MapPin
+        role="button"
+        aria-label="Show on map"
+        className="facilities-map-icon"
+        size={26}
+        color={brandNavy}
+        strokeWidth={1.6}
+        onClick={(event) => {
+          event.stopPropagation()
+          onClick()
+        }}
+      />
+    </Tooltip>
+  )
+}
+
+function FacilitiesCell({ row, onOpen, onMap, planQueued }) {
   const state = resolvePortfolioCellState({
     kind: 'facilities',
     row,
     processing: row.processing,
     planQueued,
   })
-  const awaitingResearch = !planQueued && !hasAccountContext(row.accountResearchRow)
-  if (awaitingResearch && state === 'processing') {
-    if ((row.facilitiesCount ?? 0) > 0) {
-      return (
-        <span style={{ cursor: 'pointer' }} onClick={onOpen}>
-          <FacilitiesCountLabel {...accountFacilitiesCountParts(row)} />
-        </span>
-      )
-    }
-    return <Text type="secondary">—</Text>
-  }
-  return (
-    <PortfolioMetricCell state={state} kind="facilities" showEmptyHint>
+  const hasSites = (row.facilitiesCount ?? 0) > 0
+  const count = (
+    <span style={{ display: 'flex', alignItems: 'center', width: '100%' }}>
       <span style={{ cursor: 'pointer' }} onClick={onOpen}>
         <FacilitiesCountLabel {...accountFacilitiesCountParts(row)} />
       </span>
+      {/* The icon sits at the right edge of the cell. */}
+      {hasSites ? (
+        <span style={{ flex: 1, display: 'flex', justifyContent: 'flex-end' }}>
+          <FacilitiesMapButton onClick={onMap} />
+        </span>
+      ) : null}
+    </span>
+  )
+  const awaitingResearch = !planQueued && !hasAccountContext(row.accountResearchRow)
+  if (awaitingResearch && state === 'processing') {
+    return hasSites ? count : <Text type="secondary">—</Text>
+  }
+  return (
+    <PortfolioMetricCell state={state} kind="facilities" showEmptyHint>
+      {count}
     </PortfolioMetricCell>
   )
 }
 
-function AccountActions({ onNotes, removing, onRemove }) {
+function AccountActions({ onNotes, onCampaign, removing, onRemove }) {
   const [starred, setStarred] = useState(false)
 
   return (
     <Space size={14} style={{ fontSize: 16 }}>
       <Tooltip title="Notes">
         <FileTextOutlined style={{ cursor: 'pointer' }} onClick={onNotes} />
+      </Tooltip>
+      <Tooltip title="Create campaign">
+        <FolderAddOutlined style={{ cursor: 'pointer' }} onClick={onCampaign} />
       </Tooltip>
       <Tooltip title="Star">
         {starred ? (
@@ -122,7 +164,7 @@ function AccountActions({ onNotes, removing, onRemove }) {
           <StarOutlined style={{ cursor: 'pointer' }} onClick={() => setStarred(true)} />
         )}
       </Tooltip>
-      <Tooltip title="Remove account">
+      <Tooltip title="Delete account">
         <DeleteOutlined
           style={{ cursor: removing ? 'default' : 'pointer' }}
           onClick={removing ? undefined : onRemove}
@@ -140,6 +182,7 @@ function AccountsPage({
   filter,
   onClearFilter,
 }) {
+  const navigate = useNavigate()
   const [accounts, setAccounts] = useState([])
   const [segments, setSegments] = useState([])
   const [loading, setLoading] = useState(true)
@@ -147,6 +190,9 @@ function AccountsPage({
   const [addAccountOpen, setAddAccountOpen] = useState(false)
   const [removingAccountId, setRemovingAccountId] = useState(null)
   const [panel, setPanel] = useState(null)
+  const [campaignSites, setCampaignSites] = useState(null)
+  const [hubspotOpen, setHubspotOpen] = useState(false)
+  const [hubspotMode, setHubspotMode] = useState('manual')
   const [activeFitSort, setActiveFitSort] = useState({ column: 'solution', dir: DEFAULT_FIT_SORT_DIR })
   const [planContext, setPlanContext] = useState(null)
   const [onboardingComplete, setOnboardingComplete] = useState(false)
@@ -162,10 +208,7 @@ function AccountsPage({
   const enrichAccountRow = useCallback((row, segs, plan, onboarding) => {
     const queuedSites = new Set((row.queuedSiteIds || []).map(String))
     const icpFitCounts = computeAccountIcpFitCounts(row.id, segs, row.icpIds, queuedSites)
-    const eligibleAccountIds = new Set(plan?.processing?.eligibleAccountIds || [])
-    const planQueued = Boolean(
-      onboarding && plan && !isSeedAccount(row.id) && !eligibleAccountIds.has(String(row.id)),
-    )
+    const planQueued = Boolean(onboarding && isAccountPlanQueued(row.id, plan?.processing))
     const processing = buildAccountProcessingFlags({
       accountResearchRow: row.accountResearchRow || null,
       accountSignals: row.accountLevelBuyingSignals || [],
@@ -176,6 +219,8 @@ function AccountsPage({
       hasIcpSegments: segs.length > 0,
       planQueued,
       icpCountsKnown: true,
+      solutionReady: row.solutionReady !== false,
+      siteRequested: row.siteRequested !== false,
     })
     return {
       ...row,
@@ -219,7 +264,7 @@ function AccountsPage({
     const pendingIds = (rows || [])
       .filter(
         (row) =>
-          row.processing?.accountSignalsProcessing ||
+          row.processing?.accountResearchPending ||
           row.processing?.solutionFitProcessing ||
           row.processing?.icpFitProcessing,
       )
@@ -274,27 +319,48 @@ function AccountsPage({
   }, [accounts])
 
   useEffect(() => {
+    // Fresh plan too, so Queued and the slot counts follow the change.
     return subscribePortfolioChanged(() => {
-      loadAccounts({ refreshPlan: false }).catch((err) =>
+      loadAccounts({ refreshPlan: true }).catch((err) =>
         console.error('Failed to refresh accounts after portfolio change', err),
       )
     })
   }, [loadAccounts])
 
+  // The page stays loaded while hidden: reload when it is shown again, in case
+  // something changed elsewhere (another tab, a teammate).
+  // HubSpot catch-up whenever the page is shown (at most once a minute). A no-op when not connected.
+  useEffect(() => {
+    if (!isActive) return
+    if (Date.now() - lastHubspotSyncAt < 60_000) return
+    lastHubspotSyncAt = Date.now()
+    syncHubspotNow().catch((err) => console.warn('[hubspot] sync failed', err))
+  }, [isActive])
+
+  const wasActiveRef = useRef(isActive)
+  useEffect(() => {
+    const cameBack = isActive && !wasActiveRef.current
+    wasActiveRef.current = isActive
+    if (!cameBack) return
+    loadAccounts({ refreshPlan: true }).catch((err) =>
+      console.error('Failed to refresh accounts on return', err),
+    )
+  }, [isActive, loadAccounts])
+
   const removeAccount = (row) => {
     if (!row?.id || removingAccountId) return
     Modal.confirm({
-      title: 'Remove this account?',
+      title: 'Delete this account?',
       content: (
         <>
           <div>
-            This action removes this account from your pipeline. It will also be removed from ideal
-            facility profiles and you lose campaigns where this account exists.
+            This removes the account from your pipeline. Ideal facility profiles and campaigns that
+            only included it are archived. A profile that still has other facilities stays active.
           </div>
           <div style={{ marginTop: 12 }}>Are you sure you want to proceed?</div>
         </>
       ),
-      okText: 'Remove',
+      okText: 'Delete',
       okButtonProps: { danger: true },
       onOk: async () => {
         setRemovingAccountId(row.id)
@@ -313,23 +379,50 @@ function AccountsPage({
     })
   }
 
-  const eligibleAccountIds = new Set(planContext?.processing?.eligibleAccountIds || [])
-
-  const isAccountProcessed = (accountId) =>
-    isSeedAccount(accountId) || eligibleAccountIds.has(String(accountId))
-
+  // Waiting for a slot. An account that was only saved uses no slot, so it is not queued.
   const isPlanQueued = (accountId) =>
-    Boolean(onboardingComplete && planContext && !isAccountProcessed(accountId))
+    Boolean(onboardingComplete && isAccountPlanQueued(accountId, planContext?.processing))
 
   const aiPaused = isOpenAiCreditsExhausted()
 
-  const handlePullFromCrm = () => {
+  // Create campaign for one account. Its facilities are listed for reference only; none are added.
+  const openCampaignFor = async (row) => {
+    const base = { accountId: row.id, accountName: row.name, accountLogo: row.logo }
+    try {
+      const { listTeamFacilities } = await import('./api/portfolio.js')
+      const sites = await listTeamFacilities(undefined, { accountId: row.id })
+      setCampaignSites(
+        sites.length
+          ? sites.map((site) => ({
+              ...base,
+              siteId: site.siteId || site.facilityKey,
+              address: site.address || site.fullAddress || '',
+            }))
+          : [{ ...base, siteId: null, address: 'No facilities saved yet.' }],
+      )
+    } catch (err) {
+      message.error(err.message || 'Could not load facilities for this account')
+    }
+  }
+
+  const handlePullFromCrm = async () => {
     capture('crm pull clicked', { surface: 'accounts' })
     if (!planContext || !hasIntegration(planContext.entitlements, 'crm')) {
       message.info('CRM integrations are not available on your current plan.')
       return
     }
-    message.info('CRM pull is not connected yet.')
+    try {
+      const status = await getHubspotStatus()
+      if (status?.connection?.status !== 'valid') {
+        message.info('Connect HubSpot first on the Integrations page.')
+        navigate(PATH.integrations)
+        return
+      }
+      setHubspotMode(status.connection.import_mode || 'manual')
+      setHubspotOpen(true)
+    } catch (err) {
+      message.error(err.message || 'Could not reach HubSpot')
+    }
   }
 
   const openPanel = (type, row) => setPanel({ type, row })
@@ -446,6 +539,7 @@ function AccountsPage({
             <SignalsInsightsIcon
               state={iconState}
               title="Account signals & insights"
+              emptyLabel="Signals unlock when one of this account's facilities is researched"
               onClick={() => openPanel('signals', row)}
             />
             {row.logo ? (
@@ -456,7 +550,7 @@ function AccountsPage({
               </Avatar>
             )}
             <span>{name}</span>
-            {onboardingComplete && planContext && !isAccountProcessed(row.id) ? (
+            {isPlanQueued(row.id) ? (
               <Tag color="default">Queued</Tag>
             ) : null}
           </Space>
@@ -467,7 +561,12 @@ function AccountsPage({
       title: 'Facilities',
       key: 'facilities',
       render: (_, row) => (
-        <FacilitiesCell row={row} planQueued={isPlanQueued(row.id)} onOpen={() => openPanel('facilities', row)} />
+        <FacilitiesCell
+          row={row}
+          planQueued={isPlanQueued(row.id)}
+          onOpen={() => openPanel('facilities', row)}
+          onMap={() => navigate(`${PATH.discover}?account=${encodeURIComponent(row.id)}`)}
+        />
       ),
     },
     {
@@ -511,7 +610,10 @@ function AccountsPage({
     },
     {
       title: (
-        <IfpColumnTitle suffix={<SortToggleIcon direction={icpFitSortDir} onClick={() => toggleFitSort('icp')} />} />
+        <IfpColumnTitle
+          count={filteredSegment ? 1 : segments.length}
+          suffix={<SortToggleIcon direction={icpFitSortDir} onClick={() => toggleFitSort('icp')} />}
+        />
       ),
       key: 'icpFit',
       align: 'center',
@@ -572,16 +674,8 @@ function AccountsPage({
           processing: row.processing,
           planQueued: isPlanQueued(row.id),
         })
-        if (awaitingResearch && state === 'processing') {
-          if (count > 0) {
-            return (
-              <PeopleCountCell onClick={() => onOpenPeople?.(row.name)}>
-                {count}
-              </PeopleCountCell>
-            )
-          }
-          return <Text type="secondary">—</Text>
-        }
+        // No account research yet: a dash, like the other columns, never Processing.
+        if (awaitingResearch) return <Text type="secondary">—</Text>
         return (
           <PortfolioMetricCell state={state} kind="people" showEmptyHint>
             <PeopleCountCell onClick={() => onOpenPeople?.(row.name)}>
@@ -598,6 +692,7 @@ function AccountsPage({
         <AccountActions
           removing={removingAccountId === row.id}
           onNotes={() => openPanel('notes', row)}
+          onCampaign={() => openCampaignFor(row)}
           onRemove={() => removeAccount(row)}
         />
       ),
@@ -659,10 +754,23 @@ function AccountsPage({
           bordered
         />
       )}
+      <CreateCampaignDrawer
+        open={!!campaignSites}
+        onClose={() => setCampaignSites(null)}
+        sites={campaignSites}
+        accountOnly
+        source="accounts"
+      />
+      <HubspotSyncModal
+        open={hubspotOpen}
+        onClose={() => setHubspotOpen(false)}
+        currentMode={hubspotMode}
+        onDone={() => loadAccounts({ fullScan: false, refreshPlan: true }).catch(() => {})}
+      />
       <AddAccountModal
         open={addAccountOpen}
         onClose={() => setAddAccountOpen(false)}
-        onAdded={async (plan) => {
+        onAdded={async (plan, result) => {
           if (plan) {
             setPlanContext(plan)
             planContextRef.current = plan
@@ -670,6 +778,12 @@ function AccountsPage({
           await loadAccounts({ refreshPlan: !plan }).catch((err) =>
             console.error('Failed to refresh accounts', err),
           )
+          // A CSV, or an add whose drawer was closed: stay here (a notification follows).
+          if (result?.bulk || result?.stayHere) return
+          const accountId = result?.accountId
+          if (!accountId) return
+          // The form already checked the domain and ran the site search when needed.
+          navigate(`${PATH.discover}?account=${encodeURIComponent(accountId)}`)
         }}
       />
       <Drawer

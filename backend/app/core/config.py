@@ -13,10 +13,16 @@ class Settings(BaseSettings):
     supabase_service_role_key: str = ""
     # Optional. When set, JWTs are verified locally (HS256) instead of asking Supabase Auth.
     supabase_jwt_secret: str = ""
+    # Optional new-style project secret keys (sb_secret_...), accepted by POST /nylas/send-due.
+    # SUPABASE_SECRET_KEYS is a JSON object of named keys.
+    supabase_secret_key: str = ""
+    supabase_secret_keys: str = ""
 
     openai_api_key: str = ""
     # Default model for every AI feature (scripts/regenerate-team-fitment.mjs uses the same).
     openai_model: str = "gpt-5.6-luna"
+    # Optional model for reply drafts written when a prospect replies (else OPENAI_MODEL).
+    reply_draft_model: str = ""
 
     # Server-side Google Places key for Discover (Places API New, text search). Must not be
     # referrer-restricted. The browser keeps its own key for the address picker.
@@ -59,6 +65,44 @@ class Settings(BaseSettings):
 
     # Your research-trigger Lambda's Function URL (it starts the sources container on AWS Batch).
     research_trigger_url: str = ""
+
+    # Public base URL of this API, as Nylas reaches it (e.g. https://app.automatisor.com/api/v1).
+    # The OAuth callback and the webhook are registered in Nylas under this URL.
+    public_api_url: str = ""
+
+    # Nylas campaign email (were NYLAS_* secrets on the edge functions).
+    nylas_api_uri: str = "https://api.us.nylas.com"
+    nylas_api_key: str = ""
+    nylas_client_id: str = ""
+    nylas_webhook_secret: str = ""
+    # Optional secret for POST /nylas/send-due (the service role key also works).
+    nylas_cron_secret: str = ""
+    # Nylas trial accounts reject tracking_options; turn on with a paid Nylas plan.
+    nylas_send_tracking: bool = False
+    nylas_google_client_id: str = ""
+    nylas_google_client_secret: str = ""
+    nylas_microsoft_enabled: bool = False
+    nylas_microsoft_client_id: str = ""
+    nylas_microsoft_client_secret: str = ""
+    # Seconds between in-process "send due campaign emails" runs. 0 turns the loop off
+    # (then schedule POST /nylas/send-due instead). Runs only when NYLAS_API_KEY is set.
+    nylas_send_due_interval_seconds: int = 60
+
+    # HubSpot two-way company sync (were HUBSPOT_* secrets on the edge functions).
+    hubspot_client_id: str = ""
+    hubspot_client_secret: str = ""
+    # Optional secret for POST /hubspot/sync-all (the service role key also works).
+    hubspot_cron_secret: str = ""
+    # Seconds between in-process "sync every HubSpot team" runs (was the hubspot-sync-all
+    # schedule, every 10 minutes). 0 turns it off. Runs only when HUBSPOT_CLIENT_ID is set.
+    hubspot_sync_interval_seconds: int = 600
+
+    # Exa search/contents keys, comma-separated; the next key is tried when one is out of credit.
+    exa_api_keys: str = ""
+
+    @property
+    def exa_key_list(self) -> list[str]:
+        return [k.strip() for k in self.exa_api_keys.split(",") if k.strip()]
 
     @property
     def cors_origin_list(self) -> list[str]:

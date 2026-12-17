@@ -1,3 +1,5 @@
+import { isSeedAccount, isSeedSite } from './seedPortfolio.js'
+
 /** @typedef {'accounts' | 'facilities'} ResourceKind */
 
 export function planLimitsActive(planContext) {
@@ -54,6 +56,8 @@ export function isResourceEligible(planContext, kind, resourceId) {
   if (!planLimitsActive(planContext)) return true
   const id = String(resourceId || '').trim()
   if (!id) return false
+  // The default sites and accounts everyone has never wait for a slot.
+  if (kind === 'accounts' ? isSeedAccount(id) : isSeedSite(id)) return true
   const eligible =
     kind === 'accounts'
       ? planContext.processing?.eligibleAccountIds
@@ -176,20 +180,27 @@ export function formatAddAccountSuccess(planContext, { addedIds = [] } = {}) {
 }
 
 /** Post-add toast for facility adds (may also consume an account slot). */
-export function formatAddFacilitySuccess(planContext, { accountId, siteId, status } = {}) {
-  if (status === 'already_exists') {
-    if (!planLimitsActive(planContext)) {
-      return 'This facility is already in your portfolio.'
-    }
-    const siteEligible = isResourceEligible(planContext, 'facilities', siteId)
-    if (siteEligible) {
-      return 'This facility is already in your portfolio — research will continue when a slot is free.'
-    }
-    const cap = getResourceCapacity(planContext, 'facilities')
-    const planName = planContext.planName || 'your plan'
-    return `This facility is already in your portfolio. It's in queue on your ${planName} (${cap?.limit ?? ''} facility limit).`
+/**
+ * After adding several facilities at once: how many started and how many wait
+ * in the queue.
+ */
+export function formatAddFacilitiesSuccess(planContext, siteIds = []) {
+  const ids = siteIds.filter(Boolean)
+  const count = ids.length
+  if (!planLimitsActive(planContext) || !count) return `Added ${count || 'the'} facilities — research will start shortly.`
+  const queued = ids.filter((id) => !isResourceEligible(planContext, 'facilities', id)).length
+  if (!queued) return `Added ${count} facilities — research will start shortly.`
+  const planName = planContext.planName || 'your plan'
+  if (queued === count) {
+    return `Added ${count} facilities. They are in the queue because your ${planName} research limit is reached. Upgrade your plan to research them.`
   }
+  return `Added ${count} facilities. Research starts on ${count - queued}; ${queued} ${queued === 1 ? 'waits' : 'wait'} in the queue because your ${planName} research limit is reached.`
+}
 
+// status 'already_exists' only means the address was already in our sites
+// (often another team's), not in this team's portfolio, so it reads the same
+// as a new facility.
+export function formatAddFacilitySuccess(planContext, { accountId, siteId } = {}) {
   if (!planLimitsActive(planContext)) {
     return 'Facility added — research will start shortly.'
   }
@@ -269,4 +280,64 @@ export function formatRequestSiteSuccess(
   }
 
   return `This site is in your portfolio. It's in queue on your ${planName}${cap?.limit ? ` (${cap.limit} facility limit)` : ''}.`
+}
+
+/**
+ * Facilities header: how many research slots the plan has and how many are
+ * used. Only requested sites use a slot; saved ones do not. null when the
+ * plan has no limit.
+ */
+export function formatResearchSlotUsage(planContext) {
+  const cap = getResourceCapacity(planContext, 'facilities')
+  if (!cap) return null
+  const planName = planContext.planName || 'your plan'
+  const base = `Research slots: ${cap.processed} of ${cap.limit} used on ${planName}.`
+  return cap.queued > 0 ? `${base} ${cap.queued} ${resourceLabel('facilities', cap.queued)} in queue.` : base
+}
+
+/**
+ * The popup before Request / Research: what it will use on the plan.
+ * Returns { title, body, okText }. `queued` when no slot is free.
+ */
+export function formatResearchConfirm(planContext, count = 1) {
+  const n = Math.max(1, Number(count) || 1)
+  const cap = getResourceCapacity(planContext, 'facilities')
+  const planName = planContext?.planName || 'your plan'
+  const these = n === 1 ? 'this facility' : `these ${n} facilities`
+  if (!cap) {
+    return { title: 'Start research?', body: `Research on ${these} will start now.`, okText: 'Start research', queued: false }
+  }
+  const unit = (k) => resourceLabel('facilities', k)
+  const free = Math.max(0, cap.limit - cap.processed)
+  if (free === 0) {
+    return {
+      title: 'Your research slots are full',
+      body: `You're using all ${cap.limit} research ${unit(cap.limit)} on ${planName}. ${n === 1 ? 'This facility' : `These ${n} facilities`} will wait in the queue until a slot frees up. Upgrade your plan to research more at once.`,
+      okText: 'Add to queue',
+      queued: true,
+    }
+  }
+  if (n > free) {
+    return {
+      title: 'Not enough research slots',
+      body: `You're using ${cap.processed} of ${cap.limit} research ${unit(cap.limit)} on ${planName}. ${free} of ${these} will start research now and use your last ${free === 1 ? 'slot' : `${free} slots`}. The other ${n - free} will wait in the queue. Upgrade your plan to research more at once.`,
+      okText: 'Start research',
+      queued: false,
+    }
+  }
+  const after = cap.processed + n
+  return {
+    title: n === 1 ? 'This uses a research slot' : `This uses ${n} research slots`,
+    body: `Research uses ${n} ${n === 1 ? 'slot' : 'slots'} on ${planName}. You're using ${cap.processed} of ${cap.limit}; after this you'll use ${after} of ${cap.limit}.`,
+    okText: 'Start research',
+    queued: false,
+  }
+}
+
+/** Shown when Request or Research goes past the plan's limit. */
+export function formatResearchQueuedMessage(planContext) {
+  const cap = getResourceCapacity(planContext, 'facilities')
+  const planName = planContext?.planName || 'your plan'
+  const limit = cap ? ` (${cap.limit} ${resourceLabel('facilities', cap.limit)} at a time)` : ''
+  return `You've reached the research limit on ${planName}${limit}. Upgrade your plan to research more — this site is in the queue for now.`
 }

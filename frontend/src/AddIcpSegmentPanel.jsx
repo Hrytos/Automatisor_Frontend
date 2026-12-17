@@ -6,13 +6,14 @@ import {
   Button,
   Space,
   message,
-  Card,
   Table,
   Tag,
   Avatar,
   Modal,
   Alert,
+  Card,
 } from 'antd'
+import { borderGray } from './tagStyles.js'
 import {
   LoadingOutlined,
   QuestionCircleOutlined,
@@ -20,7 +21,6 @@ import {
   CloseOutlined,
 } from '@ant-design/icons'
 import AskButton from './AskButton.jsx'
-import { borderGray } from './tagStyles.js'
 import {
   patchIcpDraftSession,
   resetIcpDraftSession,
@@ -50,60 +50,11 @@ const FITMENT_COLOR = { High: 'green', Medium: 'gold', Low: 'red', Unranked: 'de
 const FITMENT_TEXT = { High: '#389e0d', Medium: '#d48806', Low: '#cf1322', Unranked: 'rgba(0,0,0,0.45)' }
 import { icpFitmentColumnSorter, sortRowsByIcpFitmentDesc } from './lib/fitSort.js'
 import IfpColumnTitle from './components/IfpColumnTitle.jsx'
+import IcpCriteriaSummary from './components/IcpCriteriaSummary.jsx'
+import IcpClarifyQuestionCard from './components/IcpClarifyQuestionCard.jsx'
+import { formatCriteriaDisplay } from './services/icpCriteriaDisplay.js'
 
 let cachedCorpus = null
-
-function ClarifyingQuestion({ index, question, answer, onChange }) {
-  const selected = answer?.selected
-  const customText = answer?.customText || ''
-  const freeText = question.options.find((option) => option.freeText)
-
-  return (
-    <div className="icp-clarify" style={{ marginBottom: 28 }}>
-      <Text strong style={{ display: 'block', marginBottom: 2, fontSize: 13, color: 'rgba(0,0,0,0.55)' }}>
-        Question {index + 1}
-      </Text>
-      <Text strong style={{ display: 'block', fontSize: 16, marginBottom: 6, color: 'rgba(0,0,0,0.88)' }}>
-        {question.question}
-      </Text>
-      {question.grounding ? (
-        <Text style={{ display: 'block', marginBottom: 12, color: 'rgba(0,0,0,0.65)' }}>
-          {question.grounding}
-        </Text>
-      ) : null}
-      <Radio.Group
-        value={selected}
-        onChange={(e) => onChange({ selected: e.target.value, customText })}
-        style={{ width: '100%' }}
-      >
-        <Space orientation="vertical" size={10} style={{ width: '100%' }}>
-          {question.options.map((option) => (
-            <Radio key={option.label} value={option.label}>
-              {option.label}
-            </Radio>
-          ))}
-        </Space>
-      </Radio.Group>
-      {freeText ? (
-        <Input
-          placeholder="Type your own answer"
-          value={customText}
-          disabled={selected !== freeText.label}
-          onChange={(e) => onChange({ selected, customText: e.target.value })}
-          style={{ marginTop: 8, marginLeft: 24, maxWidth: 420 }}
-        />
-      ) : null}
-    </div>
-  )
-}
-
-function IcpCriteriaCard({ title, text }) {
-  return (
-    <Card size="small" title={title} style={{ borderColor: borderGray, marginBottom: 20, maxWidth: 720 }}>
-      <Text style={{ color: 'rgba(0,0,0,0.85)', whiteSpace: 'pre-wrap' }}>{text}</Text>
-    </Card>
-  )
-}
 
 function buildResultColumns(onRemove) {
   return [
@@ -162,6 +113,9 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated, createBlocked = false })
     conflictAnswer,
     progressStatus,
     resolvedCriteria,
+    criteriaDisplay,
+    criteriaDisplayFor,
+    criteriaDisplayLoading,
     matchingResults,
     matching,
     matchError,
@@ -172,11 +126,18 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated, createBlocked = false })
   } = draft
   const [nameModalOpen, setNameModalOpen] = useState(false)
   const [segmentNameDraft, setSegmentNameDraft] = useState('')
+  const [nameFieldTouched, setNameFieldTouched] = useState(false)
   const runId = useRef(0)
 
   useEffect(() => {
     onPhaseChange?.(phase)
   }, [phase, onPhaseChange])
+
+  useEffect(() => {
+    if (!nameModalOpen) return
+    setSegmentNameDraft('')
+    setNameFieldTouched(false)
+  }, [nameModalOpen])
 
   useEffect(() => {
     if (activeFits.High && activeFits.Medium && activeFits.Low === false) {
@@ -185,6 +146,52 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated, createBlocked = false })
     // One-time migration: older drafts hid Low by default.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  const criteriaSummaryText = (resolvedCriteria || criteria || '').trim()
+  const displayForCurrent =
+    criteriaDisplay && criteriaDisplayFor === criteriaSummaryText ? criteriaDisplay : null
+  const displayLoading = Boolean(
+    criteriaSummaryText &&
+      criteriaDisplayFor === criteriaSummaryText &&
+      criteriaDisplayLoading &&
+      !displayForCurrent,
+  )
+
+  const resolvedText = (resolvedCriteria || '').trim()
+
+  useEffect(() => {
+    if (!resolvedText) return undefined
+    if (criteriaDisplayFor === resolvedText && (criteriaDisplay || criteriaDisplayLoading)) {
+      return undefined
+    }
+
+    let cancelled = false
+    patchIcpDraftSession({
+      criteriaDisplayLoading: true,
+      criteriaDisplayFor: resolvedText,
+      criteriaDisplay: null,
+    })
+    void formatCriteriaDisplay(resolvedText).then((display) => {
+      if (cancelled) return
+      patchIcpDraftSession({
+        criteriaDisplay: display,
+        criteriaDisplayLoading: false,
+        criteriaDisplayFor: resolvedText,
+      })
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [resolvedText, criteriaDisplay, criteriaDisplayFor, criteriaDisplayLoading])
+
+  const criteriaSummary = (
+    <IcpCriteriaSummary
+      title={resolvedCriteria ? 'Finalised criteria' : 'Criteria'}
+      criteriaText={criteriaSummaryText}
+      display={resolvedText ? displayForCurrent : null}
+      loading={Boolean(resolvedText && displayLoading)}
+    />
+  )
 
   const removeFacilityRow = (key) =>
     patchIcpDraftSession({ matchingResults: matchingResults.filter((row) => row.key !== key) })
@@ -219,11 +226,26 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated, createBlocked = false })
 
     const synthesis = await synthesizeCriteria(criteria, answerList)
     if (runId.current !== id) return
-    patchIcpDraftSession({ resolvedCriteria: synthesis.resolved })
+    const resolved = synthesis.resolved
+    patchIcpDraftSession({
+      resolvedCriteria: resolved,
+      criteriaDisplay: null,
+      criteriaDisplayFor: resolved,
+      criteriaDisplayLoading: true,
+    })
     setProgressStatus('Scoring facilities against your criteria…')
 
+    void formatCriteriaDisplay(resolved).then((display) => {
+      if (runId.current !== id) return
+      patchIcpDraftSession({
+        criteriaDisplay: display,
+        criteriaDisplayLoading: false,
+        criteriaDisplayFor: resolved,
+      })
+    })
+
     const ranking = await rankByAccount({
-      resolved: synthesis.resolved,
+      resolved,
       data: corpus,
       onProgress: (p) => setProgressStatus(formatRankProgressMessage(p)),
     })
@@ -233,7 +255,7 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated, createBlocked = false })
     patchIcpDraftSession({
       phase: 'results',
       matching: false,
-      resolvedCriteria: synthesis.resolved,
+      resolvedCriteria: resolved,
       matchingResults: rows,
       progressStatus: '',
     })
@@ -262,6 +284,9 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated, createBlocked = false })
       progressStatus: '',
       matchingResults: [],
       resolvedCriteria: '',
+      criteriaDisplay: null,
+      criteriaDisplayFor: '',
+      criteriaDisplayLoading: false,
     })
 
     try {
@@ -274,9 +299,7 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated, createBlocked = false })
         corpusSites: cachedCorpus.sites.length,
         corpusAccounts: cachedCorpus.accounts.length,
       })
-      const segmentLabel = trimmed
       const stopTicker = startAmbiguityProgressTicker(cachedCorpus.sites, {
-        segmentLabel,
         onTick: (message) => {
           if (runId.current !== id) return
           patchIcpDraftSession({ progressStatus: message })
@@ -375,9 +398,15 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated, createBlocked = false })
     proceedWithAnswers(next)
   }
 
+  const openNameModal = () => {
+    setNameModalOpen(true)
+  }
+
   const handleCreateSegment = async () => {
-    if (!segmentNameDraft.trim()) {
-      message.warning('Enter a name for the profile')
+    const name = segmentNameDraft.trim()
+    if (!name) {
+      setNameFieldTouched(true)
+      message.warning('Enter a name for this ideal facility profile')
       return
     }
     const savable = matchingResults.filter((row) => row.fitment !== 'Unranked')
@@ -389,9 +418,10 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated, createBlocked = false })
     patchIcpDraftSession({ saving: true })
     try {
       const segment = await saveIcpSegment({
-        segmentName: segmentNameDraft.trim(),
+        segmentName: name,
         criteria: resolvedCriteria || criteria,
         matches: savable,
+        criteriaDisplay: displayForCurrent,
       })
       capture('icp segment saved', { match_count: savable.length })
 
@@ -426,7 +456,7 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated, createBlocked = false })
   if (phase === 'researching') {
     return (
       <div>
-        <IcpCriteriaCard title="Criteria" text={criteria} />
+        {criteriaSummary}
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
           <LoadingOutlined spin style={{ marginTop: 4 }} />
           <Text style={{ color: 'rgba(0,0,0,0.7)', whiteSpace: 'normal' }}>
@@ -443,7 +473,7 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated, createBlocked = false })
   if (phase === 'clarifying') {
     return (
       <div>
-        <IcpCriteriaCard title="Criteria" text={criteria} />
+        {criteriaSummary}
         <Title level={4} style={{ marginBottom: 4 }}>
           Need a few clarifications
         </Title>
@@ -451,11 +481,12 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated, createBlocked = false })
           {reading || 'A few answers will change which facilities land in High / Medium / Low.'}
         </Text>
         {questions.map((q, index) => (
-          <ClarifyingQuestion
+          <IcpClarifyQuestionCard
             key={q.id}
             index={index}
             question={q}
             answer={answers[q.id]}
+            defaultOpen={index === 0}
             onChange={(value) => patchIcpDraftSession({ answers: { ...answers, [q.id]: value } })}
           />
         ))}
@@ -475,7 +506,7 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated, createBlocked = false })
     const question = conflict?.questions?.[0]
     return (
       <div>
-        <IcpCriteriaCard title="Criteria" text={criteria} />
+        {criteriaSummary}
         <Title level={4} style={{ marginBottom: 8 }}>
           These answers pull against each other
         </Title>
@@ -487,10 +518,11 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated, createBlocked = false })
           style={{ marginBottom: 20 }}
         />
         {question ? (
-          <ClarifyingQuestion
+          <IcpClarifyQuestionCard
             index={0}
             question={question}
             answer={conflictAnswer[question.id]}
+            defaultOpen
             onChange={(value) => patchIcpDraftSession({ conflictAnswer: { [question.id]: value } })}
           />
         ) : null}
@@ -512,10 +544,7 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated, createBlocked = false })
         <Title level={4} style={{ marginBottom: 16 }}>
           Qualifying facilities against your ideal facility profile
         </Title>
-        <IcpCriteriaCard
-          title={resolvedCriteria ? 'Finalised criteria' : 'Criteria'}
-          text={resolvedCriteria || criteria}
-        />
+        {criteriaSummary}
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, minHeight: 28 }}>
           {matching ? <LoadingOutlined spin style={{ marginTop: 4 }} /> : null}
           <Text style={{ color: 'rgba(0,0,0,0.72)', whiteSpace: 'normal' }}>
@@ -535,7 +564,7 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated, createBlocked = false })
         <Title level={4} style={{ marginBottom: 16 }}>
           Facilities which fit the criteria
         </Title>
-        <IcpCriteriaCard title="Finalised criteria" text={resolvedCriteria || criteria} />
+        {criteriaSummary}
         <Space size={16} style={{ marginBottom: 12 }} wrap>
           {['High', 'Medium', 'Low'].map((fit) => (
             <Text
@@ -587,15 +616,7 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated, createBlocked = false })
           }}
         />
         <Space size={12} style={{ marginTop: 16 }} wrap>
-          <Button
-            type="primary"
-            loading={saving}
-            onClick={() => {
-              const nextName = segmentNameDraft.trim() || resolvedCriteria || criteria
-              setSegmentNameDraft(nextName.trim())
-              setNameModalOpen(true)
-            }}
-          >
+          <Button type="primary" loading={saving} onClick={openNameModal}>
             Create ideal facility profile
           </Button>
           <Button onClick={() => patchIcpDraftSession({ phase: questions.length ? 'clarifying' : 'input' })}>
@@ -604,19 +625,50 @@ function AddIcpSegmentPanel({ onPhaseChange, onCreated, createBlocked = false })
           <Button onClick={resetAll}>Discard</Button>
         </Space>
         <Modal
-          title="Name the ideal facility profile"
+          title="Name your ideal facility profile"
           open={nameModalOpen}
           onCancel={() => setNameModalOpen(false)}
           footer={null}
+          destroyOnClose
         >
+          <Text type="secondary" style={{ display: 'block', marginBottom: 12 }}>
+            Give this profile a short label. Criteria stay as you finalised them below.
+          </Text>
+          <Text strong style={{ display: 'block', marginBottom: 8 }}>
+            Profile name <Text type="danger">*</Text>
+          </Text>
           <Input
             value={segmentNameDraft}
-            onChange={(e) => setSegmentNameDraft(e.target.value)}
-            placeholder="Uses the finalised criteria"
+            onChange={(e) => {
+              setSegmentNameDraft(e.target.value)
+              if (nameFieldTouched) setNameFieldTouched(false)
+            }}
+            onBlur={() => setNameFieldTouched(true)}
+            status={nameFieldTouched && !segmentNameDraft.trim() ? 'error' : undefined}
+            placeholder="e.g. WMS-integrated 3PL fulfilment sites"
+            maxLength={120}
+            autoFocus
+            onPressEnter={() => {
+              if (segmentNameDraft.trim()) void handleCreateSegment()
+            }}
             style={{ marginBottom: 16 }}
           />
-          <Space size={12}>
-            <Button type="primary" loading={saving} onClick={handleCreateSegment}>
+          <Card
+            size="small"
+            title="Finalised criteria"
+            style={{ borderColor: borderGray, marginBottom: 0, maxHeight: 220, overflow: 'auto' }}
+          >
+            <Text style={{ color: 'rgba(0,0,0,0.85)', whiteSpace: 'pre-wrap', display: 'block' }}>
+              {criteriaSummaryText}
+            </Text>
+          </Card>
+          <Space size={12} style={{ marginTop: 16 }}>
+            <Button
+              type="primary"
+              loading={saving}
+              disabled={!segmentNameDraft.trim()}
+              onClick={() => void handleCreateSegment()}
+            >
               Create ideal facility profile
             </Button>
             <Button onClick={() => setNameModalOpen(false)}>Go Back</Button>

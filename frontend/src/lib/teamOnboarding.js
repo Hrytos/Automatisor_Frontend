@@ -1,5 +1,6 @@
 import { apiPost } from './apiClient.js'
 import { getTeamId } from './teamId.js'
+import { reportError } from './sentry.js'
 
 /** Load setup-wizard completion for the active (or given) team. */
 const ONBOARDING_TTL_MS = 10_000
@@ -34,5 +35,10 @@ export async function markTeamOnboardingComplete(teamId) {
   const tid = String(teamId || (await getTeamId())).trim()
   if (!tid) throw new Error('No active team to complete onboarding.')
   onboardingCache.delete(tid)
-  await apiPost('/team/mark-team-onboarding-complete', { teamId: tid })
+  try {
+    await apiPost('/team/mark-team-onboarding-complete', { teamId: tid })
+  } catch (err) {
+    reportError(err, { area: 'onboarding.complete_team_rpc', teamId: tid })
+    throw err
+  }
 }

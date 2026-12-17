@@ -35,6 +35,40 @@ export const ICP_ASK_INCREMENTAL_QUESTION =
 
 export { buildIcpSegmentAskPlan, isSegmentWideIcpAsk }
 
+/**
+ * How much research a facility chat answers from (signalMeta.researchLevel). The backend
+ * fills the facility prompt's research-level note from this.
+ *   micro  the warehouse check only (tags + description), e.g. on Discover
+ *          before this team's research is done
+ *   mini   (planned) a little more than micro
+ *   full   the team's research report (the default)
+ */
+export const RESEARCH_LEVEL = { MICRO: 'micro', MINI: 'mini', FULL: 'full' }
+
+/**
+ * Where this team's research on the site stands, for the micro reply when the
+ * warehouse check cannot answer (signalMeta.researchState).
+ */
+export const MICRO_RESEARCH_STATE = {
+  SLOT_FREE: 'slot_free', // not requested, a plan slot is free: Research button
+  NO_SLOT: 'no_slot', // not requested, every slot is in use: upgrade
+  QUEUED: 'queued', // requested, waiting for a slot: upgrade
+  RUNNING: 'running', // requested and running: the countdown
+}
+
+// Same text as MICRO_NO_ANSWER_START in backend/app/domain/ask_chat.py.
+const MICRO_NO_ANSWER_START =
+  'So far I only have basic information about this site, and it does not answer this question. ' +
+  'Automatisor only shares information verified from trusted sources, so this needs a deep research.'
+
+const squash = (value) => String(value || '').toLowerCase().replace(/[^a-z]+/g, ' ').trim()
+
+/** True when an assistant reply is a micro "needs a deep research" answer (any state). */
+export function isMicroNoAnswer(content) {
+  const reply = squash(content)
+  return reply.includes('needs a deep research') || reply.includes(squash(MICRO_NO_ANSWER_START).slice(0, 60))
+}
+
 export function isIcpTopic(topic) {
   return topic === CHAT_TOPIC.ICP || topic === CHAT_TOPIC.FACILITY_ICP
 }

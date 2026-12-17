@@ -10,6 +10,8 @@ import {
   getCampaignAccountsPerProjectLimit,
 } from './planCampaign.js'
 import { listAccountsForProject } from '../../api/accounts.js'
+import { projectHasReplies } from '../../api/conversations.js'
+import ReplyReceivedTag from '../../components/ReplyReceivedTag.jsx'
 
 const { Text } = Typography
 
@@ -83,6 +85,23 @@ function CampaignHeader({
   const displayPersonalisation =
     personalisationLevel || data.personalisationLevel || 'Account'
 
+  const [hasReply, setHasReply] = useState(false)
+  useEffect(() => {
+    const id = projectId ?? data?.projectId
+    if (!id) return undefined
+    let cancelled = false
+    projectHasReplies(id)
+      .then((value) => {
+        if (!cancelled) setHasReply(value)
+      })
+      .catch(() => {
+        if (!cancelled) setHasReply(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [projectId, data?.projectId])
+
   useEffect(() => {
     if (!projectId) return undefined
     let cancelled = false
@@ -142,6 +161,7 @@ function CampaignHeader({
             </Text>
             <Space size={[6, 4]} wrap>
               {isIcpSynced ? <Tag style={syncedIcpTagStyle}>Synced to ideal facility profile</Tag> : null}
+              {hasReply ? <ReplyReceivedTag /> : null}
               {(data.tags || []).map((tag) => (
                 <Tag key={tag} style={primaryTagStyle}>
                   {tag}

@@ -35,6 +35,7 @@ export {
   isSiteEligibleForProcessing,
   isFacilityProcessingEligible,
   isFacilityPlanQueued,
+  isAccountPlanQueued,
   normalizeFacilitySiteId,
   processingGateFromPlanContext,
 } from './processingSlots.js'
@@ -45,7 +46,11 @@ export {
   getResourceCapacity,
   formatCapacityHint,
   formatAddAccountSuccess,
+  formatAddFacilitiesSuccess,
   formatAddFacilitySuccess,
   formatRequestSiteSuccess,
+  formatResearchConfirm,
+  formatResearchQueuedMessage,
+  formatResearchSlotUsage,
   isResourceEligible,
 } from './planUserMessages.js'

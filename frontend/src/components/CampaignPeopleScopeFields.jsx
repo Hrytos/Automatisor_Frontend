@@ -5,13 +5,13 @@ import { PLAN_UPGRADE_TOOLTIP } from '../plans/planUpgrade.js'
 
 const { Text } = Typography
 
-function GatedSelect({ label, placeholder, options, disabled }) {
+function GatedSelect({ label, placeholder, options, disabled, lockedTooltip = PLAN_UPGRADE_TOOLTIP }) {
   return (
     <div className={disabled ? 'plan-gated-field plan-gated-field--locked' : 'plan-gated-field'}>
       <div className="plan-gated-field__label">
         <Text type="secondary">{label}</Text>
         {disabled ? (
-          <Tooltip title={PLAN_UPGRADE_TOOLTIP}>
+          <Tooltip title={lockedTooltip}>
             <span className="plan-upgrade-hint plan-upgrade-hint--icon" aria-hidden="true">
               <LockFilled />
             </span>
@@ -30,19 +30,25 @@ function GatedSelect({ label, placeholder, options, disabled }) {
 }
 
 /** Campaign People step — scope UI (disabled until paid-tier logic is wired). */
-export default function CampaignPeopleScopeFields({ disabled = true, className }) {
+export default function CampaignPeopleScopeFields({
+  disabled = true,
+  className,
+  lockedTooltip = PLAN_UPGRADE_TOOLTIP,
+}) {
   return (
     <div className={className} style={{ display: 'flex', flexWrap: 'wrap', gap: 16 }}>
       <GatedSelect
         label="Department"
         placeholder="All departments"
         disabled={disabled}
+        lockedTooltip={lockedTooltip}
         options={DEPARTMENTS.map((value) => ({ value, label: value }))}
       />
       <GatedSelect
         label="Seniority"
         placeholder="All seniorities"
         disabled={disabled}
+        lockedTooltip={lockedTooltip}
         options={SENIORITIES.map((value) => ({ value, label: value }))}
       />
     </div>

@@ -37,7 +37,6 @@ export async function batchAmbiguity(segments, corpus = null, { onProgress, onCo
     const criteria = String(segment.criteria || '').trim()
     if (!criteria) return { ok: false, segment, error: 'Missing criteria.' }
     const stopTicker = startAmbiguityProgressTicker(data.sites, {
-      segmentLabel: label,
       onTick: (message) => onProgress?.(message),
     })
     try {

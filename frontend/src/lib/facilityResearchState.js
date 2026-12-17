@@ -50,9 +50,20 @@ export function hasAccountContext(researchRow) {
   return isNonEmptyObject(researchRow?.account_level_context)
 }
 
+function hasDerivedSiteResearchArtifacts(researchRow) {
+  const signals = researchRow?.facility_level_signals
+  if (signals) {
+    if (Array.isArray(signals) && signals.length > 0) return true
+    if (typeof signals === 'object' && Object.keys(signals).length > 0) return true
+  }
+  const { fitment, score } = parseSolutionFit(researchRow?.solution_fit)
+  return hasFitmentVerdict(fitment) || score != null
+}
+
 export function hasSiteContext(researchRow) {
   if (!researchRow?.site_id) return false
-  return isNonEmptyObject(researchRow.site_level_context)
+  if (isNonEmptyObject(researchRow.site_level_context)) return true
+  return hasDerivedSiteResearchArtifacts(researchRow)
 }
 
 export function isFacilityPipelineComplete(researchRow) {
@@ -102,7 +113,10 @@ export function buildTeamSiteResearchBySiteId(researchRows, accountResearchByAcc
 
 function hasSavedSiteResearch(researchRow) {
   if (!researchRow?.site_id) return false
-  return isNonEmptyObject(researchRow.site_level_context) || isNonEmptyObject(researchRow.site_report)
+  if (isNonEmptyObject(researchRow.site_level_context) || isNonEmptyObject(researchRow.site_report)) {
+    return true
+  }
+  return hasDerivedSiteResearchArtifacts(researchRow)
 }
 
 function hasSavedAccountResearch(researchRow) {

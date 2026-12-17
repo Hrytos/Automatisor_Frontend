@@ -1,12 +1,8 @@
 import {
-  listFacilities,
-  listAccountSiteCatalogForPanel,
-  promoteSiteToTeamPortfolio,
   updateFacility,
   listFacilitiesDirectory,
 } from '../api/facilities.js'
 import {
-  loadCanProcessSiteResearch,
   isFacilityPlanQueued,
   isFacilityProcessingEligible,
   normalizeFacilitySiteId,
@@ -262,57 +258,23 @@ export async function promoteRunningFacilities(accountId, facilities) {
   })
 }
 
-/** Mark running and kick site pipeline without blocking on LLM completion. */
-export async function runFacilityResearch(accountId, facilityKey, { catalogMode = false } = {}) {
+/**
+ * Request research on a facility. Kept for its callers; the work is done by
+ * requestSiteResearch (services/requestResearch.js), the one shared action.
+ * Returns { status, promoted, started, queued, done, requestedAt }.
+ */
+export async function runFacilityResearch(accountId, facilityKey) {
   if (!accountId || facilityKey == null || facilityKey === '') {
     throw new Error('accountId and facilityKey are required')
   }
-
-  const siteId = String(facilityKey)
-
-  let target = null
-  if (catalogMode) {
-    const catalog = await listAccountSiteCatalogForPanel(accountId)
-    target = catalog.find((f) => String(f.key) === siteId)
-  } else {
-    const facilities = await listFacilities(accountId)
-    target = facilities.find((f) => String(f.key) === siteId)
+  const { requestSiteResearch, REQUEST_RESULT } = await import('./requestResearch.js')
+  const run = await requestSiteResearch(accountId, String(facilityKey))
+  return {
+    ...run,
+    started: run.status === REQUEST_RESULT.RUNNING,
+    queued: run.status === REQUEST_RESULT.QUEUED,
+    done: run.status === REQUEST_RESULT.DONE,
   }
-
-  const platformDone = target?.storedPreAssessmentStatus === 'done'
-  const displayDone = target?.preAssessmentStatus === 'done'
-  const researchReady = !!target?.researchReady
-  let promoted = false
-
-  const notifySiteRequest = async () => {
-    const { notifyResearchRequest } = await import('../lib/researchNotify.js')
-    await notifyResearchRequest({ accountId, siteId })
-  }
-
-  if (!target?.inPortfolio) {
-    await promoteSiteToTeamPortfolio(accountId, siteId, { siteAddress: target?.address })
-    promoted = true
-    if (platformDone) {
-      await notifySiteRequest()
-      return { promoted: true, started: false }
-    }
-  } else if (platformDone && (researchReady || displayDone)) {
-    return { promoted: false, started: false }
-  }
-
-  const processGate = await loadCanProcessSiteResearch(accountId, siteId, { refresh: true })
-  if (!processGate.allowed) {
-    if (promoted) await notifySiteRequest()
-    return { promoted, started: false }
-  }
-
-  await updateFacility(accountId, facilityKey, { preAssessmentStatus: 'running' })
-
-  void processSitePipeline(accountId, facilityKey, { address: target?.address }).catch((err) => {
-    console.error('[research] Site pipeline failed (status stays running):', err)
-  })
-  await notifySiteRequest()
-  return { promoted, started: true }
 }
 
 /** Kick pipeline for running facilities on one account (Prospect panel poll). */

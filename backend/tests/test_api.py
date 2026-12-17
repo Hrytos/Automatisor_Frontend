@@ -194,7 +194,7 @@ def test_prompts_are_bundled():
     from app.ai.prompts import PROMPTS_DIR
 
     names = {p.relative_to(PROMPTS_DIR).as_posix() for p in PROMPTS_DIR.rglob("*.md")}
-    for required in ["fitment.md", "icp/rank.md", "onboarding/find-offerings.md", "discovery/relevance.md", "ask-rulebook.md"]:
+    for required in ["fitment/fitment.md", "icp/rank.md", "onboarding/find-offerings.md", "discovery/relevance.md", "ask/rulebook.md"]:
         assert required in names
 
 

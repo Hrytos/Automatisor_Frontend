@@ -1,6 +1,5 @@
 import { supabase } from '../lib/supabaseClient.js'
 import { clearAbmUserCache } from '../lib/abmUser.js'
-import { clearPendingPasswordSetup } from '../lib/pendingPasswordSetup.js'
 import { clearTeamIdCache } from '../lib/teamId.js'
 import { clearSelectedWorkspace } from '../lib/workspaceContext.js'
 import { capture, resetAnalytics } from '../lib/analytics.js'
@@ -13,121 +12,35 @@ function clearTenancyCaches() {
   clearSelectedWorkspace()
 }
 
-function isAlreadyRegisteredError(error) {
-  return /already registered|already been registered|user already registered/i.test(
-    String(error?.message || ''),
-  )
-}
-
-export function isEmailNotConfirmedError(error) {
-  return /email not confirmed/i.test(String(error?.message || ''))
-}
-
-function authRedirectTo() {
-  if (typeof window === 'undefined') return undefined
-  return `${window.location.origin}/`
-}
-
 function authErrorMessage(error) {
   const message = String(error?.message || '').trim()
-  if (isAlreadyRegisteredError(error)) {
-    return 'This email already has a login. Sign in with your password.'
+  if (/rate limit|too many requests|only request this after|security purposes/i.test(message)) {
+    return 'Wait a minute before requesting another code.'
   }
-  if (/invalid login credentials|invalid credentials/i.test(message)) {
-    return 'Incorrect email or password.'
-  }
-  if (isEmailNotConfirmedError(error)) {
-    return 'Confirm your email first. We sent a link to your work inbox.'
+  if (/token has expired|invalid token|otp/i.test(message)) {
+    return 'That code is invalid or expired. Request a new one.'
   }
   return message || 'Something went wrong. Try again.'
 }
 
-export async function signUpWithPassword(email, password) {
-  const { data, error } = await supabase.auth.signUp({
-    email: email.trim(),
-    password,
-    options: { emailRedirectTo: authRedirectTo() },
-  })
-  if (error) throw new Error(authErrorMessage(error))
-  clearTenancyCaches()
-  return data
-}
-
-async function signInExistingForRequest(email, password) {
-  try {
-    return await signInWithPassword(email, password)
-  } catch (err) {
-    if (isEmailNotConfirmedError(err)) throw err
-    throw new Error(
-      'This email already has a login. Use the password you already set for Automatisor, not a new one.',
-    )
-  }
-}
-
 /**
- * New Auth user (confirmation link, usually no session), or sign in when
- * this work email already has a login.
+ * Email a 6-digit sign-in code. Do not pass emailRedirectTo — that adds a one-click link.
+ * shouldCreateUser is true only when lookup_user_access says no auth.users row exists.
  */
-export async function requestAccessWithPassword(email, password) {
-  const trimmed = email.trim()
-  const { data, error } = await supabase.auth.signUp({
-    email: trimmed,
-    password,
-    options: { emailRedirectTo: authRedirectTo() },
-  })
-
-  if (error && isAlreadyRegisteredError(error)) {
-    const session = await signInExistingForRequest(trimmed, password)
-    return { session, needsEmailConfirmation: false }
-  }
-  if (error) throw new Error(authErrorMessage(error))
-
-  if (data.session) {
-    clearTenancyCaches()
-    return { session: data.session, needsEmailConfirmation: false }
-  }
-
-  const alreadyHasLogin = data.user && !(data.user.identities || []).length
-  if (alreadyHasLogin) {
-    try {
-      const session = await signInExistingForRequest(trimmed, password)
-      return { session, needsEmailConfirmation: false }
-    } catch (err) {
-      if (isEmailNotConfirmedError(err)) {
-        return { session: null, needsEmailConfirmation: true }
-      }
-      throw err
-    }
-  }
-
-  return { session: data.session || null, needsEmailConfirmation: !data.session }
-}
-
-export async function resendSignupConfirmation(email) {
-  const { error } = await supabase.auth.resend({
-    type: 'signup',
+export async function sendEmailOtp(email, { shouldCreateUser = false } = {}) {
+  const { error } = await supabase.auth.signInWithOtp({
     email: email.trim(),
-    options: { emailRedirectTo: authRedirectTo() },
+    options: { shouldCreateUser },
   })
   if (error) throw new Error(authErrorMessage(error))
 }
 
-export async function sendPasswordReset(email) {
-  const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-    redirectTo: authRedirectTo(),
-  })
-  if (error) throw new Error(authErrorMessage(error))
-}
-
-export async function updatePassword(password) {
-  const { error } = await supabase.auth.updateUser({ password })
-  if (error) throw new Error(authErrorMessage(error))
-}
-
-export async function signInWithPassword(email, password) {
-  const { data, error } = await supabase.auth.signInWithPassword({
+/** Turn the emailed code into a session. Caller marks automatisor_user.email_verified after this. */
+export async function verifyEmailOtp(email, token) {
+  const { data, error } = await supabase.auth.verifyOtp({
     email: email.trim(),
-    password,
+    token: String(token || '').trim(),
+    type: 'email',
   })
   if (error) throw new Error(authErrorMessage(error))
   clearTenancyCaches()
@@ -164,7 +77,6 @@ export async function signOut(options) {
   clearSentryUser()
   resetCrispIfIdentified()
   clearTenancyCaches()
-  clearPendingPasswordSetup()
   const { error } = await supabase.auth.signOut(options)
   if (error) throw error
 }

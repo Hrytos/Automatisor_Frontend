@@ -27,6 +27,8 @@ function SignalsInsightsIcon({
   onClick,
   title = 'Signals & insights',
   processingLabel = 'Processing signals…',
+  // Shown on hover while there are no signals: says what unlocks them, not that something is missing.
+  emptyLabel = 'Signals unlock once a facility is researched',
 }) {
   const ready = state === 'ready'
   const processing = state === 'processing'
@@ -39,7 +41,7 @@ function SignalsInsightsIcon({
       ? 'Waiting for a processing slot'
       : ready
         ? `Open ${title.toLowerCase()}`
-        : 'Signals not available yet'
+        : emptyLabel
   const label = processing ? 'Processing' : 'Signals'
 
   const style = ready
@@ -59,7 +61,12 @@ function SignalsInsightsIcon({
       }
 
   return (
-    <Tooltip title={tooltip}>
+    <Tooltip
+      title={tooltip}
+      placement="topLeft"
+      zIndex={1200}
+      getPopupContainer={() => document.body}
+    >
       <button
         type="button"
         className={ready ? 'signals-pill signals-pill-ready' : 'signals-pill'}

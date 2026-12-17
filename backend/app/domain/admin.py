@@ -89,6 +89,21 @@ async def send_team_invite_email(to_email: str, signup_url: str, team_name: str,
     await send_email(to_email, f"You're invited to {team_label} on Automatisor", text, html)
 
 
+async def send_invite_accepted_email(to_email: str, joiner_name: str, joiner_email: str, team_name: str) -> None:
+    """Tell the inviter that the person they invited has signed in and joined."""
+    from app.core.config import get_settings
+
+    team_label = team_name or "your team"
+    who = f"{joiner_name} ({joiner_email})" if joiner_name and joiner_name.lower() != joiner_email.lower() else joiner_email
+    app_url = get_settings().app_url.rstrip("/")
+    html = (
+        f"<p><strong>{escape_html(who)}</strong> signed in and joined <strong>{escape_html(team_label)}</strong> on Automatisor.</p>\n"
+        f'    <p><a href="{escape_html(app_url)}">Open Automatisor</a> to see the notification.</p>'
+    )
+    text = f"{who} signed in and joined {team_label} on Automatisor. Open Automatisor: {app_url}"
+    await send_email(to_email, f"{who} joined {team_label} on Automatisor", text, html)
+
+
 @endpoint("admin")
 async def team_invite(user: CurrentUser, team_id: str = "", email: str = "") -> dict:
     """Invite someone as admin of a team and email them the link."""

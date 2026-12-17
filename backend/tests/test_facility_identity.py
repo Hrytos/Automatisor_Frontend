@@ -43,8 +43,8 @@ def test_business_maps_link_is_kept_only_for_the_same_facility():
         "mapsUri": "https://maps.google.com/?cid=17439737649159712992",
     }
     assert business_maps_match(saved, business) == {
-        "place_id": "business-place",
-        "google_map_url": "https://maps.google.com/?cid=17439737649159712992",
+        "placeId": "business-place",
+        "googleMapUrl": "https://maps.google.com/?cid=17439737649159712992",
     }
     other_street = {**business, "address": "500 North Ave, Reno, NV 89501"}
     assert business_maps_match(saved, other_street) is None

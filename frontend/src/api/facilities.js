@@ -1,6 +1,9 @@
 import { apiPost } from '../lib/apiClient.js'
 import { getTeamId } from '../lib/teamId.js'
 import { clearProcessingEligibilityCache } from '../plans/processingEligibility.js'
+import { notifyPortfolioChanged } from '../lib/portfolioEvents.js'
+import { sameFacilityAddress } from '../utils/facilityAddress.js'
+import { normalizeGooglePlaceId } from '../utils/placeAddress.js'
 
 /** Link a platform site into the team portfolio and ensure research shells exist. */
 export async function promoteSiteToTeamPortfolio(accountId, siteId, { siteAddress } = {}) {
@@ -15,6 +18,60 @@ export async function promoteSiteToTeamPortfolio(accountId, siteId, { siteAddres
     siteAddress: siteAddress || null,
   })
   clearProcessingEligibilityCache()
+  notifyPortfolioChanged()
+  return result
+}
+
+/**
+ * Record that this team asked for research on a site (the backend also saves who asked:
+ * they get the bell and email when the report is ready). Returns the time stored.
+ */
+export async function markSiteResearchRequested(siteId, { teamId } = {}) {
+  const tid = teamId || (await getTeamId())
+  const requestedAt = await apiPost('/facilities/mark-site-research-requested', { teamId: tid, siteId: String(siteId) })
+  notifyPortfolioChanged()
+  return requestedAt
+}
+
+/** Record when research really starts for this team. The ETA countdown runs from this time. */
+export async function markSiteResearchStarted(siteId, { teamId } = {}) {
+  const tid = teamId || (await getTeamId())
+  const startedAt = await apiPost('/facilities/mark-site-research-started', { teamId: tid, siteId: String(siteId) })
+  notifyPortfolioChanged()
+  return startedAt
+}
+
+/** Give a site its map position when it has none, so the Discover map can draw it. Never throws. */
+export async function ensureSiteCoordinates(facilityKey) {
+  try {
+    return await apiPost('/facilities/ensure-site-coordinates', { facilityKey: String(facilityKey) })
+  } catch (err) {
+    console.warn('[facilities] Could not save the map position', err)
+    return false
+  }
+}
+
+/** The company's Google Maps listing when its address matches the saved one, else null. */
+export function businessMapsMatch(savedAddress, place) {
+  const found = String(place?.address || '').trim()
+  if (!String(savedAddress || '').trim() || !found || !sameFacilityAddress(savedAddress, found)) return null
+  const uri = String(place?.mapsUri || '').trim()
+  const placeKey = normalizeGooglePlaceId(place?.placeId)
+  if (!uri && !placeKey) return null
+  return { placeId: placeKey || null, googleMapUrl: uri || null }
+}
+
+/** Sites already stored for this domain. Empty until the domain matches an accounts row. */
+export async function listExistingSitesByDomain(domain) {
+  return (await apiPost('/facilities/list-existing-sites-by-domain', { domain: String(domain || '') })) || []
+}
+
+/** Link sites that already exist on the account into this team's portfolio and request research. */
+export async function addExistingSitesForCustomer({ accountName, domain, sites }) {
+  const teamId = await getTeamId()
+  const result = await apiPost('/facilities/add-existing-sites-for-customer', { teamId, accountName, domain, sites })
+  clearProcessingEligibilityCache()
+  notifyPortfolioChanged()
   return result
 }
 
@@ -122,6 +179,10 @@ export async function listFacilities(accountId, { projectId } = {}) {
       icpProcessing: !!r.icpProcessing,
       inCohort: cohortSiteIds ? cohortSiteIds.has(r.siteId) : false,
       portfolioCreatedAt: r.portfolioCreatedAt || null,
+      // null = only saved; undefined = the column is not there yet. Keep both.
+      researchRequestedAt: r.researchRequestedAt,
+      inPortfolio: true,
+      researchStartedAt: r.researchStartedAt || r.portfolioCreatedAt || null,
     }))
 }
 
@@ -159,6 +220,8 @@ export async function addFacilityForCustomer({
   placeId = null,
   googleMapUrl = null,
   addressParts = null,
+  // false = save to the portfolio only. The Facilities page then shows Request.
+  requestResearch = true,
 }) {
   const teamId = await getTeamId()
   const result = await apiPost('/facilities/add-facility-for-customer', {
@@ -169,7 +232,9 @@ export async function addFacilityForCustomer({
     placeId,
     googleMapUrl,
     addressParts,
+    requestResearch,
   })
   clearProcessingEligibilityCache()
+  notifyPortfolioChanged()
   return result
 }

@@ -523,7 +523,9 @@ export function campaignBuilderSyncRevision(campaign) {
     String(campaign.goal || '').trim(),
     builder.jobStartedAt,
     builder.error,
-    builder.activeTab,
+    // builder.activeTab is left out on purpose. The saved tab coming back from a
+    // tab-click save must not reset the panel or pull it back to an older tab.
+    // Jobs that move the tab also change status or messaging, which are here.
     builder.peopleStepCompleted,
     builder.goalSnapshot,
     builder.messagingSequenceFingerprint,

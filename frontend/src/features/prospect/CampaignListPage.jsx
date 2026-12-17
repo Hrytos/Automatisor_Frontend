@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { Typography, Card, Table, Tag, Tooltip, Button, Spin, Alert, message, Modal, Space } from 'antd'
 import { SelectOutlined, StarOutlined, StarFilled, InboxOutlined } from '@ant-design/icons'
 import { brandOrange, syncedIcpTagStyle } from '../../tagStyles.js'
+import ReplyReceivedTag from '../../components/ReplyReceivedTag.jsx'
+import { listProjectIdsWithReplies } from '../../api/conversations.js'
 import { archiveProject, listProjects, createProject } from '../../api/projects.js'
 import { CAMPAIGN_STATUS } from '../../lib/campaignBuilderState.js'
 import CreateCampaignModal from './CreateCampaignModal.jsx'
@@ -70,11 +72,18 @@ function CampaignListPage({ onOpenCohort, isActive = true, refreshToken = 0, rec
   const [error, setError] = useState(null)
   const [newCohortOpen, setNewCohortOpen] = useState(false)
   const [creatingCohort, setCreatingCohort] = useState(false)
+  const [repliedIds, setRepliedIds] = useState(() => new Set())
 
   const loadProjects = () => {
     let cancelled = false
     setLoading(true)
     setError(null)
+    // The label is optional, so a failure here must not break the list.
+    listProjectIdsWithReplies()
+      .then((ids) => {
+        if (!cancelled) setRepliedIds(ids)
+      })
+      .catch((err) => console.warn('Could not load reply labels', err))
     listProjects()
       .then((rows) => {
         if (!cancelled) {
@@ -135,6 +144,7 @@ function CampaignListPage({ onOpenCohort, isActive = true, refreshToken = 0, rec
             <Text className="wrap-cell">{name}</Text>
             <CampaignTypeTag accountCount={row.accounts} />
             {row.icpId ? <Tag style={syncedIcpTagStyle}>Synced to ideal facility profile</Tag> : null}
+            {repliedIds.has(String(row.id)) ? <ReplyReceivedTag /> : null}
           </div>
           <Tooltip title="Open campaign">
             <SelectOutlined style={{ cursor: 'pointer', flexShrink: 0 }} onClick={() => onOpenCohort(row.id)} />

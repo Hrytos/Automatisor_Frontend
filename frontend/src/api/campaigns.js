@@ -6,6 +6,7 @@ import {
   mergeCampaignMetadata,
   summarizeCohortCampaigns,
 } from '../lib/campaignBuilderState.js'
+import { stopCampaignMail } from './campaignLaunch.js'
 
 export { indexCampaignsByAccountId, summarizeCohortCampaigns }
 
@@ -240,12 +241,21 @@ export async function ensureCampaignForProject(projectId, { cohortName } = {}) {
   return applyProjectDefaults(mapCampaignRow(null, projectId, context), context)
 }
 
+/** Stop queued Nylas sends when a live campaign is archived. */
+export async function stopLiveCampaignSendsIfNeeded(campaign, projectId, accountId) {
+  if (!campaign?.campaignId || !projectId || !accountId) return
+  if (String(campaign.status || '') !== CAMPAIGN_STATUS.LAUNCHED) return
+  await stopCampaignMail({ projectId, accountId })
+}
+
 /** Archive the per-account campaign row in this cohort (creates an archived shell if none exists). */
 export async function archiveCampaignForProjectAccount(projectId, accountId) {
   const campaign = await getCampaignForProjectAccount(projectId, accountId)
   if (campaign.status === CAMPAIGN_STATUS.ARCHIVED) {
     return campaign
   }
+
+  await stopLiveCampaignSendsIfNeeded(campaign, projectId, accountId)
 
   const latestUpdate = `Campaign archived · ${formatCampaignTimestamp()}`
 
@@ -272,21 +282,57 @@ export async function archiveCampaignForProjectAccount(projectId, accountId) {
       },
       errorLabel: 'Failed to archive campaign',
     })
-    return applyProjectDefaults(mapCampaignRow(data, projectId, context), context)
+    const archived = applyProjectDefaults(mapCampaignRow(data, projectId, context), context)
+    await stopQueuedCampaignMail(projectId, accountId)
+    return archived
   }
 
-  return patchCampaignForProjectAccount(
+  const archived = await patchCampaignForProjectAccount(
     projectId,
     accountId,
     { status: CAMPAIGN_STATUS.ARCHIVED, latest_update: latestUpdate },
     { knownCampaign: campaign },
   )
+  await stopQueuedCampaignMail(projectId, accountId)
+  return archived
+}
+
+async function stopQueuedCampaignMail(projectId, accountId) {
+  try {
+    const { stopCampaignMail } = await import('./campaignLaunch.js')
+    await stopCampaignMail({ projectId, accountId })
+  } catch (err) {
+    console.warn('[campaign] Could not stop queued mail', err)
+  }
+}
+
+const LIVE_CAMPAIGN_LOCKED =
+  'This campaign is live — goal, messaging, and sequence setup can’t be changed. Add people with emails or edit upcoming sends on the Campaign tab.'
+
+function isLaunchedCampaign(campaign) {
+  return String(campaign?.status || '') === 'Launched'
+}
+
+function assertPatchAllowedWhenLaunched(campaign, patch) {
+  if (!isLaunchedCampaign(campaign)) return
+  if (patch.goal !== undefined) throw new Error(LIVE_CAMPAIGN_LOCKED)
+  if (patch.messaging_content !== undefined) throw new Error(LIVE_CAMPAIGN_LOCKED)
+  if (patch.campaign_sequence !== undefined) throw new Error(LIVE_CAMPAIGN_LOCKED)
+  if (patch.sequence_selection !== undefined) throw new Error(LIVE_CAMPAIGN_LOCKED)
+  if (patch.metadata?.preferences) throw new Error(LIVE_CAMPAIGN_LOCKED)
+  const builder = patch.metadata?.builder
+  if (builder) {
+    const keys = Object.keys(builder)
+    const allowed = keys.every((key) => key === 'activeTab' || key === 'contextAccountId')
+    if (!allowed) throw new Error(LIVE_CAMPAIGN_LOCKED)
+  }
 }
 
 export async function patchCampaignForProjectAccount(projectId, accountId, patch, options = {}) {
   const campaign = options.knownCampaign?.campaignId
     ? options.knownCampaign
     : await ensureCampaignForProjectAccount(projectId, accountId)
+  assertPatchAllowedWhenLaunched(campaign, patch)
   const mapped = {}
   if (patch.goal !== undefined) mapped.goal = String(patch.goal || '')
   if (patch.messaging_content !== undefined) mapped.messaging_content = patch.messaging_content

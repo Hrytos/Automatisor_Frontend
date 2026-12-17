@@ -12,7 +12,7 @@ const STALE_BUNDLE =
   /Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed|Unable to preload CSS/i
 
 const EXPECTED_AUTH =
-  /Incorrect email or password|Confirm your email|already has a login|email not confirmed/i
+  /invalid or expired|Wait a minute|already has a login|email not confirmed/i
 
 const SENSITIVE_KEYS = new Set([
   'content',
@@ -27,6 +27,10 @@ const SENSITIVE_KEYS = new Set([
 ])
 
 let started = false
+let consoleErrorPatched = false
+
+/** Set on errors already sent via reportError to avoid duplicate events from the console hook. */
+const SENTRY_REPORTED = Symbol('sentryReported')
 
 function scrub(value, depth = 0) {
   if (!value || typeof value !== 'object' || depth > 4) return
@@ -39,16 +43,42 @@ function scrub(value, depth = 0) {
   }
 }
 
+/**
+ * Many flows catch failures and only console.error (no uncaught throw). Sentry does not
+ * see those unless we capture explicitly. Mirror reportError for console.error('…', err).
+ */
+function installConsoleErrorReporting() {
+  if (consoleErrorPatched || typeof console === 'undefined') return
+  consoleErrorPatched = true
+  const native = console.error.bind(console)
+  console.error = (...args) => {
+    native(...args)
+    if (!started) return
+    const err = args.find((arg) => arg instanceof Error)
+    if (!err || err[SENTRY_REPORTED]) return
+    if (isExpectedAuthError(err)) return
+    const lead = args.find((arg) => typeof arg === 'string') || ''
+    const text = `${lead}\n${err.message}`
+    if (STALE_BUNDLE.test(text)) return
+    Sentry.withScope((scope) => {
+      scope.setTag('area', 'console.error')
+      if (lead) scope.setExtra('console_message', String(lead).slice(0, 240))
+      Sentry.captureException(err)
+    })
+  }
+}
+
 export function initSentry() {
   const dsn = String(import.meta.env.VITE_SENTRY_DSN || '').trim()
-  if (!import.meta.env.PROD || !dsn || started) return
+  if (!dsn || started) return
   started = true
 
   const release = String(import.meta.env.VITE_SENTRY_RELEASE || '').trim() || undefined
+  const environment = import.meta.env.PROD ? 'production' : 'development'
 
   Sentry.init({
     dsn,
-    environment: 'production',
+    environment,
     release,
     sendDefaultPii: false,
     tracesSampleRate: 0.1,
@@ -91,13 +121,22 @@ export function initSentry() {
       return event
     },
   })
+
+  installConsoleErrorReporting()
 }
 
 export function isExpectedAuthError(error) {
   return EXPECTED_AUTH.test(String(error?.message || ''))
 }
 
-/** Report a caught failure. Context is ids and an area name, never chat text or research. */
+export function wasErrorReported(error) {
+  return Boolean(error?.[SENTRY_REPORTED])
+}
+
+/**
+ * Report a caught failure (required for handled errors — Sentry will not auto-capture them).
+ * Context is ids and an area name, never chat text or research.
+ */
 export function reportError(error, context = {}) {
   if (!started) return
   const area = context.area ? String(context.area) : 'app'
@@ -120,6 +159,7 @@ export function reportError(error, context = {}) {
       message: area,
     })
     const exception = error instanceof Error ? error : new Error(String(error?.message || error || 'Unknown error'))
+    exception[SENTRY_REPORTED] = true
     Sentry.captureException(exception)
   })
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Input, Button, Space, Typography, Spin, Alert, Tooltip, Avatar, Popover } from 'antd'
+import { Input, Button, Space, Typography, Spin, Alert, Tooltip, Avatar, Popover, message } from 'antd'
 import Drawer from './AppDrawer.jsx'
 import {
   LikeOutlined,
@@ -13,7 +13,12 @@ import {
   ShareAltOutlined,
 } from '@ant-design/icons'
 import ChatContextCard from './ChatContextCard.jsx'
+import { replyDraftMarkdown } from './components/ReplyDraftCard.jsx'
 import ShareChatModal from './ShareChatModal.jsx'
+import { PersonAvatar } from './components/RecipientPicker.jsx'
+import { listChatShareCandidates } from './api/teamMembers.js'
+import { shareAskChat } from './api/chatShare.js'
+import { matchingTeammates, mentionQueryAt, resolveMentionedPeople, splitMentionParts } from './lib/chatMentions.js'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import {
@@ -145,7 +150,7 @@ function ChatPeople({ participants, iAmSharer, canShare, onShare, onRemove }) {
   )
 }
 
-function AssistantBubble({ content, feedback, readOnly, onFeedback }) {
+function AssistantBubble({ content, feedback, readOnly, onFeedback, footer = null, markdownComponents = null }) {
   const iconColor = 'rgba(0,0,0,0.35)'
   const activeColor = brandNavy
 
@@ -166,8 +171,11 @@ function AssistantBubble({ content, feedback, readOnly, onFeedback }) {
       </Text>
       <div style={{ background: '#f5f6f8', borderRadius: 12, padding: '14px 18px' }}>
         <div className="ask-automatisor-md">
-          <ReactMarkdown remarkPlugins={[remarkGfm]}>{content}</ReactMarkdown>
+          <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents || undefined}>
+            {content}
+          </ReactMarkdown>
         </div>
+        {footer ? <div style={{ marginTop: 12 }}>{footer}</div> : null}
       </div>
       <Space size={12} style={{ marginTop: 8, fontSize: 15 }}>
         <button
@@ -203,7 +211,8 @@ function AssistantBubble({ content, feedback, readOnly, onFeedback }) {
   )
 }
 
-function UserBubble({ content, authorName, mine }) {
+function UserBubble({ content, authorName, mine, people }) {
+  const parts = splitMentionParts(content, people)
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: mine ? 'flex-end' : 'flex-start' }}>
       {!mine && authorName ? (
@@ -220,7 +229,17 @@ function UserBubble({ content, authorName, mine }) {
           maxWidth: '80%',
         }}
       >
-        <Text>{content}</Text>
+        <Text>
+          {parts.map((part, index) =>
+            part.mention ? (
+              <span key={index} className="ask-mention-chip">
+                {part.text}
+              </span>
+            ) : (
+              <span key={index}>{part.text}</span>
+            ),
+          )}
+        </Text>
       </div>
     </div>
   )
@@ -236,6 +255,11 @@ function UserBubble({ content, authorName, mine }) {
  *   icpId / signal / siteRef — lookup keys for that topic
  *   persist         — false keeps the thread in memory (draft Create Segment)
  *   signalMeta      — { signal, description } for system prompt focus
+ *   markdownComponents — optional react-markdown overrides for assistant replies
+ *   onAssistantReply — optional (content) => void after each new assistant reply
+ *   emptyText / inputPlaceholder — optional copy for chat types without their own
+ *   renderAssistantFooter — optional (message, { isLast }) => node shown inside
+ *                     an assistant reply (Discover: a Research button)
  *
  * Facility report sessions support History + New Chat.
  */
@@ -259,6 +283,11 @@ function AskAutomatisorPanel({
   showChatControls,
   viewOnly = false,
   lockedSession = null,
+  renderAssistantFooter = null,
+  markdownComponents = null,
+  onAssistantReply = null,
+  emptyText = '',
+  inputPlaceholder = '',
 }) {
   const [messages, setMessages] = useState([])
   const [sessionId, setSessionId] = useState(null)
@@ -273,13 +302,20 @@ function AskAutomatisorPanel({
   const [shareOpen, setShareOpen] = useState(false)
   const [queueNote, setQueueNote] = useState('')
   const [participants, setParticipants] = useState([])
+  const [teammates, setTeammates] = useState([])
+  const [mentionCursor, setMentionCursor] = useState(0)
+  const [mentionActive, setMentionActive] = useState(0)
+  const [mentionHidden, setMentionHidden] = useState(false)
   const [myUserId, setMyUserId] = useState('')
   const [myName, setMyName] = useState('')
   const bottomRef = useRef(null)
+  const composerRef = useRef(null)
   const historyRef = useRef(null)
   const loadingRef = useRef(false)
   const signalMetaRef = useRef(signalMeta)
   signalMetaRef.current = signalMeta
+  const onAssistantReplyRef = useRef(onAssistantReply)
+  onAssistantReplyRef.current = onAssistantReply
 
   const identity = useMemo(
     () => {
@@ -311,10 +347,39 @@ function AskAutomatisorPanel({
   )
   const facilityChat = isFacilityReportTopic(topic)
   const portfolioChat = isFacilitiesPortfolioTopic(topic)
+  // Reply-draft chats show each ```draft block as a draft card, wherever they are opened.
+  const assistantMarkdown = useMemo(
+    () => markdownComponents || (topic === CHAT_TOPIC.REPLY_DRAFT ? replyDraftMarkdown() : null),
+    [markdownComponents, topic],
+  )
   const historyChat = supportsSessionHistory(topic)
   const readOnly = sessionArchived || viewOnly
   // Opened from a share: showing the sharer's snapshot until the first message creates our own copy.
   const pendingFork = !!forkSourceId
+  const canMention = Boolean(sessionId && persist && !viewOnly && !pendingFork && !readOnly)
+  const mention = useMemo(
+    () => (canMention ? mentionQueryAt(question, mentionCursor) : null),
+    [canMention, question, mentionCursor],
+  )
+  const mentionHits = useMemo(
+    () => (mention && !mentionHidden ? matchingTeammates(teammates, mention.query) : []),
+    [mention, mentionHidden, teammates],
+  )
+  const mentionPeople = useMemo(() => {
+    const rows = []
+    const seen = new Set()
+    for (const person of [...participants, ...teammates]) {
+      const name = String(person?.name || '').trim()
+      if (!name || name === 'Teammate') continue
+      const key = name.toLowerCase()
+      if (seen.has(key)) continue
+      seen.add(key)
+      rows.push({ name, email: person.email || '' })
+    }
+    const mine = String(myName || '').trim()
+    if (mine && !seen.has(mine.toLowerCase())) rows.push({ name: mine, email: '' })
+    return rows
+  }, [participants, teammates, myName])
   const sharedByName = lockedSession?.sharedByName || ''
   const iAmSharer = participants.some((person) => person.userId === myUserId && person.role === 'sharer')
     || (!participants.length && lockedSession?.access !== 'shared_with')
@@ -516,6 +581,36 @@ function AskAutomatisorPanel({
   }, [open, sessionId, pendingFork])
 
   useEffect(() => {
+    if (!open || !canMention) {
+      setTeammates([])
+      return undefined
+    }
+    let cancel = false
+    listChatShareCandidates(sessionId)
+      .then((rows) => {
+        if (!cancel) setTeammates(rows)
+      })
+      .catch(() => {
+        if (!cancel) setTeammates([])
+      })
+    return () => {
+      cancel = true
+    }
+  }, [open, canMention, sessionId])
+
+  useEffect(() => {
+    setMentionHidden(false)
+    setMentionActive(0)
+  }, [mention?.start, mention?.query])
+
+  useEffect(() => {
+    const el = composerRef.current?.resizableTextArea?.textArea || composerRef.current
+    if (!el || document.activeElement !== el) return
+    const pos = el.selectionStart
+    if (typeof pos === 'number') setMentionCursor(pos)
+  }, [question])
+
+  useEffect(() => {
     if (!open || !sessionId || pendingFork) return undefined
     return subscribeToChat(sessionId, (next) => {
       if (Array.isArray(next)) setMessages(next)
@@ -641,6 +736,30 @@ function AskAutomatisorPanel({
         setForkSourceId(null)
       }
 
+      if (canMention && activeSessionId && text.includes('@')) {
+        const people = await listChatShareCandidates(activeSessionId)
+        setTeammates(people)
+        const mentioned = resolveMentionedPeople(text, people)
+        if (mentioned.length) {
+          const rows = await shareAskChat({
+            sessionId: activeSessionId,
+            emails: mentioned.map((person) => person.email),
+            askContext: { contextScope, signalMeta },
+            chatContext: { topic, accountId, siteId: siteRef, signal, signalMeta, contextScope },
+          })
+          const fresh = await getReadableChatSession(activeSessionId)
+          setParticipants(fresh.participants || [])
+          const missed = rows.filter(
+            (row) => !['granted', 'granted_email_failed', 'already_granted'].includes(row.status),
+          )
+          if (missed.length) {
+            message.warning(
+              missed.map((row) => `${row.email} was not added to this chat.`).join(' '),
+            )
+          }
+        }
+      }
+
       const { messages: updated, title } = await sendAskMessage({
         sessionId: persist ? activeSessionId : null,
         accountId,
@@ -653,6 +772,8 @@ function AskAutomatisorPanel({
         onQueueStatus: setQueueNote,
       })
       setMessages(updated)
+      const lastReply = [...(updated || [])].reverse().find((m) => m.role === 'assistant')
+      if (lastReply?.content) onAssistantReplyRef.current?.(lastReply.content)
       if (historyChat && title) {
         setSessions((prev) =>
           prev.map((s) =>
@@ -672,7 +793,49 @@ function AskAutomatisorPanel({
     }
   }
 
+  const acceptMention = (person) => {
+    if (!mention || !person) return
+    const label = person.name || person.email
+    const insert = `@${label} `
+    const next = `${question.slice(0, mention.start)}${insert}${question.slice(mention.end)}`
+    const pos = mention.start + insert.length
+    setQuestion(next)
+    setMentionCursor(pos)
+    requestAnimationFrame(() => {
+      const el = composerRef.current?.resizableTextArea?.textArea || composerRef.current
+      if (!el) return
+      el.focus()
+      el.setSelectionRange(pos, pos)
+    })
+  }
+
+  const syncMentionCursor = (event) => {
+    setMentionCursor(event.target.selectionStart ?? 0)
+  }
+
   const handleKeyDown = (e) => {
+    if (mentionHits.length) {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault()
+        setMentionActive((index) => (index + 1) % mentionHits.length)
+        return
+      }
+      if (e.key === 'ArrowUp') {
+        e.preventDefault()
+        setMentionActive((index) => (index - 1 + mentionHits.length) % mentionHits.length)
+        return
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        setMentionHidden(true)
+        return
+      }
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault()
+        acceptMention(mentionHits[Math.min(mentionActive, mentionHits.length - 1)])
+        return
+      }
+    }
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
       sendQuestion()
@@ -978,11 +1141,11 @@ function AskAutomatisorPanel({
 
           {!loading && messages.length === 0 && !sending && (
             <Text type="secondary" style={{ fontSize: 13 }}>
-              {portfolioChat
+              {emptyText || (portfolioChat
                 ? 'Ask about the facilities in this portfolio.'
                 : facilityChat
                   ? 'Ask a question about this facility report to get started.'
-                  : 'Ask a question about this signal or account context to get started.'}
+                  : 'Ask a question about this signal or account context to get started.')}
             </Text>
           )}
 
@@ -996,6 +1159,8 @@ function AskAutomatisorPanel({
                     feedback={msg.feedback}
                     readOnly={readOnly || pendingFork}
                     onFeedback={(kind) => handleMessageFeedback(i, kind)}
+                    footer={renderAssistantFooter?.(msg, { isLast: i === messages.length - 1 })}
+                    markdownComponents={assistantMarkdown}
                   />
                 ) : msg.role === 'user' ? (
                   <UserBubble
@@ -1003,6 +1168,7 @@ function AskAutomatisorPanel({
                     content={msg.content}
                     authorName={msg.author_name}
                     mine={!msg.author_user_id || msg.author_user_id === myUserId}
+                    people={mentionPeople}
                   />
                 ) : null,
               )}
@@ -1066,19 +1232,49 @@ function AskAutomatisorPanel({
 
         {!readOnly && (
           <div className="ask-chat-composer-wrap">
+            {mentionHits.length ? (
+              <div className="ask-mention-menu" role="listbox" aria-label="Teammates">
+                {mentionHits.map((person, index) => (
+                  <button
+                    key={person.email}
+                    type="button"
+                    role="option"
+                    aria-selected={index === mentionActive}
+                    className={index === mentionActive ? 'ask-mention-option is-active' : 'ask-mention-option'}
+                    onMouseDown={(event) => {
+                      event.preventDefault()
+                      acceptMention(person)
+                    }}
+                    onMouseEnter={() => setMentionActive(index)}
+                  >
+                    <PersonAvatar person={person} />
+                    <span className="ask-mention-option-text">
+                      <span>{person.name || person.email}</span>
+                      {person.name ? <span className="ask-mention-option-email">{person.email}</span> : null}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            ) : null}
             <div className="ask-chat-composer">
               <TextArea
+                ref={composerRef}
                 className="ask-chat-composer-input"
                 placeholder={
-                  portfolioChat
+                  inputPlaceholder || (portfolioChat
                     ? 'Ask about your facilities…'
                     : facilityChat
                       ? 'Ask about this facility report…'
-                      : 'Ask about this signal or context…'
+                      : 'Ask about this signal or context…')
                 }
                 value={question}
-                onChange={(e) => setQuestion(e.target.value)}
+                onChange={(e) => {
+                  setQuestion(e.target.value)
+                  syncMentionCursor(e)
+                }}
                 onKeyDown={handleKeyDown}
+                onKeyUp={syncMentionCursor}
+                onClick={syncMentionCursor}
                 autoSize={{ minRows: 1, maxRows: 6 }}
                 disabled={sending}
               />

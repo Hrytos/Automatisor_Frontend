@@ -13,13 +13,20 @@ export default function ProcessingTimeline({ startedAt, eta = false, tooltip }) 
 
   const percent = researchWindowRemaining(startedAt, now) * 100
   const timeLeft = formatResearchWindowLeft(startedAt, now)
-  const label = eta ? `ETA: ${timeLeft}` : timeLeft
+  // "Available in 18 hrs"; once the 24 hours have passed, "Available soon".
+  const label = eta
+    ? timeLeft
+      ? `Available in ${timeLeft}`
+      : 'Available soon'
+    : timeLeft
+      ? `${timeLeft} left`
+      : 'Almost done'
 
   const capsule = (
     <span
       className={eta ? 'processing-timeline processing-timeline-eta' : 'processing-timeline'}
       role="status"
-      aria-label={tooltip ? `${tooltip}. ${label}` : `${timeLeft} left`}
+      aria-label={tooltip ? `${tooltip}. ${label}` : label}
     >
       <span className="processing-timeline-liquid" style={{ width: `${percent}%` }} aria-hidden />
       <span className="processing-timeline-label">

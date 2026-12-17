@@ -1,4 +1,5 @@
 import { getSeedPortfolioIdSets, isSeedAccount, isSeedSite } from './seedPortfolio.js'
+import { isSavedOnly } from '../lib/researchState.js'
 
 /** Sort portfolio link rows oldest-first (FIFO processing slots). */
 export function sortLinksByFifo(links) {
@@ -29,9 +30,23 @@ export function countQueued(userAddedCount, limit) {
   return Math.max(0, userAddedCount - Number(limit))
 }
 
-function toUserAddedAccountLinks(accounts, seedAccountIds) {
+/**
+ * A site that was only saved (heart on Discover) does not use a research slot.
+ * Slots go to requested sites, oldest request first. Before request times are
+ * tracked (researchRequestedAt undefined), every linked site counts, by when
+ * it was added — the old rule.
+ */
+const savedOnly = (row) => isSavedOnly(row.researchRequestedAt)
+
+/** Accounts whose sites here were all only saved do not use an account slot either. */
+function savedOnlyAccountIds(sites) {
+  const requested = new Set(sites.filter((row) => !savedOnly(row)).map((row) => String(row.accountId)))
+  return new Set(sites.filter((row) => savedOnly(row) && !requested.has(String(row.accountId))).map((row) => String(row.accountId)))
+}
+
+function toUserAddedAccountLinks(accounts, seedAccountIds, skipAccountIds = new Set()) {
   return accounts
-    .filter((row) => !seedAccountIds.has(row.accountId))
+    .filter((row) => !seedAccountIds.has(row.accountId) && !skipAccountIds.has(String(row.accountId)))
     .map((row) => ({
       resourceId: row.accountId,
       created_at: row.created_at,
@@ -41,10 +56,10 @@ function toUserAddedAccountLinks(accounts, seedAccountIds) {
 
 function toUserAddedSiteLinks(sites, seedSiteIds) {
   return sites
-    .filter((row) => !seedSiteIds.has(row.siteId))
+    .filter((row) => !seedSiteIds.has(row.siteId) && !savedOnly(row))
     .map((row) => ({
       resourceId: row.siteId,
-      created_at: row.created_at,
+      created_at: row.researchRequestedAt || row.created_at,
       id: row.id,
     }))
 }
@@ -57,7 +72,8 @@ export function buildProcessingEligibilityFromLinks({
   applyLimits = true,
 } = {}) {
   const portfolioLinks = links || { accounts: [], sites: [] }
-  const userAccountLinks = toUserAddedAccountLinks(portfolioLinks.accounts, seed.accountIds)
+  const skippedAccountIds = savedOnlyAccountIds(portfolioLinks.sites || [])
+  const userAccountLinks = toUserAddedAccountLinks(portfolioLinks.accounts, seed.accountIds, skippedAccountIds)
   const userSiteLinks = toUserAddedSiteLinks(portfolioLinks.sites, seed.siteIds)
 
   const accountLimit = applyLimits ? limits.user_accounts : null
@@ -72,6 +88,9 @@ export function buildProcessingEligibilityFromLinks({
   return {
     eligibleAccountIds,
     eligibleSiteIds,
+    // Saved but never requested: not in the queue, they show Request.
+    savedOnlySiteIds: new Set((portfolioLinks.sites || []).filter(savedOnly).map((row) => String(row.siteId))),
+    savedOnlyAccountIds: skippedAccountIds,
     applyLimits,
     seed,
     usage: {
@@ -125,9 +144,26 @@ export function isFacilityPlanQueued(accountId, siteId, ctx) {
   if (!ctx?.applyLimits) return false
   const aid = String(accountId || '').trim()
   const sid = normalizeFacilitySiteId(siteId)
+  // Never requested: nothing is waiting, so it is not queued (it shows Request).
+  if (sid && ctx.savedOnlySiteIds?.has(sid)) return false
   if (aid && !isAccountEligibleForProcessing(aid, ctx)) return true
   if (sid && !isSiteEligibleForProcessing(sid, ctx)) return true
   return false
+}
+
+const asSet = (value) => (value instanceof Set ? value : new Set((value || []).map(String)))
+
+/**
+ * An account waiting for a plan slot. Not queued: limits off, a default
+ * account, or an account whose sites here were all only saved (it uses no
+ * slot, so it is never given one). `processing` is getTeamPlanContext().processing.
+ */
+export function isAccountPlanQueued(accountId, processing) {
+  if (!processing?.applyLimits) return false
+  const id = String(accountId || '').trim()
+  if (!id || isSeedAccount(id)) return false
+  if (asSet(processing.savedOnlyAccountIds).has(id)) return false
+  return !asSet(processing.eligibleAccountIds).has(id)
 }
 
 /** Build a synchronous processing gate from getTeamPlanContext().processing. */
@@ -140,6 +176,7 @@ export function processingGateFromPlanContext(planContext, { onboardingComplete 
     applyLimits: true,
     eligibleAccountIds: new Set(planContext.processing.eligibleAccountIds || []),
     eligibleSiteIds: new Set(planContext.processing.eligibleSiteIds || []),
+    savedOnlySiteIds: new Set(planContext.processing.savedOnlySiteIds || []),
     seed,
   }
 }

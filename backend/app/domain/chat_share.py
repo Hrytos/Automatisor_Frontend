@@ -43,17 +43,23 @@ async def send_chat_share_email(
     message: str,
     detail: dict | None,
     url: str,
-    invited: bool = False,
-    team_name: str = "",
 ) -> None:
+    """Share email for a teammate and for someone invited onto the team. The link target
+    differs; the copy does not. The sender is copied, and Reply-To is that same address."""
     first = first_name_of(actor_name) or "A teammate"
     company = _clean(company_name, 120)
-    title = _clean(chat_title, 160) or "Ask chat"
     note = str(message or "").strip()[:SHARE_MESSAGE_LIMIT]
-    detail_label = _clean((detail or {}).get("label"), 40)
-    detail_value = _clean((detail or {}).get("value"), 300)
-    has_detail = bool(detail_label and detail_value)
-    link_text = "Click here to read"
+    d = detail or {}
+    account_name = _clean(d.get("accountName"), 120)
+    address = _clean(d.get("address"), 180)
+    try:
+        more = max(0, int(float(d.get("more") or 0)))
+    except (TypeError, ValueError):
+        more = 0
+    topic = _clean(d.get("topic"), 80) or _clean(chat_title, 160)
+    place = ", ".join(x for x in (account_name, address) if x)
+    facility = f"{place}{f' + {more} more' if more > 0 else ''}" if place else ""
+    link_text = "Join the plan"
     signoff = f"{first}, {company}" if company else first
     s = get_settings()
     app_url = s.app_url.rstrip("/")
@@ -67,9 +73,9 @@ async def send_chat_share_email(
 
     html = f"""<div>
   {p(escape_html(note).replace(chr(10), '<br>'), 'margin-bottom:16px;') if note else ''}
-  {p(f'<strong>{escape_html(first)}</strong> invited you to a chat:', 'margin-bottom:6px;')}
-  {row(detail_label, detail_value) if has_detail else ''}
-  {row('Topic', title)}
+  {p(f'<strong>{escape_html(first)}</strong> shared with you:', 'margin-bottom:6px;')}
+  {row('Facility', facility) if facility else ''}
+  {row('Topic', topic) if topic else ''}
   <p style="margin:18px 0 6px;">
     <a href="{escape_html(url)}" style="background:#F25C19;color:#ffffff;text-decoration:none;font-weight:bold;font-size:14px;padding:10px 20px;border-radius:6px;display:inline-block;">{link_text}</a>
   </p>
@@ -81,9 +87,9 @@ async def send_chat_share_email(
     lines = [
         note,
         "" if note else None,
-        f"{first} invited you to a chat:",
-        f"{detail_label}: {detail_value}" if has_detail else None,
-        f"Topic: {title}",
+        f"{first} shared with you:",
+        f"Facility: {facility}" if facility else None,
+        f"Topic: {topic}" if topic else None,
         "",
         f"{link_text}: {url}",
         "",
@@ -93,7 +99,9 @@ async def send_chat_share_email(
         "Visit Automatisor.com to learn more",
     ]
     text = "\n".join(line for line in lines if line is not None)
-    await send_email(to_email, f"{first} on Automatisor invited you to a chat", text, html, cc=cc_email or None)
+    await send_email(
+        to_email, f"{first} on Automatisor invited you to help automate a site", text, html, cc=cc_email or None, reply_to=cc_email
+    )
 
 
 @endpoint("chat-share")
@@ -123,12 +131,16 @@ async def share(
     actor_name = str(prepared.get("actor_name") or "A teammate")
     actor_user_id = prepared.get("actor_user_id") or None
     team_id = prepared.get("team_id") or None
-    team_name = str(prepared.get("team_name") or "your team")
     open_path = f"/qualify?chat={sid}"
     open_url = f"{app_url}{open_path}"
     note = str(message or "").strip()[:SHARE_MESSAGE_LIMIT]
     det = (
-        {"label": str(detail.get("label") or ""), "value": str(detail.get("value") or "")}
+        {
+            "accountName": str(detail.get("accountName") or ""),
+            "address": str(detail.get("address") or ""),
+            "more": detail.get("more") or 0,
+            "topic": str(detail.get("topic") or ""),
+        }
         if isinstance(detail, dict)
         else None
     )
@@ -181,7 +193,7 @@ async def share(
             signup_url = f"{app_url}/signup?invite={quote(str(row['token']), safe='')}"
             try:
                 await send_chat_share_email(
-                    email, user.email or "", actor_name, company_name, chat_title, note, det, signup_url, invited=True, team_name=team_name
+                    email, user.email or "", actor_name, company_name, chat_title, note, det, signup_url
                 )
                 results.append({"email": email, "status": "invited"})
             except Exception as err:  # noqa: BLE001

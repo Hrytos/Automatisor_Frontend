@@ -1,7 +1,6 @@
 import { apiPost } from '../lib/apiClient.js'
 import { workEmailError } from '../lib/workEmail.js'
 import { loadChatContext } from './chatContext.js'
-import { CHAT_TOPIC } from './abmChat.js'
 
 const MAX_RECIPIENTS = 10
 
@@ -47,9 +46,26 @@ export function compactAskContext(askContext) {
 
 export const MAX_SHARE_MESSAGE = 1000
 
+function splitFacilityLine(line, accountName) {
+  const value = String(line || '').trim()
+  const name = String(accountName || '').trim()
+  if (!value || value === 'Account' || value === 'Facility' || value.startsWith('All team facilities')) {
+    return { accountName: name, address: '' }
+  }
+  if (name && value.startsWith(`${name} · `)) {
+    return { accountName: name, address: value.slice(name.length + 3).trim() }
+  }
+  const sep = value.indexOf(' · ')
+  if (sep > 0) {
+    return { accountName: value.slice(0, sep).trim(), address: value.slice(sep + 3).trim() }
+  }
+  if (name) return { accountName: name, address: value === name ? '' : value }
+  return { accountName: value, address: '' }
+}
+
 /**
- * The "Facility: Target, 2050 E Beamer St + 3 more" line of the share email.
- * Returns null when the chat has nothing worth showing, so the email leaves the line out.
+ * Facility and topic lines for the share email.
+ * Returns null when the chat has nothing worth showing.
  */
 export async function buildShareEmailDetail(chatContext) {
   if (!chatContext?.topic) return null
@@ -61,38 +77,14 @@ export async function buildShareEmailDetail(chatContext) {
   }
   if (!ctx) return null
 
-  const topic = chatContext.topic
-  const first = ctx.addresses[0] || ''
-  const more = Math.max(0, (ctx.addressTotal || 0) - 1)
-  const withMore = (value) => (value && more > 0 ? `${value} + ${more} more` : value)
-
-  let label = ''
-  let value = ''
-  if (topic === CHAT_TOPIC.ACCOUNT_SIGNALS || topic === CHAT_TOPIC.MESSAGING_SIGNALS || topic === CHAT_TOPIC.MESSAGING_STRATEGY) {
-    // primary falls back to the word "Account" when the name could not be found.
-    label = 'Account'
-    value = ctx.primary && ctx.primary !== 'Account' ? ctx.primary : ''
-  } else if (
-    topic === CHAT_TOPIC.FACILITY_SIGNALS ||
-    topic === CHAT_TOPIC.FITMENT ||
-    topic === CHAT_TOPIC.FACILITY_REPORT
-  ) {
-    label = 'Facility'
-    const address = ctx.primary && ctx.primary !== 'Facility' ? ctx.primary : ''
-    value = [ctx.account, address].filter(Boolean).join(', ')
-  } else if (topic === CHAT_TOPIC.FACILITY_ICP) {
-    label = 'Facility'
-    value = first
-  } else if (topic === CHAT_TOPIC.ICP) {
-    label = 'Facilities'
-    value = withMore(first)
-  } else if (topic === CHAT_TOPIC.FACILITIES) {
-    label = 'Facilities'
-    value = ctx.primary
-  }
-
-  value = String(value || '').trim().slice(0, 300)
-  return value ? { label, value } : null
+  const first = ctx.addresses?.[0] || ''
+  const split = splitFacilityLine(first || ctx.primary, ctx.account)
+  const more = first ? Math.max(0, (ctx.addressTotal || ctx.addresses.length) - 1) : 0
+  const accountName = String(split.accountName || '').trim().slice(0, 120)
+  const address = String(split.address || '').trim().slice(0, 180)
+  const topic = String(ctx.kind || '').trim().slice(0, 80)
+  if (!accountName && !address && !topic) return null
+  return { accountName, address, more, topic }
 }
 
 export async function shareAskChat({ sessionId, emails, askContext = null, message = '', chatContext = null }) {

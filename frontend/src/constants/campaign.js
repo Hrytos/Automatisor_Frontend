@@ -1,6 +1,38 @@
 export const DEPARTMENTS = ['Fulfillment', 'Distribution', 'C-Suite']
 export const SENIORITIES = ['C-Suite', 'Functional Leadership', 'Mid-level Management', 'Execution']
 
+/** Departments that have at least one targeted person (known depts first, then e.g. Others). */
+export function campaignDepartmentOptionsForTargets(targetedPeople) {
+  if (!targetedPeople?.length) return []
+  const extra = [
+    ...new Set(
+      targetedPeople
+        .map((p) => p.department)
+        .filter((d) => d && !DEPARTMENTS.includes(d)),
+    ),
+  ]
+  return [
+    ...DEPARTMENTS.filter((d) => targetedPeople.some((p) => p.department === d)),
+    ...extra,
+  ]
+}
+
+/** Seniority values among targets in a department (known seniorities first). */
+export function campaignSeniorityOptionsForTargets(targetedPeople, department) {
+  const fromPeople = [
+    ...new Set(
+      targetedPeople
+        .filter((p) => p.department === department)
+        .map((p) => p.seniority)
+        .filter(Boolean),
+    ),
+  ]
+  return [
+    ...SENIORITIES.filter((s) => fromPeople.includes(s)),
+    ...fromPeople.filter((s) => !SENIORITIES.includes(s)),
+  ]
+}
+
 /** messaging_content key for trial/starter (account-level formulate). */
 export const ACCOUNT_MESSAGING_KEY = 'Account'
 
@@ -13,6 +45,18 @@ export function isAccountLevelMessagingContent(content) {
   return Boolean(strategy && signals.length > 0)
 }
 
+/** Single generic block for account-level messaging UI (falls back to legacy per-department keys). */
+export function resolveAccountGenericMessagingBlock(content) {
+  if (!content || typeof content !== 'object') return null
+  const account = resolveMessagingDepartmentBlock(content, ACCOUNT_MESSAGING_KEY)
+  if (String(account?.strategy || '').trim()) return account
+  for (const department of DEPARTMENTS) {
+    const block = resolveMessagingDepartmentBlock(content, department)
+    if (String(block?.strategy || '').trim()) return block
+  }
+  return null
+}
+
 /** Department block for UI/sequences — account-level content is reused for every department. */
 export function resolveMessagingDepartmentBlock(content, department) {
   if (isAccountLevelMessagingContent(content)) {
@@ -20,6 +64,47 @@ export function resolveMessagingDepartmentBlock(content, department) {
   }
   const block = content?.[department]
   return block && typeof block === 'object' ? block : null
+}
+
+/**
+ * Strategy text for Campaign tab summary — matches Messaging tab fallbacks, then sequence bundle.
+ */
+export function resolveCampaignSummaryStrategy({
+  messagingContent,
+  campaignSequence,
+  department,
+  seniority,
+  accountLevelOnly = false,
+}) {
+  let block = null
+  if (accountLevelOnly) {
+    block = resolveAccountGenericMessagingBlock(messagingContent)
+  } else {
+    block =
+      resolveMessagingDepartmentBlock(messagingContent, department) ||
+      resolveAccountGenericMessagingBlock(messagingContent)
+  }
+  const fromMessaging = String(block?.strategy || '').trim()
+  if (fromMessaging) return fromMessaging
+
+  const raw = campaignSequence && typeof campaignSequence === 'object' ? campaignSequence : null
+  const campaigns = Array.isArray(raw?.campaigns) ? raw.campaigns : []
+  if (!campaigns.length) return ''
+
+  const pick = (row) => String(row?.strategy || '').trim()
+  if (accountLevelOnly) {
+    const accountRow =
+      campaigns.find((c) => c.key === `${ACCOUNT_MESSAGING_KEY}::${ACCOUNT_MESSAGING_KEY}`) ||
+      campaigns.find((c) => c.department === ACCOUNT_MESSAGING_KEY)
+    if (pick(accountRow)) return pick(accountRow)
+  } else if (department && seniority) {
+    const scoped =
+      campaigns.find((c) => c.key === `${department}::${seniority}`) ||
+      campaigns.find((c) => c.department === department && c.seniority === seniority)
+    if (pick(scoped)) return pick(scoped)
+  }
+  const any = campaigns.find((c) => pick(c))
+  return any ? pick(any) : ''
 }
 
 /** Legacy funnel label; derived from scope selections for older pipelines. */

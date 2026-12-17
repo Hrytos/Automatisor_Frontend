@@ -23,13 +23,16 @@ import {
   LikeOutlined,
   DislikeOutlined,
   ExclamationCircleOutlined,
+  InfoCircleOutlined,
 } from '@ant-design/icons'
 import { avatarMaxStyle, pillTagStyle, brandNavy, brandOrange, accentTint, accentTintBorder, borderGray } from './tagStyles.js'
 import AskTag from './AskTag.jsx'
 import AskAutomatisorPanel from './AskAutomatisorPanel.jsx'
 import SequenceTimeline from './SequenceTimeline.jsx'
 import { listPeople, listPeopleForCohort } from './api/people.js'
+import { projectHasReplies } from './api/conversations.js'
 import PeoplePanel from './PeoplePanel.jsx'
+import { isPlausibleEmail } from './components/PersonEmailCell.jsx'
 import CampaignPeopleScopeFields from './components/CampaignPeopleScopeFields.jsx'
 import PlanUpgradeTag from './components/PlanUpgradeTag.jsx'
 import { setMessagingContent as persistMessagingContent } from './api/messaging.js'
@@ -50,10 +53,22 @@ import {
   PERSONALISATION_LEVELS,
   personalisationLevelAllowed,
   emptyPersonalisationScopeFields,
-  resolveMessagingDepartmentBlock,
+  resolveAccountGenericMessagingBlock,
+  resolveCampaignSummaryStrategy,
+  campaignDepartmentOptionsForTargets,
+  campaignSeniorityOptionsForTargets,
 } from './constants/campaign.js'
 import { getTeamPlanContext } from './plans/index.js'
-import { hasCampaignDepartmentPicker, hasCampaignLaunch } from './features/prospect/planCampaign.js'
+import {
+  hasCampaignDepartmentPicker,
+  hasCampaignLaunch,
+  isCampaignLaunchIntegrationReady,
+} from './features/prospect/planCampaign.js'
+import {
+  CAMPAIGN_GENERIC_SCOPE_TOOLTIP,
+  CAMPAIGN_LAUNCH_UNAVAILABLE_TOOLTIP,
+  isDepartmentMessagingFormulationEnabled,
+} from './features/prospect/config.js'
 import { PLAN_UPGRADE_TOOLTIP } from './plans/planUpgrade.js'
 import { EDIT_STEP } from './workflow.js'
 import {
@@ -64,6 +79,7 @@ import {
   isPeopleStepCompleted,
   isSequenceBuildCurrent,
   campaignBuilderSyncRevision,
+  CAMPAIGN_STATUS,
   resolveCampaignPanelFromCampaign,
 } from './lib/campaignBuilderState.js'
 import {
@@ -76,6 +92,14 @@ import {
 } from './services/campaignBuilder.js'
 import { useCampaignBuilder } from './lib/useCampaignBuilder.js'
 import { capture } from './lib/analytics.js'
+import {
+  enrollNewCampaignTargets,
+  getCampaignSequenceState,
+  launchCampaignMail,
+  patchCampaignPendingStep,
+} from './api/campaignLaunch.js'
+import { emailStepIndexInSequence } from './lib/sequenceStepIndex.js'
+import CampaignThreadPanel from './features/prospect/CampaignThreadPanel.jsx'
 import { CHAT_TOPIC } from './services/askAutomatisorChat.js'
 
 const { TextArea } = Input
@@ -305,6 +329,23 @@ const goalsSelectWidth = 280
 function EditPanel({ record, projectId, campaign: campaignProp, onCampaignChange }) {
   const accountId = record.id
   const liveCampaign = useCampaignBuilder(projectId, accountId)
+  const [hasReply, setHasReply] = useState(false)
+  useEffect(() => {
+    if (!projectId || !accountId) return undefined
+    let cancelled = false
+    const check = () =>
+      projectHasReplies(projectId, accountId)
+        .then((value) => {
+          if (!cancelled) setHasReply(value)
+        })
+        .catch(() => {})
+    check()
+    const timer = window.setInterval(check, 30000)
+    return () => {
+      cancelled = true
+      window.clearInterval(timer)
+    }
+  }, [projectId, accountId])
   const campaign = liveCampaign || campaignProp
   const resolved = resolveCampaignPanelFromCampaign(campaign)
 
@@ -347,6 +388,9 @@ function EditPanel({ record, projectId, campaign: campaignProp, onCampaignChange
   const [formulating, setFormulating] = useState(resolved.status === 'formulating')
   const [creating, setCreating] = useState(resolved.status === 'creating')
   const [launching, setLaunching] = useState(false)
+  const [threadRefresh, setThreadRefresh] = useState(0)
+  const [liveSequenceSteps, setLiveSequenceSteps] = useState(null)
+  const [enrolledContactIds, setEnrolledContactIds] = useState(() => new Set())
   const [actionError, setActionError] = useState(resolved.error)
   // Messaging Ask drawer: { department, kind: 'signals'|'strategy', signals, strategy }
   const [messagingAsk, setMessagingAsk] = useState(null)
@@ -371,7 +415,8 @@ function EditPanel({ record, projectId, campaign: campaignProp, onCampaignChange
     editStep === EDIT_STEP.LAUNCHED
   const campaignReady = editStep === EDIT_STEP.CAMPAIGN || editStep === EDIT_STEP.LAUNCHED
   const campaignTabAccessible = campaignReady || campaignHasGeneratedSequences(campaign)
-  const launched = editStep === EDIT_STEP.LAUNCHED
+  const launched =
+    editStep === EDIT_STEP.LAUNCHED || String(campaign?.status || '') === CAMPAIGN_STATUS.LAUNCHED
   const targetedPeopleCount = people.filter((p) => p.isTarget).length
 
   // Load goal from DB only when switching campaign rows — not on every poll/snapshot refresh.
@@ -479,19 +524,18 @@ function EditPanel({ record, projectId, campaign: campaignProp, onCampaignChange
     }
   }, [accountId, projectId, reloadPeople])
 
-  const lockCampaignScopeFilters = !planAllowsPersonalisationPicker
+  const lockCampaignScopeFilters =
+    !planAllowsPersonalisationPicker || !isDepartmentMessagingFormulationEnabled()
 
   // Keep Campaign selectors on a pair that actually has recipients (multi-segment plans only).
   useEffect(() => {
     if (lockCampaignScopeFilters) return
     const targeted = people.filter((p) => p.isTarget)
-    const depts = DEPARTMENTS.filter((d) => targeted.some((p) => p.department === d))
+    const depts = campaignDepartmentOptionsForTargets(targeted)
     if (depts.length === 0) return
 
     const dept = depts.includes(campaignDepartment) ? campaignDepartment : depts[0]
-    const seniorities = SENIORITIES.filter((s) =>
-      targeted.some((p) => p.department === dept && p.seniority === s),
-    )
+    const seniorities = campaignSeniorityOptionsForTargets(targeted, dept)
     if (seniorities.length === 0) return
 
     const seniority = seniorities.includes(campaignSeniority) ? campaignSeniority : seniorities[0]
@@ -539,7 +583,74 @@ function EditPanel({ record, projectId, campaign: campaignProp, onCampaignChange
     campaign?.campaignSequence,
   ])
 
+  const loadLiveSequenceSteps = useCallback(async () => {
+    if (!projectId || !accountId) return
+    try {
+      const result = await getCampaignSequenceState({ projectId, accountId })
+      setLiveSequenceSteps(Array.isArray(result?.steps) ? result.steps : [])
+      setEnrolledContactIds(new Set((result?.enrolledContactIds || []).map(String)))
+    } catch (err) {
+      console.error('Failed to load live sequence state', err)
+      setLiveSequenceSteps(null)
+      setEnrolledContactIds(new Set())
+    }
+  }, [projectId, accountId])
+
+  const tryEnrollLiveTargets = useCallback(async () => {
+    if (!launched || !projectId || !accountId) return
+    try {
+      const result = await enrollNewCampaignTargets({ projectId, accountId })
+      const count = Number(result?.enrolled || 0)
+      const sent = Number(result?.sent) || 0
+      if (count > 0) {
+        message.success(
+          sent > 0
+            ? count === 1
+              ? '1 new recipient enrolled — first email sent.'
+              : `${count} new recipients enrolled — ${sent} first email${sent === 1 ? '' : 's'} sent.`
+            : count === 1
+              ? '1 new recipient enrolled — first send is queued.'
+              : `${count} new recipients enrolled — first sends are queued.`,
+        )
+        if (result?.skippedNoEmail?.length) {
+          message.warning(`Still need email for: ${result.skippedNoEmail.join(', ')}`)
+        }
+        await loadLiveSequenceSteps()
+        setThreadRefresh((value) => value + 1)
+      } else if (result?.skippedNoEmail?.length) {
+        message.warning(`Enrolled who we could. Still need email for: ${result.skippedNoEmail.join(', ')}`)
+        await loadLiveSequenceSteps()
+        setThreadRefresh((value) => value + 1)
+      } else if (result?.lastError) {
+        message.error(String(result.lastError))
+      }
+    } catch (err) {
+      if (err?.missingEmails?.length) {
+        message.warning(`Add email before enrolling: ${err.missingEmails.join(', ')}`)
+      } else if (/add an email/i.test(String(err?.message || ''))) {
+        message.warning(err.message)
+      } else if (err?.message) {
+        message.error(err.message)
+      }
+    }
+  }, [launched, projectId, accountId, loadLiveSequenceSteps])
+
+  useEffect(() => {
+    if (!launched) {
+      setLiveSequenceSteps(null)
+      setEnrolledContactIds(new Set())
+      return undefined
+    }
+    if (activeTab !== 'campaign' && activeTab !== 'conversation' && activeTab !== 'people') {
+      return undefined
+    }
+    void loadLiveSequenceSteps()
+    const timer = window.setInterval(loadLiveSequenceSteps, 20000)
+    return () => window.clearInterval(timer)
+  }, [launched, activeTab, loadLiveSequenceSteps, threadRefresh])
+
   const handleWaitChange = async (key, days) => {
+    if (launched) return
     setSequence((prev) => prev.map((node) => (node.key === key ? { ...node, days } : node)))
     try {
       await updateSequenceDays(projectId, accountId, key, days, {
@@ -552,6 +663,14 @@ function EditPanel({ record, projectId, campaign: campaignProp, onCampaignChange
   }
 
   const handleEmailChange = async (key, { subject, body }) => {
+    if (launched) {
+      const stepIndex = emailStepIndexInSequence(sequence, key)
+      if (stepIndex < 0) return
+      await patchCampaignPendingStep({ projectId, accountId, stepIndex, subject, body })
+      await loadLiveSequenceSteps()
+      setThreadRefresh((value) => value + 1)
+      return
+    }
     await updateSequenceEmail(projectId, accountId, key, { subject, body }, {
       department: sequenceDepartment,
       seniority: sequenceSeniority,
@@ -568,6 +687,7 @@ function EditPanel({ record, projectId, campaign: campaignProp, onCampaignChange
   }
 
   const handleGoalBlur = async () => {
+    if (launched) return
     const trimmed = goal.trim()
     if (!trimmed) {
       goalDirtyRef.current = false
@@ -588,6 +708,7 @@ function EditPanel({ record, projectId, campaign: campaignProp, onCampaignChange
   }
 
   const handleSaveStrategy = async (department, strategy) => {
+    if (launched) return
     const next = {
       ...messagingContent,
       [department]: {
@@ -600,6 +721,7 @@ function EditPanel({ record, projectId, campaign: campaignProp, onCampaignChange
   }
 
   const handleContinueToPeople = async () => {
+    if (launched) return
     const trimmed = goal.trim()
     if (!trimmed) {
       setActionError('Add a campaign goal before continuing')
@@ -651,6 +773,7 @@ function EditPanel({ record, projectId, campaign: campaignProp, onCampaignChange
   }
 
   const handleContinueToMessaging = async () => {
+    if (launched) return
     if (targetedPeopleCount < 1) {
       setActionError('Select at least one person as Target before continuing')
       return
@@ -704,6 +827,7 @@ function EditPanel({ record, projectId, campaign: campaignProp, onCampaignChange
     }
     setActionError(null)
     setCreating(true)
+    message.info('Creating the campaign in the background. The Campaign tab opens when it is ready.')
     const sequenceSelection = { min: pace[0], max: pace[1] }
     const preferences = collectPreferences(
       channel,
@@ -740,14 +864,62 @@ function EditPanel({ record, projectId, campaign: campaignProp, onCampaignChange
       })
   }
 
+  const peoplePanelRef = useRef(null)
+
   const handleLaunch = async () => {
     if (!campaignReady) return
     setLaunching(true)
     setActionError(null)
     try {
-      await startLaunchCampaign(projectId, accountId)
+      await peoplePanelRef.current?.flushPendingEmails?.()
+      const freshPeople = await (projectId
+        ? listPeopleForCohort(projectId, accountId)
+        : listPeople(accountId))
+      setPeople(Array.isArray(freshPeople) ? freshPeople : [])
+      const missingEmails = (freshPeople || [])
+        .filter((person) => person.isTarget && !isPlausibleEmail(person.email))
+        .map((person) => person.name || 'Unnamed person')
+      if (missingEmails.length) {
+        setActionError(
+          `Add an email before launch: ${missingEmails.join(', ')}. Open People, enter the address, tab out, and wait for it to save.`,
+        )
+        setActiveTab('people')
+        return
+      }
+
+      const result = await launchCampaignMail({ projectId, accountId })
+      const sent = Number(result?.sent) || 0
+      const waiting = Number(result?.waiting) || 0
+      const failed = Number(result?.failed) || 0
+      const recipients = Number(result?.recipients) || 0
+      const didQueue = Boolean(result?.alreadyQueued) || recipients > 0
+      if (didQueue || sent) {
+        await startLaunchCampaign(projectId, accountId)
+        setEditStep(EDIT_STEP.LAUNCHED)
+        setActiveTab('conversation')
+        patchCampaignBuilderTab(projectId, accountId, 'conversation').catch(() => {})
+      }
+      setThreadRefresh((value) => value + 1)
       capture('campaign launched', { project_id: projectId, account_id: accountId })
-      message.success('Campaign launched')
+      if (!sent && failed) {
+        const detail = String(result?.lastError || '').trim()
+        message.error(
+          detail ||
+            'The mailbox rejected the send. Fix the mailbox connection and launch again.',
+        )
+      } else if (sent) {
+        message.success(
+          `Campaign launched. ${sent} email${sent === 1 ? '' : 's'} sent${waiting ? `, ${waiting} still queued` : ''}.`,
+        )
+      } else if (didQueue) {
+        message.success(
+          waiting
+            ? `Campaign launched for ${recipients || 'your'} recipient${recipients === 1 ? '' : 's'}. ${waiting} send${waiting === 1 ? '' : 's'} queued — follow-ups rely on the scheduled send worker.`
+            : `Campaign launched. First sends are queued; open Conversation to track progress.`,
+        )
+      } else {
+        message.warning('Nothing left the mailbox yet. Launch again in a minute if the provider is limiting sends.')
+      }
     } catch (err) {
       setActionError(err.message)
     } finally {
@@ -755,17 +927,55 @@ function EditPanel({ record, projectId, campaign: campaignProp, onCampaignChange
     }
   }
 
+  // Many quick edits (typing emails, ticking Target) ask for a reload. Merge them into one reload.
+  // The People table keeps its own up-to-date rows, so only this panel's copy needs refreshing.
+  const syncBatchRef = useRef({ timer: null, enrollNew: false, waiters: [] })
+  const syncPeopleFromServer = useCallback(
+    ({ enrollNew = false } = {}) =>
+      new Promise((resolve, reject) => {
+        const batch = syncBatchRef.current
+        batch.enrollNew = batch.enrollNew || enrollNew
+        batch.waiters.push({ resolve, reject })
+        clearTimeout(batch.timer)
+        batch.timer = setTimeout(async () => {
+          const wantEnroll = batch.enrollNew
+          const waiters = batch.waiters
+          batch.enrollNew = false
+          batch.waiters = []
+          try {
+            await reloadPeople()
+            if (launched && wantEnroll) await tryEnrollLiveTargets()
+            waiters.forEach((waiter) => waiter.resolve())
+          } catch (err) {
+            waiters.forEach((waiter) => waiter.reject(err))
+          }
+        }, 250)
+      }),
+    [reloadPeople, launched, tryEnrollLiveTargets],
+  )
+
   const handleTabChange = (key) => {
     if (key === 'people' && !peopleTabReady) return
     if (key === 'messaging' && !messagingTabReady) return
     if (key === 'campaign' && !campaignTabAccessible) return
+    if (key === 'conversation' && !launched) return
     setActiveTab(key)
+    if (key === 'people' || key === 'campaign') {
+      syncPeopleFromServer().catch(() => {})
+    }
     patchCampaignBuilderTab(projectId, accountId, key).catch((err) =>
       console.error('Failed to save campaign tab', err),
     )
   }
 
+  useEffect(() => {
+    if (!launched && activeTab === 'conversation') {
+      setActiveTab('campaign')
+    }
+  }, [launched, activeTab])
+
   const persistPreferences = (nextPrefs, sequenceSelection) => {
+    if (launched) return
     saveCampaignPreferences(projectId, accountId, nextPrefs, { sequenceSelection }).catch((err) =>
       console.error('Failed to save campaign preferences', err),
     )
@@ -805,50 +1015,74 @@ function EditPanel({ record, projectId, campaign: campaignProp, onCampaignChange
   const hasLegacyDepartmentMessaging = DEPARTMENTS.some((d) =>
     String(messagingContent[d]?.strategy || '').trim(),
   )
+  const departmentMessagingEnabled = isDepartmentMessagingFormulationEnabled()
   const useAccountLevelMessagingUi =
+    !departmentMessagingEnabled ||
     isAccountLevelMessagingContent(messagingContent) ||
     (!planAllowsPersonalisationPicker && !hasLegacyDepartmentMessaging)
   const departments = departmentFilter === 'All' ? DEPARTMENTS : [departmentFilter]
+  const outboundLaunchUiEnabled = isCampaignLaunchIntegrationReady()
+  const launchDisabledTooltip =
+    !planAllowsLaunch && !launched
+      ? outboundLaunchUiEnabled
+        ? PLAN_UPGRADE_TOOLTIP
+        : CAMPAIGN_LAUNCH_UNAVAILABLE_TOOLTIP
+      : undefined
   const targetedPeople = people.filter((p) => p.isTarget)
+  const targetedMissingEmails = targetedPeople
+    .filter((person) => !isPlausibleEmail(person.email))
+    .map((person) => person.name || 'Unnamed person')
 
-  const campaignDepartmentsWithRecipients = DEPARTMENTS.filter((d) =>
-    targetedPeople.some((p) => p.department === d),
-  )
-  const campaignSenioritiesWithRecipients = SENIORITIES.filter((s) =>
-    targetedPeople.some((p) => p.department === campaignDepartment && p.seniority === s),
+  const campaignDepartmentsWithRecipients = campaignDepartmentOptionsForTargets(targetedPeople)
+  const campaignSenioritiesWithRecipients = campaignSeniorityOptionsForTargets(
+    targetedPeople,
+    campaignDepartment,
   )
   const campaignRecipients = lockCampaignScopeFilters
     ? targetedPeople
     : targetedPeople.filter(
         (p) => p.department === campaignDepartment && p.seniority === campaignSeniority,
       )
-  const showCampaignContent = lockCampaignScopeFilters
-    ? targetedPeople.length > 0
-    : campaignDepartmentsWithRecipients.length > 0
-  const campaignStrategyBlock = lockCampaignScopeFilters
-    ? resolveMessagingDepartmentBlock(messagingContent, ACCOUNT_MESSAGING_KEY)
-    : resolveMessagingDepartmentBlock(messagingContent, campaignDepartment)
+  const showCampaignContent = targetedPeople.length > 0
+  const campaignStrategySummary = resolveCampaignSummaryStrategy({
+    messagingContent,
+    campaignSequence: campaign?.campaignSequence,
+    department: campaignDepartment,
+    seniority: campaignSeniority,
+    accountLevelOnly: lockCampaignScopeFilters,
+  })
   const emailCount = sequence.filter((n) => n.type === 'email').length
   const totalDays = sequence.filter((n) => n.type === 'wait').reduce((sum, n) => sum + (n.days ?? 0), 0)
 
   if (loading) return <Spin />
   if (error) return <Alert type="error" title={error} />
+
+  const liveCampaignAlert = launched ? (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: brandOrange, fontSize: 13 }}>
+      <InfoCircleOutlined style={{ fontSize: 15 }} />
+      <span>Campaign is live. To add someone, tick Target and enter their email.</span>
+    </div>
+  ) : null
+
   const items = [
     {
       key: 'goals',
       label: 'Goals',
       children: (
         <Space orientation="vertical" size={16} style={{ width: '100%' }}>
-          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-            <Button
-              className="force-primary-btn"
-              type="primary"
-              disabled={!goal.trim() || formulating || creating}
-              onClick={handleContinueToPeople}
-            >
-              Continue to People
-            </Button>
-          </div>
+          {liveCampaignAlert}
+          {!launched ? (
+            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+              <Button
+                className="force-primary-btn"
+                type="primary"
+                disabled={!goal.trim() || formulating || creating}
+                onClick={handleContinueToPeople}
+              >
+                Continue to People
+              </Button>
+            </div>
+          ) : null}
           <Card style={{ background: accentTint, border: `1px solid ${accentTintBorder}` }}>
             <div>
               <Text style={{ display: 'block', marginBottom: 8, ...sectionTitleStyle }}>Campaign Goal</Text>
@@ -858,7 +1092,7 @@ function EditPanel({ record, projectId, campaign: campaignProp, onCampaignChange
                 onBlur={handleGoalBlur}
                 placeholder="Describe the goal for this campaign"
                 autoSize={{ minRows: 10, maxRows: 16 }}
-                disabled={formulating || creating}
+                disabled={formulating || creating || launched}
               />
             </div>
             <div style={{ marginTop: 24 }}>
@@ -867,6 +1101,7 @@ function EditPanel({ record, projectId, campaign: campaignProp, onCampaignChange
                 value={channel}
                 optionLabelProp="label"
                 popupClassName="plan-upgrade-select-dropdown"
+                disabled={launched}
                 onChange={(value) => {
                   setChannel(value)
                   persistPreferences(
@@ -902,6 +1137,7 @@ function EditPanel({ record, projectId, campaign: campaignProp, onCampaignChange
               <Text style={{ display: 'block', marginBottom: 8, ...sectionTitleStyle }}>Outreach Strategy</Text>
               <Select
                 value={outreachStrategy}
+                disabled={launched}
                 onChange={(value) => {
                   setOutreachStrategy(value)
                   persistPreferences(
@@ -960,6 +1196,7 @@ function EditPanel({ record, projectId, campaign: campaignProp, onCampaignChange
                     checkedChildren="High"
                     unCheckedChildren="All"
                     checked={riskHighOnly}
+                    disabled={launched}
                     onChange={(checked) => {
                       setRiskHighOnly(checked)
                       persistPreferences(
@@ -980,6 +1217,7 @@ function EditPanel({ record, projectId, campaign: campaignProp, onCampaignChange
                     checkedChildren="High"
                     unCheckedChildren="All"
                     checked={confidenceHighOnly}
+                    disabled={launched}
                     onChange={(checked) => {
                       setConfidenceHighOnly(checked)
                       persistPreferences(
@@ -1004,7 +1242,7 @@ function EditPanel({ record, projectId, campaign: campaignProp, onCampaignChange
               <Select
                 value={activePersonalisationLevel}
                 optionLabelProp="label"
-                disabled={formulating || creating}
+                disabled={formulating || creating || launched}
                 style={{ width: goalsSelectWidth, maxWidth: '100%' }}
                 onChange={handlePersonalisationLevelChange}
                 popupClassName="plan-upgrade-select-dropdown"
@@ -1032,35 +1270,43 @@ function EditPanel({ record, projectId, campaign: campaignProp, onCampaignChange
       disabled: !peopleTabReady,
       children: (
         <div className="edit-panel-people-tab">
+          {liveCampaignAlert}
           <div className="edit-panel-people-toolbar">
             <CampaignPeopleScopeFields disabled className="edit-panel-people-toolbar__scopes" />
             <div className="edit-panel-people-toolbar__actions">
               <Button type="primary" onClick={() => setAddPeopleOpen(true)}>
                 + Add People
               </Button>
-              <Button
-                className="force-primary-btn"
-                type="primary"
-                loading={formulating}
-                disabled={targetedPeopleCount < 1 || !goal.trim() || formulating || creating}
-                onClick={handleContinueToMessaging}
-              >
-                {formulating
-                  ? messagingFormulated
-                    ? 'Regenerating…'
-                    : 'Formulating…'
-                  : 'Continue to Messaging'}
-              </Button>
+              {!launched ? (
+                <Button
+                  className="force-primary-btn"
+                  type="primary"
+                  loading={formulating}
+                  disabled={targetedPeopleCount < 1 || !goal.trim() || formulating || creating}
+                  onClick={handleContinueToMessaging}
+                >
+                  {formulating
+                    ? messagingFormulated
+                      ? 'Regenerating…'
+                      : 'Formulating…'
+                    : 'Continue to Messaging'}
+                </Button>
+              ) : null}
             </div>
           </div>
           <PeoplePanel
+            ref={peoplePanelRef}
             accountId={accountId}
             projectId={projectId}
             dense
             hideAddButton
             addPeopleOpen={addPeopleOpen}
             onAddPeopleOpenChange={setAddPeopleOpen}
-            onChanged={() => reloadPeople()}
+            campaignLive={launched}
+            enrolledContactIds={enrolledContactIds}
+            onChanged={(opts) => {
+              syncPeopleFromServer({ enrollNew: Boolean(opts?.enrollNew) }).catch(() => {})
+            }}
           />
         </div>
       ),
@@ -1071,7 +1317,8 @@ function EditPanel({ record, projectId, campaign: campaignProp, onCampaignChange
       disabled: !messagingTabReady,
       children: (
         <Space orientation="vertical" size={24} style={{ width: '100%' }}>
-          {messagingStale ? (
+          {liveCampaignAlert}
+          {!launched && messagingStale ? (
             <Alert
               type="warning"
               showIcon
@@ -1116,7 +1363,7 @@ function EditPanel({ record, projectId, campaign: campaignProp, onCampaignChange
             </Text>
           ) : null}
 
-          {!useAccountLevelMessagingUi ? (
+          {departmentMessagingEnabled && !useAccountLevelMessagingUi ? (
             <Space size={8}>
               <Text strong>Department</Text>
               <Select
@@ -1130,14 +1377,18 @@ function EditPanel({ record, projectId, campaign: campaignProp, onCampaignChange
 
           {useAccountLevelMessagingUi
             ? (() => {
-                const content = messagingContent[ACCOUNT_MESSAGING_KEY]
+                const content = resolveAccountGenericMessagingBlock(messagingContent)
                 if (!content?.strategy) return null
                 const signals = Array.isArray(content.relevantSignals) ? content.relevantSignals : []
                 const department = ACCOUNT_MESSAGING_KEY
                 return (
                   <Card
                     key={department}
-                    title={<Text style={{ color: brandNavy, fontSize: 18 }}>Account</Text>}
+                    title={
+                      <Text style={{ color: brandNavy, fontSize: 18 }}>
+                        {departmentMessagingEnabled ? 'Account' : 'All departments'}
+                      </Text>
+                    }
                     extra={<DepartmentAvatars people={targetedPeople} />}
                     style={{ background: '#F5F6FA', border: `1px solid ${accentTintBorder}` }}
                   >
@@ -1223,10 +1474,16 @@ function EditPanel({ record, projectId, campaign: campaignProp, onCampaignChange
       disabled: !campaignTabAccessible,
       children: (
         <Space orientation="vertical" size={24} style={{ width: '100%' }}>
+          {liveCampaignAlert}
           <div className="edit-panel-campaign-toolbar">
             {lockCampaignScopeFilters ? (
               <CampaignPeopleScopeFields
                 disabled
+                lockedTooltip={
+                  !isDepartmentMessagingFormulationEnabled()
+                    ? CAMPAIGN_GENERIC_SCOPE_TOOLTIP
+                    : PLAN_UPGRADE_TOOLTIP
+                }
                 className="edit-panel-campaign-toolbar__filters edit-panel-campaign-toolbar__scopes"
               />
             ) : campaignDepartmentsWithRecipients.length > 0 ? (
@@ -1235,11 +1492,10 @@ function EditPanel({ record, projectId, campaign: campaignProp, onCampaignChange
                   <Text strong>Department</Text>
                   <Select
                     value={campaignDepartment}
+                    disabled={launched}
                     onChange={(dept) => {
                       setCampaignDepartment(dept)
-                      const nextSeniorities = SENIORITIES.filter((s) =>
-                        targetedPeople.some((p) => p.department === dept && p.seniority === s),
-                      )
+                      const nextSeniorities = campaignSeniorityOptionsForTargets(targetedPeople, dept)
                       if (nextSeniorities.length && !nextSeniorities.includes(campaignSeniority)) {
                         setCampaignSeniority(nextSeniorities[0])
                       }
@@ -1252,6 +1508,7 @@ function EditPanel({ record, projectId, campaign: campaignProp, onCampaignChange
                   <Text strong>Seniority</Text>
                   <Select
                     value={campaignSeniority}
+                    disabled={launched}
                     onChange={setCampaignSeniority}
                     style={{ minWidth: 200 }}
                     options={campaignSenioritiesWithRecipients.map((s) => ({ value: s, label: s }))}
@@ -1261,7 +1518,7 @@ function EditPanel({ record, projectId, campaign: campaignProp, onCampaignChange
             ) : (
               <span />
             )}
-            <Tooltip title={!planAllowsLaunch && !launched ? PLAN_UPGRADE_TOOLTIP : undefined}>
+            <Tooltip title={launchDisabledTooltip}>
               <Button
                 type="primary"
                 className="edit-panel-campaign-toolbar__launch"
@@ -1279,16 +1536,22 @@ function EditPanel({ record, projectId, campaign: campaignProp, onCampaignChange
             </Tooltip>
           </div>
 
+          {outboundLaunchUiEnabled && !launched && targetedMissingEmails.length > 0 ? (
+            <Alert
+              type="warning"
+              showIcon
+              title="Add email addresses on the People tab"
+              description={`Before launch, add a valid email for: ${targetedMissingEmails.join(', ')}`}
+              style={{ marginBottom: 8 }}
+            />
+          ) : null}
+
           {!showCampaignContent ? (
             <Alert
               type="info"
               showIcon
               title="No campaign recipients yet"
-              description={
-                lockCampaignScopeFilters
-                  ? 'Target people on this account to view the campaign sequence.'
-                  : 'Target people in Fulfillment, Distribution, or C-Suite to view campaigns for those segments.'
-              }
+              description="Turn on Target for at least one person on this account (People tab) to view the campaign sequence."
             />
           ) : (
             <>
@@ -1301,7 +1564,7 @@ function EditPanel({ record, projectId, campaign: campaignProp, onCampaignChange
                     styles={{ label: { width: '1%', whiteSpace: 'nowrap' } }}
                   >
                     <Descriptions.Item label="Messaging Strategy">
-                      {campaignStrategyBlock?.strategy ?? '-'}
+                      {campaignStrategySummary || '-'}
                     </Descriptions.Item>
                     <Descriptions.Item label="Recipients">
                       {campaignRecipients.length ? (
@@ -1316,17 +1579,57 @@ function EditPanel({ record, projectId, campaign: campaignProp, onCampaignChange
                 </div>
               </Card>
 
-              <Card title="Sequence">
+              <Card
+                title="Sequence"
+                extra={
+                  launched ? (
+                    <Text type="secondary" style={{ fontSize: 12, maxWidth: 280, textAlign: 'right' }}>
+                      Sent steps are locked. Edit upcoming emails — changes apply to all pending sends.
+                    </Text>
+                  ) : null
+                }
+              >
                 <SequenceTimeline
                   sequence={sequence}
+                  liveSteps={launched ? liveSequenceSteps : null}
                   onWaitDaysChange={handleWaitChange}
                   onEmailChange={handleEmailChange}
-                  readOnly={launched}
+                  readOnly={false}
                 />
               </Card>
             </>
           )}
         </Space>
+      ),
+    },
+    {
+      key: 'conversation',
+      label: (
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          Conversation
+          {hasReply ? (
+            <span
+              role="status"
+              aria-label="Reply received"
+              style={{ width: 8, height: 8, borderRadius: '50%', background: '#16A34A' }}
+            />
+          ) : null}
+        </span>
+      ),
+      disabled: !launched,
+      children: (
+        <div className="edit-panel-conversation-tab">
+          <p className="edit-panel-conversation-tab__intro">
+            Live thread after launch · replies send from your connected mailbox.
+          </p>
+          <CampaignThreadPanel
+            projectId={projectId}
+            accountId={accountId}
+            refreshToken={threadRefresh}
+            variant="page"
+            fitParent
+          />
+        </div>
       ),
     },
   ]
@@ -1355,8 +1658,10 @@ function EditPanel({ record, projectId, campaign: campaignProp, onCampaignChange
         ? `explain why this messaging strategy was recommended for ${messagingAsk.department}`
         : undefined
 
+  const editScrollMode = activeTab === 'conversation' ? 'fit' : 'page'
+
   return (
-    <Space orientation="vertical" size={12} style={{ width: '100%' }}>
+    <div className="edit-panel-root" data-edit-scroll={editScrollMode}>
       {actionError ? (
         <div
           style={{
@@ -1373,7 +1678,17 @@ function EditPanel({ record, projectId, campaign: campaignProp, onCampaignChange
           <span>{actionError}</span>
         </div>
       ) : null}
-      <Tabs activeKey={activeTab} onChange={handleTabChange} items={items} />
+      <Tabs
+        className={
+          activeTab === 'conversation'
+            ? 'edit-panel-tabs edit-panel-tabs--conversation'
+            : 'edit-panel-tabs'
+        }
+        animated={false}
+        activeKey={activeTab}
+        onChange={handleTabChange}
+        items={items}
+      />
       <AskAutomatisorPanel
         key={messagingAskKey}
         open={!!messagingAsk}
@@ -1388,7 +1703,7 @@ function EditPanel({ record, projectId, campaign: campaignProp, onCampaignChange
         signalMeta={messagingAskMeta}
         initialQuestion={messagingAskQuestion}
       />
-    </Space>
+    </div>
   )
 }
 

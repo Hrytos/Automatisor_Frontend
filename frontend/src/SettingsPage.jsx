@@ -16,6 +16,7 @@ import { regenerateTeamPortfolioAfterSolutionChange } from './services/researchP
 
 import { canAddMore, getTeamPlanContext } from './plans/index.js'
 import { capture } from './lib/analytics.js'
+import EmailSettingsSection from './EmailSettingsSection.jsx'
 
 
 
@@ -47,7 +48,6 @@ function SettingsPage() {
 
   const [progressPercent, setProgressPercent] = useState(0)
   const [planContext, setPlanContext] = useState(null)
-
   const regenConfirmOpen = saveModalPhase === 'regen-confirm'
 
   const progressOpen = saveModalPhase === 'progress'
@@ -314,8 +314,6 @@ function SettingsPage() {
 
       </Title>
 
-
-
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
 
         <Title level={4} style={{ margin: 0 }}>
@@ -483,7 +481,7 @@ function SettingsPage() {
 
       </Space>
 
-
+      <EmailSettingsSection />
 
       {showFloatingSave ? (
 

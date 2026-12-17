@@ -52,7 +52,7 @@ def build_fitment_prompt(solution, site_label: str, context_data: dict, account_
     from app.domain.research_fields import serialize_context_tier
 
     return (
-        load_prompt("fitment.md")
+        load_prompt("fitment/fitment.md")
         .replace("{{SOLUTION}}", text(solution) or "(no solution description provided — default to Maybe)")
         .replace("{{SITE_LABEL}}", site_label)
         .replace("{{ACCOUNT_SIGNALS}}", format_signal_block(account_signals))

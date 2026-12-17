@@ -1,4 +1,5 @@
 import { apiPost } from '../lib/apiClient.js'
+import { criteriaDisplayFromIcpRow } from '../lib/icpCriteriaDisplayModel.js'
 import { getTeamId } from '../lib/teamId.js'
 
 const VALID_FITMENT = new Set(['High', 'Medium', 'Low'])
@@ -119,12 +120,14 @@ export function toDiscoverRow(row) {
   const peopleTotal = [...peopleTotalByAccount.values()].reduce((a, b) => a + b, 0)
   const metadata = row.metadata && typeof row.metadata === 'object' ? row.metadata : {}
   const siteIds = siteIdsFromMetadata(metadata)
+  const criteriaDisplay = criteriaDisplayFromIcpRow(row)
 
   return {
     key: row.icp_id,
     icpId: row.icp_id,
     segment: row.segment_name,
     criteria: row.criteria || '',
+    criteriaDisplay,
     fitment: normalizeFitment(row.fitment),
     accounts: accountIds.size,
     facilitiesActive,
@@ -135,7 +138,13 @@ export function toDiscoverRow(row) {
     metadata,
     siteIds: siteIds.length ? siteIds : siteIdsFromMatches(matches),
     createdAt: row.created_at,
+    archivedAt: metadata.archived_at || null,
   }
+}
+
+export function isIcpArchived(row) {
+  const meta = row?.metadata && typeof row.metadata === 'object' ? row.metadata : {}
+  return Boolean(row?.archivedAt || meta.archived_at)
 }
 
 export async function listIcpSegments(teamId) {
@@ -188,6 +197,14 @@ export async function deleteIcpSegment(icpId, teamId) {
   await apiPost('/icp/delete-segment', { icpId: id, teamId: tid })
 }
 
+/** Hide a profile from the active list. The row, matches, and history stay. */
+export async function archiveIcpSegment(icpId, teamId) {
+  const id = String(icpId || '').trim()
+  if (!id) return null
+  const tid = teamId || (await getTeamId())
+  return apiPost('/icp/archive-segment', { icpId: id, teamId: tid })
+}
+
 export async function createIcpSegment({
   segmentName,
   criteria,
@@ -195,6 +212,8 @@ export async function createIcpSegment({
   matches,
   teamId,
   source,
+  metadata = null,
+  criteriaDisplay = null,
 }) {
   const name = String(segmentName || '').trim()
   if (!name) throw new Error('Segment name is required')
@@ -206,11 +225,13 @@ export async function createIcpSegment({
     fitment,
     matches: normalizeIcpMatches(matches),
     source: source || null,
+    metadata,
+    criteriaDisplay,
   })
 }
 
-/** Replace matches (+ optional rollup fitment) on an existing segment. */
-export async function updateIcpSegmentMatches(icpId, { matches, fitment, metadata } = {}) {
+/** Replace matches (+ optional rollup fitment / criteria display cards). */
+export async function updateIcpSegmentMatches(icpId, { matches, fitment, metadata, criteriaDisplay } = {}) {
   const teamId = await getTeamId()
   return apiPost('/icp/update-segment-matches', {
     teamId,
@@ -218,7 +239,28 @@ export async function updateIcpSegmentMatches(icpId, { matches, fitment, metadat
     matches: normalizeIcpMatches(matches),
     fitment: fitment ?? null,
     metadata: metadata ?? null,
+    criteriaDisplay: criteriaDisplay ?? null,
+    hasCriteriaDisplay: criteriaDisplay !== undefined,
   })
+}
+
+/** Rename display label only (criteria, matches, and cards unchanged). */
+export async function updateIcpSegmentName(icpId, segmentName, teamId) {
+  const id = String(icpId || '').trim()
+  const name = String(segmentName || '').trim()
+  if (!id) throw new Error('icp_id is required')
+  if (!name) throw new Error('Segment name is required')
+  if (name.length > 120) throw new Error('Name must be 120 characters or fewer')
+  const tid = teamId || (await getTeamId())
+  return apiPost('/icp/update-segment-name', { icpId: id, segmentName: name, teamId: tid })
+}
+
+/** Update display-only criteria cards (authoritative rubric stays in criteria). */
+export async function updateIcpCriteriaDisplay(icpId, criteriaDisplay, teamId) {
+  const id = String(icpId || '').trim()
+  if (!id) throw new Error('icp_id is required')
+  const tid = teamId || (await getTeamId())
+  return apiPost('/icp/update-criteria-display', { icpId: id, criteriaDisplay, teamId: tid })
 }
 
 const FITMENT_SCORE_FALLBACK = { High: 0.9, Medium: 0.55, Low: 0.15 }
@@ -258,17 +300,6 @@ function matchAccountId(m, accountId) {
 export function accountFitmentInSegment(segment, accountId) {
   const accountMatches = (segment.matches || []).filter((m) => matchAccountId(m, accountId))
   return bestFitment(accountMatches.map((m) => m.fitment)) || null
-}
-
-/** This facility's High / Medium / Low inside one ideal facility profile. */
-export function siteFitmentInSegment(segment, accountId, siteId) {
-  const sid = normalizeSiteIdFilter(siteId)
-  if (!segment || !accountId || !sid) return null
-  const match = (segment.matches || []).find(
-    (m) => matchAccountId(m, accountId) && icpMatchSiteId(m) === sid,
-  )
-  const fitment = match?.fitment
-  return VALID_FITMENT.has(fitment) ? fitment : null
 }
 
 /** site_id set from metadata.site_ids, with matches as fallback. */
@@ -379,6 +410,43 @@ export function computeSiteIcpFitCounts(accountId, siteId, segments) {
     if (match) matches.push(match)
   }
   return icpFitmentCounts(matches)
+}
+
+/** This facility's High / Medium / Low inside one ideal facility profile. */
+export function siteFitmentInSegment(segment, accountId, siteId) {
+  const sid = normalizeSiteIdFilter(siteId)
+  if (!segment || !accountId || !sid) return null
+  const match = (segment.matches || []).find(
+    (m) => matchAccountId(m, accountId) && icpMatchSiteId(m) === sid,
+  )
+  const fitment = match?.fitment
+  return VALID_FITMENT.has(fitment) ? fitment : null
+}
+/** Distinct IFP profiles that include this account (any matched site). */
+export function countDistinctIcpsForAccount(accountId, segments, icpIds = [], excludeSiteIds = null) {
+  const relevant = relevantSegmentsForAccount(accountId, segments, icpIds)
+  let count = 0
+  for (const seg of relevant) {
+    const hasMatch = (seg.matches || []).some((match) => {
+      if (!matchAccountId(match, accountId)) return false
+      return !siteExcludedFromPlan(icpMatchSiteId(match), excludeSiteIds)
+    })
+    if (hasMatch) count += 1
+  }
+  return count
+}
+/** Distinct IFP profiles that include this facility site. */
+export function countDistinctIcpsForSite(accountId, siteId, segments) {
+  const sid = normalizeSiteIdFilter(siteId)
+  if (!accountId || !sid) return 0
+  let count = 0
+  for (const seg of segments || []) {
+    const match = (seg.matches || []).find(
+      (m) => matchAccountId(m, accountId) && icpMatchSiteId(m) === sid,
+    )
+    if (match) count += 1
+  }
+  return count
 }
 
 /** Facilities table row.key is `${accountId}:${siteId}` — normalize to site UUID. */

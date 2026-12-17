@@ -11,8 +11,11 @@ import DiscoverPage from './DiscoverPage.jsx'
 const GeoDiscoveryPage = lazy(() => import('./GeoDiscoveryPage.jsx'))
 import AccountsPage from './AccountsPage.jsx'
 import PeoplePage from './PeoplePage.jsx'
+import ConversationsPage from './ConversationsPage.jsx'
+import NewsFeedPage from './features/news-feed/NewsFeedPage.jsx'
 import ProfilePage from './ProfilePage.jsx'
 import SettingsPage from './SettingsPage.jsx'
+import IntegrationsPage from './IntegrationsPage.jsx'
 import AuthPage from './AuthPage.jsx'
 import OrgSelectPage from './OrgSelectPage.jsx'
 import AccessPendingBanner from './AccessPendingBanner.jsx'
@@ -29,19 +32,12 @@ import {
   GETTING_STARTED_NAV_ID,
 } from './authConfig.js'
 import GettingStartedPage from './GettingStartedPage.jsx'
-import { refreshCurrentAbmUser } from './lib/abmUser.js'
+import { markEmailVerified, refreshCurrentAbmUser } from './lib/abmUser.js'
 import { needsProductEmailVerified } from './lib/authGates.js'
 import { needsOnboarding } from './lib/onboarding.js'
 import { clearOnboardingDraft } from './lib/onboardingDraft.js'
 import { fetchTeamOnboardingComplete, markTeamOnboardingComplete } from './lib/teamOnboarding.js'
 import { clearTeamInviteToken, readInviteTokenForSession } from './lib/teamInvite.js'
-import {
-  clearPendingPasswordSetup,
-  markPendingPasswordSetup,
-  needsFirstTimePasswordSetup,
-  shouldShowPasswordSetup,
-} from './lib/pendingPasswordSetup.js'
-import { consumePendingPasswordSetup } from './lib/supabaseClient.js'
 import { isSuperAdmin } from './lib/superAdmin.js'
 import { getSelectedWorkspace, clearSelectedWorkspace } from './lib/workspaceContext.js'
 import { clearTeamIdCache, getTeamId } from './lib/teamId.js'
@@ -64,7 +60,7 @@ import {
   siteIdFromPathname,
 } from './appRoutes.js'
 import { capture, identifyUser } from './lib/analytics.js'
-import { reportError, setSentryUser } from './lib/sentry.js'
+import { reportError, setSentryUser, wasErrorReported } from './lib/sentry.js'
 import { identifyCrispUser, openCrispChat } from './lib/crisp.js'
 import { backfillQueuedPortfolioProcessing } from './plans/backfillProcessing.js'
 import { getTeamPlanContext } from './plans/index.js'
@@ -175,7 +171,14 @@ function App() {
     })
   }, [navigate])
   const [recentProspectProjectId, setRecentProspectProjectId] = useState(null)
-  const [qualifyInitialTab, setQualifyInitialTab] = useState('create')
+  const [qualifyInitialTab, setQualifyInitialTab] = useState('segments')
+  const prevNavIdRef = useRef(activeNavId)
+  useEffect(() => {
+    if (activeNavId === 'qualify' && prevNavIdRef.current !== 'qualify') {
+      setQualifyInitialTab('segments')
+    }
+    prevNavIdRef.current = activeNavId
+  }, [activeNavId])
   const [selectedFacility, setSelectedFacility] = useState(null)
   const [facilitiesFilter, setFacilitiesFilter] = useState(null)
   const [peopleFilter, setPeopleFilter] = useState(null)
@@ -186,8 +189,6 @@ function App() {
   const [tenancyState, setTenancyState] = useState('loading')
   const [loginEmailHint, setLoginEmailHint] = useState('')
   const [authInProgress, setAuthInProgress] = useState(false)
-  const [passwordRecovery, setPasswordRecovery] = useState(false)
-  const [passwordRecoveryEvent, setPasswordRecoveryEvent] = useState(false)
   const [planGate, setPlanGate] = useState('idle')
   const [expiredPlanName, setExpiredPlanName] = useState('Free Trial')
   const loadedAbmAuthIdRef = useRef(null)
@@ -200,6 +201,7 @@ function App() {
   const planGateKeyRef = useRef(null)
   const portfolioBackfillKeyRef = useRef(null)
   const signupProvisionDoneForUserRef = useRef(null)
+  const emailVerifyAttemptRef = useRef('')
   const [teamProvision, setTeamProvision] = useState({ status: 'idle', error: '' })
   const [teamProvisionAttempt, setTeamProvisionAttempt] = useState(0)
   const [teamOnboardingComplete, setTeamOnboardingComplete] = useState(null)
@@ -218,23 +220,7 @@ function App() {
       .catch(() => {
         if (!cancelled) setSession(null)
       })
-    const enterPasswordSetupMode = (nextSession, { fromRecoveryEvent = false } = {}) => {
-      consumePendingPasswordSetup()
-      markPendingPasswordSetup(nextSession?.user?.email)
-      setPasswordRecovery(true)
-      setPasswordRecoveryEvent(fromRecoveryEvent)
-    }
-
     const subscription = onAuthStateChange((s, event) => {
-      if (event === 'PASSWORD_RECOVERY') {
-        enterPasswordSetupMode(s, { fromRecoveryEvent: true })
-      } else if (
-        s &&
-        (event === 'SIGNED_IN' || event === 'INITIAL_SESSION') &&
-        consumePendingPasswordSetup()
-      ) {
-        enterPasswordSetupMode(s, { fromRecoveryEvent: false })
-      }
       // Replacing an old session can emit SIGNED_OUT before SIGNED_IN; verify storage
       // before clearing React state (avoids login loop after successful token 200).
       if (event === 'SIGNED_OUT' && !s && supabase) {
@@ -247,19 +233,11 @@ function App() {
             })
             return
           }
-          clearPendingPasswordSetup()
-          setPasswordRecovery(false)
-          setPasswordRecoveryEvent(false)
           setAbmUser(null)
           loadedAbmAuthIdRef.current = null
           setSession(null)
         })
         return
-      }
-      if (!s) {
-        clearPendingPasswordSetup()
-        setPasswordRecovery(false)
-        setPasswordRecoveryEvent(false)
       }
       setSession((prev) => mergeAuthSession(prev, s, event))
     })
@@ -351,16 +329,22 @@ function App() {
   }, [session])
 
   useEffect(() => {
-    if (
-      session &&
-      abmUser?.signup_policies_ack &&
-      passwordRecovery &&
-      !passwordRecoveryEvent
-    ) {
-      clearPendingPasswordSetup()
-      setPasswordRecovery(false)
+    if (!session?.user?.email_confirmed_at || !needsProductEmailVerified(session, abmUser)) return undefined
+    const key = abmUser.user_id
+    if (!key || emailVerifyAttemptRef.current === key) return undefined
+    emailVerifyAttemptRef.current = key
+    let cancelled = false
+    markEmailVerified()
+      .then((user) => {
+        if (!cancelled && user) setAbmUser(user)
+      })
+      .catch((err) => {
+        console.warn('[app] mark email verified', err)
+      })
+    return () => {
+      cancelled = true
     }
-  }, [session, abmUser?.signup_policies_ack, passwordRecovery, passwordRecoveryEvent])
+  }, [session, abmUser])
 
   useEffect(() => {
     if (!session) {
@@ -643,9 +627,6 @@ function App() {
     }
     setLoginEmailHint('')
     setAuthInProgress(false)
-    setPasswordRecovery(false)
-    setPasswordRecoveryEvent(false)
-    clearPendingPasswordSetup()
     capture('user logged in')
   }
 
@@ -659,8 +640,9 @@ function App() {
   }
 
   const handleOnboardingComplete = async () => {
+    let teamId = activeTeamId || ''
     try {
-      const teamId = activeTeamId || (await getTeamId())
+      teamId = teamId || (await getTeamId())
       await markTeamOnboardingComplete(teamId)
       setTeamOnboardingComplete(true)
       clearOnboardingDraft(teamId)
@@ -672,6 +654,15 @@ function App() {
         console.error('[app] Processing backfill after onboarding failed', err),
       )
     } catch (err) {
+      const authUserId = sessionRef.current?.user?.id || ''
+      if (!wasErrorReported(err)) {
+        reportError(err, {
+          area: 'onboarding.complete',
+          teamId: teamId || '',
+          abmUserId: abmUser?.user_id || '',
+          authUserId,
+        })
+      }
       console.error('Failed to complete onboarding', err)
       throw err
     }
@@ -742,21 +733,9 @@ function App() {
 
   const sessionEmail = session?.user?.email || ''
   const authEmailConfirmed = Boolean(session?.user?.email_confirmed_at)
-  const incompleteFirstTimeSetup = needsFirstTimePasswordSetup(abmUser)
-  const showPasswordSetup = shouldShowPasswordSetup({
-    session,
-    abmUser,
-    passwordRecovery,
-    passwordRecoveryEvent,
-  })
   const needsPolicyCompletion = Boolean(
-    session &&
-      abmUser &&
-      authEmailConfirmed &&
-      !abmUser.user_verified &&
-      !incompleteFirstTimeSetup,
+    session && abmUser && authEmailConfirmed && !abmUser.user_verified,
   )
-  const needsEmailVerificationForProduct = needsProductEmailVerified(session, abmUser)
   const teamOnboardingLoading = Boolean(
     session && abmUser?.user_verified && tenancyState === 'ready' && teamOnboardingComplete === null,
   )
@@ -778,9 +757,7 @@ function App() {
     abmUser,
     abmUserLoading,
     authInProgress,
-    showPasswordSetup,
     needsPolicyCompletion,
-    needsEmailVerification: needsEmailVerificationForProduct,
     onboardingDue,
     tenancyState,
     planGate: routingPlanGate,
@@ -832,12 +809,8 @@ function App() {
   if (isAuthPath(pathname)) {
     return (
       <AuthPage
-        passwordRecovery={showPasswordSetup}
         policyCompletionOnly={needsPolicyCompletion}
         signupPoliciesAckOnFile={Boolean(abmUser?.signup_policies_ack)}
-        emailVerificationRequired={needsEmailVerificationForProduct}
-        accessApproved={Boolean(abmUser?.access_enabled)}
-        authEmailConfirmed={authEmailConfirmed}
         initialEmail={sessionEmail || loginEmailHint || abmUser?.email || ''}
         onAuthInProgressChange={setAuthInProgress}
         onAuthenticated={handleAuthenticated}
@@ -959,6 +932,7 @@ function App() {
         className={[
           'app-shell',
           activeNavId === GETTING_STARTED_NAV_ID ? 'app-shell-getting-started' : null,
+          activeNavId === 'discovery' ? 'app-shell-full-bleed' : null,
         ]
           .filter(Boolean)
           .join(' ')}
@@ -1007,11 +981,20 @@ function App() {
         <NavKeepAlive active={activeNavId === 'people'}>
           <PeoplePage filter={peopleFilter} onClearFilter={() => setPeopleFilter(null)} />
         </NavKeepAlive>
+        <NavKeepAlive active={activeNavId === 'conversations'}>
+          <ConversationsPage isActive={activeNavId === 'conversations'} />
+        </NavKeepAlive>
+        <NavKeepAlive active={activeNavId === 'news'}>
+          <NewsFeedPage isActive={activeNavId === 'news'} />
+        </NavKeepAlive>
         <NavKeepAlive active={activeNavId === 'profile'}>
           <ProfilePage onSwitchOrg={handleSwitchOrg} onOpenRequests={() => navigate(PATH.users)} />
         </NavKeepAlive>
         <NavKeepAlive active={activeNavId === 'requests'}>
           <SignupRequestsPage isActive={activeNavId === 'requests'} />
+        </NavKeepAlive>
+        <NavKeepAlive active={activeNavId === 'integrations'}>
+          <IntegrationsPage />
         </NavKeepAlive>
         <NavKeepAlive active={activeNavId === 'settings'}>
           <SettingsPage />

@@ -291,7 +291,7 @@ function OrgSelectPage({ onSelected }) {
           </Title>
           <Text type="secondary" className="org-select-page__subtitle">
             {showUsers
-              ? 'Approve people who have signed up. Verified accounts get an access-ready email. Others get a link to set a password.'
+              ? 'Approve people who have signed up. They get an email telling them to sign in with a code.'
               : 'Pick a team for the workspace you want to open, then click Select. You can switch later from Profile.'}
           </Text>
         </header>

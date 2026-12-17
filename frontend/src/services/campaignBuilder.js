@@ -306,6 +306,14 @@ function guardNotBusy(projectId, accountId, campaign) {
 
 }
 
+function guardNotLaunched(campaign) {
+  if (String(campaign?.status || '') === CAMPAIGN_STATUS.LAUNCHED) {
+    throw new Error(
+      'This campaign is live — goal, messaging, and sequence setup can’t be changed. Add people with emails or edit upcoming sends on the Campaign tab.',
+    )
+  }
+}
+
 
 
 export async function startFormulateMessaging(projectId, accountId, { goal, preferences = {} }) {
@@ -319,6 +327,8 @@ export async function startFormulateMessaging(projectId, accountId, { goal, pref
   const campaign = await ensureSnapshot(projectId, accountId)
 
   guardNotBusy(projectId, accountId, campaign)
+
+  guardNotLaunched(campaign)
 
 
 
@@ -437,6 +447,8 @@ export async function startCreateCampaigns(
   let campaign = await ensureSnapshot(projectId, accountId)
 
   guardNotBusy(projectId, accountId, campaign)
+
+  guardNotLaunched(campaign)
 
   if (
     !hasCampaignSequenceBundle(campaign.campaignSequence) &&
@@ -578,6 +590,10 @@ export async function startCreateCampaigns(
 
       setCampaignBuilderSnapshot(projectId, accountId, updated)
 
+      import('../api/campaignNotifications.js')
+        .then(({ notifyCampaignCreatedTeam }) => notifyCampaignCreatedTeam({ projectId, accountId }))
+        .catch((notifyErr) => console.warn('[campaignBuilder] team notification failed', notifyErr))
+
       return { skipped: false, campaign: updated }
 
     } catch (err) {
@@ -669,7 +685,9 @@ export async function patchCampaignBuilderTab(projectId, accountId, activeTab) {
     campaign,
   )
 
-  setCampaignBuilderSnapshot(projectId, accountId, updated)
+  // Silent: the panel already shows this tab. Telling every listener made the whole
+  // cohort page and the side panel redraw on each tab click.
+  setCampaignBuilderSnapshot(projectId, accountId, updated, { silent: true })
 
   return updated
 

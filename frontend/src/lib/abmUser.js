@@ -1,4 +1,5 @@
 import { apiPost } from './apiClient.js'
+import { userLocationError } from './userLocation.js'
 
 let cachedUser = null
 /** Deduplicate concurrent getCurrentAbmUser (Strict Mode, parallel page loads). */
@@ -7,13 +8,15 @@ let inflight = null
 const USER_SELECT_BASE =
   'user_id, org_id, email, full_name, first_name, last_name, user_verified, access_enabled, email_verified, email_verified_at, created_at'
 
-export const USER_SELECT = `${USER_SELECT_BASE}, signup_policies_ack`
+export const USER_SELECT = `${USER_SELECT_BASE}, signup_policies_ack, city, zip_code`
 
 function normalizeAbmUserRow(row) {
   if (!row) return row
   return {
     ...row,
     signup_policies_ack: Boolean(row.signup_policies_ack),
+    city: String(row.city || '').trim(),
+    zip_code: String(row.zip_code || '').trim(),
   }
 }
 
@@ -76,7 +79,7 @@ export async function lookupUserAccess(email) {
 }
 
 /**
- * Pre-auth policy gate lookup by email (before password sign up / sign in).
+ * Pre-auth policy gate lookup by email (before the sign-in code).
  * Returns true (verified), false (known unverified), or null (RPC unavailable).
  */
 export async function lookupUserVerified(email) {
@@ -132,7 +135,25 @@ export async function recordSignupPoliciesAck({
   })
 }
 
-/** Mark the signed-in person's inbox as confirmed after they click the Auth link. */
+/** Window event sent after the person's city and ZIP change (Market Watch loads again). */
+export const USER_LOCATION_CHANGED = 'abm:user-location-changed'
+
+/** Save city and ZIP for the signed-in person. Requires scripts/migrate_user_city_zip.sql. */
+export async function updateCurrentUserLocation({ city, zipCode } = {}) {
+  const locationError = userLocationError(city, zipCode)
+  if (locationError) throw new Error(locationError)
+
+  const user = await apiPost('/users/update-current-user-location', {
+    city: String(city || '').trim(),
+    zipCode: String(zipCode || '').trim(),
+  })
+  cachedUser = user ? normalizeAbmUserRow(user) : null
+  inflight = null
+  window.dispatchEvent(new Event(USER_LOCATION_CHANGED))
+  return cachedUser
+}
+
+/** Mark the signed-in person's inbox as confirmed after a successful email code. Does not send mail. */
 export async function markEmailVerified() {
   const user = await apiPost('/users/mark-email-verified')
   cachedUser = user ? normalizeAbmUserRow(user) : null

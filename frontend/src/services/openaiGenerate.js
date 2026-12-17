@@ -8,6 +8,7 @@ import { listProjectPeople } from '../api/people.js'
 import { isAccountLevelMessagingContent } from '../constants/campaign.js'
 import { getTeamPlanContext } from '../plans/index.js'
 import { hasCampaignDepartmentPicker } from '../features/prospect/planCampaign.js'
+import { isDepartmentMessagingFormulationEnabled } from '../features/prospect/config.js'
 
 /**
  * Campaign messaging and sequences. Prompts and model calls run in the backend
@@ -50,7 +51,7 @@ export async function formulateMessaging(accountId, { projectId } = {}) {
     goal,
     accountSignals,
     facilitySignals: facilityGroups.flatMap((g) => g.rows || []),
-    byDepartment: hasCampaignDepartmentPicker(plan),
+    byDepartment: isDepartmentMessagingFormulationEnabled() && hasCampaignDepartmentPicker(plan),
   })
 
   await setMessagingContent(projectId, accountId, messaging, { knownCampaign: row.campaign })
@@ -65,7 +66,10 @@ export async function createAllCampaigns(accountId, { sequenceSelection, project
   const row = await loadAccountCampaignContext(accountId, projectId)
   const messaging = row.messaging_content && typeof row.messaging_content === 'object' ? row.messaging_content : {}
   const plan = await getTeamPlanContext()
-  const accountLevel = !hasCampaignDepartmentPicker(plan) || isAccountLevelMessagingContent(messaging)
+  const accountLevel =
+    !isDepartmentMessagingFormulationEnabled() ||
+    !hasCampaignDepartmentPicker(plan) ||
+    isAccountLevelMessagingContent(messaging)
 
   const people = projectId ? await listProjectPeople(projectId, accountId) : []
   if (!people.length && projectId) {

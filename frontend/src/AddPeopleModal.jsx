@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Modal, Tabs, Input, Select, Button, Upload, Space, Tooltip, message } from 'antd'
 import { PlusOutlined, InboxOutlined, DeleteOutlined } from '@ant-design/icons'
 import { addPeople } from './api/people.js'
+import { isPlausibleEmail } from './components/PersonEmailCell.jsx'
 import { listAccounts } from './api/accounts.js'
 import { capture, useCaptureOpen } from './lib/analytics.js'
 
@@ -24,6 +25,7 @@ const emptyRow = () => ({
   designation: '',
   location: '',
   linkedinUrl: '',
+  email: '',
   department: undefined,
   seniority: undefined,
 })
@@ -39,17 +41,19 @@ function parsePeopleCSV(text) {
 
   const header = lines[0].map((c) => c.toLowerCase())
   const looksLikeHeader =
-    header.includes('name') || header.includes('designation') || header.includes('department')
+    header.includes('name') || header.includes('designation') || header.includes('department') || header.includes('email')
   const dataLines = looksLikeHeader ? lines.slice(1) : lines
+  const column = (name, index) => (looksLikeHeader && header.includes(name) ? header.indexOf(name) : index)
 
   return dataLines
     .map((cols) => ({
-      name: cols[0] ?? '',
-      designation: cols[1] ?? '',
-      location: cols[2] ?? '',
-      linkedinUrl: cols[3] ?? '',
-      department: cols[4] || undefined,
-      seniority: cols[5] || undefined,
+      name: cols[column('name', 0)] ?? '',
+      designation: cols[column('designation', 1)] ?? '',
+      location: cols[column('location', 2)] ?? '',
+      linkedinUrl: cols[column('linkedin', 3)] ?? cols[column('linkedinurl', 3)] ?? '',
+      email: cols[column('email', 6)] ?? '',
+      department: cols[column('department', 4)] || undefined,
+      seniority: cols[column('seniority', 5)] || undefined,
     }))
     .filter((r) => r.name)
 }
@@ -122,6 +126,11 @@ function AddPeopleModal({ open, onClose, accountId, projectId, onAdded }) {
       message.warning('Please enter at least one person name')
       return
     }
+    const invalidEmail = toInsert.find((row) => String(row.email || '').trim() && !isPlausibleEmail(row.email))
+    if (invalidEmail) {
+      message.warning(`Enter a valid email for ${invalidEmail.name || 'each person'}`)
+      return
+    }
 
     setSubmitting(true)
     try {
@@ -182,6 +191,12 @@ function AddPeopleModal({ open, onClose, accountId, projectId, onAdded }) {
                   placeholder="LinkedIn profile"
                   value={row.linkedinUrl}
                   onChange={(e) => updateRow(i, 'linkedinUrl', e.target.value)}
+                  style={{ width: 200 }}
+                />
+                <Input
+                  placeholder="Email"
+                  value={row.email}
+                  onChange={(e) => updateRow(i, 'email', e.target.value)}
                   style={{ width: 200 }}
                 />
                 <Select

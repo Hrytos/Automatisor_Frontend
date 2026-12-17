@@ -108,6 +108,17 @@ async def archive_project(user: CurrentUser, project_id: str, latest_update: str
     if not pid:
         raise AppError("Missing cohort id")
     note = f"Cohort archived · {latest_update}"
+    # A live campaign keeps sending until it is stopped: stop queued Nylas mail first.
+    try:
+        campaign_rows = await rows(user.db.from_("automatisor_campaign").select("campaign_id, team_id, metadata, status").eq("project_id", pid))
+    except APIError as err:
+        raise AppError(f"Failed to load cohort campaigns: {err.message}") from err
+    from app.domain.campaigns import campaign_context_account_id, stop_live_campaign_sends_if_needed
+
+    for row in campaign_rows:
+        account_id = campaign_context_account_id(row)
+        if account_id:
+            await stop_live_campaign_sends_if_needed(user, row.get("team_id") or "", row.get("campaign_id"), row.get("status") or "", pid, account_id)
     try:
         await rows(user.db.from_("automatisor_project").update({"status": "Archived"}, returning="minimal").eq("project_id", pid))
     except APIError as err:

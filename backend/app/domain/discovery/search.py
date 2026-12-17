@@ -17,6 +17,7 @@ from app.domain.discovery.models import complete_json, research_json
 from app.domain.discovery.places import (
     MAX_BIAS_MILES,
     address_key,
+    clean_domain,
     compact_place,
     haversine_miles,
     location_bias,
@@ -61,7 +62,7 @@ def progress(phase: str, detail: str) -> None:
 
 # ---------- intent.js ----------
 
-INTENTS = ["nearby_sites", "area_sites", "other"]
+INTENTS = ["nearby_sites", "area_sites", "ask_sites", "other"]
 ASKABLE_TYPES = {"distribution_center", "fulfillment_center", "cold_storage", "cross_dock", "third_party_logistics"}
 MAX_LOCATIONS = 50
 MAX_HISTORY_TURNS = 8
@@ -100,18 +101,47 @@ def history_block(history) -> str:
     return "\n".join(lines)
 
 
-async def classify(query: str, history=None) -> dict:
+async def classify(query: str, history=None, map_view: str = "") -> dict:
+    """`map_view` is the place at the map centre ("Memphis, TN 38116") when the user is zoomed
+    in to one, so "Parkway Street" means the one there. 'ask_sites' is a question about sites
+    (ours, on the map, or shown earlier), answered by ask_sites.py."""
     t = js_str(query or "").strip()
     if not t:
         return {"intent": "other", "locations": [], "reply": "Ask me to find sites near an address."}
-    data = await complete_json(fill_prompt(load_prompt("discovery/intent.md"), {"HISTORY": history_block(history or []), "QUERY": t}))
+    data = await complete_json(
+        fill_prompt(
+            load_prompt("discovery/intent.md"),
+            {
+                "HISTORY": history_block(history or []),
+                "QUERY": t,
+                "MAP_VIEW": js_str(map_view or "").strip() or "not known (the map is zoomed out)",
+            },
+        )
+    )
     data = data if isinstance(data, dict) else {}
     intent = data.get("intent") if data.get("intent") in INTENTS else "other"
+    state = js_str(data.get("state") or "").strip().upper()
     return {
         "intent": intent,
         "locations": [] if intent == "other" else _clean_locations(data.get("locations")),
         "reply": js_str(data.get("reply") or "").strip(),
         "facilityType": data.get("facility_type") if data.get("facility_type") in ASKABLE_TYPES else "",
+        # Where and whom, for answering from our own sites.
+        "state": state if re.fullmatch(r"[A-Z]{2}", state) else "",
+        "city": js_str(data.get("city") or "").strip(),
+        "company": js_str(data.get("company") or "").strip(),
+        # The question is about the sites the last answer showed ("which of them...").
+        "aboutShown": data.get("about_shown") is True,
+        # Advice or detail about facilities: the facility card's Ask Automatisor answers it.
+        "facilityHelp": intent == "ask_sites" and data.get("facility_help") is True,
+        # Judging sites as sales targets: the facility card answers it, not Discover.
+        "qualify": intent == "ask_sites" and data.get("qualify") is True,
+        # "no need to find new ones": answer from our sites only, never a live search.
+        "oursOnly": intent == "ask_sites" and data.get("ours_only") is True,
+        # About the sites in the map view: answered from those, never from the town at the centre.
+        "inView": intent == "ask_sites" and data.get("in_view") is True,
+        # "Show me the others": the next page of the sites the last answer listed.
+        "more": intent != "other" and data.get("more") is True,
     }
 
 
@@ -139,7 +169,7 @@ async def check_relevance(candidate: dict) -> dict:
     prompt = fill_prompt(
         load_prompt("discovery/relevance.md"),
         {k: candidate.get(k) if candidate.get(k) is not None else "undefined" for k in ("name", "website", "address", "mapsUri", "sourceQuery")},
-    )
+    ).replace("{{WAREHOUSE_RULES}}", load_prompt("discovery/warehouse-rules.md").rstrip("\n"))
     try:
         res = await research_json(prompt, relevance_schema())
         data = res["data"] if isinstance(res["data"], dict) else {}
@@ -152,10 +182,12 @@ async def check_relevance(candidate: dict) -> dict:
             "goods": js_str(data.get("goods") or ""),
             "facilityTypes": types or ["warehouse"],
             "reason": js_str(data.get("reason") or "Marked not relevant."),
+            "companyWebsite": clean_domain(data.get("company_website")),
             "citations": sources or res["citations"],
         }
     except Exception:  # noqa: BLE001
-        return {"isRelevant": False, "siteType": "", "serves": "unknown", "goods": "", "facilityTypes": [], "reason": "Relevance check failed after retries.", "citations": []}
+        # failed is set only here, so callers can tell "checked: no" from "could not check".
+        return {"isRelevant": False, "failed": True, "siteType": "", "serves": "unknown", "goods": "", "facilityTypes": [], "reason": "Relevance check failed after retries.", "citations": []}
 
 
 # ---------- nearby.js ----------
@@ -251,11 +283,42 @@ async def _fetch_band(anchor: dict, anchor_key: str, radius: float, known: dict,
     return len(fresh)
 
 
-async def _run_search_phase(anchor, anchor_key, target_zip, require_zip, queries, stop_when, accepted, known, rejected, checked) -> dict:
+def _accepted_site(place: dict, verdict: dict, target_zip: str, bands: list) -> dict:
+    """A place that passed the relevance check, in the shape the results use."""
+    return {
+        "placeId": place["placeId"],
+        "name": place["name"],
+        "address": place["address"],
+        "lat": place["lat"],
+        "lng": place["lng"],
+        "photoName": place["photoName"],
+        "website": normalize_website(place["website"]),
+        "zip": zip_of(place["address"]),
+        "zipMatch": zip_of(place["address"]) == target_zip,
+        "mapsUri": place["mapsUri"],
+        "distanceMiles": place["distanceMiles"],
+        "radiusMiles": _assigned_band(place["distanceMiles"], bands),
+        "siteType": verdict["siteType"] or place["sourceQuery"],
+        "facilityTypes": verdict["facilityTypes"],
+        "reason": verdict["reason"],
+        "citations": verdict["citations"],
+        # The company's own domain as the check read it (used when the site is saved).
+        "companyWebsite": verdict.get("companyWebsite") or "",
+    }
+
+
+async def _run_search_phase(
+    anchor, anchor_key, target_zip, require_zip, queries, stop_when, accepted, known, rejected, checked, skip=None, on_accept=None
+) -> dict:
+    """`skip`: sites we already have, never sent to the relevance check: a set of place ids, or a
+    test (place) -> True for ours (the same place id or the same street address).
+    `on_accept`: called with each accepted site as soon as its check passes, up to `stop_when`."""
     searched: list = []
+    streamed = len(accepted)
     current = accepted
     barren = 0
     texts = constants()["REJECTION_TEXT"]
+    is_skipped = skip if callable(skip) else (lambda place: bool(skip) and place.get("placeId") in skip)
     for radius in _expanding_radii():
         searched.append(radius)
         bands = _ranking_bands(radius)
@@ -265,6 +328,8 @@ async def _run_search_phase(anchor, anchor_key, target_zip, require_zip, queries
         candidates = []
         for pid, place in known.items():
             if pid in accepted_ids or pid in checked:
+                continue
+            if is_skipped({**place, "placeId": pid}):
                 continue
             if (rejected.get(pid) or {}).get("code") in TERMINAL_CODES:
                 continue
@@ -280,31 +345,20 @@ async def _run_search_phase(anchor, anchor_key, target_zip, require_zip, queries
             progress("verifying", f"{len(candidates)} sites")
             for p in candidates:
                 checked.add(p["placeId"])
-            verdicts = await map_limited(candidates, CONCURRENCY, lambda p: _verdict(p))
+            async def judged(p):
+                nonlocal streamed
+                place, verdict = await _verdict(p)
+                if on_accept and verdict["isRelevant"] and streamed < stop_when:
+                    streamed += 1
+                    on_accept(_accepted_site(place, verdict, target_zip, bands))
+                return place, verdict
+
+            verdicts = await map_limited(candidates, CONCURRENCY, judged)
             for place, verdict in verdicts:
                 if not verdict["isRelevant"]:
                     rejected[place["placeId"]] = {"name": place["name"], "address": place["address"], "reason": verdict["reason"]}
                     continue
-                current.append(
-                    {
-                        "placeId": place["placeId"],
-                        "name": place["name"],
-                        "address": place["address"],
-                        "lat": place["lat"],
-                        "lng": place["lng"],
-                        "photoName": place["photoName"],
-                        "website": normalize_website(place["website"]),
-                        "zip": zip_of(place["address"]),
-                        "zipMatch": zip_of(place["address"]) == target_zip,
-                        "mapsUri": place["mapsUri"],
-                        "distanceMiles": place["distanceMiles"],
-                        "radiusMiles": _assigned_band(place["distanceMiles"], bands),
-                        "siteType": verdict["siteType"] or place["sourceQuery"],
-                        "facilityTypes": verdict["facilityTypes"],
-                        "reason": verdict["reason"],
-                        "citations": verdict["citations"],
-                    }
-                )
+                current.append(_accepted_site(place, verdict, target_zip, bands))
         current = _rank_by_bands(current, bands)
         if len(current) >= stop_when:
             break
@@ -339,7 +393,12 @@ async def resolve_anchor(address: str) -> dict:
     return {"anchor": anchor, "zip": zip_}
 
 
-async def find_nearby_sites(address: str, limit: int = 5, prefer: str = "") -> dict:
+# Most sites a search near an address returns (10 inclusive).
+NEARBY_LIMIT = 10
+
+
+async def find_nearby_sites(address: str, limit: int = NEARBY_LIMIT, prefer: str = "", skip=None) -> dict:
+    limit = min(max(1, int(limit or NEARBY_LIMIT)), NEARBY_LIMIT)
     input_ = js_str(address or "").strip()
     progress("locating", input_)
     resolved = await resolve_anchor(input_)
@@ -350,13 +409,16 @@ async def find_nearby_sites(address: str, limit: int = 5, prefer: str = "") -> d
     rejected: dict = {}
     checked: set = set()
     searched: list = []
-    primary = await _run_search_phase(anchor, anchor_key, target_zip, True, queries, PRIMARY_ACCEPTED_MINIMUM, [], known, rejected, checked)
+    # Inside the ZIP first, up to the limit; further out only when the ZIP has too few.
+    primary = await _run_search_phase(
+        anchor, anchor_key, target_zip, True, queries, max(PRIMARY_ACCEPTED_MINIMUM, limit), [], known, rejected, checked, skip
+    )
     searched.extend(primary["searchedBands"])
     accepted = primary["accepted"]
-    fallback_used = len(accepted) < PRIMARY_ACCEPTED_MINIMUM
+    fallback_used = len(accepted) < limit
     if fallback_used:
         progress("widening", "looking further out")
-        fallback = await _run_search_phase(anchor, anchor_key, target_zip, False, queries, limit, accepted, known, rejected, checked)
+        fallback = await _run_search_phase(anchor, anchor_key, target_zip, False, queries, limit, accepted, known, rejected, checked, skip)
         accepted = fallback["accepted"]
         for r in fallback["searchedBands"]:
             if r not in searched:
@@ -368,10 +430,31 @@ async def find_nearby_sites(address: str, limit: int = 5, prefer: str = "") -> d
         "radiusMiles": max_radius,
         "radiusBands": searched,
         "fallbackUsed": fallback_used,
-        "sites": _rank_by_bands(accepted, _ranking_bands(max_radius)),
+        # Checks still running when the limit was reached can pass a few more: never more than the limit.
+        "sites": _rank_by_bands(accepted, _ranking_bands(max_radius))[:limit],
         "fetched": len(known),
         "checked": len(checked),
     }
+
+
+async def find_zip_sites(zip_code: str, limit: int = 10, skip=None, on_site=None) -> dict:
+    """"Find more warehouses" on the map: up to `limit` warehouses inside one ZIP. The same search
+    as find_nearby_sites with the ZIP rule only (no widening). `skip` holds the sites we already
+    have (place ids, or a test); `on_site` gets each warehouse as soon as its check passes."""
+    resolved = await resolve_anchor(js_str(zip_code or "").strip())
+    anchor, target_zip = resolved["anchor"], resolved["zip"]
+    found: list = []
+
+    def accept(site: dict) -> None:
+        found.append(site)
+        if on_site:
+            on_site(site)
+
+    phase = await _run_search_phase(
+        anchor, address_key(anchor["address"]), target_zip, True, QUERIES, limit, [], {}, {}, set(), skip, accept
+    )
+    # Checks already running when the limit was reached may have passed more.
+    return {"zip": target_zip, "sites": (found or phase["accepted"])[:limit]}
 
 
 # ---------- area.js ----------
@@ -480,7 +563,7 @@ async def _resolve_area(name: str) -> dict:
     return place
 
 
-async def find_area_sites(area: str, limit: int = 5, prefer: str = "") -> dict:
+async def find_area_sites(area: str, limit: int = 5, prefer: str = "", skip=None) -> dict:
     name = js_str(area or "").strip()
     count = min(MAX_PROPOSED, max(MIN_PROPOSED, limit * PROPOSE_MULTIPLIER))
     progress("locating", name)
@@ -504,7 +587,9 @@ async def find_area_sites(area: str, limit: int = 5, prefer: str = "") -> dict:
             continue
         seen.add(p["placeId"])
         verified.append(p)
-    checkable = [p for p in verified if p["website"]]
+    # The warehouse check reads a company's own site, so a place without one cannot be verified.
+    # Sites we already have (skip: (place) -> True for ours) are not checked again.
+    checkable = [p for p in verified if p["website"] and not (skip and skip(p))]
     progress("verifying", f"{len(checkable)} sites")
     verdicts = await map_limited(checkable, CONCURRENCY, _verdict)
     passed = [
@@ -522,6 +607,8 @@ async def find_area_sites(area: str, limit: int = 5, prefer: str = "") -> dict:
             "website": normalize_website(p["website"]),
             "mapsUri": p["mapsUri"],
             "reason": v["reason"],
+            # The company's own domain as the check read it (used when the site is saved).
+            "companyWebsite": v.get("companyWebsite") or "",
             "sources": [s for s in [p["modelSource"], *(v["citations"] or [])] if s][:6],
             "addressDisputed": p["addressDisputed"],
             "claimedAddress": p["claimedAddress"],
@@ -536,6 +623,8 @@ async def find_area_sites(area: str, limit: int = 5, prefer: str = "") -> dict:
         "proposed": len(proposed),
         "verified": len(verified),
         "checked": len(checkable),
+        # Found but skipped: already ours.
+        "known": sum(1 for p in verified if skip(p)) if skip else 0,
         "accepted": len(passed),
         "sites": sites,
         "submarkets": list(dict.fromkeys(s["submarket"] for s in sites if s.get("submarket"))),

@@ -19,13 +19,14 @@ function latLngParts(location) {
  * Places API (New) PlaceAutocompleteElement + map pin for Add Facility.
  * onResolved({ full_address, place_id, displayName, lat, lng, google_map_url, street, city, state, zip, country })
  */
-function GoogleAddressPicker({ onResolved, onInputChange }) {
+function GoogleAddressPicker({ onResolved, onInputChange, seedAddress = '' }) {
   const hostRef = useRef(null)
   const mapNodeRef = useRef(null)
   const mapRef = useRef(null)
   const markerRef = useRef(null)
   const geocoderRef = useRef(null)
   const autocompleteRef = useRef(null)
+  const geocodeAddressRef = useRef(null)
   const [ready, setReady] = useState(false)
   const [error, setError] = useState(null)
 
@@ -168,6 +169,26 @@ function GoogleAddressPicker({ onResolved, onInputChange }) {
           }
         })
 
+        geocodeAddressRef.current = async (address) => {
+          const geocoder = geocoderRef.current
+          const query = String(address || '').trim()
+          if (!geocoder || !query) return
+          const result = await geocoder.geocode({ address: query })
+          const top = result.results?.[0]
+          if (!top?.geometry?.location) throw new Error('Could not place that address on the map')
+          try {
+            placeAutocomplete.value = top.formatted_address || query
+          } catch {
+            // ignore
+          }
+          publish({
+            full_address: top.formatted_address || query,
+            place_id: top.place_id || null,
+            location: top.geometry.location,
+            addressComponents: top.address_components,
+          })
+        }
+
         const reverseGeocode = async (latLng) => {
           const geocoder = geocoderRef.current
           if (!geocoder) throw new Error('Geocoder is not ready')
@@ -220,6 +241,18 @@ function GoogleAddressPicker({ onResolved, onInputChange }) {
       autocompleteRef.current = null
     }
   }, [onInputChange, onResolved])
+
+  useEffect(() => {
+    const query = String(seedAddress || '').trim()
+    if (!ready || !query) return undefined
+    let cancelled = false
+    geocodeAddressRef.current?.(query).catch((err) => {
+      if (!cancelled) setError(err.message || 'Could not place that address on the map')
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [ready, seedAddress])
 
   return (
     <div>

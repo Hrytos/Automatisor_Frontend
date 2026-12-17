@@ -7,6 +7,7 @@ APIs and saves the results; prompts and OpenAI calls run here.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import math
 import re
@@ -25,11 +26,14 @@ ACCOUNT_MESSAGING_KEY = "Account"
 EMAIL_SIGNATURE = "Best Regards,\n[Your Name]"
 
 
-async def chat_json(system: str, user_text: str, model: str | None = None) -> Any:
+async def chat_json(system: str, user_text: str, model: str | None = None, fast: bool = False) -> Any:
+    """`fast`: low reasoning effort on reasoning models (sequence writing)."""
     model = model or default_model()
     body: dict = {"model": model}
     if not REASONING_MODELS.match(model):
         body["temperature"] = 0.4
+    elif fast:
+        body["reasoning_effort"] = "low"
     body["response_format"] = {"type": "json_object"}
     body["messages"] = [{"role": "system", "content": system}, {"role": "user", "content": user_text}]
     content = get_assistant_content(await create_chat_completion(body))
@@ -242,7 +246,7 @@ def _extract_account_sequence(parsed: Any) -> list | None:
 async def generate_account_level_sequence(account_name, seller_name, goal, messaging: dict, selection: dict, force: int | None = None) -> list:
     sel = normalize_sequence_selection(selection)
     parsed = await chat_json(
-        load_prompt("create-campaign-account.md"),
+        load_prompt("messaging/create-campaign-account.md"),
         js_json({
             "buyer": account_name,
             "seller": js_str(seller_name or "").strip() or "Your company",
@@ -253,6 +257,7 @@ async def generate_account_level_sequence(account_name, seller_name, goal, messa
             "mergeFieldRule": "Every email body must start with Hi {{first_name}}, — never use real names; each send is 1:1. Do not reference job title, department, or seniority.",
             "note": _account_count_rule(sel, force),
         }),
+        fast=True,
     )
     raw = _extract_account_sequence(parsed)
     if not raw:
@@ -287,7 +292,7 @@ async def generate_sequences_for_department(account_name, seller_name, goal, dep
         if r["seniority"] in seniorities
     ]
     parsed = await chat_json(
-        load_prompt("create-campaign.md"),
+        load_prompt("messaging/create-campaign.md"),
         js_json({
             "buyer": account_name,
             "seller": js_str(seller_name or "").strip() or "Your company",
@@ -305,6 +310,7 @@ async def generate_sequences_for_department(account_name, seller_name, goal, dep
             ),
             "note": f"Return exactly {len(seniorities)} campaign object(s). seniority must be one of: {' | '.join(seniorities)}. {_dept_count_rule(sel, force)}",
         }),
+        fast=True,
     )
     return extract_campaign_list(parsed)
 
@@ -313,13 +319,16 @@ async def ensure_in_range_sequences_for_department(account_name, seller_name, go
     sel = normalize_sequence_selection(selection)
     target = int(math.floor((sel["min"] + sel["max"]) / 2 + 0.5))
     lst = await generate_sequences_for_department(account_name, seller_name, goal, department, messaging, SENIORITIES, recipients_by_seniority, sel)
-    for _ in range(6):
-        missing = [s for s in SENIORITIES if not sequence_fits_selection(find_campaign_for_seniority(lst, s, sel), sel)]
-        if not missing:
-            break
-        for seniority in missing:
-            retry = await generate_sequences_for_department(account_name, seller_name, goal, department, messaging, [seniority], recipients_by_seniority, sel, target)
-            lst = [*retry, *lst]
+    # One repair pass only, and only for seniorities the first batch missed (all at once).
+    missing = [s for s in SENIORITIES if not sequence_fits_selection(find_campaign_for_seniority(lst, s, sel), sel)]
+    if missing:
+        repairs = await asyncio.gather(
+            *(
+                generate_sequences_for_department(account_name, seller_name, goal, department, messaging, [seniority], recipients_by_seniority, sel, target)
+                for seniority in missing
+            )
+        )
+        lst = [*(c for batch in repairs for c in batch), *lst]
     out = {}
     for seniority in SENIORITIES:
         match = find_campaign_for_seniority(lst, seniority, sel)
@@ -332,8 +341,9 @@ async def ensure_in_range_sequences_for_department(account_name, seller_name, go
 async def ensure_account_level_sequence(account_name, seller_name, goal, messaging, selection) -> list:
     sel = normalize_sequence_selection(selection)
     target = int(math.floor((sel["min"] + sel["max"]) / 2 + 0.5))
-    for attempt in range(7):
-        raw = await generate_account_level_sequence(account_name, seller_name, goal, messaging, sel, target if attempt > 0 else None)
+    # First try, then one repair asking for the mid-range count.
+    for force in (None, target):
+        raw = await generate_account_level_sequence(account_name, seller_name, goal, messaging, sel, force)
         normalized = try_normalize_sequence(raw, ACCOUNT_MESSAGING_KEY, sel)
         if normalized:
             return normalized
@@ -373,12 +383,12 @@ async def formulate_messaging(
         raise AppError("Add a campaign goal before formulating messaging")
     if by_department:
         parsed = await chat_json(
-            load_prompt("formulate-messaging.md").replace("{{DEPARTMENTS}}", ", ".join(DEPARTMENTS), 1),
+            load_prompt("messaging/formulate-messaging.md").replace("{{DEPARTMENTS}}", ", ".join(DEPARTMENTS), 1),
             js_json({"account": account_name, "goal": g, "accountLevelSignals": account_signals or [], "facilityLevelSignals": facility_signals or [], "departments": DEPARTMENTS}),
         )
         return normalize_messaging(parsed)
     parsed = await chat_json(
-        load_prompt("formulate-messaging-account.md"),
+        load_prompt("messaging/formulate-messaging-account.md"),
         js_json({"account": account_name, "goal": g, "accountLevelSignals": account_signals or [], "facilityLevelSignals": facility_signals or []}),
     )
     return normalize_account_messaging(parsed)
@@ -428,10 +438,10 @@ async def create_sequences(
     for dept in DEPARTMENTS:
         if not (messaging.get(dept) or {}).get("strategy") or not isinstance((messaging.get(dept) or {}).get("relevantSignals"), list):
             raise AppError("Formulate messaging for all departments before creating campaigns")
-    for dept in DEPARTMENTS:
+    async def department_campaigns(dept: str) -> list[dict]:
         dm = resolve_messaging_department_block(messaging, dept)
         if not (dm or {}).get("strategy"):
-            continue
+            return []
         by_sen = [
             {
                 "seniority": s,
@@ -444,13 +454,14 @@ async def create_sequences(
             for s in SENIORITIES
         ]
         sequences = await ensure_in_range_sequences_for_department(account_name, seller_name, goal, dept, dm, by_sen, sel)
+        out = []
         for s in SENIORITIES:
             seq = sequences[s]
             count = _email_count(seq)
             if count < sel["min"] or count > sel["max"]:
                 raise AppError(f"Sequence for {dept} / {s} has {count} emails; expected {sel['min']}-{sel['max']}", 502)
             recipients = next((r["recipients"] for r in by_sen if r["seniority"] == s), [])
-            campaigns.append({
+            out.append({
                 "key": f"{dept}::{s}",
                 "name": f"{dept} · {s}",
                 "department": dept,
@@ -464,5 +475,10 @@ async def create_sequences(
                 "recipientCount": len(recipients),
                 "createdAt": _now(),
             })
+        return out
+
+    # Every department at once.
+    for batch in await asyncio.gather(*(department_campaigns(d) for d in DEPARTMENTS)):
+        campaigns.extend(batch)
     default = existing_sequence["default"] if isinstance(existing_sequence, dict) and isinstance(existing_sequence.get("default"), list) else (campaigns[0]["sequence"] if campaigns else [])
     return {"campaigns": campaigns, "bundle": {"default": default, "campaigns": campaigns}, "pairs": len(DEPARTMENTS) * len(SENIORITIES)}

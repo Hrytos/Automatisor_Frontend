@@ -54,6 +54,17 @@ def is_facilities_portfolio_topic(topic) -> bool:
     return topic == CHAT_TOPIC["FACILITIES"]
 
 
+def is_reply_draft_topic(topic) -> bool:
+    return topic == CHAT_TOPIC["REPLY_DRAFT"]
+
+
+def system_message(topic, system_prompt: str) -> str:
+    """The Ask rulebook forbids writing outreach, so the reply-draft chat uses its own prompt alone."""
+    if is_reply_draft_topic(topic):
+        return system_prompt.strip()
+    return f"{load_prompt('ask/rulebook.md').strip()}\n\n---\n\n{system_prompt.strip()}"
+
+
 def is_messaging_topic(topic) -> bool:
     return topic in (CHAT_TOPIC["MESSAGING_SIGNALS"], CHAT_TOPIC["MESSAGING_STRATEGY"])
 
@@ -109,7 +120,7 @@ def build_session_task(signal_meta: dict | None, topic, icp_context: dict | None
                 "Ground every claim in the research and the selected signals. Do **not** produce a fitment verdict, and do not write outreach copy.",
             ]
         )
-    if topic == CHAT_TOPIC["ICP"]:
+    if topic in (CHAT_TOPIC["ICP"], CHAT_TOPIC["FACILITY_ICP"]):
         rollup = meta.get("segmentFitment") or "Medium"
         segment_name = js_str(meta.get("segmentName") or "this segment").strip()
         if _single_facility_icp(meta, icp_context):
@@ -182,24 +193,82 @@ NO_SOLUTION_PORTFOLIO = (
 def build_facilities_portfolio_system_prompt(facility_research: str, solution) -> str:
     sol = js_str(solution).strip() if solution else ""
     return (
-        load_prompt("ask-automatisor-facilities.md")
+        load_prompt("ask/facilities.md")
         .replace("{{FACILITY_RESEARCH}}", facility_research or "No facilities are in this portfolio yet.")
         .replace("{{SOLUTION}}", sol or NO_SOLUTION_PORTFOLIO)
     )
 
 
-def build_facility_system_prompt(ctx: dict, signal_meta: dict | None, solution) -> str:
-    s = _serialize_context(ctx)
+# How much research a facility chat answers from. One facility prompt for all levels; a level
+# other than full adds its note and its own evidence (micro: the warehouse check only, e.g. on
+# Discover before this team's research is done). Mirrors frontend RESEARCH_LEVEL.
+RESEARCH_LEVEL_FULL = "full"
+LEVEL_NOTES = {"micro": "facility-levels/micro.md"}
+
+MICRO_NO_ANSWER_START = (
+    "So far I only have basic information about this site, and it does not answer this question. "
+    "Automatisor only shares information verified from trusted sources, so this needs a deep research."
+)
+MICRO_NO_ANSWER_END = {
+    "slot_free": "Do you want to start it? It uses one research slot.",
+    "no_slot": "All of your plan's research slots are in use. Upgrade your plan to research this site.",
+    "queued": "Your research request for this site is in the queue because your plan's research limit is reached. Upgrade your plan to get the answer.",
+    "running": "Deep research on this site is running now. Ask again when it is ready.",
+}
+
+
+def micro_no_answer(state: str | None = None) -> str:
+    return f"{MICRO_NO_ANSWER_START} {MICRO_NO_ANSWER_END.get(state or '', MICRO_NO_ANSWER_END['slot_free'])}"
+
+
+def _level_note(signal_meta: dict | None) -> str | None:
+    name = LEVEL_NOTES.get(str((signal_meta or {}).get("researchLevel") or RESEARCH_LEVEL_FULL))
+    return load_prompt(name) if name else None
+
+
+def _serialize_level_evidence(evidence) -> str:
+    ev = evidence if isinstance(evidence, dict) else {}
+    tags = [t for t in ev.get("tags") or [] if t] if isinstance(ev.get("tags"), list) else []
+    return "\n".join(
+        [
+            f"- Company: {js_str(ev.get('company') or '').strip() or 'Not stated'}",
+            f"- Address: {js_str(ev.get('address') or '').strip() or 'Not stated'}",
+            f"- Tags: {', '.join(map(str, tags)) if tags else 'None'}",
+            f"- What the check found: {js_str(ev.get('text') or '').strip() or 'Nothing stated.'}",
+        ]
+    )
+
+
+def build_facility_system_prompt(ctx: dict | None, signal_meta: dict | None, solution) -> str:
     meta = signal_meta or {}
+    level_note = _level_note(meta)
+    s = (
+        {"high": _serialize_level_evidence(meta.get("levelEvidence")), "all": "None at this research level."}
+        if level_note
+        else _serialize_context(ctx or {})
+    )
     label = meta.get("facilityAddress") or meta.get("description") or meta.get("signal") or "This facility"
     user_context = (js_str(solution).strip() if solution else "") or "(empty — no solution/role on file. Apply EMPTY USER CONTEXT HANDLING for context-dependent questions.)"
     return (
-        load_prompt("ask-automatisor-facility.md")
+        load_prompt("ask/facility.md")
         .replace("{{CONTEXT_HIGH}}", s["high"])
         .replace("{{CONTEXT_ALL}}", s["all"])
         .replace("{{USER_CONTEXT}}", user_context)
         .replace("{{FACILITY_LABEL}}", label)
+        .replace(
+            "{{RESEARCH_LEVEL}}",
+            f"\n{level_note.replace('{{MICRO_NO_ANSWER}}', micro_no_answer(meta.get('researchState'))).strip()}\n" if level_note else "",
+        )
     )
+
+
+async def build_facility_report_prompt(user: CurrentUser, team_id: str, account_id, context_scope, signal_meta: dict | None) -> str:
+    """The full level loads the team's research report; a lower level (micro) answers only from the
+    evidence it was given, so other teams' research never leaks in. The solution loads at every level."""
+    if _level_note(signal_meta):
+        return build_facility_system_prompt(None, signal_meta, await _solution_or_empty(user, team_id))
+    ctx, solution = await asyncio.gather(get_ask_context(user.db, team_id, account_id, context_scope), _solution_or_empty(user, team_id))
+    return build_facility_system_prompt(ctx, signal_meta, solution)
 
 
 def build_icp_system_prompt(icp_context: dict, signal_meta: dict, topic, icp_pass: str = "follow_up", is_first_reply: bool = False) -> str:
@@ -231,7 +300,7 @@ def build_signal_system_prompt(ctx: dict, signal_meta: dict | None, scope, solut
     meta = signal_meta or {}
     focus = f"{meta['signal']}{' — ' + js_str(meta['description']) if meta.get('description') else ''}" if meta.get("signal") else "General inquiry"
     return (
-        load_prompt("ask-automatisor.md")
+        load_prompt("ask/automatisor.md")
         .replace("{{CONTEXT_HIGH}}", s["high"])
         .replace("{{CONTEXT_ALL}}", s["all"])
         .replace("{{FOCUS_SIGNAL}}", js_str(focus))
@@ -255,12 +324,19 @@ async def _system_prompt(
 ) -> str:
     """Prompt for one Ask reply. Shared by the owner path and the shared-chat path."""
     db = user.db
-    if is_facilities_portfolio_topic(topic):
+    if is_reply_draft_topic(topic):
+        from app.domain.nylas.campaign import acting_user_id
+        from app.domain.reply_draft import build_reply_draft_prompt, is_reply_draft_request
+
+        # Each new reply in the person's chat gets the full "why this draft" answer.
+        system_prompt = await build_reply_draft_prompt(
+            await acting_user_id(user), team_id, account_id, signal_meta, is_first or is_reply_draft_request(user_text)
+        )
+    elif is_facilities_portfolio_topic(topic):
         research, solution = await asyncio.gather(get_facilities_ask_context(db, team_id, user_text), _solution_or_empty(user, team_id))
         system_prompt = build_facilities_portfolio_system_prompt(research, solution)
     elif is_facility_report_topic(topic):
-        ctx, solution = await asyncio.gather(get_ask_context(db, team_id, account_id, context_scope), _solution_or_empty(user, team_id))
-        system_prompt = build_facility_system_prompt(ctx, signal_meta, solution)
+        system_prompt = await build_facility_report_prompt(user, team_id, account_id, context_scope, signal_meta)
     elif is_icp_topic(topic):
         icp_ctx = await get_icp_ask_context(
             db, team_id, meta.get("icpCriteria"), meta.get("segmentName"), meta.get("segmentFitment"), meta.get("matches"),
@@ -288,7 +364,7 @@ async def _assistant_reply(
         meta["siteIdsInclude"] = icp_site_ids
     system_prompt = await _system_prompt(user, team_id, topic, account_id, context_scope, signal_meta, meta, user_text, is_first, effective_pass)
     api_messages = [
-        {"role": "system", "content": f"{load_prompt('ask-rulebook.md').strip()}\n\n---\n\n{system_prompt.strip()}"},
+        {"role": "system", "content": system_message(topic, system_prompt)},
         *({"role": m["role"], "content": m["content"]} for m in prior[-MAX_HISTORY:] if m.get("role") in ("user", "assistant") and m.get("content")),
         {"role": "user", "content": user_text},
     ]

@@ -1,16 +1,19 @@
 import { useEffect, useState } from 'react'
 import { Typography, Tooltip, Space } from 'antd'
 import {
+  AppstoreOutlined,
   BankOutlined,
   ShopOutlined,
   CheckSquareOutlined,
   FileSearchOutlined,
   MailOutlined,
+  MessageOutlined,
   SettingOutlined,
   UserOutlined,
   // QuestionCircleOutlined,
   TeamOutlined,
   PlayCircleOutlined,
+  ReadOutlined,
 } from '@ant-design/icons'
 import iconLogo from './assets/automatisor-logo-short.png'
 import wordmarkLogo from './assets/automatisor-wordmark.png'
@@ -24,29 +27,38 @@ const WORDMARK_HEIGHT = 16
 
 const { Text } = Typography
 
+// The sidebar, top to bottom: Market Watch, then the Pipeline and Records sections, then Recent chats.
 const mainNavItems = [
-  { id: 'accounts', label: 'Accounts', icon: <BankOutlined /> },
-  { id: 'facilities', label: 'Facilities', icon: <ShopOutlined /> },
-  { id: 'people', label: 'People', icon: <TeamOutlined /> },
-
+  // { id: 'ask', label: 'Ask Automatisor', icon: <QuestionCircleOutlined /> },
+  { id: 'news', label: 'Market Watch', icon: <ReadOutlined /> },
 ]
 
-const opportunityItems = [
-  { id: 'discovery', label: 'Discover', icon: <FileSearchOutlined /> },
-  { id: 'qualify', label: 'Qualify', icon: <CheckSquareOutlined /> },
-  { id: 'prospect', label: 'Prospect', icon: <MailOutlined /> },
+const navSections = [
+  {
+    title: 'Pipeline',
+    items: [
+      { id: 'discovery', label: 'Discover', icon: <FileSearchOutlined /> },
+      { id: 'qualify', label: 'Qualify', icon: <CheckSquareOutlined /> },
+      { id: 'prospect', label: 'Prospect', icon: <MailOutlined /> },
+    ],
+  },
+  {
+    title: 'Records',
+    items: [
+      { id: 'accounts', label: 'Accounts', icon: <BankOutlined /> },
+      { id: 'facilities', label: 'Facilities', icon: <ShopOutlined /> },
+      { id: 'people', label: 'People', icon: <TeamOutlined /> },
+      { id: 'conversations', label: 'Conversations', icon: <MessageOutlined /> },
+    ],
+  },
 ]
-
-function opportunityNavItems() {
-  return opportunityItems
-}
 
 const gettingStartedItems = [
   { id: 'getting-started', label: 'Getting Started', icon: <PlayCircleOutlined /> },
 ]
 
 const bottomItems = [
-  //{ id: 'integrations', label: 'Integrations', icon: <AppstoreOutlined /> },
+  { id: 'integrations', label: 'Integrations', icon: <AppstoreOutlined /> },
   { id: 'settings', label: 'Settings', icon: <SettingOutlined /> },
   { id: 'profile', label: 'Profile', icon: <UserOutlined /> },
 ]
@@ -98,8 +110,8 @@ function NavigationPanel({
   const [collapsed, setCollapsed] = useState(false)
   const startItems = showGettingStarted ? gettingStartedItems : []
 
-  const opportunityItems = opportunityNavItems()
-  const activeItem = [...startItems, ...mainNavItems, ...opportunityItems, ...bottomItems]
+  const sectionItems = navSections.flatMap((section) => section.items)
+  const activeItem = [...startItems, ...mainNavItems, ...sectionItems, ...bottomItems]
     .filter((item) => !item.opensSupport)
     .find((item) => item.id === activeNavId)
 
@@ -155,24 +167,27 @@ function NavigationPanel({
           ))}
         </Space>
 
-        <div style={{ marginTop: 16 }}>
-          <div style={{ height: 20, paddingLeft: 12, overflow: 'hidden', visibility: collapsed ? 'hidden' : 'visible' }}>
-            <Text type="secondary" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>
-              Automation Projects
-            </Text>
+        {navSections.map((section) => (
+          <div key={section.title} style={{ marginTop: 16 }}>
+            {/* Same small grey heading as "Recent chats". */}
+            <div style={{ height: 20, paddingLeft: 12, overflow: 'hidden', visibility: collapsed ? 'hidden' : 'visible' }}>
+              <Text type="secondary" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>
+                {section.title}
+              </Text>
+            </div>
+            <Space orientation="vertical" size={2} style={{ width: '100%', marginTop: 4 }}>
+              {section.items.map((item) => (
+                <NavItem
+                  key={item.id}
+                  {...item}
+                  collapsed={collapsed}
+                  active={item.id === activeNavId}
+                  onClick={() => onNavChange(item.id)}
+                />
+              ))}
+            </Space>
           </div>
-          <Space orientation="vertical" size={2} style={{ width: '100%', marginTop: 4 }}>
-            {opportunityItems.map((item) => (
-              <NavItem
-                key={item.id}
-                {...item}
-                collapsed={collapsed}
-                active={item.id === activeNavId}
-                onClick={() => onNavChange(item.id)}
-              />
-            ))}
-          </Space>
-        </div>
+        ))}
 
         <RecentChats
           collapsed={collapsed}

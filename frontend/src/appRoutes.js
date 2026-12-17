@@ -13,17 +13,20 @@ export const PATH = {
   discover: '/discover',
   accounts: '/accounts',
   people: '/people',
+  conversations: '/conversations',
   settings: '/settings',
   profile: '/profile',
   gettingStarted: '/getting-started',
   users: '/users',
   prospect: '/prospect',
   facilities: '/facilities',
+  news: '/news',
+  integrations: '/integrations',
 }
 
 const LEGACY_PROSPECT_PREFIX = '/prospect-2'
 
-const AUTH_PATHS = new Set([PATH.login, PATH.signup, PATH.confirmEmail, PATH.resetPassword])
+const AUTH_PATHS = new Set([PATH.login, PATH.signup])
 
 const NAV_TO_PATH = {
   qualify: PATH.qualify,
@@ -31,11 +34,15 @@ const NAV_TO_PATH = {
   accounts: PATH.accounts,
   facilities: PATH.facilities,
   people: PATH.people,
+  conversations: PATH.conversations,
+  news: PATH.news,
   prospect: PATH.prospect,
   'getting-started': PATH.gettingStarted,
+  integrations: PATH.integrations,
   settings: PATH.settings,
   profile: PATH.profile,
   requests: PATH.users,
+  integrations: PATH.integrations,
 }
 
 export function normalizePath(pathname) {
@@ -67,8 +74,12 @@ export function navIdFromPathname(pathname) {
   if (path === PATH.qualify) return 'qualify'
   if (path === PATH.accounts) return 'accounts'
   if (path === PATH.people) return 'people'
+  if (path === PATH.conversations) return 'conversations'
+  if (path === PATH.news) return 'news'
+  if (path === PATH.integrations) return 'integrations'
   if (path === PATH.settings) return 'settings'
   if (path === PATH.profile) return 'profile'
+  if (path === PATH.integrations) return 'integrations'
   return null
 }
 
@@ -133,27 +144,18 @@ export function isSetupPath(pathname) {
 /** Path an auth step belongs on. Email entry stays on whichever auth path is open. */
 export function pathForAuthStep(step) {
   switch (step) {
-    case 'signin':
-    case 'reset-sent':
-      return PATH.login
     case 'details':
-    case 'signup-password':
-    case 'finish-auth-signup':
     case 'accept-policies':
     case 'signup-finishing':
       return PATH.signup
-    case 'confirm-email':
-      return PATH.confirmEmail
-    case 'new-password':
-      return PATH.resetPassword
+    case 'code':
+      return PATH.login
     default:
       return null
   }
 }
 
-export function initialAuthStep(pathname, { passwordRecovery, emailVerificationRequired, policyCompletionOnly, signupPoliciesAckOnFile }) {
-  if (passwordRecovery || normalizePath(pathname) === PATH.resetPassword) return 'new-password'
-  if (emailVerificationRequired || normalizePath(pathname) === PATH.confirmEmail) return 'confirm-email'
+export function initialAuthStep(_pathname, { policyCompletionOnly, signupPoliciesAckOnFile }) {
   if (policyCompletionOnly && signupPoliciesAckOnFile) return 'signup-finishing'
   if (policyCompletionOnly) return 'accept-policies'
   return 'email'
@@ -169,9 +171,7 @@ export function resolveRequiredPath({
   abmUser,
   abmUserLoading,
   authInProgress,
-  showPasswordSetup,
   needsPolicyCompletion,
-  needsEmailVerification,
   onboardingDue,
   tenancyState,
   planGate,
@@ -181,18 +181,14 @@ export function resolveRequiredPath({
   if (session === undefined) return null
   if (session && abmUserLoading && !abmUser) return null
 
-  if (showPasswordSetup) return path === PATH.resetPassword ? null : PATH.resetPassword
-  // Email confirmation before policy. AuthPage uses the same order; the reverse
-  // ping-pongs /confirm-email and /signup and cancels the verify request.
-  if (needsEmailVerification) return path === PATH.confirmEmail ? null : PATH.confirmEmail
   if (needsPolicyCompletion) return path === PATH.signup ? null : PATH.signup
 
-  // abmUser alone is enough to enter the app; React `session` can lag behind signInWithPassword.
+  // abmUser alone is enough to enter the app; React `session` can lag behind verifyOtp.
   const loggedOut = !abmUser && !session
-  const unverified = Boolean(abmUser && !abmUser.user_verified && !needsPolicyCompletion && !showPasswordSetup)
+  const unverified = Boolean(abmUser && !abmUser.user_verified && !needsPolicyCompletion)
   if (authInProgress && isAuthPath(path)) return null
   if (loggedOut || unverified) {
-    if (path === PATH.login || path === PATH.signup || path === PATH.confirmEmail) return null
+    if (path === PATH.login || path === PATH.signup) return null
     return PATH.login
   }
 

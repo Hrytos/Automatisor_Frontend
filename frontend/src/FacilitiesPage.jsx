@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 
 import { Typography, Table, Tag, Tooltip, Space, Avatar, Button, Spin, Alert, Breadcrumb, Modal, message } from 'antd'
 
@@ -11,6 +12,8 @@ import {
   EyeOutlined,
 
   FileTextOutlined,
+
+  FolderAddOutlined,
 
   ShareAltOutlined,
 
@@ -49,11 +52,23 @@ import SignalsInsightsIcon from './SignalsInsightsIcon.jsx'
 
 import Drawer from './AppDrawer.jsx'
 
-import AddFacilityPanel from './AddFacilityPanel.jsx'
+import { PATH } from './appRoutes.js'
+import CreateCampaignDrawer from './components/CreateCampaignDrawer.jsx'
 
 import { updateFacility } from './api/facilities.js'
 
-import { listIcpSegments, computeSiteIcpFitCounts, computeSiteIcpFitPercent, segmentMatchedSiteIds, siteFitmentInSegment } from './api/icp.js'
+import { icpFacilityContextScope } from './api/icpAskContext.js'
+import {
+  icpMatchAccountId,
+  icpMatchSiteId,
+  listIcpSegments,
+  computeSiteIcpFitCounts,
+  computeSiteIcpFitPercent,
+  normalizeSiteIdFilter,
+  segmentMatchedSiteIds,
+  siteFitmentInSegment,
+} from './api/icp.js'
+import IfpSegmentCriteriaExpand from './components/IfpSegmentCriteriaExpand.jsx'
 import { FitCell, FitCountBars, hasFitCounts, ICP_FIT_BANDS, ICP_FIT_TAG, SOLUTION_FIT_FILTERS, SOLUTION_FIT_TAG } from './FitCountBars.jsx'
 import PortfolioMetricCell from './PortfolioMetricCell.jsx'
 import { resolvePortfolioCellState } from './lib/portfolioCellState.js'
@@ -84,14 +99,18 @@ import {
 
 import { getCurrentAbmUser } from './lib/abmUser.js'
 import {
+  formatResearchQueuedMessage,
+  formatResearchSlotUsage,
   getTeamPlanContext,
   isFacilityPlanQueued,
   processingGateFromPlanContext,
   refreshTeamPlanContext,
 } from './plans/index.js'
 import { facilityAddressToScope } from './utils/contextSerialize.js'
-import { CHAT_TOPIC } from './services/askAutomatisorChat.js'
+import { CHAT_TOPIC, ICP_ASK_SITE_INITIAL_QUESTION } from './services/askAutomatisorChat.js'
 import ProcessingTimeline from './components/ProcessingTimeline.jsx'
+import { confirmResearch } from './components/confirmResearch.js'
+import { RESEARCH_STATE, siteResearchState } from './lib/researchState.js'
 import { removeFacilityFromPortfolio, removalFollowUp } from './api/portfolioRemoval.js'
 import { subscribePortfolioChanged } from './lib/portfolioEvents.js'
 
@@ -212,6 +231,7 @@ function researchRank(status) {
 
 
 
+/** `status` is a RESEARCH_STATE from siteResearchState (lib/researchState.js). */
 function ResearchTag({ status, startedAt, onOpenResearch, onRequest }) {
 
   if (status === 'done') {
@@ -248,7 +268,7 @@ function ResearchTag({ status, startedAt, onOpenResearch, onRequest }) {
 
       <CaretRightFilled />
 
-      Request
+      Research
 
     </Tag>
 
@@ -258,7 +278,7 @@ function ResearchTag({ status, startedAt, onOpenResearch, onRequest }) {
 
 
 
-function RowActions({ accountId, removing, onRemove }) {
+function RowActions({ accountId, onCampaign, removing, onRemove }) {
 
   const [shareOpen, setShareOpen] = useState(false)
 
@@ -279,6 +299,9 @@ function RowActions({ accountId, removing, onRemove }) {
           <FileTextOutlined style={{ cursor: 'pointer' }} onClick={() => setNotesOpen(true)} />
 
         </Tooltip>
+        <Tooltip title="Create campaign">
+          <FolderAddOutlined style={{ cursor: 'pointer' }} onClick={onCampaign} />
+        </Tooltip>
 
         <Tooltip title="Star">
 
@@ -294,7 +317,7 @@ function RowActions({ accountId, removing, onRemove }) {
 
         </Tooltip>
 
-        <Tooltip title="Remove facility">
+        <Tooltip title="Delete facility">
 
           <DeleteOutlined
             style={{ cursor: removing ? 'default' : 'pointer' }}
@@ -322,6 +345,22 @@ function RowActions({ accountId, removing, onRemove }) {
 
 
 function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter }) {
+  const navigate = useNavigate()
+  const [campaignSites, setCampaignSites] = useState(null)
+  // Create campaign for one facility: the facility and its account.
+  const openCampaignFor = (row) => {
+    const siteId = row?.siteId || row?.facilityKey
+    if (!row?.accountId || !siteId) return
+    setCampaignSites([
+      {
+        accountId: row.accountId,
+        siteId,
+        accountName: row.account?.name || '',
+        accountLogo: row.account?.logo || '',
+        address: row.address || row.fullAddress || '',
+      },
+    ])
+  }
 
   const [facilities, setFacilities] = useState([])
 
@@ -330,12 +369,12 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
   const [error, setError] = useState(null)
 
   const [chatKey, setChatKey] = useState(null)
+  const [icpAskKey, setIcpAskKey] = useState(null)
 
   const [removingKey, setRemovingKey] = useState(null)
 
   const [portfolioAskOpen, setPortfolioAskOpen] = useState(false)
 
-  const [addFacilityOpen, setAddFacilityOpen] = useState(false)
 
 
   const [activeTableSort, setActiveTableSort] = useState({ column: 'solution', dir: DEFAULT_FIT_SORT_DIR })
@@ -533,11 +572,30 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
   }, [isActive])
 
   useEffect(() => {
+    if (!filter?.segment) setIcpAskKey(null)
+  }, [filter?.segment])
+
+  useEffect(() => {
     const keys = new Set(facilities.map((row) => row.key))
     if (chatKey && !keys.has(chatKey)) setChatKey(null)
     if (signalsPanelRow?.key && !keys.has(signalsPanelRow.key)) setSignalsPanelRow(null)
     if (icpFitPanelRow?.key && !keys.has(icpFitPanelRow.key)) setIcpFitPanelRow(null)
-  }, [facilities, chatKey, signalsPanelRow, icpFitPanelRow])
+    if (icpAskKey && !keys.has(icpAskKey)) setIcpAskKey(null)
+  }, [facilities, chatKey, signalsPanelRow, icpFitPanelRow, icpAskKey])
+
+  // The page stays loaded while hidden: reload facilities and the slot banner
+  // when it is shown again.
+  const wasActiveRef = useRef(isActive)
+  useEffect(() => {
+    const cameBack = isActive && !wasActiveRef.current
+    wasActiveRef.current = isActive
+    if (!cameBack) return
+    refreshPlanContext()
+      .catch(() => null)
+      .finally(() => {
+        refreshFacilitiesRef.current().catch((err) => console.error('Failed to refresh facilities on return', err))
+      })
+  }, [isActive, refreshPlanContext])
 
   useEffect(() => {
     return subscribePortfolioChanged(() => {
@@ -555,23 +613,25 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
     const siteId = row?.siteId || row?.facilityKey
     if (!row?.accountId || !siteId || removingKey) return
     Modal.confirm({
-      title: 'Remove this facility?',
+      title: 'Delete this facility?',
       content: (
         <>
           <div>
-            This action removes this facility from your pipeline. It will also be removed from ideal
-            facility profiles and campaigns where this facility exists.
+            This removes the facility from your pipeline. Ideal facility profiles and campaigns that
+            only included it are archived. A profile or campaign that still has other facilities stays
+            active.
           </div>
           <div style={{ marginTop: 12 }}>Are you sure you want to proceed?</div>
         </>
       ),
-      okText: 'Remove',
+      okText: 'Delete',
       okButtonProps: { danger: true },
       onOk: async () => {
         setRemovingKey(row.key)
         if (chatKey === row.key) setChatKey(null)
         if (signalsPanelRow?.key === row.key) setSignalsPanelRow(null)
         if (icpFitPanelRow?.key === row.key) setIcpFitPanelRow(null)
+        if (icpAskKey === row.key) setIcpAskKey(null)
         try {
           const { backfill } = await removeFacilityFromPortfolio(row.accountId, siteId)
           message.success(removalFollowUp(backfill, 'facility'))
@@ -613,20 +673,26 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
   const startResearch = async (row) => {
 
     const siteId = row?.siteId || row?.facilityKey
-    if (
-      !row?.accountId ||
-      row.preAssessmentStatus === 'running' ||
-      row.preAssessmentStatus === 'done' ||
-      isFacilityQueued(row)
-    ) {
+    // The same rule as the Request button: when it shows, the click must work. A site that was
+    // only saved shows Request even when its research is done or running (for another team, or before).
+    const state = siteResearchState({
+      inTeam: true,
+      requestedAt: row?.researchRequestedAt,
+      planQueued: Boolean(row?.planQueued ?? isFacilityQueued(row)),
+      status: row?.preAssessmentStatus,
+    })
+    if (!row?.accountId || state !== RESEARCH_STATE.REQUEST) {
       return
     }
+
+    // Request uses a plan slot: say so first.
+    if (!(await confirmResearch(planContext))) return
 
 
 
     setFacilities((prev) =>
 
-      prev.map((f) => (f.key === row.key ? { ...f, preAssessmentStatus: 'running' } : f)),
+      prev.map((f) => (f.key === row.key ? { ...f, preAssessmentStatus: 'running', researchStartedAt: f.preAssessmentStatus === 'running' ? f.researchStartedAt : new Date().toISOString() } : f)),
 
     )
 
@@ -634,7 +700,20 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
 
     try {
 
-      await runFacilityResearch(row.accountId, row.facilityKey)
+      const run = await runFacilityResearch(row.accountId, row.facilityKey)
+      if (run?.queued) {
+        // Over the plan limit: nothing starts now, the row shows Queued.
+        setFacilities((prev) => prev.map((f) => (f.key === row.key ? { ...f, preAssessmentStatus: '' } : f)))
+        const plan = await refreshPlanContext()
+        message.warning(formatResearchQueuedMessage(plan || planContext), 8)
+        return
+      }
+      if (run?.done) {
+        // Research was already done (for another team): it opens now, no countdown.
+        await refreshPlanContext()
+        await refreshFacilities()
+        return
+      }
 
       await refreshPlanContext()
 
@@ -642,7 +721,7 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
 
         facilitiesRef.current.map((f) =>
 
-          f.key === row.key ? { ...f, preAssessmentStatus: 'running' } : f,
+          f.key === row.key ? { ...f, preAssessmentStatus: 'running', researchStartedAt: f.preAssessmentStatus === 'running' ? f.researchStartedAt : new Date().toISOString() } : f,
 
         ),
 
@@ -676,16 +755,6 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
   const icpFitFor = (row) =>
     computeSiteIcpFitPercent(row.accountId, row.siteId || row.facilityKey, icpSegments)
 
-  const filteredSegment = filter?.segment
-    ? icpSegments.find((segment) => segment.segment === filter.segment) || null
-    : null
-  const siteSegmentFit = (row) =>
-    filteredSegment
-      ? siteFitmentInSegment(filteredSegment, row.accountId, row.siteId || row.facilityKey)
-      : null
-
-
-
   let displayedFacilities = facilities
 
   if (filter?.segment) {
@@ -711,6 +780,14 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
     displayedFacilities = displayedFacilities.filter((f) => f.account?.name === filter.accountName)
 
   }
+
+  const filteredSegment = filter?.segment
+    ? icpSegments.find((segment) => segment.segment === filter.segment) || null
+    : null
+  const siteSegmentFit = (row) =>
+    filteredSegment
+      ? siteFitmentInSegment(filteredSegment, row.accountId, row.siteId || row.facilityKey)
+      : null
 
   const hiddenByQueue = (row) => Boolean(row.planQueued ?? isFacilityQueued(row))
 
@@ -808,6 +885,24 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
 
     : undefined
 
+  const icpAskRow = facilities.find((row) => row.key === icpAskKey) || null
+  const icpAskSiteId = icpAskRow
+    ? normalizeSiteIdFilter(icpAskRow.siteId || icpAskRow.facilityKey)
+    : ''
+  const icpAskSignalMeta =
+    icpAskRow && filteredSegment
+      ? {
+          icpCriteria: filteredSegment.criteria,
+          segmentName: filteredSegment.segment,
+          segmentFitment: siteFitmentInSegment(filteredSegment, icpAskRow.accountId, icpAskSiteId),
+          matches: (filteredSegment.matches || []).filter(
+            (m) =>
+              icpMatchAccountId(m) === String(icpAskRow.accountId || '') && icpMatchSiteId(m) === icpAskSiteId,
+          ),
+          siteIdFilter: icpAskSiteId,
+        }
+      : undefined
+
   const columns = [
 
     {
@@ -847,6 +942,7 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
               state={iconState}
               title="Site signals & insights"
               processingLabel="Research in progress…"
+              emptyLabel="Signals unlock when this facility is researched"
               onClick={() => setSignalsPanelRow(row)}
             />
             <Tooltip title={address}>
@@ -931,13 +1027,19 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
       width: 160,
 
       render: (status, row) => {
-        if (row.planQueued ?? isFacilityQueued(row)) {
+        const state = siteResearchState({
+          inTeam: true,
+          requestedAt: row.researchRequestedAt,
+          planQueued: Boolean(row.planQueued ?? isFacilityQueued(row)),
+          status,
+        })
+        if (state === RESEARCH_STATE.QUEUED) {
           return <Tag style={preAssessmentTagStyle}>Queued</Tag>
         }
         return (
           <ResearchTag
-            status={status}
-            startedAt={row.portfolioCreatedAt}
+            status={state}
+            startedAt={row.researchStartedAt || row.portfolioCreatedAt}
             onOpenResearch={() => onOpenFacility?.(row)}
             onRequest={() => startResearch(row)}
           />
@@ -1003,13 +1105,14 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
 
       title: (
         <IfpColumnTitle
+          count={filteredSegment ? 1 : icpSegments.length}
           suffix={<SortToggleIcon direction={icpFitSortDir} onClick={() => toggleSort('icp')} />}
         />
       ),
 
       key: 'icpFit',
 
-      width: 180,
+      width: filteredSegment ? 200 : 180,
 
       align: 'center',
 
@@ -1026,13 +1129,16 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
           const fitment = siteSegmentFit(row)
           if (!fitment) return <Text type="secondary">—</Text>
           return (
-            <Tag
-              color={ICP_FIT_TAG[fitment]}
-              style={{ cursor: 'pointer', marginInlineEnd: 0 }}
-              onClick={() => setIcpFitPanelRow(row)}
-            >
-              {fitment}
-            </Tag>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+              <Tag
+                color={ICP_FIT_TAG[fitment]}
+                style={{ cursor: 'pointer', marginInlineEnd: 0 }}
+                onClick={() => setIcpFitPanelRow(row)}
+              >
+                {fitment}
+              </Tag>
+              <AskTag onClick={() => setIcpAskKey(row.key)} />
+            </div>
           )
         }
         const counts = computeSiteIcpFitCounts(row.accountId, row.siteId || row.facilityKey, icpSegments)
@@ -1076,6 +1182,7 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
       render: (_, row) => (
         <RowActions
           accountId={row.accountId}
+          onCampaign={() => openCampaignFor(row)}
           removing={removingKey === row.key}
           onRemove={() => removeFacility(row)}
         />
@@ -1106,6 +1213,11 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
             and take actions.
 
           </Text>
+          {formatResearchSlotUsage(planContext) ? (
+            <Text type="secondary" style={{ display: 'block', marginTop: 4, fontSize: 13 }}>
+              {formatResearchSlotUsage(planContext)} Facilities saved from Discover don't use a slot until you request research. Add facility and Add account start research, so they use a slot.
+            </Text>
+          ) : null}
 
         </div>
 
@@ -1113,7 +1225,7 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
 
           <AskButton onClick={() => setPortfolioAskOpen(true)} />
 
-          <Button type="primary" onClick={() => setAddFacilityOpen(true)}>
+          <Button type="primary" onClick={() => navigate(PATH.discover)}>
 
             + Add Facility
 
@@ -1150,6 +1262,12 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
         </Space>
 
       )}
+
+      {filteredSegment ? (
+        <div style={{ marginBottom: 16, maxWidth: '100%' }}>
+          <IfpSegmentCriteriaExpand row={filteredSegment} cardsOnly />
+        </div>
+      ) : null}
 
       {loading ? (
 
@@ -1188,24 +1306,11 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
 
       )}
 
-      <AddFacilityPanel
-
-        open={addFacilityOpen}
-
-        onClose={() => setAddFacilityOpen(false)}
-
-        onAdded={async (plan) => {
-
-          if (plan) setPlanContext(plan)
-
-          const rows = await refreshFacilities()
-
-          kickBackgroundJobs(rows)
-
-          if (!plan) await refreshPlanContext()
-
-        }}
-
+      <CreateCampaignDrawer
+        open={!!campaignSites}
+        onClose={() => setCampaignSites(null)}
+        sites={campaignSites}
+        source="facilities"
       />
 
       <AskAutomatisorPanel
@@ -1276,6 +1381,24 @@ function FacilitiesPage({ isActive = true, onOpenFacility, filter, onClearFilter
 
         }
 
+      />
+
+      <AskAutomatisorPanel
+        key={icpAskKey}
+        open={!!icpAskRow && !!filteredSegment}
+        onClose={() => setIcpAskKey(null)}
+        accountId={icpAskRow?.accountId}
+        contextScope={
+          icpAskRow && filteredSegment
+            ? icpFacilityContextScope(filteredSegment.icpId, icpAskSiteId)
+            : ''
+        }
+        topic={CHAT_TOPIC.FACILITY_ICP}
+        icpId={filteredSegment?.icpId || ''}
+        siteRef={icpAskSiteId}
+        signalMeta={icpAskSignalMeta}
+        initialQuestion={ICP_ASK_SITE_INITIAL_QUESTION}
+        titleSuffix="ideal facility profile"
       />
 
       <Drawer

@@ -29,11 +29,14 @@ CHAT_TOPIC = {
     "FACILITY_REPORT": "facility report",
     "FACILITIES": "facilities",
     "DISCOVERY": "discovery",
+    # Conversations: the drafted next reply to one prospect, and the chat about it.
+    "REPLY_DRAFT": "reply draft",
 }
 T = CHAT_TOPIC
 ARCHIVE_REASON_SOLUTION_CHANGE = "solution_change"
 SOLUTION_STALE_TOPICS = [
     T["ACCOUNT_SIGNALS"], T["FACILITY_SIGNALS"], T["FITMENT"], T["MESSAGING_SIGNALS"], T["MESSAGING_STRATEGY"], T["FACILITY_REPORT"], T["FACILITIES"],
+    T["REPLY_DRAFT"],
 ]
 SESSION_SELECT = (
     "session_id, title, created_at, updated_at, topic, site_id, account_id, icp_id, signal, messages, archived_at, "
@@ -102,6 +105,8 @@ def chat_identity_ready(ident: dict) -> bool:
         return bool(i and s)
     if topic in (T["MESSAGING_SIGNALS"], T["MESSAGING_STRATEGY"], T["FACILITY_REPORT"]):
         return bool(a)
+    if topic == T["REPLY_DRAFT"]:
+        return bool(a and sig)
     return topic == T["FACILITIES"]
 
 
@@ -130,6 +135,8 @@ def _apply_identity(query, ident: dict):
         return query.eq("site_id", ident["site_id"]) if ident.get("site_id") else query
     if t == T["FACILITIES"]:
         return query.is_("account_id", "null").is_("site_id", "null").is_("icp_id", "null")
+    if t == T["REPLY_DRAFT"]:
+        return query.eq("account_id", ident["account_id"]).eq("signal", ident["signal"])
     return query
 
 
@@ -523,4 +530,62 @@ async def list_discovery_sessions(user: CurrentUser, team_id: str) -> list[dict]
         data = await rows(owner.select(SESSION_SELECT).eq("topic", T["DISCOVERY"]).order("updated_at", desc=True))
     except APIError as err:
         raise AppError(f"Failed to list discovery sessions: {err.message}") from err
-    return [{**r, "turns": len(public_chat_messages(r.get("messages")))} for r in data]
+    out = []
+    for r in data:
+        messages = public_chat_messages(r.get("messages"))
+        first = next((m.get("content") for m in messages if isinstance(m, dict) and m.get("role") == "user"), "")
+        # firstQuery names the session in Discover's recent searches.
+        out.append({**r, "turns": len(messages), "firstQuery": str(first or "").strip()})
+    return out
+
+
+# ---------- reply-draft chats: the seller's reply box ----------
+# Kept on the chat row itself, in ask_context.signalMeta.replyBoxText, with replyBoxFor naming
+# the reply it answers (one chat holds every reply to a person). Chat turns write the same
+# fields (the Ask panel sends the reply box with every question), so one place holds the
+# latest text.
+
+
+@endpoint("chats")
+async def get_reply_draft_edit(user: CurrentUser, session_id: str = "", draft_key: str = "") -> str | None:
+    if not session_id:
+        return None
+    try:
+        data = await maybe_one(user.db.from_("automatisor_chatbot").select("ask_context").eq("session_id", session_id))
+    except APIError:
+        return None
+    if not data:
+        return None
+    ctx = data.get("ask_context") if isinstance(data.get("ask_context"), dict) else {}
+    meta = ctx.get("signalMeta") if isinstance(ctx.get("signalMeta"), dict) else {}
+    # Text typed for an earlier reply is not an edit of this one.
+    if draft_key and meta.get("replyBoxFor") != draft_key:
+        return None
+    value = meta.get("replyBoxText")
+    # An empty box is not an edit: Automatisor's latest draft shows instead.
+    return value if isinstance(value, str) and value.strip() else None
+
+
+@endpoint("chats")
+async def save_reply_draft_edit(user: CurrentUser, session_id: str = "", text: str = "", draft_key: str = "") -> dict:
+    """Save the reply box on its own draft chat row. Only the chat's owner can write it."""
+    try:
+        data = await maybe_one(user.db.from_("automatisor_chatbot").select("ask_context").eq("session_id", session_id))
+    except APIError as err:
+        raise AppError(err.message) from err
+    if not data:
+        raise AppError("Draft chat not found")
+    ctx = data.get("ask_context") if isinstance(data.get("ask_context"), dict) else {}
+    meta = ctx.get("signalMeta") if isinstance(ctx.get("signalMeta"), dict) else {}
+    try:
+        updated = await rows(
+            user.db.from_("automatisor_chatbot")
+            .update({"ask_context": {**ctx, "signalMeta": {**meta, "replyBoxText": text, "replyBoxFor": draft_key or None}}})
+            .eq("session_id", session_id)
+            .select("session_id")
+        )
+    except APIError as err:
+        raise AppError(err.message) from err
+    if not updated:
+        raise AppError("Could not save the draft")
+    return {"ok": True}

@@ -281,3 +281,118 @@ async def trigger_run(user: CurrentUser, team_id: str = "", account_id: str = ""
         log.warning("[research-trigger] Run not started: %s %s", res.status_code, (data or {}).get("error"))
         raise AppError((data or {}).get("error") or f"Research trigger failed ({res.status_code})", res.status_code if res.status_code < 500 else 502)
     return data if isinstance(data, dict) else {}
+
+
+# ---------- requesting research on a site (port of services/requestResearch.js) ----------
+#
+# The one way to request research on a site. Request on Facilities and the account panel,
+# Research on Discover, and Add facility / Add account all end here.
+#
+# request_site_research:
+#   1. puts the site in the team's Facilities if it is not there yet
+#   2. records this team's request (research_requested_at), once: this is what uses a plan
+#      slot, oldest request first
+#   3. checks the slot:
+#      - no slot free -> 'queued'. Nothing is sent or started now. When a slot opens (upgrade,
+#        or a site removed), backfill calls start_site_research for it.
+#      - research already done (maybe for another team) -> 'done': Slack is told and the
+#        shared results are pulled in, but no countdown.
+#      - otherwise -> start_site_research -> 'running' (ETA countdown)
+
+REQUEST_RUNNING, REQUEST_QUEUED, REQUEST_DONE = "running", "queued", "done"
+
+
+async def _tell_research_team(user: CurrentUser, team_id: str, account_id: str, site_id: str, start_run: bool) -> None:
+    """Slack message, plus (with start_run) the server research run. Never raises."""
+    from app.core.tasks import spawn
+
+    if start_run:
+        spawn(trigger_run(user, team_id=team_id, account_id=account_id, site_id=site_id), "research-trigger")
+    try:
+        await notify_request(user, team_id=team_id, account_id=account_id, site_id=site_id)
+    except Exception as err:  # noqa: BLE001
+        log.warning("[research-notify] notification failed: %s", err)
+
+
+def _run_pipelines(user: CurrentUser, team_id: str, account_id: str, site_id: str, address: str) -> None:
+    """Steps that turn the server's results into signals, fit and ICP (run in the background)."""
+    from app.core.tasks import spawn
+    from app.domain.research_pipeline import process_account_pipeline, process_site_pipeline
+
+    spawn(process_account_pipeline(user, account_id, team_id), "account-pipeline")
+    spawn(process_site_pipeline(user, account_id, site_id, team_id, address=address), "site-pipeline")
+
+
+async def start_site_research(user: CurrentUser, team_id: str, account_id: str, site_id: str, address: str = "") -> str:
+    """Start research on a site that has a slot. Returns when the countdown started."""
+    from app.domain.facilities import mark_site_research_started, update_facility
+
+    sid = str(site_id)
+    await update_facility(user, team_id, account_id, sid, {"preAssessmentStatus": "running"})
+    # The countdown starts now (a queued site waited before this).
+    started_at = await mark_site_research_started(user, team_id, sid)
+    await _tell_research_team(user, team_id, account_id, sid, start_run=True)
+    _run_pipelines(user, team_id, account_id, sid, address)
+    return started_at
+
+
+async def _site_state(user: CurrentUser, team_id: str, site_id: str) -> dict:
+    """What request_site_research needs: in the team, the first request time, stored status, address."""
+    from app.domain.facilities import _meta
+
+    db = user.db
+    link, _ = await safe_maybe_one(db.from_("automatisor_team_site").select("*").eq("team_id", team_id).eq("site_id", site_id))
+    site, _ = await safe_maybe_one(db.from_("account_sites").select("full_address, street, city, state, zip, metadata").eq("site_id", site_id))
+    s = site or {}
+    address = s.get("full_address") or ", ".join(str(s[k]) for k in ("street", "city", "state", "zip") if s.get(k))
+    return {
+        "inPortfolio": bool(link),
+        "researchRequestedAt": (link or {}).get("research_requested_at"),
+        "storedPreAssessmentStatus": str(_meta(s.get("metadata")).get("preAssessmentStatus") or ""),
+        "address": address or "",
+    }
+
+
+@endpoint("research")
+async def request_site_research(user: CurrentUser, team_id: str, account_id: str, site_id: str, address: str = "") -> dict:
+    """Request research for this team.
+
+    Returns {status: 'running' | 'queued' | 'done', requestedAt, startedAt?, promoted, reason?}.
+    `promoted` = the site was not in the team's Facilities before.
+    """
+    from app.domain.facilities import mark_site_research_requested, promote_site_to_team_portfolio
+    from app.domain.plans import can_process_site_research
+
+    aid, sid = str(account_id or "").strip(), str(site_id or "").strip()
+    if not aid or not sid:
+        raise AppError("accountId and siteId are required")
+    site = await _site_state(user, team_id, sid)
+    site_address = address or site["address"]
+    promoted = not site["inPortfolio"]
+    if promoted:
+        await promote_site_to_team_portfolio(user, team_id, aid, sid, site_address)
+    # Record the request once. Asking again keeps the first time, so the site keeps its place
+    # in the slot order and its countdown.
+    requested_at = (not promoted and site["researchRequestedAt"]) or await mark_site_research_requested(user, team_id, sid)
+
+    ctx = await _fresh_eligibility(user, team_id)
+    gate = can_process_site_research(aid, sid, ctx)
+    if not gate.get("allowed"):
+        return {"status": REQUEST_QUEUED, "requestedAt": requested_at, "promoted": promoted, "reason": gate.get("reason")}
+
+    # Done before (for this or another team): no new run and no countdown. The server run is
+    # still asked for; it skips sites with recent results and fills this team's copy.
+    if site["storedPreAssessmentStatus"] == "done":
+        await _tell_research_team(user, team_id, aid, sid, start_run=True)
+        _run_pipelines(user, team_id, aid, sid, site_address)
+        return {"status": REQUEST_DONE, "requestedAt": requested_at, "promoted": promoted}
+
+    started_at = await start_site_research(user, team_id, aid, sid, site_address)
+    return {"status": REQUEST_RUNNING, "requestedAt": requested_at, "startedAt": started_at, "promoted": promoted}
+
+
+async def _fresh_eligibility(user: CurrentUser, team_id: str) -> dict:
+    """Slots read now (not from a run's cache): the request just changed them."""
+    from app.domain.plans import _load_processing_eligibility
+
+    return await _load_processing_eligibility(user.db, team_id, None)

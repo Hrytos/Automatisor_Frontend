@@ -150,3 +150,28 @@ async def update_campaign_row(db, campaign_id: str, patch: dict) -> None:
 @endpoint("campaigns")
 async def update_row(user: CurrentUser, campaign_id: str, patch: dict) -> None:
     await update_campaign_row(user.db, campaign_id, patch)
+
+
+# ---------- live campaigns (Nylas sends) ----------
+
+CAMPAIGN_STATUS_LAUNCHED = "Launched"
+
+
+def campaign_context_account_id(row: dict | None) -> str:
+    """metadata.builder.contextAccountId (getCampaignContextAccountId in lib/campaignBuilderState.js)."""
+    meta = (row or {}).get("metadata")
+    builder = meta.get("builder") if isinstance(meta, dict) else None
+    return str((builder or {}).get("contextAccountId") or "").strip() if isinstance(builder, dict) else ""
+
+
+async def stop_live_campaign_sends_if_needed(
+    user: CurrentUser, team_id: str, campaign_id: str | None, status: str, project_id: str, account_id: str
+) -> None:
+    """Stop queued Nylas sends when a live (Launched) campaign is archived or removed."""
+    if not campaign_id or not project_id or not account_id:
+        return
+    if str(status or "") != CAMPAIGN_STATUS_LAUNCHED:
+        return
+    from app.domain.nylas.campaign import stop_campaign
+
+    await stop_campaign(user, team_id=team_id, project_id=project_id, account_id=account_id)

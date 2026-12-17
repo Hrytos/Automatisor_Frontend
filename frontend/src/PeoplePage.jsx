@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Typography, Table, Select, Avatar, Space, Tooltip, Button, Spin, Alert, message, Tag } from 'antd'
-import { FilterOutlined, FileTextOutlined, LinkedinFilled, StarOutlined, StarFilled, SyncOutlined } from '@ant-design/icons'
+import { Typography, Table, Select, Avatar, Space, Tooltip, Button, Spin, Alert, message, Tag, Input } from 'antd'
+import { FilterOutlined, FileTextOutlined, LinkedinFilled, StarOutlined, StarFilled, SyncOutlined, SearchOutlined } from '@ant-design/icons'
 import { brandOrange } from './tagStyles.js'
 import { listPeopleDirectory, updatePerson } from './api/people.js'
+import PersonEmailCell from './components/PersonEmailCell.jsx'
 import AddPeopleModal from './AddPeopleModal.jsx'
 import Drawer from './AppDrawer.jsx'
 import NotesPanel from './NotesPanel.jsx'
@@ -21,6 +22,21 @@ function distinctLabels(values) {
 function selectOptions(labels, current) {
   const values = distinctLabels([...(labels || []), current])
   return values.map((option) => ({ value: option, label: option }))
+}
+
+function matchesPersonQuery(person, query) {
+  const needle = String(query || '').trim().toLowerCase()
+  if (!needle) return true
+  const fields = [
+    person.name,
+    person.designation,
+    person.location,
+    person.email,
+    person.account?.name,
+    person.department,
+    person.seniority,
+  ]
+  return fields.some((value) => String(value || '').toLowerCase().includes(needle))
 }
 
 function columnFilter(options) {
@@ -62,6 +78,9 @@ function PeoplePage({ filter, onClearFilter }) {
   const [departmentFilters, setDepartmentFilters] = useState([])
   const [accountFilters, setAccountFilters] = useState([])
   const [seniorityFilters, setSeniorityFilters] = useState([])
+  const [query, setQuery] = useState('')
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(20)
 
   const loadPeople = useCallback(async () => {
     const rows = await listPeopleDirectory()
@@ -115,7 +134,7 @@ function PeoplePage({ filter, onClearFilter }) {
       message.info('CRM integrations are not available on your current plan.')
       return
     }
-    message.info('CRM pull is not connected yet.')
+    message.info('HubSpot sync covers companies for now. Pull contacts from CRM is coming soon.')
   }
 
   let filteredPeople = people
@@ -130,6 +149,9 @@ function PeoplePage({ filter, onClearFilter }) {
   }
   if (seniorityFilters.length) {
     filteredPeople = filteredPeople.filter((person) => seniorityFilters.includes(person.seniority))
+  }
+  if (query.trim()) {
+    filteredPeople = filteredPeople.filter((person) => matchesPersonQuery(person, query))
   }
 
   const departmentOptions = distinctLabels(people.map((person) => person.department))
@@ -173,6 +195,15 @@ function PeoplePage({ filter, onClearFilter }) {
       ),
     },
     { title: 'Location', dataIndex: 'location', key: 'location', width: '12%' },
+    {
+      title: 'Email',
+      dataIndex: 'email',
+      key: 'email',
+      width: '18%',
+      render: (email, row) => (
+        <PersonEmailCell value={email} onSave={(next) => updateRow(row.key, { email: next })} />
+      ),
+    },
     {
       title: 'Account',
       dataIndex: 'account',
@@ -244,13 +275,26 @@ function PeoplePage({ filter, onClearFilter }) {
       <Text type="secondary" style={{ display: 'block', marginBottom: 16, maxWidth: 720 }}>
         Track and manage all key people or contacts here
       </Text>
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12, marginBottom: 12 }}>
-        <Button type="primary" icon={<SyncOutlined />} onClick={handlePullFromCrm} style={{ width: 150 }}>
-          Pull from CRM
-        </Button>
-        <Button type="primary" onClick={() => setAddPeopleOpen(true)}>
-          + Add People
-        </Button>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 12, flexWrap: 'wrap' }}>
+        <Input
+          allowClear
+          prefix={<SearchOutlined />}
+          placeholder="Search name, email, account"
+          value={query}
+          onChange={(event) => {
+            setQuery(event.target.value)
+            setPage(1)
+          }}
+          style={{ maxWidth: 340, flex: '1 1 220px' }}
+        />
+        <div style={{ display: 'flex', gap: 12, marginLeft: 'auto' }}>
+          <Button type="primary" icon={<SyncOutlined />} onClick={handlePullFromCrm} style={{ width: 150 }}>
+            Pull from CRM
+          </Button>
+          <Button type="primary" onClick={() => setAddPeopleOpen(true)}>
+            + Add People
+          </Button>
+        </div>
       </div>
       {filter && (
         <Space size={8} wrap className="filter-tags-row">
@@ -278,7 +322,16 @@ function PeoplePage({ filter, onClearFilter }) {
             setAccountFilters(filters.account || [])
             setSeniorityFilters(filters.seniority || [])
           }}
-          pagination={{ defaultPageSize: 20, showSizeChanger: true, pageSizeOptions: [20, 50, 100] }}
+          pagination={{
+            current: page,
+            pageSize,
+            showSizeChanger: true,
+            pageSizeOptions: [20, 50, 100],
+            onChange: (nextPage, nextPageSize) => {
+              setPage(nextPage)
+              setPageSize(nextPageSize)
+            },
+          }}
           bordered
           locale={{ emptyText: 'No people yet. Add people to an account to see them here.' }}
         />

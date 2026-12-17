@@ -1,5 +1,7 @@
 -- Team-level setup wizard completion (was automatisor_user.onboarding_complete).
--- Run in Supabase SQL editor after migrate_super_admin_provision_org_team.sql (is_super_admin_caller).
+-- Run in Supabase SQL editor after:
+--   migrate_super_admin_provision_org_team.sql (is_super_admin_caller)
+--   migrate_automatisor_notification.sql (current_automatisor_user_id)
 
 ALTER TABLE public.automatisor_team
   ADD COLUMN IF NOT EXISTS onboarding_complete boolean NOT NULL DEFAULT false;
@@ -62,7 +64,10 @@ BEGIN
       SELECT 1
       FROM public.automatisor_team_member AS m
       WHERE m.team_id = p_team_id
-        AND m.user_id = auth.uid()
+        AND m.user_id IN (
+          auth.uid(),
+          COALESCE(public.current_automatisor_user_id(), auth.uid())
+        )
     )
   THEN
     RAISE EXCEPTION 'Forbidden';

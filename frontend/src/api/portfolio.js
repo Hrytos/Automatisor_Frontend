@@ -23,9 +23,11 @@ import {
   filterPeopleByDepartment,
   getTeamPlanContext,
   isAccountPeopleVisible,
-  isSeedAccount,
+  isAccountPlanQueued,
   isSeedSite,
 } from '../plans/index.js'
+
+import { isSavedOnly } from '../lib/researchState.js'
 
 const AVATAR_COLORS = ['#fa8c16', '#4C6FFF', '#13c2c2', '#eb2f96', '#722ed1', '#52c41a']
 
@@ -148,13 +150,15 @@ export async function listTeamAccounts(teamId) {
   }
   const eligibleAccountIds = new Set(plan.processing?.eligibleAccountIds || [])
   const eligibleSiteIds = new Set(plan.processing?.eligibleSiteIds || [])
+  // Only saved, never requested: uses no slot, so it is not queued either.
+  const savedOnlySiteIds = new Set((plan.processing?.savedOnlySiteIds || []).map(String))
   const applyProcessingLimits = Boolean(plan.processing?.applyLimits)
   const queuedSiteIds = new Set()
   if (applyProcessingLimits) {
     for (const [linkedAccountId, linkedSiteIds] of siteIdsByAccount) {
       for (const siteId of linkedSiteIds) {
         const sid = String(siteId)
-        if (isSeedSite(sid, seedSets)) continue
+        if (isSeedSite(sid, seedSets) || savedOnlySiteIds.has(sid)) continue
         const accountEligible = eligibleAccountIds.has(String(linkedAccountId))
         if (!accountEligible || !eligibleSiteIds.has(sid)) queuedSiteIds.add(sid)
       }
@@ -190,10 +194,10 @@ export async function listTeamAccounts(teamId) {
         research.sites,
         { solutionReady, queuedSiteIds },
       )
-      const planQueued = Boolean(
-        applyProcessingLimits &&
-          !isSeedAccount(accountId, seedSets) &&
-          !eligibleAccountIds.has(String(accountId)),
+      const planQueued = isAccountPlanQueued(accountId, plan.processing)
+      // Research was asked for at least one of this account's sites here (default sites count).
+      const siteRequested = linkedSiteIds.some(
+        (siteId) => isSeedSite(String(siteId), seedSets) || !savedOnlySiteIds.has(String(siteId)),
       )
       const processing = buildAccountProcessingFlags({
         accountResearchRow: research.account,
@@ -204,6 +208,8 @@ export async function listTeamAccounts(teamId) {
         siteActivity,
         hasIcpSegments: true,
         planQueued,
+        solutionReady,
+        siteRequested,
       })
       return {
         id: account.account_id,
@@ -230,6 +236,9 @@ export async function listTeamAccounts(teamId) {
         queuedSiteIds: accountQueuedSiteIds,
         siteActivity,
         processing,
+        // The team's solution is filled in (signals can be pulled out). Used again by the Accounts page.
+        solutionReady,
+        siteRequested,
         accountResearchRow: research.account,
         peopleCount,
         people: Array.from({ length: Math.min(peopleCount, 5) }, (_, i) => ({
@@ -357,6 +366,9 @@ function mapAccountSiteToFacilityRow(
     catalogBrowse = false,
     solutionReady = false,
     portfolioCreatedAt = null,
+    researchRequestedAt,
+    // When research really started (a queued site starts later than its request).
+    researchStartedAt = null,
   } = {},
 ) {
   const address =
@@ -368,9 +380,12 @@ function mapAccountSiteToFacilityRow(
 
   // Always keep stored status from platform metadata (pipeline + skip-re-run logic).
   const storedPreAssessmentStatus = platformStatus
-  // Catalog browse: hide running/done on sites not yet in the team portfolio.
+  // Research shows only for this team's own request. Hidden for a site not in
+  // the team (catalog browse) and for one the team only saved (requested null),
+  // even when another team asked for that research.
+  const hideResearch = (catalogBrowse && !inPortfolio) || isSavedOnly(researchRequestedAt)
   let preAssessmentStatus = ''
-  if (!catalogBrowse || inPortfolio) {
+  if (!hideResearch) {
     preAssessmentStatus = resolvePreAssessmentStatus(platformStatus, researchRow, {
       platformFitment: metaFitment,
     })
@@ -378,7 +393,7 @@ function mapAccountSiteToFacilityRow(
 
   const solutionFit = parseSolutionFit(researchRow?.solution_fit)
   const fitment =
-    catalogBrowse && !inPortfolio
+    hideResearch
       ? null
       : solutionReady && hasFitmentVerdict(solutionFit.fitment)
         ? solutionFit.fitment
@@ -394,15 +409,23 @@ function mapAccountSiteToFacilityRow(
       site.google_maps_uri || meta.google_map_url || buildGoogleMapsSearchLink(address),
     preAssessmentStatus,
     storedPreAssessmentStatus,
-    researchReady: catalogBrowse && !inPortfolio ? false : researchReady,
-    signalsReady: hasFacilitySignalCoverage(researchRow),
+    researchReady: hideResearch ? false : researchReady,
+    // Whether the research exists at all, for any team. Used to skip a re-run.
+    platformResearchReady: researchReady,
+    signalsReady: isSavedOnly(researchRequestedAt) ? false : hasFacilitySignalCoverage(researchRow),
     fitment,
     solutionFitScore:
-      catalogBrowse && !inPortfolio ? null : solutionReady ? solutionFit.score : null,
-    icpScoredAt: catalogBrowse && !inPortfolio ? null : (meta.icpScoredAt ?? null),
-    icpProcessing: catalogBrowse && !inPortfolio ? false : isIcpProcessingActive(meta),
+      hideResearch ? null : solutionReady ? solutionFit.score : null,
+    icpScoredAt: hideResearch ? null : (meta.icpScoredAt ?? null),
+    icpProcessing: hideResearch ? false : isIcpProcessingActive(meta),
     inPortfolio: !!inPortfolio,
     portfolioCreatedAt: portfolioCreatedAt || null,
+    // null = saved only, never requested. undefined = the column is not there
+    // yet (scripts/migrate_research_requested_at.sql), so the old rule applies.
+    researchRequestedAt,
+    // Countdown start: when research started, else when it was requested,
+    // else when the site was added.
+    researchStartedAt: researchStartedAt || researchRequestedAt || portfolioCreatedAt || null,
   }
 }
 
@@ -423,6 +446,7 @@ export async function listAccountSiteCatalog(accountId, teamId) {
 
   const portfolioSiteIds = new Set((teamLinks || []).map((row) => row.site_id))
   const createdAtBySite = new Map((teamLinks || []).map((row) => [row.site_id, row.created_at]))
+  const linkBySite = new Map((teamLinks || []).map((row) => [row.site_id, row]))
   const accountResearch = flattenAccountResearchNested(accountResearchRow)
   const researchBySiteId = buildTeamSiteResearchBySiteId(researchRows, new Map([[aid, accountResearch]]))
 
@@ -434,6 +458,8 @@ export async function listAccountSiteCatalog(accountId, teamId) {
       catalogBrowse: true,
       solutionReady,
       portfolioCreatedAt: createdAtBySite.get(site.site_id) || null,
+      researchRequestedAt: linkBySite.get(site.site_id)?.research_requested_at,
+      researchStartedAt: linkBySite.get(site.site_id)?.research_started_at || null,
     }),
   )
 }
@@ -469,6 +495,8 @@ export async function listTeamFacilities(teamId, { accountId } = {}) {
         inPortfolio: true,
         solutionReady,
         portfolioCreatedAt: link.created_at || null,
+        researchRequestedAt: link.research_requested_at,
+        researchStartedAt: link.research_started_at || null,
       })
       return {
         ...row,
@@ -485,9 +513,17 @@ export async function listTeamFacilities(teamId, { accountId } = {}) {
 /**
  * People page — team_contact → contacts + accounts.
  */
-export async function listTeamPeople(teamId) {
+/**
+ * @param {string} [teamId]
+ * @param {{ accountId?: string }} [options] Pass accountId to load one account only (much faster than the whole team).
+ */
+export async function listTeamPeople(teamId, { accountId } = {}) {
   const tid = teamId || (await getTeamId())
-  const { links, contacts, accounts } = await apiPost('/portfolio/team-people-bundle', { teamId: tid })
+  // accountId loads one account only (much faster than the whole team).
+  const { links, contacts, accounts } = await apiPost('/portfolio/team-people-bundle', {
+    teamId: tid,
+    accountId: accountId || null,
+  })
   if (!links?.length) return []
 
   const contactById = new Map((contacts || []).map((c) => [c.id, c]))
@@ -499,6 +535,9 @@ export async function listTeamPeople(teamId) {
       const account = acctById.get(link.account_id)
       if (!person || !account) return null
       const meta = link.metadata && typeof link.metadata === 'object' ? link.metadata : {}
+      const outreachEmail = String(
+        link.outreach_email ?? meta.outreach_email ?? meta.outreachEmail ?? '',
+      ).trim()
       return {
         key: `${link.account_id}:${link.contact_id}`,
         personKey: link.contact_id,
@@ -507,6 +546,7 @@ export async function listTeamPeople(teamId) {
         accountId: link.account_id,
         name: person.full_name || '',
         linkedinUrl: person.linkedin_url || '',
+        email: outreachEmail || person.email || '',
         designation: person.job_title || '',
         location: person.location || '',
         cohorts: Number.isFinite(Number(meta.cohorts)) ? Number(meta.cohorts) : 0,

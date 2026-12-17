@@ -14,9 +14,10 @@ from app.core.auth import CurrentUser
 from app.core.db import maybe_one, one, rows
 from app.core.endpoint import endpoint
 from app.core.errors import AppError
+from app.domain.icp_criteria_display import criteria_display_from_icp_row, serialize_criteria_display_for_db
 
 ICP_TABLE = "ABM_poc_icp"
-ICP_SELECT = "icp_id, created_at, team_id, segment_name, criteria, fitment, matches, metadata"
+ICP_SELECT = "icp_id, created_at, team_id, segment_name, criteria, fitment, matches, metadata, criteria_display"
 VALID_FITMENT = ("High", "Medium", "Low")
 FITMENT_SCORE_FALLBACK = {"High": 0.9, "Medium": 0.55, "Low": 0.15}
 ICP_UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.I)
@@ -131,6 +132,7 @@ def to_discover_row(row: dict) -> dict:
         "icpId": row.get("icp_id"),
         "segment": row.get("segment_name"),
         "criteria": row.get("criteria") or "",
+        "criteriaDisplay": criteria_display_from_icp_row(row),
         "fitment": normalize_fitment(row.get("fitment")),
         "accounts": len(account_ids),
         "facilitiesActive": facilities_active,
@@ -141,7 +143,13 @@ def to_discover_row(row: dict) -> dict:
         "metadata": metadata,
         "siteIds": site_ids if site_ids else _site_ids_from_matches(matches),
         "createdAt": row.get("created_at"),
+        "archivedAt": metadata.get("archived_at"),
     }
+
+
+def is_icp_archived(row: dict | None) -> bool:
+    meta = (row or {}).get("metadata") if isinstance((row or {}).get("metadata"), dict) else {}
+    return bool((row or {}).get("archivedAt") or meta.get("archived_at"))
 
 
 def normalize_icp_segment_id(value: Any) -> str | None:
@@ -212,13 +220,37 @@ async def delete_icp_segment_db(db, icp_id: str, team_id: str) -> None:
     await db.from_(ICP_TABLE).delete(returning="minimal").eq("icp_id", iid).eq("team_id", team_id).execute()
 
 
+async def archive_icp_segment_db(db, icp_id: str, team_id: str) -> dict | None:
+    """Hide a profile from the active list. The row, matches and history stay."""
+    iid = str(icp_id or "").strip()
+    if not iid:
+        return None
+    current = await maybe_one(db.from_(ICP_TABLE).select(ICP_SELECT).eq("icp_id", iid).eq("team_id", team_id))
+    if not current:
+        return None
+    if is_icp_archived(current):
+        return to_discover_row(current)
+    prior = current.get("metadata") if isinstance(current.get("metadata"), dict) else {}
+    from datetime import datetime, timezone
+
+    data = await rows(
+        db.from_(ICP_TABLE)
+        .update({"metadata": {**prior, "archived_at": datetime.now(timezone.utc).isoformat()}})
+        .eq("icp_id", iid)
+        .eq("team_id", team_id)
+        .select(ICP_SELECT)
+    )
+    return to_discover_row(data[0]) if data else None
+
+
 async def list_icp_segments_db(db, team_id: str) -> list[dict]:
-    """Team segments, newest first. Segments left with no matches are deleted."""
+    """Active team segments, newest first. Segments left with no matches are archived."""
     data = await rows(db.from_(ICP_TABLE).select(ICP_SELECT).eq("team_id", team_id).order("created_at", desc=True))
-    empty = [r["icp_id"] for r in data if not normalize_icp_matches(r.get("matches")) and r.get("icp_id")]
+    active = [r for r in data if not is_icp_archived(r)]
+    empty = [r["icp_id"] for r in active if not normalize_icp_matches(r.get("matches")) and r.get("icp_id")]
     for iid in empty:
-        await delete_icp_segment_db(db, iid, team_id)
-    return [to_discover_row(r) for r in data if r.get("icp_id") not in empty]
+        await archive_icp_segment_db(db, iid, team_id)
+    return [to_discover_row(r) for r in active if r.get("icp_id") not in empty]
 
 
 async def get_icp_segment_or_none_db(db, icp_id: str) -> dict | None:
@@ -244,8 +276,22 @@ async def count_team_sites_by_account_db(db, team_id: str) -> dict[str, int]:
         start += 1000
 
 
+def _metadata_for_write(extra: Any) -> dict:
+    out = dict(extra) if isinstance(extra, dict) else {}
+    out.pop("criteria_display", None)
+    return out
+
+
 async def create_icp_segment_db(
-    db, team_id: str, segment_name: str, criteria: str | None, fitment: Any, matches: list | None, source: str | None = None
+    db,
+    team_id: str,
+    segment_name: str,
+    criteria: str | None,
+    fitment: Any,
+    matches: list | None,
+    source: str | None = None,
+    metadata: Any = None,
+    criteria_display: Any = None,
 ) -> dict:
     from app.domain.plans import assert_can_create_ideal_facility_profile
 
@@ -264,22 +310,36 @@ async def create_icp_segment_db(
         "criteria": str(criteria or "").strip(),
         "fitment": normalize_fitment(fitment),
         "matches": stored,
-        "metadata": icp_metadata_with_site_ids(stored, {"source": "onboarding"} if onboarding else {}),
+        "criteria_display": serialize_criteria_display_for_db(
+            criteria_display if criteria_display is not None else (metadata or {}).get("criteria_display") if isinstance(metadata, dict) else None
+        ),
+        "metadata": icp_metadata_with_site_ids(stored, {**({"source": "onboarding"} if onboarding else {}), **_metadata_for_write(metadata)}),
     }
     return to_discover_row(await one(db.from_(ICP_TABLE).insert(payload).select("*")))
 
 
-async def update_icp_segment_matches_db(db, team_id: str, icp_id: str, matches: list | None, fitment: Any = None, metadata: Any = None) -> dict | None:
+_UNSET = object()
+
+
+async def update_icp_segment_matches_db(
+    db, team_id: str, icp_id: str, matches: list | None, fitment: Any = None, metadata: Any = None, criteria_display: Any = _UNSET
+) -> dict | None:
+    """Replace matches (+ optional rollup fitment / criteria display cards). No matches left: archive."""
     nxt = [to_stored_icp_match(m) for m in normalize_icp_matches(matches)]
     if not nxt:
-        await delete_icp_segment_db(db, icp_id, team_id)
+        await archive_icp_segment_db(db, icp_id, team_id)
         return None
     current = await maybe_one(db.from_(ICP_TABLE).select("metadata").eq("icp_id", icp_id))
     prior = (current or {}).get("metadata") if isinstance((current or {}).get("metadata"), dict) else {}
-    incoming = metadata if isinstance(metadata, dict) else {}
+    incoming = _metadata_for_write(metadata)
     patch: dict = {"matches": nxt, "metadata": icp_metadata_with_site_ids(nxt, {**prior, **incoming})}
     if fitment is not None:
         patch["fitment"] = normalize_fitment(fitment)
+    display = criteria_display
+    if display is _UNSET and isinstance(metadata, dict) and "criteria_display" in metadata:
+        display = metadata["criteria_display"]
+    if display is not _UNSET:
+        patch["criteria_display"] = serialize_criteria_display_for_db(display)
     return to_discover_row(await one(db.from_(ICP_TABLE).update(patch).eq("icp_id", icp_id).select("*")))
 
 
@@ -320,11 +380,59 @@ async def create_segment(
     fitment: Any = None,
     matches: list | None = None,
     source: str | None = None,
+    metadata: Any = None,
+    criteria_display: Any = None,
 ) -> dict:
     """Save a profile (plan cap enforced unless it comes from setup)."""
-    return await create_icp_segment_db(user.db, team_id, segment_name, criteria, fitment, matches, source)
+    return await create_icp_segment_db(user.db, team_id, segment_name, criteria, fitment, matches, source, metadata, criteria_display)
 
 
 @endpoint("icp")
-async def update_segment_matches(user: CurrentUser, team_id: str, icp_id: str, matches: list | None = None, fitment: Any = None, metadata: Any = None) -> dict | None:
-    return await update_icp_segment_matches_db(user.db, team_id, icp_id, matches, fitment, metadata)
+async def update_segment_matches(
+    user: CurrentUser,
+    team_id: str,
+    icp_id: str,
+    matches: list | None = None,
+    fitment: Any = None,
+    metadata: Any = None,
+    criteria_display: Any = _UNSET,
+    has_criteria_display: bool = False,
+) -> dict | None:
+    # JSON has no "undefined": hasCriteriaDisplay says the caller sent criteriaDisplay (even null).
+    display = criteria_display if has_criteria_display else _UNSET
+    return await update_icp_segment_matches_db(user.db, team_id, icp_id, matches, fitment, metadata, display)
+
+
+@endpoint("icp")
+async def archive_segment(user: CurrentUser, icp_id: str, team_id: str) -> dict | None:
+    return await archive_icp_segment_db(user.db, icp_id, team_id)
+
+
+@endpoint("icp")
+async def update_segment_name(user: CurrentUser, icp_id: str, segment_name: str, team_id: str) -> dict:
+    """Rename the display label only (criteria, matches and cards unchanged)."""
+    iid, name = str(icp_id or "").strip(), str(segment_name or "").strip()
+    if not iid:
+        raise AppError("icp_id is required")
+    if not name:
+        raise AppError("Segment name is required")
+    if len(name) > 120:
+        raise AppError("Name must be 120 characters or fewer")
+    db = user.db
+    peers = await rows(db.from_(ICP_TABLE).select("icp_id, segment_name, metadata").eq("team_id", team_id))
+    lower = name.lower()
+    if any(
+        str(r.get("icp_id")) != iid and not is_icp_archived(r) and str(r.get("segment_name") or "").strip().lower() == lower for r in peers
+    ):
+        raise AppError("Another ideal facility profile already uses this name")
+    return to_discover_row(await one(db.from_(ICP_TABLE).update({"segment_name": name}).eq("icp_id", iid).eq("team_id", team_id).select(ICP_SELECT)))
+
+
+@endpoint("icp")
+async def update_criteria_display(user: CurrentUser, icp_id: str, criteria_display: Any = None, team_id: str = "") -> dict:
+    """Update the display-only criteria cards (the rubric stays in criteria)."""
+    iid = str(icp_id or "").strip()
+    if not iid:
+        raise AppError("icp_id is required")
+    patch = {"criteria_display": serialize_criteria_display_for_db(criteria_display)}
+    return to_discover_row(await one(user.db.from_(ICP_TABLE).update(patch).eq("icp_id", iid).eq("team_id", team_id).select(ICP_SELECT)))

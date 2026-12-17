@@ -21,6 +21,8 @@ export async function getTeamProcessingEligibility(teamId, _planContext) {
     ...ctx,
     eligibleAccountIds: new Set(ctx?.eligibleAccountIds || []),
     eligibleSiteIds: new Set(ctx?.eligibleSiteIds || []),
+    savedOnlySiteIds: new Set(ctx?.savedOnlySiteIds || []),
+    savedOnlyAccountIds: new Set(ctx?.savedOnlyAccountIds || []),
     seed: getSeedPortfolioIdSets(),
   }
 }
@@ -89,6 +91,13 @@ export function siteCatalogRequestGate(accountId, siteId, ctx, { inPortfolio = f
   if (!ctx.applyLimits) return { allowed: true }
 
   if (!inPortfolio) {
+    return { allowed: true }
+  }
+
+  // Only saved (heart), never requested: it holds no slot yet, so the slot checks below
+  // always say no. Requesting it is what asks for a slot: requestSiteResearch records the
+  // request and queues it when the plan is full.
+  if (ctx.savedOnlySiteIds?.has(sid)) {
     return { allowed: true }
   }
 

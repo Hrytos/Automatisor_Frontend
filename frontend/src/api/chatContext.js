@@ -124,6 +124,7 @@ const KIND_LABEL = {
   [CHAT_TOPIC.ICP]: 'Ideal facility profile',
   [CHAT_TOPIC.FACILITY_ICP]: 'Profile · facility',
   [CHAT_TOPIC.FACILITIES]: 'Facilities portfolio',
+  [CHAT_TOPIC.REPLY_DRAFT]: 'Reply draft',
 }
 
 /**
@@ -195,6 +196,15 @@ export async function loadChatContext({
       break
     }
     case CHAT_TOPIC.FACILITY_REPORT: {
+      // Discover, before this team's research: the company and its warehouse check.
+      if (meta.researchLevel === 'micro') {
+        const evidence = meta.levelEvidence || {}
+        result.kind = 'Discovery'
+        result.primary = text(evidence.company) || (await lookupAccountName(accountId)) || 'Facility'
+        const summary = text(evidence.text)
+        if (summary) result.lines.push(summary)
+        break
+      }
       const site = await resolveSite()
       result.primary = site.label || 'Facility'
       result.account = site.account
@@ -241,6 +251,12 @@ export async function loadChatContext({
         : 'All team facilities'
       result.addresses = portfolio.addresses
       result.addressTotal = portfolio.total
+      break
+    }
+    case CHAT_TOPIC.REPLY_DRAFT: {
+      result.primary = text(meta.recipientName) || 'Reply'
+      result.account = text(meta.accountName) || (await lookupAccountName(accountId))
+      if (text(meta.campaignName)) result.lines.push(`Campaign: ${clip(meta.campaignName, 140)}`)
       break
     }
     default:

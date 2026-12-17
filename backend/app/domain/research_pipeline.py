@@ -677,9 +677,20 @@ async def backfill_queued_portfolio_processing(user: CurrentUser, team_id: str) 
         links = await load_team_portfolio_links(db, team_id)
         if not ctx["applyLimits"]:
             return {"skipped": "limits_not_applied"}
+        from app.domain.plans import is_saved_only
+        from app.domain.research_requests import start_site_research
+
+        # A site saved from Discover (heart) was never requested: leave it alone. Likewise an
+        # account whose sites here were all only saved.
+        requested_accounts = {str(s["accountId"]) for s in links["sites"] if not is_saved_only(s)}
+        saved_only_accounts = {
+            str(s["accountId"]) for s in links["sites"] if is_saved_only(s) and str(s["accountId"]) not in requested_accounts
+        }
         pending_accounts = []
         for link in links["accounts"]:
             aid = link["accountId"]
+            if str(aid) in saved_only_accounts:
+                continue
             if not is_account_eligible_for_processing(aid, ctx):
                 continue
             row = await get_team_account_research(db, aid, team_id)
@@ -698,18 +709,28 @@ async def backfill_queued_portfolio_processing(user: CurrentUser, team_id: str) 
         pending_sites = []
         for s in links["sites"]:
             sid, aid = s["siteId"], s["accountId"]
+            if is_saved_only(s):
+                continue
             if not is_facility_processing_eligible(aid, sid, ctx):
                 continue
             site = meta_by_site.get(sid) or {}
-            meta = site.get("metadata") if isinstance(site.get("metadata"), dict) else {}
+            from app.domain.facilities import _meta
+
+            meta = _meta(site.get("metadata"))
             status = meta.get("preAssessmentStatus") or ""
             if status in ("done", "running"):
                 continue
             address = site.get("full_address") or ", ".join(str(site[k]) for k in ("street", "city", "state", "zip") if site.get(k))
-            pending_sites.append((aid, sid, address))
-        for aid, sid, address in pending_sites:
+            pending_sites.append((aid, sid, address, s.get("researchRequestedAt")))
+        # A requested site that now has a slot (after an upgrade, or a site was removed) starts
+        # like a fresh request: running, Slack, server run; the countdown counts from now. Before
+        # request times are tracked (no researchRequestedAt), only the pipeline runs, as before.
+        for aid, sid, address, requested_at in pending_sites:
             try:
-                await process_site_pipeline(user, aid, sid, team_id, address=address)
+                if requested_at:
+                    await start_site_research(user, team_id, aid, sid, address)
+                else:
+                    await process_site_pipeline(user, aid, sid, team_id, address=address)
             except Exception:  # noqa: BLE001
                 log.exception("[plans] Backfill site pipeline failed %s", sid)
         return {"accounts": len(pending_accounts), "sites": len(pending_sites)}

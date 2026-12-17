@@ -16,6 +16,8 @@ export const CHAT_TOPIC = {
   FACILITIES: 'facilities',
   /** Geo warehouse site finder (`src/services/discovery/`). */
   DISCOVERY: 'discovery',
+  /** Conversations: the drafted next reply to one prospect, and the chat about it. */
+  REPLY_DRAFT: 'reply draft',
 }
 
 export const ARCHIVE_REASON = {
@@ -31,6 +33,7 @@ export const SOLUTION_STALE_TOPICS = [
   CHAT_TOPIC.MESSAGING_STRATEGY,
   CHAT_TOPIC.FACILITY_REPORT,
   CHAT_TOPIC.FACILITIES,
+  CHAT_TOPIC.REPLY_DRAFT,
 ]
 
 const UUID_RE =
@@ -118,6 +121,7 @@ export function chatIdentityReady(ident) {
   }
   if (topic === CHAT_TOPIC.FACILITY_REPORT) return !!account_id
   if (topic === CHAT_TOPIC.FACILITIES) return true
+  if (topic === CHAT_TOPIC.REPLY_DRAFT) return !!(account_id && signal)
   return false
 }
 
@@ -376,8 +380,29 @@ export async function findOrCreateDiscoverySession({ sessionId = '' } = {}) {
 export async function listDiscoverySessions() {
   const teamId = await getTeamId()
   const rows = await apiPost('/chats/list-discovery-sessions', { teamId })
-  return (rows || []).map((row) => ({
-    ...mapSession(row),
-    turns: row.turns ?? publicMessages(row.messages).length,
-  }))
+  return (rows || []).map((row) => {
+    const messages = publicMessages(row.messages)
+    return {
+      ...mapSession(row),
+      turns: row.turns ?? messages.length,
+      // The first thing the user searched, to name the session in Discover's recent searches.
+      firstQuery: String(row.firstQuery ?? messages.find((m) => m?.role === 'user')?.content ?? '').trim(),
+    }
+  })
+}
+
+/**
+ * The reply box of a reply-draft chat is kept on the chat row itself, in
+ * ask_context.signalMeta.replyBoxText, with replyBoxFor naming the reply it answers
+ * (one chat holds every reply to a person). Chat turns write the same fields (the Ask
+ * panel sends the reply box with every question), so one place holds the latest text.
+ */
+export async function getReplyDraftEdit(sessionId, draftKey) {
+  if (!sessionId) return null
+  return apiPost('/chats/get-reply-draft-edit', { sessionId, draftKey: draftKey || '' })
+}
+
+/** Save the reply box on its own draft chat row. Only the chat's owner can write it. */
+export async function saveReplyDraftEdit(sessionId, text, draftKey) {
+  await apiPost('/chats/save-reply-draft-edit', { sessionId, text, draftKey: draftKey || '' })
 }

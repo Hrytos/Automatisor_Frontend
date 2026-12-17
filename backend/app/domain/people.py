@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import logging
 import math
+import re
 
 from app.core.auth import CurrentUser
 from app.core.db import APIError, maybe_one, one, rows
@@ -11,6 +13,8 @@ from app.core.errors import AppError
 from app.core.pages import select_all, select_all_in
 from app.domain.plans import filter_people_by_department, filter_people_for_plan, is_account_people_visible, load_team_plan_context
 from app.domain.portfolio import update_team_person_fields
+
+log = logging.getLogger(__name__)
 
 DEFAULT_DEPARTMENT = "Others"
 DEFAULT_SENIORITY = "Execution"
@@ -22,6 +26,57 @@ def _meta(row: dict) -> dict:
 
 def read_department(row: dict) -> str:
     return row.get("department") or _meta(row).get("department") or DEFAULT_DEPARTMENT
+
+
+EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
+
+
+def is_plausible_email(value) -> bool:
+    return bool(EMAIL_RE.match(str(value or "").strip()))
+
+
+def resolve_person_outreach_email(contact_email, team_metadata, team_row: dict | None = None) -> str:
+    """The team's own outreach address (column, then metadata), else the shared contact's."""
+    column = str((team_row or {}).get("outreach_email") or "").strip()
+    if column:
+        return column
+    meta = team_metadata if isinstance(team_metadata, dict) else {}
+    override = str(meta.get("outreach_email") or meta.get("outreachEmail") or "").strip()
+    return override or str(contact_email or "").strip()
+
+
+async def _clear_master_contact_emails(db, contact_ids: list) -> None:
+    ids = list(dict.fromkeys(i for i in contact_ids if i))
+    if ids:
+        await rows(db.from_("contacts").update({"email": None}, returning="minimal").in_("id", ids))
+
+
+async def _drop_master_emails_held_by_team(db, team_rows: list[dict], contacts_by_id: dict) -> None:
+    """Outreach addresses live on the team link. Drop any copy left on the shared contact."""
+    ids = [
+        contacts_by_id[t["contact_id"]]["id"]
+        for t in team_rows
+        if resolve_person_outreach_email("", t.get("metadata"), t) and (contacts_by_id.get(t.get("contact_id")) or {}).get("email")
+    ]
+    if not ids:
+        return
+    try:
+        await _clear_master_contact_emails(db, ids)
+        for cid in ids:
+            contacts_by_id[cid]["email"] = None
+    except APIError as err:
+        log.warning("[people] Could not clear master contact email %s", err.message)
+
+
+async def persist_person_email(user: CurrentUser, team_id: str, team_contact_id: str, contact_id: str, email: str) -> None:
+    """Save the outreach email on the team link and drop the shared contact's copy.
+
+    Goes through the Nylas campaign code, which also enrolls the person in a live campaign.
+    """
+    from app.domain.nylas.campaign import save_outreach_email_action
+
+    await save_outreach_email_action(user, team_id=team_id, team_contact_id=team_contact_id, email=str(email or "").strip())
+    await _clear_master_contact_emails(user.db, [contact_id])
 
 
 def is_plan_visible_team_contact(row: dict, plan: dict) -> bool:
@@ -82,15 +137,16 @@ async def list_project_people(user: CurrentUser, project_id: str, account_id: st
     if not links:
         return []
     team_links = await select_all_in(
-        db, "automatisor_team_contact", "id, contact_id, department, seniority, metadata", "id", [r["team_contact_id"] for r in links],
+        db, "automatisor_team_contact", "id, contact_id, department, seniority, metadata, outreach_email", "id", [r["team_contact_id"] for r in links],
         order_column="id", filter=lambda q: q.eq("team_id", team_id).eq("account_id", account_id),
     )
     if not team_links:
         return []
     contacts = await select_all_in(
-        db, "contacts", "id, full_name, job_title, location, linkedin_url", "id", [t["contact_id"] for t in team_links], order_column="id"
+        db, "contacts", "id, full_name, job_title, location, linkedin_url, email", "id", [t["contact_id"] for t in team_links], order_column="id"
     )
     contact_by_id = {c["id"]: c for c in contacts}
+    await _drop_master_emails_held_by_team(db, team_links, contact_by_id)
     team_by_id = {t["id"]: t for t in team_links}
     out = []
     for link in links:
@@ -107,6 +163,7 @@ async def list_project_people(user: CurrentUser, project_id: str, account_id: st
                 "designation": person.get("job_title") or "",
                 "location": person.get("location") or "",
                 "linkedinUrl": person.get("linkedin_url") or "",
+                "email": resolve_person_outreach_email(person.get("email"), meta, team),
                 "department": read_department(team),
                 "seniority": team.get("seniority") or meta.get("seniority") or DEFAULT_SENIORITY,
                 "isTarget": True,
@@ -171,7 +228,7 @@ async def add_people_to_project(user: CurrentUser, team_id: str, project_id: str
 async def _team_contact(db, team_id: str, account_id: str, person_key: str) -> dict:
     data = await maybe_one(
         db.from_("automatisor_team_contact")
-        .select("id, department, seniority, metadata")
+        .select("*")
         .eq("team_id", team_id)
         .eq("account_id", account_id)
         .eq("contact_id", person_key)
@@ -204,6 +261,15 @@ async def update_person_in_cohort(user: CurrentUser, team_id: str, project_id: s
     await _apply_person_patch(user, data["id"], person_key, patch)
     if "isTarget" in patch:
         await set_person_cohort_membership(db, team_id, project_id, account_id, data["id"], bool(patch["isTarget"]))
+        # Picked for the campaign with no new email: save the address we already have, so a
+        # live campaign can mail them.
+        if patch["isTarget"] is True and "email" not in patch:
+            contact = await maybe_one(db.from_("contacts").select("email").eq("id", person_key))
+            outreach = resolve_person_outreach_email((contact or {}).get("email"), data.get("metadata"), data)
+            if is_plausible_email(outreach):
+                await persist_person_email(user, team_id, data["id"], person_key, outreach)
+    if "email" in patch:
+        await persist_person_email(user, team_id, data["id"], person_key, patch.get("email") or "")
     await _apply_contact_patch(db, person_key, patch)
 
 
@@ -212,6 +278,8 @@ async def update_person(user: CurrentUser, team_id: str, account_id: str, person
     patch = patch or {}
     data = await _team_contact(user.db, team_id, account_id, person_key)
     await _apply_person_patch(user, data["id"], person_key, patch)
+    if "email" in patch:
+        await persist_person_email(user, team_id, data["id"], person_key, patch.get("email") or "")
     await _apply_contact_patch(user.db, person_key, patch)
 
 
@@ -239,6 +307,7 @@ async def add_people(user: CurrentUser, team_id: str, account_id: str, people: l
                     "job_title": _trim_or_none(r.get("designation")),
                     "location": _trim_or_none(r.get("location")),
                     "linkedin_url": _trim_or_none(r.get("linkedinUrl")),
+                    # No email here: outreach emails belong to the team contact only.
                 }
             )
             .select("id")
@@ -259,6 +328,9 @@ async def add_people(user: CurrentUser, team_id: str, account_id: str, people: l
             )
             .select("id")
         )
+        outreach_email = str(r.get("email") or "").strip()
+        if outreach_email and team_link.get("id"):
+            await persist_person_email(user, team_id, team_link["id"], contact["id"], outreach_email)
         if project_id and team_link.get("id"):
             team_row = {"account_id": account_id, "department": department, "metadata": {}}
             if not plan or is_plan_visible_team_contact(team_row, plan):
@@ -270,6 +342,7 @@ async def add_people(user: CurrentUser, team_id: str, account_id: str, people: l
                 "designation": _trim_or_none(r.get("designation")) or "",
                 "location": _trim_or_none(r.get("location")) or "",
                 "linkedinUrl": _trim_or_none(r.get("linkedinUrl")) or "",
+                "email": outreach_email,
                 "department": department,
                 "seniority": seniority,
                 "isTarget": bool(project_id),

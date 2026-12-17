@@ -1,0 +1,556 @@
+{
+ "New facility opening detector": {
+  "number": 1,
+  "category_group": "timing",
+  "scope": "account",
+  "source_category": "Business",
+  "event_table": "account_event_business",
+  "event_types": [
+   "New facility opening detector"
+  ],
+  "data_type": "enum",
+  "allowed_values": [
+   "manufacturing",
+   "distribution_center",
+   "fulfillment_center",
+   "cross_dock",
+   "storage_only",
+   "returns_center",
+   "other",
+   "unknown"
+  ],
+  "status_values": [
+   "planned",
+   "in_progress",
+   "present",
+   "cancelled",
+   "unknown"
+  ],
+  "vendor_values": null
+ },
+ "Economic development job creation announcement detector": {
+  "number": 2,
+  "category_group": "timing",
+  "scope": "both",
+  "source_category": "Business",
+  "event_table": "account_event_business",
+  "event_types": [
+   "Economic development job creation announcement detector"
+  ],
+  "data_type": "number",
+  "allowed_values": null,
+  "status_values": [
+   "planned",
+   "present",
+   "unknown"
+  ],
+  "vendor_values": null
+ },
+ "Volume growth signal": {
+  "number": 5,
+  "category_group": "timing",
+  "scope": "both",
+  "source_category": "Business",
+  "event_table": "account_event_business",
+  "event_types": [
+   "Volume growth signal"
+  ],
+  "data_type": "enum",
+  "allowed_values": [
+   "up",
+   "flat",
+   "down"
+  ],
+  "status_values": [
+   "planned",
+   "present",
+   "unknown"
+  ],
+  "vendor_values": null
+ },
+ "Operations / supply chain leadership appointment": {
+  "number": 7,
+  "category_group": "timing",
+  "scope": "account",
+  "source_category": "Business",
+  "event_table": "account_event_business",
+  "event_types": [
+   "Operations leadership appointment detector",
+   "Supply chain leadership appointment detector"
+  ],
+  "data_type": "enum",
+  "allowed_values": [
+   "operations",
+   "supply_chain",
+   "logistics",
+   "distribution",
+   "fulfillment",
+   "other"
+  ],
+  "status_values": [
+   "planned",
+   "present",
+   "unknown"
+  ],
+  "vendor_values": null
+ },
+ "Acquisitions": {
+  "number": 9,
+  "category_group": "timing",
+  "scope": "account",
+  "source_category": "Business",
+  "event_table": "account_event_business",
+  "event_types": [
+   "Acquisitions"
+  ],
+  "data_type": "enum",
+  "allowed_values": [
+   "company",
+   "business_unit",
+   "facility",
+   "other"
+  ],
+  "status_values": [
+   "planned",
+   "present",
+   "cancelled",
+   "unknown"
+  ],
+  "vendor_values": null
+ },
+ "layoffs/downsizing": {
+  "number": 13,
+  "category_group": "pain",
+  "scope": "both",
+  "source_category": "Business",
+  "event_table": "account_event_business",
+  "event_types": [
+   "layoffs/downsizing"
+  ],
+  "data_type": "enum",
+  "allowed_values": [
+   "layoff",
+   "facility_closure",
+   "furlough",
+   "other"
+  ],
+  "status_values": [
+   "planned",
+   "present",
+   "unknown"
+  ],
+  "vendor_values": null
+ },
+ "Facility expansion detector": {
+  "number": 16,
+  "category_group": "timing",
+  "scope": "both",
+  "source_category": "Business",
+  "event_table": "account_event_business",
+  "event_types": [
+   "Facility expansion detector"
+  ],
+  "data_type": "number",
+  "allowed_values": null,
+  "status_values": [
+   "planned",
+   "in_progress",
+   "present",
+   "cancelled",
+   "unknown"
+  ],
+  "vendor_values": null
+ },
+ "Government incentive detector": {
+  "number": 3,
+  "category_group": "timing",
+  "scope": "both",
+  "source_category": "Finance",
+  "event_table": "account_event_finance",
+  "event_types": [
+   "Government incentive detector"
+  ],
+  "data_type": "enum",
+  "allowed_values": [
+   "tax_abatement",
+   "tax_credit",
+   "grant",
+   "training_grant",
+   "loan",
+   "ftz",
+   "other",
+   "unknown"
+  ],
+  "status_values": [
+   "planned",
+   "present",
+   "cancelled",
+   "unknown"
+  ],
+  "vendor_values": null
+ },
+ "Investments more than $100k": {
+  "number": 4,
+  "category_group": "timing",
+  "scope": "account",
+  "source_category": "Finance",
+  "event_table": "account_event_finance",
+  "event_types": [
+   "Investments more than $100k (last 3 years)"
+  ],
+  "data_type": "number",
+  "allowed_values": null,
+  "status_values": [
+   "planned",
+   "in_progress",
+   "present",
+   "cancelled",
+   "unknown"
+  ],
+  "vendor_values": null
+ },
+ "Recent ownership change detector": {
+  "number": 8,
+  "category_group": "timing",
+  "scope": "account",
+  "source_category": "Finance",
+  "event_table": "account_event_finance",
+  "event_types": [
+   "Recent ownership change detector"
+  ],
+  "data_type": "enum",
+  "allowed_values": [
+   "acquired",
+   "sold",
+   "merger",
+   "spin_off",
+   "ipo",
+   "recapitalization",
+   "management_buyout",
+   "other"
+  ],
+  "status_values": [
+   "planned",
+   "present",
+   "cancelled",
+   "unknown"
+  ],
+  "vendor_values": null
+ },
+ "New customer win detector": {
+  "number": 6,
+  "category_group": "timing",
+  "scope": "account",
+  "source_category": "Customer",
+  "event_table": "account_event_customer",
+  "event_types": [
+   "New customer win detector"
+  ],
+  "data_type": "text",
+  "allowed_values": null,
+  "status_values": [
+   "planned",
+   "present",
+   "unknown"
+  ],
+  "vendor_values": null
+ },
+ "Mentions about labor scarcity/challenges": {
+  "number": 10,
+  "category_group": "pain",
+  "scope": "both",
+  "source_category": "Labor",
+  "event_table": "account_event_labor",
+  "event_types": [
+   "Mentions about labor scarcity/challenges"
+  ],
+  "data_type": "enum",
+  "allowed_values": [
+   "low",
+   "mild",
+   "high",
+   "severe"
+  ],
+  "status_values": [
+   "planned",
+   "present",
+   "unknown"
+  ],
+  "vendor_values": null
+ },
+ "Peak season hiring spike detector": {
+  "number": 11,
+  "category_group": "pain",
+  "scope": "both",
+  "source_category": "Labor",
+  "event_table": "account_event_labor",
+  "event_types": [
+   "Peak season hiring spike detector"
+  ],
+  "data_type": "number",
+  "allowed_values": null,
+  "status_values": [
+   "planned",
+   "present",
+   "unknown"
+  ],
+  "vendor_values": null
+ },
+ "Legal cases/mentions with labor unions": {
+  "number": 12,
+  "category_group": "pain",
+  "scope": "both",
+  "source_category": "Labor",
+  "event_table": "account_event_labor",
+  "event_types": [
+   "Legal cases/mentions with labor unions"
+  ],
+  "data_type": "enum",
+  "allowed_values": [
+   "organizing",
+   "election",
+   "strike",
+   "labor_board_case",
+   "lawsuit",
+   "contract",
+   "other"
+  ],
+  "status_values": [
+   "planned",
+   "in_progress",
+   "present",
+   "unknown"
+  ],
+  "vendor_values": null
+ },
+ "Automation deployment age/history": {
+  "number": 14,
+  "category_group": "readiness",
+  "scope": "both",
+  "source_category": "Operational",
+  "event_table": "account_event_operational",
+  "event_types": [
+   "Automation deployment age/history"
+  ],
+  "data_type": "enum",
+  "allowed_values": [
+   "asrs",
+   "amr",
+   "conveyor_sortation",
+   "robotic_picking",
+   "palletizing",
+   "truck_unloading",
+   "packing",
+   "voice_picking",
+   "automated_receiving",
+   "autonomous_delivery",
+   "production_line",
+   "other",
+   "unknown"
+  ],
+  "status_values": [
+   "planned",
+   "in_progress",
+   "present",
+   "cancelled",
+   "unknown"
+  ],
+  "vendor_values": [
+   "symbotic",
+   "knapp",
+   "autostore",
+   "vargo",
+   "witron",
+   "alert_innovation",
+   "dematic",
+   "vecna",
+   "otto",
+   "locus",
+   "fabric",
+   "exotec",
+   "kargo",
+   "fox_robotics",
+   "hk_systems",
+   "prime_robotics",
+   "bastian",
+   "swisslog",
+   "vangard",
+   "grand_junction",
+   "cartesian_kinetics",
+   "ahs",
+   "tgw",
+   "gatik",
+   "kindred",
+   "cimcorp",
+   "korber",
+   "marel",
+   "contoro",
+   "kuka",
+   "ranpak",
+   "honeywell_intelligrated",
+   "vanderlande",
+   "wing",
+   "droneup",
+   "ford",
+   "zipline",
+   "hoj_innovations",
+   "sparck",
+   "homegrown",
+   "other"
+  ]
+ },
+ "WMS age/upgrade history": {
+  "number": 15,
+  "category_group": "readiness",
+  "scope": "both",
+  "source_category": "Operational",
+  "event_table": "account_event_operational",
+  "event_types": [
+   "WMS age/upgrade history",
+   "TMS detector",
+   "OMS detector",
+   "LMS detector",
+   "WCS detector",
+   "ERP detector"
+  ],
+  "data_type": "enum",
+  "allowed_values": [
+   "wms",
+   "wes",
+   "wcs",
+   "lms",
+   "oms",
+   "tms",
+   "erp",
+   "other",
+   "unknown"
+  ],
+  "status_values": [
+   "planned",
+   "in_progress",
+   "present",
+   "cancelled",
+   "unknown"
+  ],
+  "vendor_values": [
+   "manhattan",
+   "blue_yonder",
+   "sap",
+   "oracle",
+   "korber",
+   "infor",
+   "softeon",
+   "veracore",
+   "boltrics",
+   "mercurygate",
+   "descartes",
+   "salesforce",
+   "ukg",
+   "honeywell_intelligrated",
+   "dematic",
+   "swisslog",
+   "vanderlande",
+   "knapp",
+   "microsoft_dynamics",
+   "netsuite",
+   "epicor",
+   "vai",
+   "e2open",
+   "leanlogistics",
+   "easy_metrics",
+   "turvo",
+   "deck_commerce",
+   "smart_software",
+   "amber_road",
+   "grand_junction",
+   "wisetech",
+   "marel",
+   "vargo",
+   "bamboo_rose",
+   "tyco_retail_solutions",
+   "g_log",
+   "homegrown",
+   "other"
+  ]
+ },
+ "Site size detector": {
+  "number": 17,
+  "category_group": "fit",
+  "scope": "site",
+  "source_category": "Operational",
+  "event_table": "account_event_operational",
+  "event_types": [
+   "Site size detector"
+  ],
+  "data_type": "number",
+  "allowed_values": null,
+  "status_values": [
+   "planned",
+   "present"
+  ],
+  "vendor_values": null
+ },
+ "Warehouse operation type classifier": {
+  "number": 18,
+  "category_group": "fit",
+  "scope": "site",
+  "source_category": "Operational",
+  "event_table": "account_event_operational",
+  "event_types": [
+   "Warehouse operation type classifier"
+  ],
+  "data_type": "enum",
+  "allowed_values": [
+   "manufacturing",
+   "distribution_center",
+   "fulfillment_center",
+   "cross_dock",
+   "storage_only",
+   "returns_center",
+   "other",
+   "unknown"
+  ],
+  "status_values": [
+   "planned",
+   "present",
+   "cancelled",
+   "unknown"
+  ],
+  "vendor_values": null
+ },
+ "Inventory type": {
+  "number": 19,
+  "category_group": "fit",
+  "scope": "both",
+  "source_category": "Operational",
+  "event_table": "account_event_operational",
+  "event_types": [
+   "Inventory type"
+  ],
+  "data_type": "enum",
+  "allowed_values": [
+   "frozen_refrigerated_food",
+   "grocery_food",
+   "food_ingredients",
+   "general_merchandise",
+   "apparel_footwear",
+   "health_beauty",
+   "pharma_medical",
+   "auto_parts",
+   "home_goods",
+   "furniture_bulky",
+   "jansan_packaging",
+   "industrial_products",
+   "electronics",
+   "other",
+   "unknown"
+  ],
+  "status_values": [
+   "planned",
+   "present",
+   "cancelled",
+   "unknown"
+  ],
+  "vendor_values": null
+ }
+}

@@ -91,12 +91,12 @@ export function parseFormattedUsAddress(address) {
       city: match[2].trim(),
       state: match[3].trim().toUpperCase(),
       zip: match[4].trim(),
-      country: 'US',
+      country: 'USA',
     }
   }
   const zipMatch = cleaned.match(/\b(\d{5})(?:-\d{4})?\b/)
   if (zipMatch) {
-    return { zip: zipMatch[1], country: 'US' }
+    return { zip: zipMatch[1], country: 'USA' }
   }
   return {}
 }

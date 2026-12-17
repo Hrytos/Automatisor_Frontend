@@ -1,7 +1,9 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { App, Typography, Radio, Input, Button, Space, Alert } from 'antd'
 import { LoadingOutlined } from '@ant-design/icons'
-import SetupIcpSegmentBox from './SetupIcpSegmentBox.jsx'
+import DiscoverCriteriaBlock from './components/DiscoverCriteriaBlock.jsx'
+import IcpClarifyQuestionCard from './components/IcpClarifyQuestionCard.jsx'
+import { formatCriteriaDisplay } from './services/icpCriteriaDisplay.js'
 import {
   batchAmbiguity,
   batchConflicts,
@@ -17,6 +19,7 @@ import {
   ONBOARDING_SEED_ACCOUNTS_HEADLINE,
 } from './lib/icpProgressMessage.js'
 import { setWizardStepBusy } from './lib/wizardBusy.js'
+import { reportError, wasErrorReported } from './lib/sentry.js'
 
 const { Title, Text } = Typography
 
@@ -45,50 +48,6 @@ function applyCollectedAnswers(rows, answers) {
 
 function answerKey(rank, question) {
   return `${rank}:${question.id}`
-}
-
-function ClarifyingQuestion({ index, question, answer, onChange, inputName }) {
-  const selected = answer?.selected
-  const customText = answer?.customText || ''
-  const freeText = question.options.find((option) => option.freeText)
-
-  return (
-    <div style={{ marginBottom: 28 }}>
-      <Text strong style={{ display: 'block', marginBottom: 2, fontSize: 12, color: 'rgba(0,0,0,0.45)' }}>
-        Question {index + 1}
-      </Text>
-      <Text strong style={{ display: 'block', fontSize: 16, marginBottom: 4 }}>
-        {question.question}
-      </Text>
-      {question.grounding ? (
-        <Text type="secondary" style={{ display: 'block', marginBottom: 12 }}>
-          {question.grounding}
-        </Text>
-      ) : null}
-      <Radio.Group
-        value={selected}
-        onChange={(e) => onChange({ selected: e.target.value, customText })}
-        style={{ width: '100%' }}
-      >
-        <Space orientation="vertical" size={8} style={{ width: '100%' }}>
-          {question.options.map((option) => (
-            <Radio key={option.label} name={inputName} value={option.label}>
-              {option.label}
-            </Radio>
-          ))}
-        </Space>
-      </Radio.Group>
-      {freeText ? (
-        <Input
-          placeholder="Type your own answer"
-          value={customText}
-          disabled={selected !== freeText.label}
-          onChange={(e) => onChange({ selected, customText: e.target.value })}
-          style={{ marginTop: 8, marginLeft: 24, maxWidth: 420 }}
-        />
-      ) : null}
-    </div>
-  )
 }
 
 function SetupStep4Discover({ active, segments, discover, onDiscoverChange, onComplete }) {
@@ -310,13 +269,23 @@ function SetupStep4Discover({ active, segments, discover, onDiscoverChange, onCo
         if (failed) {
           throw new Error(failed.error || `Failed to finalise "${failed.segment?.name}"`)
         }
-        const nextRows = withAnswers.map((row, i) => ({
+        const baseRows = withAnswers.map((row, i) => ({
           ...row,
           resolvedCriteria: batch.segments[i].resolvedCriteria || row.criteria,
           collectedAnswers: batch.segments[i].clarifications ?? row.collectedAnswers,
         }))
-        setRows(nextRows)
+        setRows(baseRows)
         setPhase('finalised')
+        void Promise.all(
+          baseRows.map((row) => formatCriteriaDisplay(row.resolvedCriteria || row.criteria)),
+        ).then((displays) => {
+          setRows((prev) =>
+            prev.map((row, i) => ({
+              ...row,
+              criteriaDisplay: displays[i] ?? row.criteriaDisplay,
+            })),
+          )
+        })
       } catch (err) {
         setError(err.message)
         setPhase('error')
@@ -408,7 +377,11 @@ function SetupStep4Discover({ active, segments, discover, onDiscoverChange, onCo
       kickPortfolioResearchPipelineInBackground()
       await onComplete?.()
     } catch (err) {
-      setError(err.message || 'Failed to save segments')
+      const exception = err instanceof Error ? err : new Error(err?.message || 'Failed to save segments')
+      if (!wasErrorReported(exception)) {
+        reportError(exception, { area: 'onboarding.step4.finish' })
+      }
+      setError(exception.message || 'Failed to save segments')
       setPhase('error')
       finishingRef.current = false
       setFinishing(false)
@@ -458,10 +431,19 @@ function SetupStep4Discover({ active, segments, discover, onDiscoverChange, onCo
         onProgress: (detail) => setStatus(detail),
         onRankProgress: (p) => setStatus(formatRankProgressMessage(p)),
       })
-      setRankResults(batch.segments)
-      await finishOnboarding(batch.segments)
+      const enriched = batch.segments.map((seg, i) => ({
+        ...seg,
+        criteriaDisplay: readyRows[i]?.criteriaDisplay ?? null,
+        resolvedCriteria: readyRows[i]?.resolvedCriteria ?? seg.criteria,
+      }))
+      setRankResults(enriched)
+      await finishOnboarding(enriched)
     } catch (err) {
-      setError(err.message)
+      const exception = err instanceof Error ? err : new Error(err?.message || 'Ranking failed')
+      if (!wasErrorReported(exception)) {
+        reportError(exception, { area: 'onboarding.step4.rank' })
+      }
+      setError(exception.message)
       setPhase('error')
     }
   }
@@ -555,10 +537,11 @@ function SetupStep4Discover({ active, segments, discover, onDiscoverChange, onCo
               </Text>
               {row.conflict.why ? <Text type="secondary" style={{ display: 'block', margin: '8px 0' }}>{row.conflict.why}</Text> : null}
               {q ? (
-                <ClarifyingQuestion
+                <IcpClarifyQuestionCard
                   index={0}
                   question={q}
                   answer={row.conflictAnswer || {}}
+                  defaultOpen
                   onChange={(value) => {
                     row.conflictAnswer = value
                     setConflictRows([...conflictRows])
@@ -590,12 +573,20 @@ function SetupStep4Discover({ active, segments, discover, onDiscoverChange, onCo
         </Title>
         <div className="setup-icp-segment-list">
           <Space orientation="vertical" size={12} style={{ width: '100%' }}>
-            {rows.map((row, i) => (
-              <SetupIcpSegmentBox
+            {rows.map((row) => (
+              <DiscoverCriteriaBlock
                 key={row.segment.rank}
-                index={i}
-                value={row.resolvedCriteria || row.criteria}
-                confirmed
+                criteriaText={row.resolvedCriteria || row.criteria}
+                display={row.criteriaDisplay}
+                onDisplay={(display) =>
+                  setRows((prev) =>
+                    prev.map((item) =>
+                      item.segment.rank === row.segment.rank ? { ...item, criteriaDisplay: display } : item,
+                    ),
+                  )
+                }
+                showFullCriteriaCollapse
+                title="Finalised criteria"
               />
             ))}
           </Space>
@@ -644,9 +635,18 @@ function SetupStep4Discover({ active, segments, discover, onDiscoverChange, onCo
   return (
     <div>
       <div className="setup-icp-segment-list" style={{ marginBottom: 24 }}>
-        <SetupIcpSegmentBox
-          index={row.segment.rank - 1}
-          value={row.criteria}
+        <DiscoverCriteriaBlock
+          criteriaText={row.criteria}
+          display={row.criteriaDisplay}
+          fetchDisplay={false}
+          onDisplay={(display) =>
+            setRows((prev) =>
+              prev.map((item) =>
+                item.segment.rank === row.segment.rank ? { ...item, criteriaDisplay: display } : item,
+              ),
+            )
+          }
+          title="Criteria"
         />
       </div>
 
@@ -660,11 +660,12 @@ function SetupStep4Discover({ active, segments, discover, onDiscoverChange, onCo
         row.ambiguity.questions.map((q, i) => {
           const key = answerKey(row.segment.rank, q)
           return (
-            <ClarifyingQuestion
+            <IcpClarifyQuestionCard
               key={key}
               index={i}
               question={q}
               answer={answers[key] || {}}
+              defaultOpen={i === 0}
               onChange={(value) => setAnswers((prev) => ({ ...prev, [key]: value }))}
               inputName={key}
             />

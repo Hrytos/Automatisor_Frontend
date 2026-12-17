@@ -15,8 +15,9 @@ from app.core.endpoint import endpoint
 from app.core.errors import AppError
 from app.domain.icp import (
     ICP_TABLE,
-    delete_icp_segment_db,
+    archive_icp_segment_db,
     icp_match_account_id,
+    is_icp_archived,
     icp_match_site_id,
     normalize_icp_matches,
     update_icp_segment_matches_db,
@@ -32,6 +33,17 @@ def _norm_site_id(site_id) -> str:
     raw = str(site_id or "").strip()
     i = raw.rfind(":")
     return raw[i + 1 :].strip() if i >= 0 else raw
+
+
+def _stamp() -> str:
+    """"Dec 10, 2026, 3:04 PM" (server time; the browser used the user's)."""
+    from datetime import datetime
+
+    return datetime.now().strftime("%b %-d, %Y, %-I:%M %p")
+
+
+def _archived_campaign_patch() -> dict:
+    return {"status": "Archived", "latest_update": f"Campaign archived · {_stamp()}"}
 
 
 def _campaign_account_id(metadata) -> str:
@@ -70,24 +82,32 @@ class _Run:
             raise AppError(f"Failed to {action}: {err.message}") from err
 
     async def delete_project(self, project_id: str) -> None:
+        """Archive the campaign (it used to be deleted). Live sends are stopped first."""
+        from app.domain.projects import archive_project
+
         pid = str(project_id or "").strip()
         if not pid:
             return
-        db = self.db
-        await self.q(db.from_("automatisor_campaign").delete(returning="minimal").eq("project_id", pid), "remove the campaign")
-        await self.q(db.from_("automatisor_project_contact").delete(returning="minimal").eq("project_id", pid), "remove people from the campaign")
-        await self.q(db.from_("automatisor_project_account").delete(returning="minimal").eq("project_id", pid), "remove accounts from the campaign")
-        await self.q(db.from_("automatisor_project_site").delete(returning="minimal").eq("project_id", pid), "remove facilities from the campaign")
-        await self.q(db.from_("automatisor_project").delete(returning="minimal").eq("project_id", pid), "remove the campaign")
+        await archive_project(self.user, pid, _stamp())
         self.deleted_project_ids.append(pid)
+
+    async def stop_live_sends(self, project_id: str, campaigns: list[dict]) -> None:
+        from app.domain.campaigns import stop_live_campaign_sends_if_needed
+
+        for row in campaigns:
+            aid = _campaign_account_id(row.get("metadata"))
+            if aid:
+                await stop_live_campaign_sends_if_needed(self.user, self.team_id, row.get("campaign_id"), row.get("status") or "", project_id, aid)
 
     async def drop_account_from_project(self, project_id: str, account_id: str) -> None:
         db = self.db
         await self.q(db.from_("automatisor_project_contact").delete(returning="minimal").eq("project_id", project_id).eq("account_id", account_id), "remove people from the campaign")
-        campaigns = await self.q(db.from_("automatisor_campaign").select("campaign_id, metadata").eq("project_id", project_id), "load campaigns")
-        ids = [c["campaign_id"] for c in campaigns if _campaign_account_id(c.get("metadata")) == account_id and c.get("campaign_id")]
-        if ids:
-            await self.q(db.from_("automatisor_campaign").delete(returning="minimal").in_("campaign_id", ids), "remove the campaign for this account")
+        campaigns = await self.q(db.from_("automatisor_campaign").select("campaign_id, metadata, status").eq("project_id", project_id), "load campaigns")
+        to_archive = [c for c in campaigns if _campaign_account_id(c.get("metadata")) == account_id]
+        if to_archive:
+            await self.stop_live_sends(project_id, to_archive)
+            ids = [c["campaign_id"] for c in to_archive if c.get("campaign_id")]
+            await self.q(db.from_("automatisor_campaign").update(_archived_campaign_patch(), returning="minimal").in_("campaign_id", ids), "archive the campaign for this account")
         await self.q(db.from_("automatisor_project_account").delete(returning="minimal").eq("project_id", project_id).eq("account_id", account_id), "remove the account from the campaign")
 
     async def prune_project_after_sites_removed(self, project_id: str) -> None:
@@ -129,15 +149,16 @@ class _Run:
                 self.db.from_("automatisor_project").update({"icp_id": None, "icp_fitments": [], "description": description}, returning="minimal").eq("project_id", p["project_id"]),
                 "unlink the campaign from the ideal facility profile",
             )
-        await self.delete_chats("icp_id", icp_id)
 
     async def drop_from_profiles(self, site_ids: list[str], account_id: str = "") -> None:
         sites = {str(s or "").strip() for s in site_ids if str(s or "").strip()}
         aid = str(account_id or "").strip()
         if not sites and not aid:
             return
-        data = await self.q(self.db.from_(ICP_TABLE).select("icp_id, matches").eq("team_id", self.team_id), "load ideal facility profiles")
+        data = await self.q(self.db.from_(ICP_TABLE).select("icp_id, matches, metadata").eq("team_id", self.team_id), "load ideal facility profiles")
         for row in data:
+            if is_icp_archived(row):
+                continue
             matches = normalize_icp_matches(row.get("matches"))
             nxt = [
                 m
@@ -147,13 +168,9 @@ class _Run:
             if len(nxt) == len(matches):
                 continue
             if not nxt:
+                # Archived with its matches and history kept.
                 await self.detach_campaigns_from_profile(row["icp_id"])
-                try:
-                    await rows(self.db.from_("ICP_discovery_logging").delete(returning="minimal").eq("icp_id", row["icp_id"]))
-                except APIError as err:
-                    if not re.search(r"does not exist|schema cache", err.message or "", re.I):
-                        raise AppError(f"Failed to remove ideal facility profile history: {err.message}") from err
-                await delete_icp_segment_db(self.db, row["icp_id"], self.team_id)
+                await archive_icp_segment_db(self.db, row["icp_id"], self.team_id)
                 continue
             await update_icp_segment_matches_db(self.db, self.team_id, row["icp_id"], nxt)
 
@@ -185,10 +202,15 @@ class _Run:
             sites = await self.q(db.from_("automatisor_project_site").select("site_id").eq("project_id", pid).limit(1), "load campaign facilities")
             if not accounts and not sites:
                 await self.delete_project(pid)
-        campaigns = await self.q(db.from_("automatisor_campaign").select("campaign_id, metadata").eq("team_id", tid), "load campaigns")
-        ids = [c["campaign_id"] for c in campaigns if _campaign_account_id(c.get("metadata")) == account_id and c.get("campaign_id")]
-        if ids:
-            await self.q(db.from_("automatisor_campaign").delete(returning="minimal").in_("campaign_id", ids), "remove campaigns for this account")
+        campaigns = await self.q(db.from_("automatisor_campaign").select("campaign_id, metadata, status, project_id").eq("team_id", tid), "load campaigns")
+        to_archive = [c for c in campaigns if _campaign_account_id(c.get("metadata")) == account_id]
+        if to_archive:
+            for c in to_archive:
+                pid = str(c.get("project_id") or "").strip()
+                if pid:
+                    await self.stop_live_sends(pid, [c])
+            ids = [c["campaign_id"] for c in to_archive if c.get("campaign_id")]
+            await self.q(db.from_("automatisor_campaign").update(_archived_campaign_patch(), returning="minimal").in_("campaign_id", ids), "archive campaigns for this account")
         await delete_account_notes(self.user, tid, account_id)
         await self.q(db.from_("automatisor_team_account_data").delete(returning="minimal").eq("team_id", tid).eq("account_id", account_id), "remove account research")
         await self.q(db.from_("automatisor_team_account").delete(returning="minimal").eq("team_id", tid).eq("account_id", account_id), "remove the account from your portfolio")

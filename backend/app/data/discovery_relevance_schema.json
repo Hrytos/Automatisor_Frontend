@@ -8,7 +8,8 @@
   "goods",
   "reason",
   "sources",
-  "facility_types"
+  "facility_types",
+  "company_website"
  ],
  "properties": {
   "is_relevant": {
@@ -55,6 +56,10 @@
      "third_party_logistics"
     ]
    }
+  },
+  "company_website": {
+   "type": "string",
+   "description": "The official website domain of the company that runs this site, e.g. kroger.com. '' when not found."
   }
  }
 }

@@ -1,5 +1,6 @@
 """FastAPI entry point. Every route lives under /api/v1."""
 
+import asyncio
 import logging
 import pkgutil
 from contextlib import asynccontextmanager
@@ -19,9 +20,50 @@ logging.getLogger("httpx").setLevel(logging.WARNING)
 logging.getLogger("httpcore").setLevel(logging.WARNING)
 
 
+async def _send_due_loop(interval: int) -> None:
+    """Send due campaign emails every `interval` seconds (was the nylas-send-due schedule).
+
+    claim_due_campaign_steps claims rows atomically, so several API instances can run this.
+    """
+    from app.domain.nylas.campaign import send_due_steps
+
+    log = logging.getLogger("app.nylas")
+    while True:
+        await asyncio.sleep(interval)
+        try:
+            result = await send_due_steps(limit=25)
+            if result.get("sent") or result.get("failed"):
+                log.info("[nylas-send-due] %s", result)
+        except Exception:  # noqa: BLE001
+            log.exception("[nylas-send-due] run failed")
+
+
+async def _hubspot_sync_loop(interval: int) -> None:
+    """Two-way HubSpot catch-up for every connected team (was the hubspot-sync-all schedule)."""
+    from app.domain.hubspot import sync_all_teams
+
+    log = logging.getLogger("app.hubspot")
+    while True:
+        await asyncio.sleep(interval)
+        try:
+            results = await sync_all_teams()
+            if results:
+                log.info("[hubspot-sync-all] %s", results)
+        except Exception:  # noqa: BLE001
+            log.exception("[hubspot-sync-all] run failed")
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    s = get_settings()
+    tasks = []
+    if s.nylas_api_key and s.nylas_send_due_interval_seconds > 0:
+        tasks.append(asyncio.create_task(_send_due_loop(s.nylas_send_due_interval_seconds)))
+    if s.hubspot_client_id and s.hubspot_sync_interval_seconds > 0:
+        tasks.append(asyncio.create_task(_hubspot_sync_loop(s.hubspot_sync_interval_seconds)))
     yield
+    for task in tasks:
+        task.cancel()
     await close_http_client()
 
 

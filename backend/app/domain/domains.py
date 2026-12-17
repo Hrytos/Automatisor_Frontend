@@ -37,29 +37,71 @@ def normalize_domain(raw) -> str:
 
 
 def domain_match_key(raw) -> str:
-    """Host used to decide two websites are the same account.
+    """Host used to decide two websites are the same account. A subdomain stays different."""
+    return re.sub(r"\.+$", "", re.sub(r":\d+$", "", normalize_domain(raw)))
 
-    Strips the port and a trailing dot that normalize_domain keeps, so
-    target.com:443 and target.com. match target.com. A subdomain stays different.
-    """
-    value = normalize_domain(raw)
-    value = re.sub(r":\d+$", "", value)
-    return value.rstrip(".")
+
+# Business words that end many company domains. They are split off the end of a domain label,
+# so arnoldlogistics.com is "Arnold Logistics". Longest first.
+NAME_ENDINGS = sorted(
+    [
+        "transportation", "manufacturing", "international", "distribution", "fulfillment", "enterprises",
+        "warehousing", "industries", "industrial", "worldwide", "solutions", "logistics", "warehouse", "beverages",
+        "packaging", "logistic", "services", "holdings", "partners", "products", "trucking", "shipping", "beverage",
+        "company", "systems", "freight", "express", "transport", "brands", "global", "supply", "stores", "group",
+        "foods", "chain",
+    ],
+    key=len,
+    reverse=True,
+)
+
+
+def _split_name_endings(part: str) -> list[str]:
+    """"arnoldlogisticsgroup" -> ["arnold", "logistics", "group"]. The part left in front keeps 3+ letters."""
+    tail: list[str] = []
+    rest = part
+    while True:
+        word = next((w for w in NAME_ENDINGS if rest.endswith(w) and len(rest) - len(w) >= 3), None)
+        if not word:
+            break
+        tail.insert(0, word)
+        rest = rest[: -len(word)]
+    return [rest, *tail]
 
 
 def company_name_from_domain(raw) -> str:
-    """target.com -> Target, acme-corp.com -> Acme Corp."""
+    """target.com -> Target, acme-corp.com -> Acme Corp, arnoldlogistics.com -> Arnold Logistics."""
     domain = normalize_domain(raw)
     if not domain:
         return ""
     label = domain.split(".")[0] or ""
-    return " ".join(part[:1].upper() + part[1:] for part in label.split("-") if part)
+    parts = [w for part in label.split("-") if part for w in _split_name_endings(part)]
+    return " ".join(p[:1].upper() + p[1:] for p in parts)
+
+
+LEGAL_ENDING = re.compile(r"[\s,]+(inc|llc|l\.l\.c|ltd|co|corp|corporation|company)\.?$", re.I)
+
+
+def _letters_only(value) -> str:
+    return re.sub(r"[^a-z0-9]", "", str(value or "").lower())
 
 
 def resolve_account_company_name(name=None, domain=None) -> str:
-    """Platform account / site label: the domain wins when present."""
+    """Platform account / site label: the domain wins when present.
+
+    When the given name is the domain spelled out ("Big Sky Fulfillment" for
+    bigskyfulfillment.com), the name is kept for its spacing, without "Inc" etc.
+    """
+    given = str(name or "").strip()
     from_domain = company_name_from_domain(domain)
-    return from_domain or str(name or "").strip()
+    if not from_domain:
+        return given
+    plain = LEGAL_ENDING.sub("", given).strip()
+    # An all-capitals one-word name ("COREGISTICS"): the domain's "Coregistics" reads better.
+    shouting = plain == plain.upper() and not re.search(r"\s", plain)
+    if plain and not shouting and _letters_only(plain) == _letters_only(from_domain):
+        return plain
+    return from_domain
 
 
 # ---------- frontend/src/utils/logo.js ----------

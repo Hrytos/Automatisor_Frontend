@@ -163,6 +163,7 @@ function CampaignDetailPage({
                   stage={selectedStage}
                   tableRef={tableRef}
                   onCampaignChange={handleCampaignAccountChange}
+                  onCohortArchived={onCohortArchived}
                 />
               }
               primaryAction={

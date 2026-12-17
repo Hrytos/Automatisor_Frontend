@@ -1,6 +1,8 @@
 import { Space, Tag, Typography } from 'antd'
 import { EnvironmentOutlined } from '@ant-design/icons'
-import { primaryTagStyle } from '../tagStyles.js'
+import { primaryTagStyle, circleTagStyle } from '../tagStyles.js'
+
+const VISIBLE_FACILITY_COUNT = 2
 
 const { Text } = Typography
 
@@ -30,6 +32,9 @@ export default function CohortFacilityAddresses({ addresses = [] }) {
       </Text>
     )
   }
+  const visible = list.slice(0, VISIBLE_FACILITY_COUNT)
+  const overflow = list.length - visible.length
+
   return (
     <Space
       orientation="vertical"
@@ -37,12 +42,13 @@ export default function CohortFacilityAddresses({ addresses = [] }) {
       className="cohort-facility-addresses"
       style={{ alignItems: 'flex-start', width: '100%' }}
     >
-      {list.map((address, index) => (
+      {visible.map((address, index) => (
         <Tag key={`${index}-${address}`} style={addressTagStyle} className="cohort-facility-addresses__tag">
           <EnvironmentOutlined className="cohort-facility-addresses__icon" aria-hidden />
           <span>{address}</span>
         </Tag>
       ))}
+      {overflow > 0 ? <Tag style={circleTagStyle}>+{overflow}</Tag> : null}
     </Space>
   )
 }

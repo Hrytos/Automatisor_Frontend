@@ -275,6 +275,12 @@ const AccountsTable = forwardRef(function AccountsTable(
     fetchAccounts()
   }, [isActive, fetchAccounts])
 
+  // This page stays mounted while hidden. Close the side panel when the user leaves,
+  // so it does not float over another page with its campaign data cleared.
+  useEffect(() => {
+    if (!isActive) setDrawerOpen(false)
+  }, [isActive])
+
   const openPanel = (title, record) => {
     const fresh = accounts.find((a) => a.id === record.id) || record
     setPanel({ title, record: fresh })
@@ -737,7 +743,7 @@ const AccountsTable = forwardRef(function AccountsTable(
           if (!canArchiveCampaign) return
           Modal.confirm({
             title: 'Archive this campaign?',
-            content: `Archive the campaign for ${record.name || 'this account'}?`,
+            content: `Archive the campaign for ${record.name || 'this account'}? Any live sends and queued follow-ups will stop.`,
             okText: 'Archive',
             okButtonProps: { danger: true },
             onOk: async () => {
@@ -856,13 +862,35 @@ const AccountsTable = forwardRef(function AccountsTable(
         />
       </Card>
       <Drawer
-        styles={{ wrapper: { width: '75%' } }}
+        styles={{
+          wrapper: { width: '75%' },
+          body:
+            panel?.title === 'Edit'
+              ? {
+                  display: 'flex',
+                  flexDirection: 'column',
+                  flex: 1,
+                  minHeight: 0,
+                  paddingBottom: 12,
+                }
+              : undefined,
+        }}
         open={drawerOpen}
         onClose={closePanel}
         destroyOnClose={false}
         title={panel?.title}
       >
-        {panel && (
+        {panel && panel.title === 'Edit' ? (
+          <div className="edit-panel-drawer-shell">
+            <EditPanel
+              key={`${panel.record.id}-${projectId}`}
+              record={panel.record}
+              projectId={projectId}
+              campaign={campaignForRow(panel.record.id)}
+              onCampaignChange={(updated) => onCampaignChange?.(panel.record.id, updated)}
+            />
+          </div>
+        ) : panel ? (
           <Space orientation="vertical" size={16} style={{ width: '100%' }}>
             {panel.title === 'Facilities' ? (
               <FacilitiesPanel
@@ -894,21 +922,13 @@ const AccountsTable = forwardRef(function AccountsTable(
               <EngagementPanel heatmap={panel.record.engagement_heatmap} />
             ) : panel.title === 'Notes' ? (
               <NotesPanel accountId={panel.record.id} />
-            ) : panel.title === 'Edit' ? (
-              <EditPanel
-                key={`${panel.record.id}-${projectId}`}
-                record={panel.record}
-                projectId={projectId}
-                campaign={campaignForRow(panel.record.id)}
-                onCampaignChange={(updated) => onCampaignChange?.(panel.record.id, updated)}
-              />
             ) : (
               <Title level={5} style={{ margin: 0 }}>
                 {panel.record.name}
               </Title>
             )}
           </Space>
-        )}
+        ) : null}
       </Drawer>
     </>
   )

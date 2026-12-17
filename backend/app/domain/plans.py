@@ -210,21 +210,40 @@ def count_queued(user_added_count: int, limit: Any) -> int:
     return 0 if n is None else max(0, int(user_added_count - n))
 
 
+def is_saved_only(row: dict) -> bool:
+    """The team saved the site (heart on Discover) but never asked for research.
+
+    `researchRequestedAt` present and None = only saved. Key absent = the column is not
+    there yet (scripts/migrate_research_requested_at.sql), so every linked site counts as
+    requested, the old rule. Same as isSavedOnly in frontend/src/lib/researchState.js.
+    """
+    return "researchRequestedAt" in row and row["researchRequestedAt"] is None
+
+
+def saved_only_account_ids(sites: list[dict]) -> set[str]:
+    """Accounts whose sites here were all only saved: they use no account slot either."""
+    requested = {str(r.get("accountId")) for r in sites if not is_saved_only(r)}
+    return {str(r.get("accountId")) for r in sites if is_saved_only(r) and str(r.get("accountId")) not in requested}
+
+
 def build_processing_eligibility_from_links(
     limits: dict | None = None, links: dict | None = None, seed: dict | None = None, apply_limits: bool = True
 ) -> dict:
+    """FIFO slots. A saved-only site holds no slot; requested sites queue by request time."""
     limits = limits or {}
     links = links or {"accounts": [], "sites": []}
     seed = seed or get_seed_portfolio_id_sets()
+    sites = links.get("sites") or []
+    skipped_accounts = saved_only_account_ids(sites)
     user_accounts = [
         {"resourceId": r["accountId"], "created_at": r.get("created_at"), "id": r.get("id")}
         for r in links["accounts"]
-        if r["accountId"] not in seed["accountIds"]
+        if r["accountId"] not in seed["accountIds"] and str(r["accountId"]) not in skipped_accounts
     ]
     user_sites = [
-        {"resourceId": r["siteId"], "created_at": r.get("created_at"), "id": r.get("id")}
-        for r in links["sites"]
-        if r["siteId"] not in seed["siteIds"]
+        {"resourceId": r["siteId"], "created_at": r.get("researchRequestedAt") or r.get("created_at"), "id": r.get("id")}
+        for r in sites
+        if r["siteId"] not in seed["siteIds"] and not is_saved_only(r)
     ]
     account_limit = limits.get("user_accounts") if apply_limits else None
     site_limit = limits.get("user_facilities") if apply_limits else None
@@ -233,6 +252,9 @@ def build_processing_eligibility_from_links(
     return {
         "eligibleAccountIds": eligible_accounts,
         "eligibleSiteIds": eligible_sites,
+        # Saved but never requested: not in the queue, they show Request.
+        "savedOnlySiteIds": {str(r["siteId"]) for r in sites if is_saved_only(r)},
+        "savedOnlyAccountIds": skipped_accounts,
         "applyLimits": apply_limits,
         "seed": seed,
         "usage": {
@@ -287,11 +309,26 @@ def is_facility_plan_queued(account_id: Any, site_id: Any, ctx: dict | None) -> 
         return False
     aid = str(account_id or "").strip()
     sid = normalize_facility_site_id(site_id)
+    # Never requested: nothing is waiting, so it is not queued (it shows Request).
+    if sid and sid in (ctx.get("savedOnlySiteIds") or set()):
+        return False
     if aid and not is_account_eligible_for_processing(aid, ctx):
         return True
     if sid and not is_site_eligible_for_processing(sid, ctx):
         return True
     return False
+
+
+def is_account_plan_queued(account_id: Any, processing: dict | None) -> bool:
+    """An account waiting for a plan slot (not: limits off, a default account, or saved-only)."""
+    if not (processing or {}).get("applyLimits"):
+        return False
+    aid = str(account_id or "").strip()
+    if not aid or is_seed_account(aid):
+        return False
+    if aid in {str(x) for x in processing.get("savedOnlyAccountIds") or []}:
+        return False
+    return aid not in {str(x) for x in processing.get("eligibleAccountIds") or []}
 
 
 def processing_gate_from_plan_context(plan: dict | None, onboarding_complete: bool = True) -> dict:
@@ -302,6 +339,7 @@ def processing_gate_from_plan_context(plan: dict | None, onboarding_complete: bo
         "applyLimits": True,
         "eligibleAccountIds": set(plan["processing"].get("eligibleAccountIds") or []),
         "eligibleSiteIds": set(plan["processing"].get("eligibleSiteIds") or []),
+        "savedOnlySiteIds": set(plan["processing"].get("savedOnlySiteIds") or []),
         "seed": seed,
     }
 
@@ -311,6 +349,10 @@ def site_catalog_request_gate(account_id: Any, site_id: Any, ctx: dict, in_portf
     if not aid or not sid:
         return {"allowed": False, "reason": "invalid"}
     if not ctx.get("applyLimits") or not in_portfolio or is_seed_site(sid, ctx.get("seed")):
+        return {"allowed": True}
+    # Only saved (heart), never requested: it holds no slot yet. Requesting it is what asks
+    # for a slot: request_site_research records the request and queues it when the plan is full.
+    if sid in (ctx.get("savedOnlySiteIds") or set()):
         return {"allowed": True}
     if not is_account_eligible_for_processing(aid, ctx):
         return {"allowed": False, "reason": "account_queued"}
@@ -352,8 +394,9 @@ async def load_team_portfolio_links(db, team_id: str) -> dict:
                 order_column="id",
             ),
             select_all(
+                # '*' so this works before research_requested_at exists (scripts/migrate_research_requested_at.sql).
                 lambda: db.from_("automatisor_team_site")
-                .select("site_id, account_id, created_at, id")
+                .select("*")
                 .eq("team_id", tid)
                 .order("created_at"),
                 order_column="id",
@@ -363,11 +406,16 @@ async def load_team_portfolio_links(db, team_id: str) -> dict:
         raise AppError(f"Failed to load team portfolio links: {err.message}") from err
     return {
         "accounts": [{"accountId": str(r["account_id"]), "created_at": r.get("created_at"), "id": r.get("id")} for r in accounts],
-        "sites": [
-            {"siteId": str(r["site_id"]), "accountId": str(r.get("account_id")), "created_at": r.get("created_at"), "id": r.get("id")}
-            for r in sites
-        ],
+        "sites": [_site_link(r) for r in sites],
     }
+
+
+def _site_link(r: dict) -> dict:
+    link = {"siteId": str(r["site_id"]), "accountId": str(r.get("account_id")), "created_at": r.get("created_at"), "id": r.get("id")}
+    # None = saved only (never requested); key left out = column not there yet.
+    if "research_requested_at" in r:
+        link["researchRequestedAt"] = r["research_requested_at"]
+    return link
 
 
 def count_solutions(solution_raw: Any) -> int:
@@ -523,6 +571,8 @@ async def _load_team_plan_context(db, team_id: str) -> dict:
         "processing": {
             "eligibleAccountIds": sorted(processing["eligibleAccountIds"]),
             "eligibleSiteIds": sorted(processing["eligibleSiteIds"]),
+            "savedOnlySiteIds": sorted(processing.get("savedOnlySiteIds") or []),
+            "savedOnlyAccountIds": sorted(processing.get("savedOnlyAccountIds") or []),
             "applyLimits": processing["applyLimits"],
         },
     }
@@ -542,6 +592,8 @@ async def get_team_processing_eligibility_route(user: CurrentUser, team_id: str)
         **ctx,
         "eligibleAccountIds": sorted(ctx["eligibleAccountIds"]),
         "eligibleSiteIds": sorted(ctx["eligibleSiteIds"]),
+        "savedOnlySiteIds": sorted(ctx.get("savedOnlySiteIds") or []),
+        "savedOnlyAccountIds": sorted(ctx.get("savedOnlyAccountIds") or []),
         "seed": {"accountIds": sorted(ctx["seed"]["accountIds"]), "siteIds": sorted(ctx["seed"]["siteIds"])},
     }
 

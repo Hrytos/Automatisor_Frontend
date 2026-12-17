@@ -21,6 +21,8 @@ export async function submitSignupRequest({
   companyName,
   companyDomain,
   inviteToken,
+  city,
+  zipCode,
 }) {
   const normalizedEmail = String(email || '').trim().toLowerCase()
   const token =
@@ -33,6 +35,8 @@ export async function submitSignupRequest({
     companyName,
     companyDomain: normalizeCompanyDomain(companyDomain),
     inviteToken: token,
+    city: String(city || '').trim(),
+    zipCode: String(zipCode || '').trim(),
   })
   if (result?.user) cacheAbmUser(result.user)
   return result

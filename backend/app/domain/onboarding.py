@@ -24,7 +24,7 @@ from app.core.jobs import report_progress
 
 RETRYABLE = {429, 500, 502, 503, 504}
 AXES = {"operation", "scale", "trigger", "vertical", "workflow"}
-MAX_ICP_SEGMENTS = 3
+MAX_ICP_SEGMENTS = 1
 LINE_SOURCE = {"published", "derived"}
 
 
@@ -295,7 +295,7 @@ def _normalize_segments(items) -> list[dict]:
 async def recommend_icp_from_profile(user: CurrentUser, fit_profile: dict | None = None) -> dict:
     """Step 3: up to three ideal facility profiles from the fit profile (one model call)."""
     fp = fit_profile or {}
-    report_progress(phase="researching", detail=f"Ideal facility profiles for {js_str(fp.get('name') or 'offering').strip()}")
+    report_progress(phase="researching", detail=f"Ideal facility profile for {js_str(fp.get('name') or 'offering').strip()}")
     prompt = fill_prompt(
         load_prompt("onboarding/icp-recommendations.md"),
         {
@@ -319,5 +319,5 @@ async def recommend_icp_from_profile(user: CurrentUser, fit_profile: dict | None
     data = data if isinstance(data, dict) else {}
     segments = _normalize_segments(data.get("segments"))
     if not segments:
-        return {"error": _clean(data.get("note")) or "No ideal facility profiles returned", "segments": [], "note": _clean(data.get("note"))}
+        return {"error": _clean(data.get("note")) or "No ideal facility profile returned", "segments": [], "note": _clean(data.get("note"))}
     return {"segments": segments, "note": _clean(data.get("note")), "name": _clean(data.get("name")) or fp.get("name") or ""}

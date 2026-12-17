@@ -22,7 +22,9 @@ import {
 } from './services/facilityResearch.js'
 import { facilityAddressToScope } from './utils/contextSerialize.js'
 import { CHAT_TOPIC } from './services/askAutomatisorChat.js'
-import { formatRequestSiteSuccess, refreshTeamPlanContext } from './plans/index.js'
+import { formatRequestSiteSuccess, getTeamPlanContext, refreshTeamPlanContext } from './plans/index.js'
+import { RESEARCH_STATE, siteResearchState } from './lib/researchState.js'
+import { confirmResearch } from './components/confirmResearch.js'
 import ProcessingTimeline from './components/ProcessingTimeline.jsx'
 import { subscribePortfolioChanged } from './lib/portfolioEvents.js'
 
@@ -44,12 +46,9 @@ const preAssessmentTagStyle = {
 }
 const fitmentOptions = ['Yes', 'No', 'Maybe']
 
-/** Plan / account waiting for a slot — not the same as actively processing. */
+/** Waiting for a plan slot. Same order on every screen: Queued wins over a countdown. */
 function isResearchPlanQueued(row, catalogMode) {
   if (row.planQueued) return true
-  const activelyProcessing =
-    row.preAssessmentStatus === 'running' || row.storedPreAssessmentStatus === 'running'
-  if (activelyProcessing) return false
   return catalogMode && row.inPortfolio && row.canRequestResearch === false
 }
 
@@ -243,14 +242,24 @@ function FacilitiesPanel({ accountId, projectId, onCohortChange, onOpenResearch,
   }
 
   const startResearch = async (row) => {
-    if (row.preAssessmentStatus === 'running' || row.preAssessmentStatus === 'done') return
-    if (catalogMode && row.canRequestResearch === false) return
+    // The same rule as the button: when it shows Research, the click must work. A site that
+    // was only saved shows Research even when its research is done (for another team, or before).
+    const state = siteResearchState({
+      inTeam: !catalogMode || row.inPortfolio,
+      requestedAt: row.researchRequestedAt,
+      planQueued: isResearchPlanQueued(row, catalogMode),
+      status: row.preAssessmentStatus,
+    })
+    if (state !== RESEARCH_STATE.REQUEST) return
+    // Request uses a plan slot: say so first.
+    const plan = await getTeamPlanContext().catch(() => null)
+    if (!(await confirmResearch(plan))) return
 
     if (!catalogMode) {
       setRows((prev) =>
         prev.map((f) =>
           f.key === row.key
-            ? { ...f, preAssessmentStatus: 'running', storedPreAssessmentStatus: 'running' }
+            ? { ...f, preAssessmentStatus: 'running', storedPreAssessmentStatus: 'running', researchStartedAt: f.researchStartedAt && f.preAssessmentStatus === 'running' ? f.researchStartedAt : new Date().toISOString() }
             : f,
         ),
       )
@@ -261,7 +270,7 @@ function FacilitiesPanel({ accountId, projectId, onCohortChange, onOpenResearch,
         setRows((prev) =>
           prev.map((f) =>
             f.key === row.key
-              ? { ...f, inPortfolio: true, preAssessmentStatus: 'running', storedPreAssessmentStatus: 'running' }
+              ? { ...f, inPortfolio: true, preAssessmentStatus: 'running', storedPreAssessmentStatus: 'running', researchStartedAt: f.researchStartedAt && f.preAssessmentStatus === 'running' ? f.researchStartedAt : new Date().toISOString() }
               : f,
           ),
         )
@@ -350,7 +359,13 @@ function FacilitiesPanel({ accountId, projectId, onCohortChange, onOpenResearch,
       dataIndex: 'preAssessmentStatus',
       key: 'preAssessment',
       render: (status, row) => {
-        if (isResearchPlanQueued(row, catalogMode)) {
+        const state = siteResearchState({
+          inTeam: !catalogMode || row.inPortfolio,
+          requestedAt: row.researchRequestedAt,
+          planQueued: isResearchPlanQueued(row, catalogMode),
+          status,
+        })
+        if (state === RESEARCH_STATE.QUEUED) {
           return (
             <Tooltip
               title={
@@ -365,7 +380,7 @@ function FacilitiesPanel({ accountId, projectId, onCohortChange, onOpenResearch,
             </Tooltip>
           )
         }
-        if (status === 'done') {
+        if (state === RESEARCH_STATE.DONE) {
           return (
             <Tooltip title="View site report">
               <Tag
@@ -378,10 +393,10 @@ function FacilitiesPanel({ accountId, projectId, onCohortChange, onOpenResearch,
             </Tooltip>
           )
         }
-        if (status === 'running') {
+        if (state === RESEARCH_STATE.RUNNING) {
           return (
             <ProcessingTimeline
-              startedAt={row.portfolioCreatedAt}
+              startedAt={row.researchStartedAt || row.portfolioCreatedAt}
               eta
               tooltip="Your facility is processing"
             />
@@ -390,7 +405,7 @@ function FacilitiesPanel({ accountId, projectId, onCohortChange, onOpenResearch,
         return (
           <Tag style={preAssessmentTagStyle} onClick={() => startResearch(row)}>
             <CaretRightFilled />
-            Request
+            Research
           </Tag>
         )
       },

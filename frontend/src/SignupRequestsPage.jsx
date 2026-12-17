@@ -144,8 +144,8 @@ function SignupRequestsPage({ isActive = true, embedded = false }) {
             Users
           </Title>
           <Text type="secondary" style={{ display: 'block', marginBottom: 24 }}>
-            Approve to enable full app access. Verified signups get a “access ready” email; legacy signups get a
-            set-password link. If email fails, you will see a warning — check SES secrets on edge functions.
+            Approve to enable full app access. The email tells them to open the app and sign in with a code. If
+            email fails, you will see a warning — check SES secrets on edge functions.
           </Text>
         </>
       )}

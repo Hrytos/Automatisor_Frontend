@@ -12,8 +12,8 @@ const { Text } = Typography
 export const SETUP_STEPS = [
   'Select my solution',
   'Decide good fit & bad fit facilities',
-  'Choose ideal facility profiles',
-  'Clarify ideal facility profiles',
+  'Choose ideal facility profile',
+  'Clarify ideal facility profile',
 ]
 
 function SetupNavigationPanel({

@@ -27,21 +27,17 @@ ACCOUNT_RESEARCH_SELECT = """
   account_level_insights,
   automatisor_account_research ( account_level_context, account_report )
 """
-SITE_RESEARCH_SELECT = """
-          account_id,
-          site_id,
-          facility_level_signals,
-          facility_level_insights,
-          solution_fit,
-          automatisor_site_research ( site_level_context, site_report )
-        """
-FACILITY_RESEARCH_SELECT = """
-        site_id,
-        account_id,
-        facility_level_signals,
-        solution_fit,
-        automatisor_site_research ( site_level_context, site_report )
-      """
+# Portfolio tables only: skips the embedded site reports (large JSONB) that caused DB
+# statement timeouts.
+SITE_DATA_PORTFOLIO_LIST_SELECT = """
+  account_id,
+  site_id,
+  facility_level_signals,
+  facility_level_insights,
+  solution_fit
+"""
+SITE_RESEARCH_SELECT = SITE_DATA_PORTFOLIO_LIST_SELECT
+FACILITY_RESEARCH_SELECT = SITE_DATA_PORTFOLIO_LIST_SELECT
 SITE_COLUMNS_META = "site_id, account_id, full_address, street, city, state, zip, country, metadata"
 SITE_COLUMNS = "site_id, account_id, full_address, street, city, state, zip, country"
 
@@ -224,8 +220,9 @@ async def account_site_catalog_bundle(user: CurrentUser, account_id: str, team_i
         )
     except APIError as err:
         log.warning("[portfolio] catalog account research load failed %s", err.message)
+    # '*' so this still works before research_requested_at exists.
     team_links = await select_all_in(
-        db, "automatisor_team_site", "site_id, created_at", "site_id", site_ids,
+        db, "automatisor_team_site", "*", "site_id", site_ids,
         order_column="id", filter=lambda q: q.eq("team_id", team_id).eq("account_id", aid),
     )
     research: list[dict] = []
@@ -252,7 +249,8 @@ async def team_facilities_bundle(user: CurrentUser, team_id: str, account_id: st
     solution_ready = await is_solution_ready(user, team_id)
 
     def build_links():
-        q = db.from_("automatisor_team_site").select("site_id, account_id, created_at").eq("team_id", team_id).order("created_at")
+        # '*' so this still works before research_requested_at exists.
+        q = db.from_("automatisor_team_site").select("*").eq("team_id", team_id).order("created_at")
         return q.eq("account_id", account_id) if account_id else q
 
     try:
@@ -290,35 +288,70 @@ async def team_facilities_bundle(user: CurrentUser, team_id: str, account_id: st
     }
 
 
+def _outreach_email(link: dict) -> str:
+    meta = link.get("metadata") if isinstance(link.get("metadata"), dict) else {}
+    value = link.get("outreach_email")
+    if value is None:
+        value = meta.get("outreach_email")
+    if value is None:
+        value = meta.get("outreachEmail")
+    return str(value or "").strip()
+
+
 @endpoint("portfolio")
-async def team_people_bundle(user: CurrentUser, team_id: str) -> dict:
-    """Raw rows for listTeamPeople."""
+async def team_people_bundle(user: CurrentUser, team_id: str, account_id: str | None = None) -> dict:
+    """Raw rows for listTeamPeople. account_id loads one account only."""
     db = user.db
     try:
         await sync_team_account_contacts(user, team_id)
     except Exception as err:  # noqa: BLE001
         log.warning("[people] Failed to sync contacts for existing accounts %s", err)
+
+    def build(cols: str):
+        def q():
+            query = db.from_("automatisor_team_contact").select(cols).eq("team_id", team_id)
+            if account_id:
+                query = query.eq("account_id", account_id)
+            return query.order("created_at")
+
+        return q
+
     try:
-        links = await select_all(
-            lambda: db.from_("automatisor_team_contact")
-            .select("id, contact_id, account_id, department, seniority, metadata, created_at")
-            .eq("team_id", team_id)
-            .order("created_at"),
-            order_column="id",
-        )
+        links = await select_all(build("id, contact_id, account_id, department, seniority, metadata, outreach_email, created_at"), order_column="id")
     except APIError as err:
-        raise AppError(f"Failed to load team contacts: {err.message}") from err
+        # Before scripts/migrate_team_contact_outreach_email.sql: no outreach_email column.
+        if "outreach_email" not in (err.message or ""):
+            raise AppError(f"Failed to load team contacts: {err.message}") from err
+        links = await select_all(build("id, contact_id, account_id, department, seniority, metadata, created_at"), order_column="id")
     if not links:
         return {"links": []}
     contact_ids = [r["contact_id"] for r in links]
     account_ids = list(dict.fromkeys(r["account_id"] for r in links))
     try:
         contacts, accounts = await asyncio.gather(
-            select_all_in(db, "contacts", "id, account_id, full_name, job_title, location, linkedin_url", "id", contact_ids, order_column="id"),
+            select_all_in(db, "contacts", "id, account_id, full_name, job_title, location, linkedin_url, email", "id", contact_ids, order_column="id"),
             select_all_in(db, "accounts", "account_id, company_name, account_domain", "account_id", account_ids, order_column="account_id"),
         )
     except APIError as err:
         raise AppError(err.message) from err
+
+    # A team that saved its own outreach email for a person: the shared contacts row must not
+    # keep an email (another team would see it). Clear it, as the browser used to.
+    by_id = {c["id"]: c for c in contacts}
+    to_clear = list(
+        dict.fromkeys(
+            by_id[link["contact_id"]]["id"]
+            for link in links
+            if _outreach_email(link) and (by_id.get(link["contact_id"]) or {}).get("email")
+        )
+    )
+    if to_clear:
+        try:
+            await rows(db.from_("contacts").update({"email": None}, returning="minimal").in_("id", to_clear))
+            for cid in to_clear:
+                by_id[cid]["email"] = None
+        except APIError as err:
+            log.warning("[people] Could not clear master contact email %s", err.message)
     return {"links": links, "contacts": contacts, "accounts": accounts}
 
 
@@ -335,4 +368,9 @@ async def update_team_person_fields(user: CurrentUser, team_contact_id: str, pat
 async def update_team_person_metadata(user: CurrentUser, team_contact_id: str, patch: dict | None = None) -> None:
     data = await one(user.db.from_("automatisor_team_contact").select("metadata").eq("id", team_contact_id))
     metadata = {**(data.get("metadata") or {}), **(patch or {})}
-    await rows(user.db.from_("automatisor_team_contact").update({"metadata": metadata}, returning="minimal").eq("id", team_contact_id))
+    for key in ("outreach_email", "outreachEmail"):
+        if metadata.get(key) is None:
+            metadata.pop(key, None)
+    saved = await rows(user.db.from_("automatisor_team_contact").update({"metadata": metadata}).eq("id", team_contact_id).select("id"))
+    if not saved:
+        raise AppError("Could not save person email — check team permissions.")

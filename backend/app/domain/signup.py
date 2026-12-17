@@ -26,7 +26,6 @@ from app.domain.seed_portfolio import rollback_new_team, seed_team_portfolio
 from app.integrations.email import escape_html, send_email
 from app.integrations.slack import slack_api
 from app.domain.users import USER_SELECT as USER_ROW_SELECT, find_users_by_email
-from app.integrations.supabase_auth import create_set_password_link, create_signup_confirm_link, with_set_password_param
 
 log = logging.getLogger(__name__)
 
@@ -57,7 +56,7 @@ def _footnote(status: str, user: dict, approved_by: str | None) -> str:
     if status == "pending":
         if user.get("email_verified"):
             return "*Status:* Pending app approval · Email verified: yes"
-        return "*Status:* Pending · Confirm email sent"
+        return "*Status:* Pending · Email not verified yet"
     if status == "approving":
         return "*Status:* Approving…"
     if status == "failed":
@@ -221,55 +220,7 @@ def resolve_app_login_url(redirect_to: str | None) -> str:
 
 
 async def send_access_enabled_email_for_user(user_id: str, redirect_to: str | None = None) -> None:
-    """Self-serve signup (password at signup): link to sign-in, not set-password."""
-    try:
-        target = await one(
-            service_db()
-            .from_("automatisor_user")
-            .select("user_id, email, first_name, full_name, access_enabled, email_verified, signup_policies_ack")
-            .eq("user_id", user_id)
-        )
-    except APIError as err:
-        raise AppError("User not found.") from err
-    if not target.get("access_enabled"):
-        raise AppError("User is not approved yet.")
-    if not (target.get("signup_policies_ack") or target.get("email_verified")):
-        raise AppError("Use the set-password approval email for legacy signups without a password.")
-    login_url = resolve_app_login_url(redirect_to)
-    name = target.get("first_name") or target.get("full_name") or "there"
-    hint = (
-        ""
-        if target.get("email_verified")
-        else " If you have not confirmed your email yet, use the confirmation link from your inbox first, then sign in."
-    )
-    await send_email(
-        target["email"],
-        "Your Automatisor access is ready",
-        "\n".join(
-            [
-                f"Hi {name},",
-                "",
-                f"Your Automatisor account has been approved. Sign in with the email and password you used when you signed up:{hint}",
-                "",
-                login_url,
-                "",
-                "— Automatisor",
-            ]
-        ),
-        f"""<p>Hi {escape_html(name)},</p>
-<p>Your Automatisor account has been approved. Sign in with the email and password you used when you signed up.{escape_html(hint)}</p>
-<p><a href="{escape_html(login_url)}">Open Automatisor</a></p>
-<p>— Automatisor</p>""",
-    )
-
-
-def _resolved_set_password_redirect(redirect_to: str | None) -> str:
-    requested = str(redirect_to or "").strip()
-    return with_set_password_param(requested if _allowed_redirect(requested) else get_settings().app_url)
-
-
-async def send_approval_email_for_user(user_id: str, redirect_to: str | None = None) -> None:
-    """Legacy signups without a password: email a set-password link."""
+    """Access was granted. The recipient signs in by requesting a code at this email."""
     try:
         target = await one(
             service_db().from_("automatisor_user").select("user_id, email, first_name, full_name, access_enabled").eq("user_id", user_id)
@@ -278,7 +229,7 @@ async def send_approval_email_for_user(user_id: str, redirect_to: str | None = N
         raise AppError("User not found.") from err
     if not target.get("access_enabled"):
         raise AppError("User is not approved yet.")
-    url = await create_set_password_link(target["email"], _resolved_set_password_redirect(redirect_to), get_settings().app_url)
+    login_url = resolve_app_login_url(redirect_to)
     name = target.get("first_name") or target.get("full_name") or "there"
     await send_email(
         target["email"],
@@ -287,67 +238,18 @@ async def send_approval_email_for_user(user_id: str, redirect_to: str | None = N
             [
                 f"Hi {name},",
                 "",
-                "Your Automatisor access is ready. Choose a password with this link, then sign in.",
+                "Your Automatisor account has been approved. Open the app and sign in with a code sent to this email.",
                 "",
-                url,
-                "",
-                "— Automatisor",
-            ]
-        ),
-        f"""<p>Hi {escape_html(name)},</p>
-<p>Your Automatisor access is ready. Choose a password, then sign in.</p>
-<p><a href="{escape_html(url)}">Set your password</a></p>
-<p>— Automatisor</p>""",
-    )
-
-
-async def send_signup_confirm_email_for_user(email: str, redirect_to: str | None = None) -> dict:
-    """Confirm-email + set-password link for a pending signup."""
-    normalized = str(email or "").strip().lower()
-    if not normalized:
-        raise AppError("Email is required.")
-    try:
-        target = await maybe_one(
-            service_db()
-            .from_("automatisor_user")
-            .select("user_id, email, first_name, full_name, access_enabled, email_verified")
-            .ilike("email", normalized)
-            .order("created_at")
-            .limit(1)
-        )
-    except APIError:
-        target = None
-    if not target:
-        raise AppError("User not found.")
-    if target.get("access_enabled"):
-        return {"skipped": True, "reason": "already_approved", "userId": target["user_id"]}
-    if target.get("email_verified"):
-        return {"skipped": True, "reason": "already_confirmed", "userId": target["user_id"]}
-    url = await create_signup_confirm_link(target["email"], _resolved_set_password_redirect(redirect_to), get_settings().app_url)
-    name = target.get("first_name") or target.get("full_name") or "there"
-    await send_email(
-        target["email"],
-        "Confirm your email for Automatisor",
-        "\n".join(
-            [
-                f"Hi {name},",
-                "",
-                "Thanks for signing up for Automatisor. Confirm your email and choose a password with this link:",
-                "",
-                url,
-                "",
-                "After that you can complete setup while your account is reviewed for full access.",
+                login_url,
                 "",
                 "— Automatisor",
             ]
         ),
         f"""<p>Hi {escape_html(name)},</p>
-<p>Thanks for signing up for Automatisor. Confirm your email and choose a password:</p>
-<p><a href="{escape_html(url)}">Confirm email and set password</a></p>
-<p>After that you can complete setup while your account is reviewed for full access.</p>
+<p>Your Automatisor account has been approved. Open the app and sign in with a code sent to this email.</p>
+<p><a href="{escape_html(login_url)}">Open Automatisor</a></p>
 <p>— Automatisor</p>""",
     )
-    return {"skipped": False, "userId": target["user_id"]}
 
 
 # ---------- provisioning (provisionSignupTeam.ts, teamInviteFulfill.ts) ----------
@@ -414,19 +316,13 @@ async def provision_signup_team_for_user(user_id: str) -> dict:
 # ---------- approval (approveSignupCore.ts) ----------
 
 
-def is_legacy_password_signup(user: dict) -> bool:
-    if user.get("email_verified"):
-        return False
-    return not user.get("signup_policies_ack")
-
-
 async def approve_signup_request_core(
     user_id: str,
     redirect_to: str | None = None,
     approved_by_label: str | None = None,
     resend_email_if_already_approved: bool = False,
 ) -> dict:
-    """Enable app access. Legacy signups also get a team and a set-password email here."""
+    """Enable app access. The approval email tells the person to sign in with a code."""
     uid = str(user_id or "").strip()
     if not uid:
         raise AppError("userId is required.")
@@ -439,10 +335,7 @@ async def approve_signup_request_core(
     if user.get("access_enabled"):
         if resend_email_if_already_approved:
             try:
-                if is_legacy_password_signup(user):
-                    await send_approval_email_for_user(uid, redirect_to)
-                else:
-                    await send_access_enabled_email_for_user(uid, redirect_to)
+                await send_access_enabled_email_for_user(uid, redirect_to)
             except Exception as err:  # noqa: BLE001
                 return {"user": user, "alreadyApproved": True, "emailWarning": str(err) or "Failed to send email."}
         await update_signup_slack_approved(uid, approved_by_label)
@@ -468,7 +361,6 @@ async def approve_signup_request_core(
         await update_signup_slack_approved(uid, approved_by_label)
         return {"user": again, "alreadyApproved": True}
 
-    legacy = is_legacy_password_signup(claimed)
     try:
         if not await user_has_team(uid):
             invite_email = str(claimed.get("email") or "").strip().lower()
@@ -489,10 +381,7 @@ async def approve_signup_request_core(
 
     await update_signup_slack_approved(uid, approved_by_label)
     try:
-        if legacy:
-            await send_approval_email_for_user(uid, redirect_to)
-        else:
-            await send_access_enabled_email_for_user(uid, redirect_to)
+        await send_access_enabled_email_for_user(uid, redirect_to)
     except Exception as err:  # noqa: BLE001
         return {"user": claimed, "alreadyApproved": False, "emailWarning": str(err) or "Failed to send approval email."}
     return {"user": claimed, "alreadyApproved": False}
@@ -548,6 +437,74 @@ async def notify(user: CurrentUser | None, email: str | None = None) -> dict:
     return {"ok": True, **({"slackWarning": warning} if warning else {})}
 
 
+async def _read_pending_invite(email: str) -> dict | None:
+    try:
+        return await maybe_one(service_db().from_("automatisor_team_invite").select("email, team_id, invited_by").eq("email", email))
+    except APIError as err:
+        log.warning("[provision-signup-team] invite lookup %s", err.message)
+        return None
+
+
+def _joiner_label(user: dict | None, email: str) -> str:
+    name = str((user or {}).get("first_name") or "").strip() or str((user or {}).get("full_name") or "").strip()
+    return name if name and "@" not in name else email
+
+
+async def _notify_inviter_of_join(invite: dict | None, joiner: dict | None) -> None:
+    """Bell + email to whoever sent the invite. The join already succeeded; a failed notice must not undo it."""
+    from app.domain.admin import send_invite_accepted_email
+
+    invited_by = str((invite or {}).get("invited_by") or "").strip()
+    team_id = str((invite or {}).get("team_id") or "").strip()
+    joiner_id = str((joiner or {}).get("user_id") or "").strip()
+    joiner_email = str((joiner or {}).get("email") or (invite or {}).get("email") or "").strip().lower()
+    if not invited_by or not team_id or not joiner_id or invited_by == joiner_id:
+        return
+    admin = service_db()
+    try:
+        inviter = await maybe_one(admin.from_("automatisor_user").select("user_id, email, first_name, full_name").eq("user_id", invited_by))
+    except APIError:
+        inviter = None
+    if not (inviter or {}).get("user_id"):
+        log.warning("[provision-signup-team] inviter not found %s", invited_by)
+        return
+    inviter_email = str(inviter.get("email") or "").strip().lower()
+    if not inviter_email or inviter_email == joiner_email:
+        return
+    try:
+        team = await maybe_one(admin.from_("automatisor_team").select("name").eq("team_id", team_id))
+    except APIError:
+        team = None
+    team_name = str((team or {}).get("name") or "").strip() or "your team"
+    name = _joiner_label(joiner, joiner_email)
+    body = (
+        f"{joiner_email} signed in and joined {team_name}."
+        if name.lower() == joiner_email
+        else f"{name} ({joiner_email}) signed in and joined {team_name}."
+    )
+    try:
+        await rpc(
+            admin,
+            "create_notification",
+            {
+                "p_recipient_user_id": inviter["user_id"],
+                "p_team_id": team_id,
+                "p_actor_user_id": joiner_id,
+                "p_kind": "team.invite_accepted",
+                "p_title": "An invited teammate signed in",
+                "p_body": body,
+                "p_href": "",
+                "p_payload": {"email": joiner_email, "team_id": team_id},
+            },
+        )
+    except APIError as err:
+        log.warning("[provision-signup-team] invite accepted notification %s", err.message)
+    try:
+        await send_invite_accepted_email(inviter_email, name, joiner_email, team_name)
+    except Exception as err:  # noqa: BLE001
+        log.warning("[provision-signup-team] invite accepted email %s", err)
+
+
 @endpoint("signup")
 async def provision_team(user: CurrentUser, invite_token: str | None = None) -> dict:
     """Create the caller's Default team and seed it, or join an invited team (was provision-signup-team)."""
@@ -557,7 +514,11 @@ async def provision_team(user: CurrentUser, invite_token: str | None = None) -> 
     admin = service_db()
     try:
         row = await maybe_one(
-            admin.from_("automatisor_user").select("user_id, email_verified").ilike("email", email).order("created_at").limit(1)
+            admin.from_("automatisor_user")
+            .select("user_id, email, email_verified, first_name, full_name")
+            .ilike("email", email)
+            .order("created_at")
+            .limit(1)
         )
     except APIError:
         row = None
@@ -566,13 +527,16 @@ async def provision_team(user: CurrentUser, invite_token: str | None = None) -> 
     if not row.get("email_verified"):
         raise AppError("Confirm your email before workspace setup.", 403)
     token = str(invite_token or "").strip()
+    pending_invite = await _read_pending_invite(email)
     if token:
         try:
             await rpc(admin, "redeem_team_invite", {"p_token": token, "p_email": email})
         except APIError as err:
             raise AppError(err.message or "Failed to join invited team.") from err
+        await _notify_inviter_of_join(pending_invite, row)
         return {"ok": True, "teamProvisioned": False, "alreadyHadTeam": False, "teamInviteRedeemed": True}
     if await fulfill_pending_team_invite_for_email(email):
+        await _notify_inviter_of_join(pending_invite, row)
         return {"ok": True, "teamProvisioned": False, "alreadyHadTeam": False, "teamInviteRedeemed": True}
     result = await provision_signup_team_for_user(row["user_id"])
     return {"ok": True, "teamProvisioned": result["teamProvisioned"], "alreadyHadTeam": result["alreadyHadTeam"]}
@@ -612,10 +576,7 @@ async def approval_email(user: CurrentUser, user_id: str = "", redirect_to: str 
     if not target.get("access_enabled"):
         raise AppError("User is not approved yet.")
     redirect = str(redirect_to or "").strip() or None
-    if is_legacy_password_signup(target):
-        await send_approval_email_for_user(uid, redirect)
-    else:
-        await send_access_enabled_email_for_user(uid, redirect)
+    await send_access_enabled_email_for_user(uid, redirect)
     return {"ok": True}
 
 
@@ -668,8 +629,19 @@ async def submit_request(
     company_name: str = "",
     company_domain: str = "",
     invite_token: str | None = None,
+    city: str = "",
+    zip_code: str = "",
 ) -> dict:
-    """Create the automatisor_user row after Auth sign-up. Does not create a team."""
+    """Create the automatisor_user row after Auth sign-up. Does not create a team.
+
+    City and ZIP are required (scripts/migrate_user_city_zip.sql adds them).
+    """
+    from app.domain.users import user_location_error
+
+    problem = user_location_error(city, zip_code)
+    if problem:
+        raise AppError(problem)
+    city_value, zip_value = str(city or "").strip(), str(zip_code or "").strip()
     db = db_for(user)
     normalized_email = str(email or "").strip().lower()
     domain = normalize_company_domain(company_domain)
@@ -685,6 +657,8 @@ async def submit_request(
                 "p_company_name": str(company_name or "").strip(),
                 "p_company_domain": domain,
                 "p_invite_token": token,
+                "p_city": city_value,
+                "p_zip_code": zip_value,
             },
         )
         if isinstance(data, dict) and data.get("user_id"):
@@ -695,6 +669,8 @@ async def submit_request(
             return {"user": found[0] if found else None, "org": None, "joinedExistingOrg": bool(data.get("joined_existing_org"))}
     except APIError as err:
         log.warning("[signup] submit_signup_request RPC failed: %s", err.message)
+        if re.search(r"Could not find the function|schema cache|p_city|p_zip_code", err.message or "", re.I):
+            raise AppError("Signup needs city and ZIP on automatisor_user. Run scripts/migrate_user_city_zip.sql in Supabase.") from err
 
     existing = await find_users_by_email(user, normalized_email)
     if existing:
@@ -725,6 +701,8 @@ async def submit_request(
                     "user_verified": False,
                     "access_enabled": False,
                     "email_verified": False,
+                    "city": city_value,
+                    "zip_code": zip_value,
                 }
             )
             .select(USER_ROW_SELECT)

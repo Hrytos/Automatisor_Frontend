@@ -1,0 +1,734 @@
+.discovery-map {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #e8eef3;
+}
+
+.discovery-map-canvas {
+  position: absolute;
+  inset: 0;
+}
+
+.discovery-map-error {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  color: rgba(0, 0, 0, 0.65);
+  text-align: center;
+}
+
+/* Left column: search box, All / My filter, account chip, then the list. */
+.discovery-map-left {
+  position: absolute;
+  top: 12px;
+  bottom: 12px;
+  left: 12px;
+  z-index: 3;
+  /* Room for the search box and "Find more warehouses"; clear of the card on the right. */
+  width: min(600px, calc(100% - 376px));
+  min-width: min(380px, calc(100% - 24px));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  /* The gaps between the boxes still reach the map. */
+  pointer-events: none;
+}
+
+.discovery-map-left > * {
+  pointer-events: auto;
+}
+
+/* Search box and "Find more warehouses" side by side. */
+.discovery-map-search-row {
+  display: flex;
+  /* The button is as tall as the search box. */
+  align-items: stretch;
+  gap: 8px;
+  width: 100%;
+}
+
+.discovery-map-find-more.ant-btn {
+  flex: none;
+  height: auto;
+  background: #f25c19;
+  border-color: #f25c19;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+.discovery-map-find-more.ant-btn:not(:disabled):hover {
+  background: #d94e10;
+  border-color: #d94e10;
+}
+
+.discovery-map-find-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.96);
+  font-size: 13px;
+  color: #7c2d12;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+}
+
+.discovery-map-find-note.error {
+  color: #b91c1c;
+}
+
+.discovery-map-search {
+  flex: 1;
+  min-width: 0;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  border-radius: 8px;
+}
+
+.discovery-map-suggestion--discover {
+  color: #c2410c;
+}
+
+.discovery-map-suggestion--recent {
+  align-items: center;
+}
+
+.discovery-map-suggestion-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.discovery-map-suggestion-group {
+  font-size: 12px;
+  color: rgba(0, 0, 0, 0.45);
+}
+
+.discovery-map-list-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: none;
+  border-radius: 8px;
+  background: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  color: rgba(0, 0, 0, 0.75);
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+/* The list (DiscoveryListPanel). */
+.discovery-list {
+  width: min(380px, 100%);
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+  overflow: hidden;
+}
+
+.discovery-list-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 8px 10px 14px;
+  border-bottom: 1px solid #f0f0f2;
+}
+
+.discovery-list-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #1f1f24;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.discovery-list-icon {
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: rgba(0, 0, 0, 0.55);
+  cursor: pointer;
+}
+
+.discovery-list-icon:hover {
+  background: #f5f5f7;
+  color: rgba(0, 0, 0, 0.85);
+}
+
+.discovery-list-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overflow-wrap: anywhere;
+}
+
+.discovery-list-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 14px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: rgba(0, 0, 0, 0.7);
+}
+
+.discovery-list-note--error {
+  color: #b91c1c;
+}
+
+.discovery-list-hint {
+  width: 100%;
+  font-size: 12px;
+  color: rgba(0, 0, 0, 0.45);
+}
+
+.discovery-list-summary {
+  padding: 10px 14px 4px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: rgba(0, 0, 0, 0.55);
+}
+
+.discovery-list-picks {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.discovery-list-pick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid #e6e6ea;
+  border-radius: 8px;
+  background: #fff;
+  text-align: left;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.discovery-list-pick:hover {
+  border-color: #f25c19;
+}
+
+.discovery-list-rows {
+  list-style: none;
+  margin: 0;
+  padding: 4px 0;
+}
+
+.discovery-list-row {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 14px;
+  border: none;
+  border-left: 3px solid transparent;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.discovery-list-row:hover {
+  background: #fafafb;
+}
+
+.discovery-list-row.active {
+  background: #fff7ed;
+  border-left-color: #f25c19;
+}
+
+.discovery-list-rank {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #c2410c;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.discovery-list-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.discovery-list-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: #1f1f24;
+}
+
+.discovery-list-addr {
+  font-size: 12px;
+  color: rgba(0, 0, 0, 0.55);
+}
+
+.discovery-list-tag {
+  margin-top: 4px;
+}
+
+.discovery-list-aside {
+  flex: none;
+  font-size: 12px;
+  color: rgba(0, 0, 0, 0.55);
+  white-space: nowrap;
+}
+
+.discovery-map-suggestion {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  white-space: normal;
+}
+
+.discovery-map-suggestion-sub {
+  color: rgba(0, 0, 0, 0.5);
+  font-size: 12px;
+}
+
+.discovery-map-loading {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  font-size: 13px;
+  color: rgba(0, 0, 0, 0.75);
+  background: rgba(255, 255, 255, 0.95);
+  border-radius: 999px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+}
+
+.discovery-map-loading-error {
+  color: #b91c1c;
+}
+
+.discovery-map-card {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 3;
+  width: min(340px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  overflow-y: auto;
+  /* Never sideways: long links and words wrap instead. */
+  overflow-x: hidden;
+  overflow-wrap: anywhere;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+}
+
+.discovery-map-card-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 1;
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  cursor: pointer;
+}
+
+.discovery-map-card-photo {
+  display: block;
+  width: 100%;
+  height: 160px;
+  object-fit: cover;
+}
+
+.discovery-map-card-body {
+  padding: 14px 16px 16px;
+}
+
+.discovery-map-card-name {
+  font-size: 16px;
+  font-weight: 600;
+  padding-right: 28px;
+  line-height: 1.3;
+}
+
+.discovery-map-card-addr {
+  margin-top: 2px;
+  color: rgba(0, 0, 0, 0.6);
+  font-size: 13px;
+}
+
+.discovery-map-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 8px;
+  font-size: 12px;
+}
+
+.discovery-map-card-rough {
+  color: rgba(0, 0, 0, 0.55);
+}
+
+.discovery-map-card-checking {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 14px;
+  color: rgba(0, 0, 0, 0.65);
+  font-size: 13px;
+}
+
+.discovery-map-card-status {
+  margin-top: 14px;
+}
+
+.discovery-map-card-types {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.discovery-map-card-reason {
+  margin: 10px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: rgba(0, 0, 0, 0.8);
+}
+
+.discovery-map-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.discovery-map-card-verdict {
+  font-weight: 600;
+  color: rgba(0, 0, 0, 0.75);
+}
+
+/* Site counter, bottom right next to the zoom buttons. */
+.discovery-map-count {
+  position: absolute;
+  /* Bottom left, above the Google logo. Shown only while the list is hidden. */
+  left: 12px;
+  bottom: 32px;
+  z-index: 2;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #7c2d12;
+  background: rgba(255, 255, 255, 0.95);
+  border-radius: 999px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+  pointer-events: none;
+}
+
+/* Account the user just added, under the All / My filter. */
+.discovery-map-account {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  padding: 8px 12px;
+  font-size: 13px;
+  color: rgba(0, 0, 0, 0.75);
+  background: rgba(255, 255, 255, 0.96);
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+.discovery-map-account-name {
+  font-weight: 600;
+  color: #030149;
+}
+
+.discovery-map-account button {
+  border: none;
+  background: none;
+  padding: 0;
+  display: inline-flex;
+  color: rgba(0, 0, 0, 0.45);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.discovery-map-account button:hover {
+  color: rgba(0, 0, 0, 0.85);
+}
+
+/* Several facilities at one address: the list on the card. */
+.discovery-map-stack {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.discovery-map-stack button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid #e6e6ea;
+  border-radius: 8px;
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
+}
+
+.discovery-map-stack button:hover {
+  border-color: #f25c19;
+}
+
+.discovery-map-stack-name {
+  font-weight: 600;
+  color: #1f1f24;
+}
+
+/* All / My facilities, under the search box. */
+.discovery-map-filter {
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+/* Ask Automatisor under the check description. */
+.discovery-map-card-ask {
+  margin-top: 12px;
+}
+
+/* Follow-up box at the bottom of the list, with the recent chats button. */
+.discovery-list-followup {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 12px;
+  border-top: 1px solid #f0f0f2;
+}
+
+.discovery-list-history {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  font-size: 16px;
+}
+
+/* The conversation, styled like the old Discover chat. */
+.discovery-chat {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 12px 12px 16px;
+}
+
+.discovery-chat-turn {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.discovery-chat-user {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.discovery-chat-user-inner {
+  max-width: 92%;
+  padding: 8px 12px;
+  border-radius: 12px 12px 4px 12px;
+  background: #c7ceea;
+  font-size: 13px;
+  line-height: 1.45;
+  color: rgba(0, 0, 0, 0.88);
+  white-space: pre-wrap;
+}
+
+.discovery-chat-label {
+  margin-bottom: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(0, 0, 0, 0.4);
+}
+
+.discovery-chat-bubble {
+  padding: 10px 12px;
+  border-radius: 12px 12px 12px 4px;
+  background: #f5f6f8;
+  font-size: 13px;
+  line-height: 1.5;
+  color: rgba(0, 0, 0, 0.88);
+}
+
+.discovery-chat-text {
+  margin: 0;
+}
+
+.discovery-chat-text--error {
+  color: #b91c1c;
+}
+
+.discovery-chat-more {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 0 4px;
+  font-size: 12px;
+  color: rgba(0, 0, 0, 0.45);
+}
+
+.discovery-chat-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.discovery-chat-bubble .discovery-list-picks {
+  margin-top: 8px;
+}
+
+.discovery-chat-bubble .discovery-list-hint {
+  margin-top: 4px;
+}
+
+.discovery-chat-rows {
+  padding: 0;
+  border: 1px solid #f0f0f2;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+/* Recent chats, in the popover next to the follow-up box. */
+.discovery-recent-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 280px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.discovery-recent-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  text-align: left;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.discovery-recent-item:hover,
+.discovery-recent-item.active {
+  background: #f5f5f7;
+}
+
+.discovery-recent-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.discovery-recent-sub {
+  flex: none;
+  font-size: 12px;
+  color: rgba(0, 0, 0, 0.45);
+}
+
+.discovery-recent-empty {
+  font-size: 13px;
+  color: rgba(0, 0, 0, 0.55);
+}
+
+
+/* The chat with no conversation open: intro, examples, recent chats. */
+.discovery-chat-home {
+  padding: 14px;
+}
+
+.discovery-chat-intro {
+  margin: 0 0 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: rgba(0, 0, 0, 0.7);
+}
+
+.discovery-chat-examples {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.discovery-chat-recent-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(0, 0, 0, 0.55);
+}
+
+.discovery-chat-home .discovery-recent-list {
+  width: 100%;
+  max-height: none;
+}
+
+.discovery-chat-search-more {
+  margin-top: 8px;
+}

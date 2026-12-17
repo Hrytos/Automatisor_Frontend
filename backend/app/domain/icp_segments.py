@@ -327,7 +327,9 @@ async def find_icp_matches_db(user: CurrentUser, team_id: str, criteria: str) ->
     return {"matches": ordered, "scoringFailures": len(failures) if failures else 0}
 
 
-async def save_or_update_icp_segment_by_criteria_db(db, team_id: str, segment_name=None, criteria=None, matches=None, source=None) -> dict | None:
+async def save_or_update_icp_segment_by_criteria_db(
+    db, team_id: str, segment_name=None, criteria=None, matches=None, source=None, criteria_display=None
+) -> dict | None:
     final_criteria = str(criteria or "").strip()
     final_name = str(segment_name or final_criteria).strip()
     if not final_criteria:
@@ -341,8 +343,10 @@ async def save_or_update_icp_segment_by_criteria_db(db, team_id: str, segment_na
         return None
     fitment = aggregate_fitment(rows_)
     if prior:
+        if criteria_display is not None:
+            return await update_icp_segment_matches_db(db, team_id, prior["icpId"], rows_, fitment, criteria_display=criteria_display)
         return await update_icp_segment_matches_db(db, team_id, prior["icpId"], rows_, fitment)
-    return await create_icp_segment_db(db, team_id, final_name, final_criteria, fitment, rows_, source)
+    return await create_icp_segment_db(db, team_id, final_name, final_criteria, fitment, rows_, source, criteria_display=criteria_display)
 
 
 # ---------- routes ----------
@@ -365,15 +369,23 @@ async def match_site(user: CurrentUser, team_id: str, account_id: str, site_id: 
 
 
 @endpoint("icp")
-async def save_segment(user: CurrentUser, team_id: str, segment_name: str = "", criteria: str = "", matches: list | None = None) -> dict:
+async def save_segment(
+    user: CurrentUser, team_id: str, segment_name: str = "", criteria: str = "", matches: list | None = None, criteria_display: dict | None = None
+) -> dict:
     rows_ = [to_stored_icp_match(m) for m in matches or []]
     if not rows_:
         raise AppError("At least one facility match is required to save an ideal facility profile")
-    return await create_icp_segment_db(user.db, team_id, segment_name, criteria, aggregate_fitment(rows_), rows_)
+    return await create_icp_segment_db(user.db, team_id, segment_name, criteria, aggregate_fitment(rows_), rows_, criteria_display=criteria_display)
 
 
 @endpoint("icp")
 async def save_or_update_by_criteria(
-    user: CurrentUser, team_id: str, segment_name: str | None = None, criteria: str | None = None, matches: list | None = None, source: str | None = None
+    user: CurrentUser,
+    team_id: str,
+    segment_name: str | None = None,
+    criteria: str | None = None,
+    matches: list | None = None,
+    source: str | None = None,
+    criteria_display: dict | None = None,
 ) -> dict | None:
-    return await save_or_update_icp_segment_by_criteria_db(user.db, team_id, segment_name, criteria, matches, source)
+    return await save_or_update_icp_segment_by_criteria_db(user.db, team_id, segment_name, criteria, matches, source, criteria_display)

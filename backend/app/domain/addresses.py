@@ -16,37 +16,15 @@ def facilities_address_match(a, b) -> bool:
     return na == nb or na.startswith(nb) or nb.startswith(na)
 
 
-# Street words that mean the same place. The value is the form we compare.
-_STREET_WORDS = {
-    "street": "st",
-    "str": "st",
-    "avenue": "ave",
-    "av": "ave",
-    "road": "rd",
-    "boulevard": "blvd",
-    "drive": "dr",
-    "lane": "ln",
-    "court": "ct",
-    "place": "pl",
-    "parkway": "pkwy",
-    "pky": "pkwy",
-    "highway": "hwy",
-    "terrace": "ter",
-    "circle": "cir",
-    "suite": "ste",
-    "apartment": "apt",
-    "north": "n",
-    "south": "s",
-    "east": "e",
-    "west": "w",
-    "northeast": "ne",
-    "northwest": "nw",
-    "southeast": "se",
-    "southwest": "sw",
-    "saint": "st",
+STREET_WORDS = {
+    "street": "st", "str": "st", "avenue": "ave", "av": "ave", "road": "rd", "boulevard": "blvd",
+    "drive": "dr", "lane": "ln", "court": "ct", "place": "pl", "parkway": "pkwy", "pky": "pkwy",
+    "highway": "hwy", "terrace": "ter", "circle": "cir", "suite": "ste", "apartment": "apt",
+    "north": "n", "south": "s", "east": "e", "west": "w", "northeast": "ne", "northwest": "nw",
+    "southeast": "se", "southwest": "sw", "saint": "st",
 }
-_STREET_SUFFIXES = set(_STREET_WORDS.values())
-_STATE_NAMES = {
+STREET_SUFFIXES = set(STREET_WORDS.values())
+STATE_NAMES = {
     "alabama": "al", "alaska": "ak", "arizona": "az", "arkansas": "ar", "california": "ca",
     "colorado": "co", "connecticut": "ct", "delaware": "de", "florida": "fl", "georgia": "ga",
     "hawaii": "hi", "idaho": "id", "illinois": "il", "indiana": "in", "iowa": "ia",
@@ -59,66 +37,61 @@ _STATE_NAMES = {
     "virginia": "va", "washington": "wa", "westvirginia": "wv", "wisconsin": "wi", "wyoming": "wy",
     "districtofcolumbia": "dc",
 }
-_STATE_ABBR = set(_STATE_NAMES.values())
+STATE_ABBR = set(STATE_NAMES.values())
+_ZIP5 = re.compile(r"^\d{5}$")
 
 
 def _address_tokens(value) -> list[str]:
-    text = strip_us_country_suffix(value).lower()
-    text = text.replace("&", " and ")
+    text = strip_us_country_suffix(value).lower().replace("&", " and ")
     text = re.sub(r"[#.,/]", " ", text)
     text = re.sub(r"[^a-z0-9\s]", " ", text)
     tokens = []
     for raw in text.split():
-        word = _STREET_WORDS.get(raw, raw)
-        word = _STATE_NAMES.get(word, word)
-        tokens.append(word)
-    folded = []
-    index = 0
-    while index < len(tokens):
-        pair = "".join(tokens[index:index + 2])
-        triple = "".join(tokens[index:index + 3])
-        if triple in _STATE_NAMES:
-            folded.append(_STATE_NAMES[triple])
-            index += 3
-        elif pair in _STATE_NAMES:
-            folded.append(_STATE_NAMES[pair])
-            index += 2
+        word = STREET_WORDS.get(raw, raw)
+        tokens.append(STATE_NAMES.get(word, word))
+    folded: list[str] = []
+    i = 0
+    while i < len(tokens):
+        pair = "".join(tokens[i : i + 2])
+        triple = "".join(tokens[i : i + 3])
+        if triple in STATE_NAMES:
+            folded.append(STATE_NAMES[triple])
+            i += 3
+        elif pair in STATE_NAMES:
+            folded.append(STATE_NAMES[pair])
+            i += 2
         else:
-            folded.append(tokens[index])
-            index += 1
+            folded.append(tokens[i])
+            i += 1
     return folded
 
 
 def _zip5(tokens: list[str]) -> str:
-    for token in tokens:
-        if re.fullmatch(r"\d{5}", token):
-            return token
-    return ""
+    return next((t for t in tokens if _ZIP5.match(t)), "")
 
 
-def _street_signature(tokens: list[str]) -> tuple[str, ...]:
-    """Street number plus name, with St/Street already collapsed. Stops at the city."""
-    number = next((token for token in tokens if re.fullmatch(r"\d+[a-z]?", token)), "")
+def _street_signature(tokens: list[str]) -> list[str]:
+    number = next((t for t in tokens if re.match(r"^\d+[a-z]?$", t)), "")
     if not number:
-        return tuple()
-    rest = tokens[tokens.index(number):]
+        return []
+    rest = tokens[tokens.index(number) :]
     signature = [rest[0]]
-    for index, token in enumerate(rest[1:], start=1):
-        if re.fullmatch(r"\d{5}", token):
+    for i in range(1, len(rest)):
+        token = rest[i]
+        if _ZIP5.match(token):
             break
-        if token in _STATE_ABBR and any(re.fullmatch(r"\d{5}", item) for item in rest[index + 1:index + 3]):
+        if token in STATE_ABBR and any(_ZIP5.match(t) for t in rest[i + 1 : i + 3]):
             break
         signature.append(token)
-        if token in _STREET_SUFFIXES and index > 1:
+        if token in STREET_SUFFIXES and i > 1:
             break
-    return tuple(signature)
+    return signature
 
 
 def same_facility_address(a, b) -> bool:
-    """True when two writings are the same facility.
+    """Same street number, street and ZIP. St and Street are the same. A missing ZIP does not merge.
 
-    Requires the same street number and the same normalized street. When both
-    have a ZIP, those must match too, so 123 Main St in another city stays separate.
+    Port of sameFacilityAddress in frontend/src/utils/facilityAddress.js.
     """
     left, right = _address_tokens(a), _address_tokens(b)
     if not left or not right:
@@ -200,9 +173,9 @@ def parse_formatted_us_address(address) -> dict:
     cleaned = strip_us_country_suffix(address)
     m = re.match(r"^(.+),\s*([^,]+),\s*([A-Za-z]{2})\s+(\d{5})(?:-\d{4})?", cleaned)
     if m:
-        return {"street": m.group(1).strip(), "city": m.group(2).strip(), "state": m.group(3).strip().upper(), "zip": m.group(4).strip(), "country": "US"}
+        return {"street": m.group(1).strip(), "city": m.group(2).strip(), "state": m.group(3).strip().upper(), "zip": m.group(4).strip(), "country": "USA"}
     z = re.search(r"\b(\d{5})(?:-\d{4})?\b", cleaned)
-    return {"zip": z.group(1), "country": "US"} if z else {}
+    return {"zip": z.group(1), "country": "USA"} if z else {}
 
 
 def is_account_sites_column_error(err) -> bool:

@@ -289,3 +289,13 @@ async def get_onboarding_context(user: CurrentUser, team_id: str) -> dict:
         "companyName": vendor["companyName"],
         "firstName": abm.get("first_name") or (full.split(" ")[0] if full else ""),
     }
+
+
+@endpoint("team")
+async def is_member(user: CurrentUser, team_id: str = "") -> bool:
+    """Whether the signed-in user belongs to this team (not when impersonating another org)."""
+    if not str(team_id or "").strip():
+        return False
+    abm = await require_abm_user(user)
+    row = await maybe_one(user.db.from_("automatisor_team_member").select("team_id").eq("user_id", abm["user_id"]).eq("team_id", team_id))
+    return bool((row or {}).get("team_id"))

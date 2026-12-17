@@ -2,12 +2,11 @@ import { Space, Modal, message, Button, Tooltip } from 'antd'
 import { FileTextOutlined, EditOutlined, InboxOutlined } from '@ant-design/icons'
 import { brandOrange } from '../../tagStyles.js'
 import {
-  CAMPAIGN_STATUS,
   canAccessCampaignBuilder,
   inferCampaignTableAction,
   isCohortArchived,
 } from '../../lib/campaignBuilderState.js'
-import { archiveCampaignForProjectAccount } from '../../api/campaigns.js'
+import { archiveProject } from '../../api/projects.js'
 
 const ICON_ACTION_STYLE = { cursor: 'pointer', fontSize: 16 }
 
@@ -18,11 +17,10 @@ export function getCampaignAccountActionsState({
   campaign,
   stage,
   tableRef,
-  onCampaignChange,
+  onCohortArchived,
 }) {
   const cohortArchived = isCohortArchived(cohortStatus)
-  const campaignArchived = cohortArchived || String(campaign?.status || '') === CAMPAIGN_STATUS.ARCHIVED
-  const canArchive = Boolean(projectId && account && !cohortArchived && !campaignArchived)
+  const canArchive = Boolean(projectId && !cohortArchived)
 
   const tableAction =
     account && !cohortArchived ? inferCampaignTableAction(campaign || {}, account.id) : null
@@ -47,18 +45,20 @@ export function getCampaignAccountActionsState({
     tableRef.current?.openCampaignBuilder(row)
   }
 
+  // Archive the whole campaign (project), then leave the detail page.
+  // Archiving one account's outreach left the project Active on Prospect.
   const handleArchive = () => {
-    if (!canArchive || !account) return
+    if (!canArchive) return
     Modal.confirm({
       title: 'Archive this campaign?',
-      content: `Archive the campaign for ${account.name || 'this account'}?`,
+      content: 'This campaign and its outreach will be archived and removed from Prospect.',
       okText: 'Archive',
       okButtonProps: { danger: true },
       onOk: async () => {
         try {
-          const updated = await archiveCampaignForProjectAccount(projectId, account.id)
-          onCampaignChange?.(account.id, updated)
+          await archiveProject(projectId)
           message.success('Campaign archived')
+          onCohortArchived?.()
         } catch (err) {
           message.error(err.message || 'Failed to archive campaign')
           throw err
@@ -69,7 +69,7 @@ export function getCampaignAccountActionsState({
 
   return {
     cohortArchived,
-    campaignArchived,
+    campaignArchived: cohortArchived,
     canArchive,
     tableAction,
     showCampaignButton,
@@ -155,11 +155,11 @@ export function CampaignSecondaryToolbar(props) {
         <InboxOutlined
           style={{
             ...ICON_ACTION_STYLE,
-            opacity: !account || (!canArchive && !campaignArchived) ? 0.35 : 1,
-            cursor: !account || (!canArchive && !campaignArchived) ? 'not-allowed' : 'pointer',
+            opacity: !canArchive && !campaignArchived ? 0.35 : 1,
+            cursor: !canArchive && !campaignArchived ? 'not-allowed' : 'pointer',
             color: campaignArchived ? brandOrange : undefined,
           }}
-          onClick={() => account && canArchive && handleArchive()}
+          onClick={() => canArchive && handleArchive()}
         />
       </Tooltip>
     </Space>

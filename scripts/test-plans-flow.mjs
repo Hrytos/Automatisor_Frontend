@@ -129,7 +129,8 @@ ok(
 console.log('\nFlow 6: Solutions hard cap (not FIFO)')
 ok('trial allows saving 1 solution', canAddMore(0, 1, trial.limits.solutions))
 ok('trial blocks 2 solutions on save', !canAddMore(0, 2, trial.limits.solutions))
-ok('starter allows 3 solutions', canAddMore(0, 3, starter.limits.solutions))
+ok('starter allows 1 solution', canAddMore(0, 1, starter.limits.solutions))
+ok('starter rejects 2 solutions', !canAddMore(0, 2, starter.limits.solutions))
 
 console.log('\nFlow 7: plan_overrides exempt team (ops-only)')
 const exempt = mergeEntitlements(trial, {

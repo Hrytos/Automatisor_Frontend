@@ -1,5 +1,7 @@
 import {
+  hasAccountContext,
   hasFitmentVerdict,
+  hasSiteContext,
   parseSolutionFit,
   resolvePreAssessmentStatus,
 } from './facilityResearchState.js'
@@ -15,10 +17,6 @@ function isNonEmptyList(value) {
   return false
 }
 
-function hasAccountContext(researchRow) {
-  return isNonEmptyObject(researchRow?.account_level_context)
-}
-
 function hasAccountSignals(researchRow) {
   return isNonEmptyList(researchRow?.account_level_signals)
 }
@@ -29,7 +27,7 @@ function needsAccountSignalExtraction(researchRow) {
 
 function isFacilityPipelineComplete(researchRow) {
   if (!researchRow?.site_id) return false
-  return isNonEmptyObject(researchRow.site_level_context) && hasAccountContext(researchRow)
+  return hasSiteContext(researchRow) && hasAccountContext(researchRow)
 }
 
 function isFacilityResearchReady(researchRow) {
@@ -172,9 +170,30 @@ export function buildAccountProcessingFlags({
   planQueued = false,
   /** True only when `icpFitCounts` was computed from the saved segments (not a placeholder). */
   icpCountsKnown = false,
+  /**
+   * False when the team's solution is still blank. Signals are pulled out only once it is
+   * filled in, so until then nothing is running and no cell may say Processing.
+   */
+  solutionReady = true,
+  /**
+   * False when the team has not requested research for any site of this account (its sites
+   * were only saved, or it has none here). No signals are pulled out for it, so no Processing.
+   */
+  siteRequested = true,
 }) {
   const mergedAccountRow = accountResearchRow || {}
+  // Only while account research exists and its signals are still being pulled
+  // out. Otherwise nothing is running and the pill says what unlocks the signals:
+  // no account research, the team's solution is blank, or no site of the account was requested.
   const accountSignalsProcessing =
+    solutionReady &&
+    siteRequested &&
+    !planQueued &&
+    !accountSignals.length &&
+    needsAccountSignalExtraction(mergedAccountRow)
+  // Account research or its signals are missing. Not shown on screen: the page
+  // uses it to start the account pipeline and to keep checking for results.
+  const accountResearchPending =
     !planQueued &&
     !accountSignals.length &&
     (!hasAccountContext(mergedAccountRow) || needsAccountSignalExtraction(mergedAccountRow))
@@ -227,6 +246,7 @@ export function buildAccountProcessingFlags({
 
   return {
     accountSignalsProcessing,
+    accountResearchPending,
     solutionFitProcessing,
     icpFitProcessing,
     icpNoMatch,
@@ -268,8 +288,8 @@ export function resolvePortfolioCellState({
       if (flags.sitesBlockedByQueue || flags.researchWindowOnly) return CELL_STATE.EMPTY
       if (hasBandCounts(row.solutionFitCounts || {}, SOLUTION_FIT_BANDS)) return CELL_STATE.READY
       if (flags.solutionFitProcessing || flags.accountSignalsProcessing) return CELL_STATE.PROCESSING
-      if ((row.portfolioFacilitiesCount ?? row.facilitiesCount ?? 0) === 0) return CELL_STATE.EMPTY
-      return CELL_STATE.PROCESSING
+      // No research is running for it: grey, not Processing.
+      return CELL_STATE.EMPTY
     }
     case 'icpFit': {
       if (queued) return CELL_STATE.QUEUED
@@ -278,8 +298,8 @@ export function resolvePortfolioCellState({
       if (!hasIcpSegments) return CELL_STATE.EMPTY
       if (flags.icpNoMatch) return CELL_STATE.NO_MATCH
       if (flags.icpFitProcessing || flags.solutionFitProcessing) return CELL_STATE.PROCESSING
-      if ((row.portfolioFacilitiesCount ?? row.facilitiesCount ?? 0) === 0) return CELL_STATE.EMPTY
-      return CELL_STATE.PROCESSING
+      // No research is running for it: grey, not Processing.
+      return CELL_STATE.EMPTY
     }
     case 'people': {
       const queued = planQueued || flags.planQueued

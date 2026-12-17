@@ -20,7 +20,7 @@ const DEFAULT_SOLUTION_KEY = '1'
 const VALID_VERDICTS = new Set(['Yes', 'No', 'Maybe'])
 
 function readPrompt() {
-  return readFileSync(resolve(process.cwd(), 'backend/app/prompts/fitment.md'), 'utf8')
+  return readFileSync(resolve(process.cwd(), 'backend/app/prompts/fitment/fitment.md'), 'utf8')
 }
 
 function textField(value) {
