@@ -1,9 +1,0 @@
-cache/
-__pycache__/
-# Run reports, backups and saved model answers: kept on the machine that ran them, not in git.
-output/
-ingest/output/
-# One-off clean-up scripts and the SQL already run on the database: kept locally, not in git.
-migration/
-# Experiments (test scripts, results, saved API answers): kept locally, not in git for now.
-experiments/
