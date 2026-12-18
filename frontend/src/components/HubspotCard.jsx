@@ -44,7 +44,7 @@ export default function HubspotCard({ connection, foreignWorkspace, busy, onConn
         <div style={{ minWidth: 0, flex: 1 }}>
           <div style={{ fontSize: 16, fontWeight: 600, lineHeight: '22px', color: brandNavy }}>HubSpot</div>
           <Text type="secondary" style={{ fontSize: 13 }}>
-            CRM companies
+            CRM companies and email
           </Text>
         </div>
         {status ? (
@@ -63,6 +63,13 @@ export default function HubspotCard({ connection, foreignWorkspace, busy, onConn
       ) : null}
       {connected && connection.last_sync_error ? (
         <Alert type="error" showIcon title={`Last sync failed: ${connection.last_sync_error}`} />
+      ) : null}
+      {connected && connection.emailSyncReady === false ? (
+        <Alert
+          type="info"
+          showIcon
+          title="Reconnect HubSpot to sync email. Company sync keeps working until then."
+        />
       ) : null}
       {foreignWorkspace ? (
         <Text type="secondary" style={{ fontSize: 13 }}>

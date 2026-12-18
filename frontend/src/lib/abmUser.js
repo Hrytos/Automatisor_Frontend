@@ -75,7 +75,7 @@ export function clearAbmUserCache() {
 export async function lookupUserAccess(email) {
   const normalized = String(email || '').trim().toLowerCase()
   if (!normalized) return null
-  return apiPost('/users/lookup-user-access', { email: normalized })
+  return apiPost('/users/lookup-user-access', { email: normalized }, { auth: false })
 }
 
 /**
@@ -86,7 +86,7 @@ export async function lookupUserVerified(email) {
   const normalized = String(email || '').trim().toLowerCase()
   if (!normalized) return null
   try {
-    return await apiPost('/users/lookup-user-verified', { email: normalized })
+    return await apiPost('/users/lookup-user-verified', { email: normalized }, { auth: false })
   } catch (err) {
     console.warn('[abmUser] lookup-user-verified failed:', err.message)
     return null

@@ -3,7 +3,7 @@ import { Alert, Button, Empty, Input, Popconfirm, Spin, Tag, Typography, message
 import { SearchOutlined } from '@ant-design/icons'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import CampaignThreadPanel from './features/prospect/CampaignThreadPanel.jsx'
-import { listTeamConversations } from './api/conversations.js'
+import { getHubspotThread, listTeamConversations } from './api/conversations.js'
 import { stopEnrollmentMail } from './api/campaignLaunch.js'
 import { prospectPath } from './appRoutes.js'
 const { Title, Text } = Typography
@@ -75,11 +75,14 @@ function ConversationRow({ row, selected, onSelect }) {
         <span className="conversations-company">{row.accountName}</span>
       </div>
       <div className="conversations-row__preview">{preview}</div>
-      {row.status === 'replied' ? null : (
-        <div className="conversations-row__status">
-          <StatusTag status={row.status} />
-        </div>
-      )}
+      <div className="conversations-row__status">
+        {row.hasHubspot || row.kind === 'hubspot' ? (
+          <Tag color="orange" style={{ margin: 0, borderRadius: 999 }}>
+            HubSpot
+          </Tag>
+        ) : null}
+        {row.status === 'replied' || row.kind === 'hubspot' ? null : <StatusTag status={row.status} />}
+      </div>
     </button>
   )
 }
@@ -96,13 +99,13 @@ export default function ConversationsPage({ isActive = true }) {
   const [selectedId, setSelectedId] = useState(null)
   const [stopping, setStopping] = useState(false)
   const [threadRefresh, setThreadRefresh] = useState(0)
+  const [hubspotThread, setHubspotThread] = useState(null)
 
   const load = useCallback(async ({ quiet = false } = {}) => {
     if (!quiet) setLoading(true)
     try {
-      // Only people who wrote back belong on this page.
       const all = await listTeamConversations()
-      setRows(all.filter((row) => row.status === 'replied' || row.repliedAt))
+      setRows(all.filter((row) => row.kind === 'hubspot' || row.hasHubspot || row.status === 'replied' || row.repliedAt))
       setError('')
     } catch (err) {
       setError(err.message || 'Could not load conversations')
@@ -166,7 +169,25 @@ export default function ConversationsPage({ isActive = true }) {
   }, [visible, selectedId])
 
   const selected = visible.find((row) => row.id === selectedId) || null
-  const canStop = selected && (selected.status === 'active' || selected.status === 'paused')
+  const canStop = selected && selected.kind !== 'hubspot' && (selected.status === 'active' || selected.status === 'paused')
+
+  useEffect(() => {
+    if (!selected || selected.kind !== 'hubspot') {
+      setHubspotThread(null)
+      return undefined
+    }
+    let cancelled = false
+    getHubspotThread(selected.id)
+      .then((thread) => {
+        if (!cancelled) setHubspotThread(thread)
+      })
+      .catch(() => {
+        if (!cancelled) setHubspotThread(null)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [selected, threadRefresh])
 
   const stopSequence = async () => {
     if (!selected) return
@@ -191,7 +212,7 @@ export default function ConversationsPage({ isActive = true }) {
         Conversations
       </Title>
       <Text type="secondary" style={{ display: 'block', marginBottom: 16 }}>
-        People who replied to your campaign emails. Read the thread and answer here.
+        People who replied to your campaign emails, and HubSpot mail on linked companies.
       </Text>
       {error ? <Alert type="error" showIcon title={error} style={{ marginBottom: 16 }} /> : null}
 
@@ -205,14 +226,14 @@ export default function ConversationsPage({ isActive = true }) {
           className="conversations-toolbar__search"
         />
         <Text type="secondary" style={{ fontSize: 13 }}>
-          {counts.all} {counts.all === 1 ? 'reply' : 'replies'}
+          {counts.all} {counts.all === 1 ? 'conversation' : 'conversations'}
         </Text>
       </div>
 
       {!rows.length ? (
         <Empty
           image={Empty.PRESENTED_IMAGE_SIMPLE}
-          description="No replies yet. A conversation appears here once someone replies to a campaign email."
+          description="No conversations yet. A thread appears here after a campaign reply or HubSpot email on a linked company."
         />
       ) : (
         <div className="conversations-layout">
@@ -243,15 +264,23 @@ export default function ConversationsPage({ isActive = true }) {
                       <span className="conversations-row__campaign-label">Company</span>
                       <span className="conversations-company">{selected.accountName}</span>
                     </div>
-                    <div className="conversations-row__campaign">
-                      <span className="conversations-row__campaign-label">Campaign</span>
-                      <span className="conversations-row__campaign-name conversations-row__campaign-name--full">
-                        {selected.cohortName}
-                      </span>
-                    </div>
+                    {selected.kind === 'hubspot' ? null : (
+                      <div className="conversations-row__campaign">
+                        <span className="conversations-row__campaign-label">Campaign</span>
+                        <span className="conversations-row__campaign-name conversations-row__campaign-name--full">
+                          {selected.cohortName}
+                        </span>
+                      </div>
+                    )}
                   </div>
                   <div className="conversations-detail__actions">
-                    <Button onClick={() => navigate(prospectPath(selected.projectId))}>Open campaign</Button>
+                    {selected.kind === 'hubspot' ? (
+                      <Tag color="orange" style={{ margin: 0, borderRadius: 999 }}>
+                        HubSpot
+                      </Tag>
+                    ) : (
+                      <Button onClick={() => navigate(prospectPath(selected.projectId))}>Open campaign</Button>
+                    )}
                     {canStop ? (
                       <Popconfirm
                         title="Stop this sequence?"
@@ -267,15 +296,43 @@ export default function ConversationsPage({ isActive = true }) {
                     ) : null}
                   </div>
                 </div>
-                <CampaignThreadPanel
-                  key={selected.id}
-                  embedded
-                  hideRecipientPicker
-                  projectId={selected.projectId}
-                  accountId={selected.accountId}
-                  focusEnrollmentId={selected.id}
-                  refreshToken={threadRefresh}
-                />
+                {selected.kind === 'hubspot' ? (
+                  <div className="campaign-thread__messages" aria-label="HubSpot thread">
+                    {(hubspotThread?.messages || []).map((item) => (
+                      <article
+                        key={item.id}
+                        className={
+                          item.direction === 'outbound'
+                            ? 'campaign-thread__bubble campaign-thread__bubble--out'
+                            : 'campaign-thread__bubble campaign-thread__bubble--in'
+                        }
+                      >
+                        <div className="campaign-thread__bubble-meta">
+                          <Text strong>
+                            {item.direction === 'outbound' ? 'You' : item.from_name || item.from_email || 'HubSpot'}
+                          </Text>
+                          <Tag style={{ margin: 0 }}>HubSpot</Tag>
+                          <Text type="secondary">{item.occurred_at ? new Date(item.occurred_at).toLocaleString() : ''}</Text>
+                        </div>
+                        {item.subject ? <Text className="campaign-thread__bubble-subject">{item.subject}</Text> : null}
+                        <Text className="campaign-thread__bubble-body">{item.body}</Text>
+                      </article>
+                    ))}
+                    {!hubspotThread?.messages?.length ? (
+                      <Text type="secondary">No HubSpot messages on this thread yet.</Text>
+                    ) : null}
+                  </div>
+                ) : (
+                  <CampaignThreadPanel
+                    key={selected.id}
+                    embedded
+                    hideRecipientPicker
+                    projectId={selected.projectId}
+                    accountId={selected.accountId}
+                    focusEnrollmentId={selected.id}
+                    refreshToken={threadRefresh}
+                  />
+                )}
               </>
             ) : (
               <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Select a conversation" />

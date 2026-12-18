@@ -192,6 +192,11 @@ function ThreadMessageBubble({ item, stepLabel, expanded, onToggleExpanded }) {
             {stepLabel}
           </Tag>
         ) : null}
+        {item.source === 'hubspot' ? (
+          <Tag variant="filled" className="campaign-thread__bubble-step">
+            HubSpot
+          </Tag>
+        ) : null}
         <Text type="secondary">{formatWhen(item.occurred_at)}</Text>
         {collapsible ? (
           <Button
