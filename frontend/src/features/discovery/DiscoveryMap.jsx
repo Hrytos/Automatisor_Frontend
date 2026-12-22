@@ -1688,14 +1688,13 @@ export default function DiscoveryMap({
       await Promise.all(saving)
       const oursInZip = sitesRef.current.filter((site) => zipOfAddress(site.address) === zip).length
       setFindMore((f) => (f && f.zip === zip ? { ...f, status: 'done', oursThere: oursInZip } : f))
-      // "new" only when we already have some there: otherwise it reads as if we did.
-      const oursThere = oursInZip
+      // Never what we already track there: only what this search found.
       await task.finish(
         found
-          ? `Found ${found} new ${found === 1 ? 'warehouse' : 'warehouses'} in ${zip}.`
-          : oursThere
-            ? `No new warehouses found in ${zip}. We already have ${oursThere} ${oursThere === 1 ? 'site' : 'sites'} there.`
-            : `No warehouses found in ${zip}, and we don't have any sites there yet.`,
+          ? `Found ${found} ${found === 1 ? 'facility' : 'facilities'} in ${zip}.`
+          : oursInZip
+            ? `No more facilities found in ${zip}.`
+            : `No facilities found in ${zip}.`,
       )
       capture('discovery find more finished', { zip, found })
     } catch (err) {
