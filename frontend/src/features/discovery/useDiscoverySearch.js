@@ -138,7 +138,7 @@ export function useDiscoverySearch({ isActive = true, getContext } = {}) {
         limit: FIND_MORE_LIMIT,
         auto: true,
         context,
-        onProgress: (progress) => patchTurn(key, id, { progress: { ...progress, phase: 'more' } }),
+        onProgress: (progress) => patchTurn(key, id, { progress: { ...progress, step: progress?.phase, phase: 'more' } }),
       })
       patchTurn(key, id, { status: 'done', progress: null, result })
       capture('discovery find more sites finished', { sites: result.sites?.length || 0 })

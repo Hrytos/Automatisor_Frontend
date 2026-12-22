@@ -27,14 +27,14 @@ import {
 
 const PROGRESS_TEXT = {
   intent: 'Reading your question…',
-  answering: 'Reading the sites we know…',
+  answering: 'Looking through facilities…',
   locating: 'Finding the area…',
-  searching: 'Searching nearby…',
-  verifying: 'Checking which places are warehouses…',
+  searching: 'Finding facilities…',
+  verifying: 'Validating facilities…',
   widening: 'Searching a bit further…',
-  researching: 'Researching the area…',
-  confirming: 'Confirming on the map…',
-  more: 'Finding more sites…',
+  researching: 'Finding facilities…',
+  confirming: 'Validating facilities…',
+  more: 'Finding more facilities…',
 }
 
 /** "Search for new warehouses" under an answer from our sites. Off for now. */
@@ -49,9 +49,11 @@ const EXAMPLES = [
 function progressText(progress) {
   const detail = String(progress?.detail || '').trim()
   const phase = String(progress?.phase || '')
-  // A background search: always "Finding more sites…", with its step after it.
-  if (phase === 'more') return detail ? `Finding more sites… (${detail})` : PROGRESS_TEXT.more
-  if (detail && phase !== 'intent' && phase !== 'answering') return detail.charAt(0).toUpperCase() + detail.slice(1)
+  // A background search: its step ("Validating facilities…"), else "Finding more facilities…".
+  if (phase === 'more') return PROGRESS_TEXT[progress?.step] && progress.step !== 'intent' ? PROGRESS_TEXT[progress.step] : PROGRESS_TEXT.more
+  // The map's "Find more warehouses" sends its own line ("Finding warehouses in 38118… 2 found").
+  if (phase === 'searching' && detail.startsWith('Finding')) return detail
+  // Only the step, never counts ("25 sites") or our own numbers.
   return PROGRESS_TEXT[phase] || 'Working…'
 }
 
@@ -128,7 +130,7 @@ function Turn({ turn, more = null, onMap, isLast, busy, activeKey, keyOf, findOu
               {result.text}
               {/* The background search found more: the count above is only our own sites. */}
               {moreSites.length
-                ? ` I also found ${moreSites.length} new ${moreSites.length === 1 ? 'site' : 'sites'} there.`
+                ? ` Found ${moreSites.length} more ${moreSites.length === 1 ? 'facility' : 'facilities'}.`
                 : ''}
             </p>
           ) : null}
@@ -187,12 +189,10 @@ function Turn({ turn, more = null, onMap, isLast, busy, activeKey, keyOf, findOu
       ) : null}
       {more?.status === 'running' ? (
         <div className="discovery-chat-more">
-          <Spin size="small" /> <span>Finding more sites…</span>
+          <Spin size="small" /> <span>{progressText(more.progress)}</span>
         </div>
       ) : null}
-      {more?.status === 'done' && !moreSites.length ? (
-        <div className="discovery-chat-more">{more.result?.kind === 'message' && /could not/i.test(more.result.text || '') ? 'Could not search for more sites.' : 'No more new sites found.'}</div>
-      ) : null}
+      {/* The background search was never asked for: when it finds nothing or fails, say nothing. */}
     </div>
   )
 }
