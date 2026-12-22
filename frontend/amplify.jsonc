@@ -1,0 +1,6 @@
+{
+  "name": "abm-poc-frontend",
+  // React Router deep links (/login, /accounts, …) on refresh. Do not list each path in routes.
+  // Do not use "/*" → /index.html; it breaks JS/CSS. See AWS Amplify spa_fallback docs.
+  "spa_fallback": "/index.html"
+}

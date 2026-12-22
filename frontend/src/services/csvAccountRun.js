@@ -29,6 +29,7 @@ import { refreshTeamPlanContext } from '../plans/index.js'
 import { checkDomainReachable, markAccountSitesSearched, siteDiscoveryFreshness } from './accountSiteDiscovery.js'
 import { checkSitesInBackground, findAccountSites } from './accountSiteJobs.jsx'
 import { checkUsPresence } from './usPresence.js'
+import { checkWarehousingCompany, isWarehousingUsable } from './warehousingCompany.js'
 
 const KEY = 'abm.addAccountCsvRun'
 const TAB = Math.random().toString(36).slice(2)
@@ -39,7 +40,7 @@ const SEARCH_MAX_MS = 6.5 * 60 * 1000
 // A run older than this is not resumed (it is still shown until the user clears it).
 const RESUME_MAX_MS = 24 * 60 * 60 * 1000
 
-export const FINAL_STATES = new Set(['no_website', 'not_us', 'found', 'already', 'none', 'failed'])
+export const FINAL_STATES = new Set(['no_website', 'not_us', 'outside_icp', 'found', 'already', 'none', 'failed'])
 
 let run = load()
 let running = false
@@ -214,6 +215,13 @@ async function searchRow(row) {
     }
   }
   try {
+    const wh = row.warehousingCompany
+      ? { warehousingCompany: row.warehousingCompany }
+      : await checkWarehousingCompany(row.name, row.domain, { accountId, refresh: true })
+    if (!isWarehousingUsable(wh.warehousingCompany)) {
+      updateRow(row.domain, { state: 'outside_icp', warehousingCompany: wh.warehousingCompany })
+      return
+    }
     const found = await findAccountSites(accountId, {
       onState: (state) =>
         updateRow(row.domain, state === 'searching' ? { state, searchStartedAt: Date.now() } : { state }),
@@ -237,6 +245,8 @@ async function drive({ resumed }) {
     await mapWithConcurrency(toCheck, 6, async (row) => {
       updateRow(row.domain, { state: 'checking' })
       if (!(await checkDomainReachable(row.domain)).ok) return updateRow(row.domain, { state: 'no_website' })
+      const wh = await checkWarehousingCompany(row.name, row.domain, { refresh: true })
+      updateRow(row.domain, { warehousingCompany: wh.warehousingCompany })
       const us = await checkUsPresence(row.name, row.domain)
       if (us.usSites === 'no') return updateRow(row.domain, { state: 'not_us' })
       return updateRow(row.domain, { state: 'ready' })
@@ -250,7 +260,19 @@ async function drive({ resumed }) {
       const idOf = new Map(created.map((account) => [normalizeDomain(account.account_domain), String(account.id)]))
       for (const row of toAdd) {
         const accountId = idOf.get(row.domain)
-        updateRow(row.domain, accountId ? { accountId, state: 'queued' } : { state: 'failed', error: 'Could not add this account.' })
+        const meta = idOf.get(row.domain)
+          ? created.find((account) => normalizeDomain(account.account_domain) === row.domain)
+          : null
+        updateRow(
+          row.domain,
+          accountId
+            ? {
+                accountId,
+                state: 'queued',
+                warehousingCompany: meta?.warehousingCompany || 'unknown',
+              }
+            : { state: 'failed', error: 'Could not add this account.' },
+        )
       }
       capture('account added', { source: 'csv', count: created.length, resumed })
       const plan = await refreshTeamPlanContext().catch(() => null)
@@ -268,7 +290,9 @@ async function drive({ resumed }) {
     // Finished only when every company is: otherwise the next page load carries on.
     if (leaving || !run.rows.every((row) => FINAL_STATES.has(row.state))) return
     setRun({ ...run, finished: true })
-    const added = run.rows.filter((row) => ['found', 'already', 'none'].includes(row.state)).length
+    const added = run.rows.filter((row) =>
+      ['found', 'already', 'none', 'outside_icp'].includes(row.state),
+    ).length
     if (added) message.success(`Added ${added} ${added === 1 ? 'account' : 'accounts'}`)
   } catch (err) {
     if (leaving) return

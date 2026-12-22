@@ -11,6 +11,12 @@ import AddAccountProgress from './components/AddAccountProgress.jsx'
 import { SITE_SEARCH_VERBS } from './components/siteSearchVerbs.js'
 import { checkDomainReachable } from './services/accountSiteDiscovery.js'
 import { checkUsPresence, notUsMessage } from './services/usPresence.js'
+import {
+  checkWarehousingCompany,
+  clearWarehousingCompanyCache,
+  isWarehousingUsable,
+  warehousingLimitedTooltip,
+} from './services/warehousingCompany.js'
 import { checkSitesInBackground, findAccountSites } from './services/accountSiteJobs.jsx'
 import { normalizeDomain, resolveAccountCompanyName } from './utils/domain.js'
 import { capture } from './lib/analytics.js'
@@ -28,9 +34,19 @@ const { Text } = Typography
 
 const ACCOUNT_STEPS = [
   { key: 'domain', label: 'Verifying the domain' },
+  { key: 'company', label: 'Verifying company' },
   { key: 'us', label: 'Checking for US facilities' },
   { key: 'sites', label: 'Discovering facilities', verbs: SITE_SEARCH_VERBS },
 ]
+
+function companyStepNote(wh) {
+  const reason = String(wh?.reason || '').trim()
+  if (reason) return reason.slice(0, 80)
+  if (wh?.warehousingCompany === 'yes') return 'Warehouse-related company'
+  if (wh?.warehousingCompany === 'no') return 'Outside warehouse ICP'
+  if (wh?.warehousingCompany === 'unknown') return 'Could not verify from public sources'
+  return ''
+}
 
 /**
  * Shared add form for an account and a facility.
@@ -206,9 +222,15 @@ function AddAccountFacilityForm({
         }
         mark('domain', { status: 'done', note: domain })
 
+        mark('company', { status: 'running' })
+        const name = accountName.trim()
+        const whPre = await checkWarehousingCompany(name, domain, { refresh: true })
+        capture('account warehousing check', { result: whPre.warehousingCompany, searched: whPre.searched, phase: 'pre_add' })
+        mark('company', { status: 'done', note: companyStepNote(whPre) })
+
         // The site search finds US facilities only: a company with none is not added.
         mark('us', { status: 'running' })
-        const us = await checkUsPresence(accountName.trim(), domain)
+        const us = await checkUsPresence(name, domain)
         capture('account us check', { result: us.usSites, searched: us.searched })
         if (us.usSites === 'no') {
           setSteps(null)
@@ -218,25 +240,32 @@ function AddAccountFacilityForm({
         }
         mark('us', { status: 'done', note: us.hqCountry && us.hqCountry !== 'United States' ? `Head office in ${us.hqCountry}` : '' })
 
-        // Our accounts table: sites added within the day limit are shown as they are.
-        mark('sites', { status: 'running' })
-        const created = await addAccounts([{ name: accountName.trim(), domain: website.trim() }], {
+        clearWarehousingCompanyCache(domain, null)
+        const created = await addAccounts([{ name, domain: website.trim() }], {
           notify: false,
           startResearch: false,
         })
         const accountId = created[0]?.id
         if (!accountId) throw new Error('Failed to resolve account')
-
-        // Find the sites (skipped when the account got some within the day limit). The
-        // warehouse checks run in the background after that.
-        let found = null
-        try {
-          found = await findAccountSites(accountId)
-        } catch (err) {
-          message.warning(err.message || 'Could not finish the site search')
+        const wh = {
+          warehousingCompany: created[0]?.warehousingCompany || whPre.warehousingCompany || 'unknown',
+          reason: created[0]?.warehousingCompanyReason || whPre.reason || '',
+          searched: created[0]?.warehousingCompanySearched ?? whPre.searched,
         }
-        mark('sites', { status: 'done' })
-        if (found?.siteCount) checkSitesInBackground(accountId)
+        const warehousingOk = isWarehousingUsable(wh.warehousingCompany)
+        let found = null
+        if (warehousingOk) {
+          mark('sites', { status: 'running' })
+          // Find the sites (skipped when the account got some within the day limit). The
+          // warehouse checks run in the background after that.
+          try {
+            found = await findAccountSites(accountId)
+          } catch (err) {
+            message.warning(err.message || 'Could not finish the site search')
+          }
+          if (found?.siteCount) checkSitesInBackground(accountId)
+        }
+        mark('sites', { status: warehousingOk ? 'done' : 'skipped', note: warehousingOk ? '' : 'Outside warehouse ICP' })
         const searched = !!found?.searched
 
         const plan = await refreshTeamPlanContext()
@@ -244,10 +273,20 @@ function AddAccountFacilityForm({
           source: 'manual',
           count: 1,
           site_search: searched ? 'ran' : 'skipped',
+          warehousing_company: wh.warehousingCompany,
         })
-        message.success('Account added.')
+        if (warehousingOk) {
+          message.success('Account added.')
+        } else {
+          message.info(warehousingLimitedTooltip({ warehousingCompanyReason: wh.reason }))
+        }
         // Closed while it ran: stay where the user is.
-        await onCompleted?.(plan, { accountId, stayHere: !mountedRef.current })
+        await onCompleted?.(plan, {
+          accountId,
+          stayHere: !mountedRef.current || !warehousingOk,
+          warehousingCompany: wh.warehousingCompany,
+          warehousingCompanyReason: wh.reason,
+        })
       } catch (err) {
         console.error('Failed to add account', err)
         setSteps(null)
@@ -277,6 +316,19 @@ function AddAccountFacilityForm({
     setSubmitting(true)
     setError(null)
     try {
+      const domain = normalizeDomain(website)
+      const reach = await checkDomainReachable(domain)
+      if (!reach.ok) {
+        setError(`${domain} does not lead to a website. Check the domain and try again.`)
+        setSubmitting(false)
+        return
+      }
+      const whPre = await checkWarehousingCompany(accountName.trim(), domain, { refresh: true })
+      capture('account warehousing check', {
+        result: whPre.warehousingCompany,
+        searched: whPre.searched,
+        phase: 'pre_add_facility',
+      })
       let result = null
       // Every site this add touched, for the message (queued or started).
       const addedSiteIds = []
@@ -319,7 +371,15 @@ function AddAccountFacilityForm({
         count: addedCount,
       })
       message.success(successMessage, 8)
-      await onCompleted?.(plan, result)
+      if (!isWarehousingUsable(whPre.warehousingCompany)) {
+        message.info(warehousingLimitedTooltip({ warehousingCompanyReason: whPre.reason }))
+      }
+      await onCompleted?.(plan, {
+        ...result,
+        warehousingCompany: whPre.warehousingCompany,
+        warehousingCompanyReason: whPre.reason,
+        stayHere: !isWarehousingUsable(whPre.warehousingCompany),
+      })
     } catch (err) {
       console.error('Failed to add account facility', err)
       setError(err.message || 'Failed to add')

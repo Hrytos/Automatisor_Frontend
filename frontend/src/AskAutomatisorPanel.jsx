@@ -18,7 +18,13 @@ import ShareChatModal from './ShareChatModal.jsx'
 import { PersonAvatar } from './components/RecipientPicker.jsx'
 import { listChatShareCandidates } from './api/teamMembers.js'
 import { shareAskChat } from './api/chatShare.js'
-import { matchingTeammates, mentionQueryAt, resolveMentionedPeople, splitMentionParts } from './lib/chatMentions.js'
+import {
+  matchingTeammates,
+  mentionQueryAt,
+  messageUsesMentionInvite,
+  resolveMentionedPeople,
+  splitMentionParts,
+} from './lib/chatMentions.js'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import {
@@ -40,7 +46,16 @@ import {
   isArchiveHintSeen,
   markArchiveHintSeen,
 } from './lib/chatArchiveHint.js'
-import { chatIdentityReady, chatIdentity, setMessageFeedback, forkChatSession, getReadableChatSession, removeChatParticipant, subscribeToChat } from './api/abmChat.js'
+import {
+  appendChatUserMessage,
+  chatIdentityReady,
+  chatIdentity,
+  setMessageFeedback,
+  forkChatSession,
+  getReadableChatSession,
+  removeChatParticipant,
+  subscribeToChat,
+} from './api/abmChat.js'
 import { getCurrentAbmUser } from './lib/abmUser.js'
 import { chatBubbleTint, borderGray, brandNavy, avatarMaxStyle } from './tagStyles.js'
 import iconLogo from './assets/automatisor-logo-short.png'
@@ -297,6 +312,8 @@ function AskAutomatisorPanel({
   const [question, setQuestion] = useState('')
   const [loading, setLoading] = useState(false)
   const [sending, setSending] = useState(false)
+  const [mentionSending, setMentionSending] = useState(false)
+  const composerBusy = sending || mentionSending
   const [error, setError] = useState(null)
   const [forkSourceId, setForkSourceId] = useState(null)
   const [shareOpen, setShareOpen] = useState(false)
@@ -546,7 +563,7 @@ function AskAutomatisorPanel({
     if (bottomRef.current) {
       bottomRef.current.scrollIntoView({ behavior: 'smooth' })
     }
-  }, [messages, sending])
+  }, [messages, composerBusy])
 
   useEffect(() => {
     let cancel = false
@@ -629,7 +646,7 @@ function AskAutomatisorPanel({
   }, [historyOpen])
 
   const handleNewChat = async () => {
-    if (sending || loading) return
+    if (composerBusy || loading) return
     if (facilityChat && !accountId) return
     if (!facilityChat && !portfolioChat) return
     setError(null)
@@ -708,7 +725,7 @@ function AskAutomatisorPanel({
 
   const sendQuestion = async (preset) => {
     const text = (typeof preset === 'string' ? preset : question).trim()
-    if (!text || sending || readOnly) return
+    if (!text || composerBusy || readOnly) return
     setQuestion('')
 
     if (!hasLiveChat && !forkSourceId) {
@@ -718,6 +735,80 @@ function AskAutomatisorPanel({
     if (persist && !sessionId) {
       setError('Session failed to load. Close and reopen to retry.')
       setQuestion(text)
+      return
+    }
+
+    const mentionInvite = messageUsesMentionInvite(text)
+
+    if (mentionInvite) {
+      setMentionSending(true)
+      setError(null)
+      setMessages((prev) => [...prev, { role: 'user', content: text }])
+      try {
+        let activeSessionId = sessionId
+        if (forkSourceId) {
+          const copy = await forkChatSession(forkSourceId)
+          activeSessionId = copy.sessionId
+          setSessionId(copy.sessionId)
+          setForkSourceId(null)
+        }
+
+        const stamp = new Date().toISOString()
+        if (persist && activeSessionId) {
+          const saved = await appendChatUserMessage(activeSessionId, [{ role: 'user', content: text, created_at: stamp }])
+          setMessages(saved.messages)
+          if (historyChat && saved.title) {
+            setSessions((prev) =>
+              prev.map((s) =>
+                s.sessionId === activeSessionId ? { ...s, title: saved.title, displayLabel: saved.title } : s,
+              ),
+            )
+          }
+        }
+        capture('chat mention sent', { topic })
+
+        if (persist && activeSessionId && !readOnly) {
+          const cachedTeammates = teammates
+          const chatContext = { topic, accountId, siteId: siteRef, signal, signalMeta, contextScope }
+          const askContext = { contextScope, signalMeta }
+          void (async () => {
+            try {
+              const people = cachedTeammates.length
+                ? cachedTeammates
+                : await listChatShareCandidates(activeSessionId)
+              if (!cachedTeammates.length) setTeammates(people)
+              const mentioned = resolveMentionedPeople(text, people)
+              if (!mentioned.length) return
+              const rows = await shareAskChat({
+                sessionId: activeSessionId,
+                emails: mentioned.map((person) => person.email),
+                askContext,
+                chatContext,
+              })
+              const fresh = await getReadableChatSession(activeSessionId)
+              setParticipants(fresh.participants || [])
+              const missed = rows.filter(
+                (row) => !['granted', 'granted_email_failed', 'already_granted'].includes(row.status),
+              )
+              if (missed.length) {
+                message.warning(
+                  missed.map((row) => `${row.email} was not added to this chat.`).join(' '),
+                )
+              }
+            } catch (err) {
+              reportError(err, { area: 'ask.mention.share', topic, sessionId: activeSessionId || '' })
+              message.warning('Could not finish inviting everyone. Try Share chat if needed.')
+            }
+          })()
+        }
+      } catch (err) {
+        reportError(err, { area: 'ask.mention', topic, sessionId: sessionId || '' })
+        setError(err.message)
+        setMessages((prev) => prev.slice(0, -1))
+        setQuestion(text)
+      } finally {
+        setMentionSending(false)
+      }
       return
     }
 
@@ -734,30 +825,6 @@ function AskAutomatisorPanel({
         activeSessionId = copy.sessionId
         setSessionId(copy.sessionId)
         setForkSourceId(null)
-      }
-
-      if (canMention && activeSessionId && text.includes('@')) {
-        const people = await listChatShareCandidates(activeSessionId)
-        setTeammates(people)
-        const mentioned = resolveMentionedPeople(text, people)
-        if (mentioned.length) {
-          const rows = await shareAskChat({
-            sessionId: activeSessionId,
-            emails: mentioned.map((person) => person.email),
-            askContext: { contextScope, signalMeta },
-            chatContext: { topic, accountId, siteId: siteRef, signal, signalMeta, contextScope },
-          })
-          const fresh = await getReadableChatSession(activeSessionId)
-          setParticipants(fresh.participants || [])
-          const missed = rows.filter(
-            (row) => !['granted', 'granted_email_failed', 'already_granted'].includes(row.status),
-          )
-          if (missed.length) {
-            message.warning(
-              missed.map((row) => `${row.email} was not added to this chat.`).join(' '),
-            )
-          }
-        }
       }
 
       const { messages: updated, title } = await sendAskMessage({
@@ -936,7 +1003,7 @@ function AskAutomatisorPanel({
                     type="button"
                     style={{
                       ...iconBtnStyle,
-                      cursor: sending || loading ? 'not-allowed' : 'pointer',
+                      cursor: composerBusy || loading ? 'not-allowed' : 'pointer',
                     }}
                     aria-label="New Chat"
                     onClick={handleNewChat}
@@ -1004,7 +1071,7 @@ function AskAutomatisorPanel({
               >
                 <Text strong>History</Text>
                 {facilityChat ? (
-                  <Button type="link" size="small" onClick={handleNewChat} disabled={loading || sending}>
+                  <Button type="link" size="small" onClick={handleNewChat} disabled={loading || composerBusy}>
                     + New chat
                   </Button>
                 ) : readOnly ? (
@@ -1222,7 +1289,7 @@ function AskAutomatisorPanel({
                 type="button"
                 className="ask-portfolio-starter"
                 onClick={() => sendQuestion(prompt)}
-                disabled={sending || !sessionId}
+                disabled={composerBusy || !sessionId}
               >
                 {prompt}
               </button>
@@ -1276,16 +1343,16 @@ function AskAutomatisorPanel({
                 onKeyUp={syncMentionCursor}
                 onClick={syncMentionCursor}
                 autoSize={{ minRows: 1, maxRows: 6 }}
-                disabled={sending}
+                disabled={composerBusy}
               />
               <button
                 type="button"
                 className="ask-chat-composer-send"
                 onClick={() => sendQuestion()}
-                disabled={!question.trim() || sending}
+                disabled={!question.trim() || composerBusy}
                 aria-label="Send message"
               >
-                {sending ? <Spin size="small" /> : <SendOutlined />}
+                {composerBusy ? <Spin size="small" /> : <SendOutlined />}
               </button>
             </div>
           </div>

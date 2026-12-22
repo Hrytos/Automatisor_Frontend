@@ -67,6 +67,8 @@ const PeoplePanel = forwardRef(function PeoplePanel(
 
   // Edits that are still saving. A reload must not wipe them (it may have read the data before the save finished).
   const inflightRef = useRef(new Map())
+  // One save at a time per person. Email blur and Target otherwise race, and Target can write the old address back.
+  const rowSaveChainRef = useRef(new Map())
   // Only the newest reload may update the table. Older, slower responses are dropped.
   const loadSeqRef = useRef(0)
 
@@ -142,11 +144,24 @@ const PeoplePanel = forwardRef(function PeoplePanel(
     pending.patch = { ...pending.patch, ...patch }
     pending.count += 1
     inflightRef.current.set(rowKey, pending)
+    const previousSave = rowSaveChainRef.current.get(rowKey) || Promise.resolve()
+    let releaseSave
+    const thisSave = new Promise((resolve) => {
+      releaseSave = resolve
+    })
+    rowSaveChainRef.current.set(
+      rowKey,
+      previousSave.then(
+        () => thisSave,
+        () => thisSave,
+      ),
+    )
     try {
+      await previousSave.catch(() => {})
       if (projectId) {
         await updatePersonInCohort(projectId, accountId, key, patch)
         if (patch.isTarget !== undefined || patch.email !== undefined) {
-          const merged = { ...previous, ...patch }
+          const merged = { ...previous, ...pending.patch, ...patch }
           const readyToEnroll = Boolean(merged.isTarget && isPlausibleEmail(merged.email))
           if (campaignLive && patch.isTarget === true && !readyToEnroll) {
             message.info('Add an email and tab out to enroll them in the live campaign.')
@@ -156,7 +171,7 @@ const PeoplePanel = forwardRef(function PeoplePanel(
       } else {
         await updatePerson(accountId, key, patch)
         if (patch.email !== undefined || patch.isTarget !== undefined) {
-          const merged = { ...previous, ...patch }
+          const merged = { ...previous, ...pending.patch, ...patch }
           const readyToEnroll = Boolean(merged.isTarget && isPlausibleEmail(merged.email))
           if (campaignLive && patch.isTarget === true && !readyToEnroll) {
             message.info('Add an email and tab out to enroll them in the live campaign.')
@@ -175,6 +190,7 @@ const PeoplePanel = forwardRef(function PeoplePanel(
       message.error(err.message || 'Failed to save person')
       throw err
     } finally {
+      releaseSave()
       pending.count -= 1
       if (pending.count <= 0 && inflightRef.current.get(rowKey) === pending) {
         inflightRef.current.delete(rowKey)

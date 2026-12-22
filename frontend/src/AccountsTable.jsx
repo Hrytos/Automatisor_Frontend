@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef, useMemo, forwardRef, useImperativeHandle } from 'react'
-import { Table, Tag, Avatar, Button, Progress, Space, Typography, Alert, Card, Modal, message } from 'antd'
+import { Table, Tag, Avatar, Button, Progress, Space, Typography, Alert, Card, Modal, message, Tooltip } from 'antd'
 import Drawer from './AppDrawer.jsx'
 import {
   FileTextOutlined,
@@ -48,6 +48,11 @@ import {
   resolveAccountWorkflowStage,
 } from './lib/campaignBuilderState.js'
 import { archiveCampaignForProjectAccount, ensureCampaignForProjectAccount } from './api/campaigns.js'
+import {
+  isWarehousingUsableRow,
+  warehousingLimitedLabel,
+  warehousingLimitedTooltip,
+} from './services/warehousingCompany.js'
 
 const { Title, Text } = Typography
 
@@ -302,6 +307,7 @@ const AccountsTable = forwardRef(function AccountsTable(
   const campaignForRow = (recordId) => campaignsByAccountId[String(recordId)] || null
 
   const openCampaignBuilder = async (record) => {
+    if (!isWarehousingUsableRow(record)) return
     const rowCampaign = campaignForRow(record.id)
     if (!canAccessCampaignBuilder({ stage: getStage(record.id), campaign: rowCampaign })) return
     if (projectId) {
@@ -480,9 +486,14 @@ const AccountsTable = forwardRef(function AccountsTable(
       key: 'accounts',
       width: 200,
       render: (name, record) => (
-        <Space size={8} align="center">
+        <Space size={8} align="center" wrap>
           {record.logo && <Avatar src={record.logo} shape="square" alt={name} />}
           <span>{name}</span>
+          {!isWarehousingUsableRow(record) ? (
+            <Tooltip title={warehousingLimitedTooltip(record)}>
+              <Tag style={{ margin: 0 }}>{warehousingLimitedLabel(record)}</Tag>
+            </Tooltip>
+          ) : null}
         </Space>
       ),
     },
@@ -504,6 +515,9 @@ const AccountsTable = forwardRef(function AccountsTable(
         return {}
       },
       render: (_, record) => {
+        if (!isWarehousingUsableRow(record)) {
+          return <Text type="secondary">—</Text>
+        }
         const stage = getStage(record.id)
         let main = null
         if (isDiscoveringFacilities(stage)) {
@@ -663,6 +677,7 @@ const AccountsTable = forwardRef(function AccountsTable(
         return {}
       },
       render: (_, record) => {
+        if (!isWarehousingUsableRow(record)) return <EmptyCell />
         const stage = getStage(record.id)
         if (!canOpenCampaignBuilder(stage)) return <EmptyCell />
 
@@ -734,7 +749,9 @@ const AccountsTable = forwardRef(function AccountsTable(
         const stage = getStage(record.id)
         const rowCampaign = campaignForRow(record.id)
         const canEdit =
-          canAccessCampaignBuilder({ stage, campaign: rowCampaign }) && !cohortArchived
+          isWarehousingUsableRow(record) &&
+          canAccessCampaignBuilder({ stage, campaign: rowCampaign }) &&
+          !cohortArchived
         const campaignArchived =
           cohortArchived || String(rowCampaign?.status || '') === CAMPAIGN_STATUS.ARCHIVED
         const canArchiveCampaign = Boolean(projectId) && !cohortArchived && !campaignArchived
@@ -859,6 +876,11 @@ const AccountsTable = forwardRef(function AccountsTable(
           size="middle"
           pagination={false}
           rowSelection={rowSelection}
+          onRow={(record) =>
+            !isWarehousingUsableRow(record)
+              ? { style: { opacity: 0.55 }, className: 'account-row-outside-icp' }
+              : {}
+          }
         />
       </Card>
       <Drawer

@@ -220,6 +220,8 @@ export async function listTeamAccounts(teamId) {
         logo: resolveAccountLogo(null, domain) || logoUrlForDomain(domain),
         active_state: 'New Account',
         paused: !!accountMeta.paused,
+        warehousingCompany: account.warehousing_company || null,
+        warehousingCompanyReason: account.warehousing_company_reason || '',
         goal: '',
         sequenceSelection: { min: 3, max: 5 },
         note: '',

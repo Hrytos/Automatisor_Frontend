@@ -38,16 +38,6 @@ export async function syncHubspotNow() {
   return result
 }
 
-export async function setHubspotImportMode(mode) {
-  return apiPost('/hubspot/set-mode', { teamId: await getTeamId(), mode })
-}
-
-/** HubSpot companies that are not in Automatisor yet. */
-export async function listHubspotAvailableCompanies() {
-  const data = await apiPost('/hubspot/list-available', { teamId: await getTeamId() })
-  return data?.companies || []
-}
-
 /**
  * Start research for accounts that came in from HubSpot, then clear their pending flag.
  * The backend already linked the team's contacts when it imported them.
@@ -75,15 +65,6 @@ async function startResearchForImported(teamId, accountIds) {
   await apiPost('/hubspot/ack-research', { teamId, accountIds })
   const { notifyPortfolioChanged } = await import('../lib/portfolioEvents.js')
   notifyPortfolioChanged()
-}
-
-/** Import the companies the user picked, then send Automatisor-only accounts to HubSpot. */
-export async function importHubspotCompanies(companyIds) {
-  const teamId = await getTeamId()
-  const result = await apiPost('/hubspot/import-selected', { teamId, companyIds })
-  await startResearchForImported(teamId, result?.pendingResearchAccountIds)
-  const pushed = await apiPost('/hubspot/sync', { teamId })
-  return { ...result, pushedNew: pushed?.pushedNew || 0 }
 }
 
 /** Fire and forget: send accounts the user just added to HubSpot. Never throws. */

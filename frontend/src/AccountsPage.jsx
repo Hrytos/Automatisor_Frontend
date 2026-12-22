@@ -12,7 +12,6 @@ import {
 import { brandNavy, brandOrange } from './tagStyles.js'
 import { listAccounts } from './api/accounts.js'
 import { getHubspotStatus, syncHubspotNow } from './api/hubspot.js'
-import HubspotSyncModal from './components/HubspotSyncModal.jsx'
 import CreateCampaignDrawer from './components/CreateCampaignDrawer.jsx'
 import {
   computeAccountIcpFitCounts,
@@ -63,6 +62,11 @@ import { removeAccountFromPortfolio, removalFollowUp } from './api/portfolioRemo
 import { subscribePortfolioChanged } from './lib/portfolioEvents.js'
 import { isOpenAiCreditsExhausted, isOpenAiPaused } from './lib/openAiRateLimit.js'
 import { MapPin } from 'lucide-react'
+import {
+  isWarehousingUsableRow,
+  warehousingLimitedLabel,
+  warehousingLimitedTooltip,
+} from './services/warehousingCompany.js'
 
 const { Title, Text } = Typography
 
@@ -191,8 +195,7 @@ function AccountsPage({
   const [removingAccountId, setRemovingAccountId] = useState(null)
   const [panel, setPanel] = useState(null)
   const [campaignSites, setCampaignSites] = useState(null)
-  const [hubspotOpen, setHubspotOpen] = useState(false)
-  const [hubspotMode, setHubspotMode] = useState('manual')
+  const [hubspotSyncing, setHubspotSyncing] = useState(false)
   const [activeFitSort, setActiveFitSort] = useState({ column: 'solution', dir: DEFAULT_FIT_SORT_DIR })
   const [planContext, setPlanContext] = useState(null)
   const [onboardingComplete, setOnboardingComplete] = useState(false)
@@ -264,9 +267,10 @@ function AccountsPage({
     const pendingIds = (rows || [])
       .filter(
         (row) =>
-          row.processing?.accountResearchPending ||
-          row.processing?.solutionFitProcessing ||
-          row.processing?.icpFitProcessing,
+          isWarehousingUsableRow(row) &&
+          (row.processing?.accountResearchPending ||
+            row.processing?.solutionFitProcessing ||
+            row.processing?.icpFitProcessing),
       )
       .map((row) => row.id)
       .filter(Boolean)
@@ -280,6 +284,7 @@ function AccountsPage({
     async ({ fullScan = false, refreshPlan = false } = {}) => {
       const rows = await fetchAccounts({ refreshPlan })
       await kickMissingAccountPipelines(rows, { fullScan })
+      return rows
     },
     [fetchAccounts, kickMissingAccountPipelines],
   )
@@ -418,8 +423,22 @@ function AccountsPage({
         navigate(PATH.integrations)
         return
       }
-      setHubspotMode(status.connection.import_mode || 'manual')
-      setHubspotOpen(true)
+      setHubspotSyncing(true)
+      const hide = message.loading('Syncing HubSpot companies…', 0)
+      try {
+        const result = await syncHubspotNow()
+        hide()
+        if (result) {
+          const total = (result.pulledNew || 0) + (result.pulledLinked || 0)
+          message.success(total ? `Synced ${total} compan${total === 1 ? 'y' : 'ies'} from HubSpot.` : 'HubSpot is up to date.')
+          await loadAccounts({ fullScan: false, refreshPlan: true })
+        }
+      } catch (syncErr) {
+        hide()
+        message.error(syncErr.message || 'HubSpot sync failed')
+      } finally {
+        setHubspotSyncing(false)
+      }
     } catch (err) {
       message.error(err.message || 'Could not reach HubSpot')
     }
@@ -552,6 +571,13 @@ function AccountsPage({
             <span>{name}</span>
             {isPlanQueued(row.id) ? (
               <Tag color="default">Queued</Tag>
+            ) : null}
+            {!isWarehousingUsableRow(row) ? (
+              <Tooltip title={warehousingLimitedTooltip(row)}>
+                <Tag color="default" style={{ margin: 0 }}>
+                  {warehousingLimitedLabel(row)}
+                </Tag>
+              </Tooltip>
             ) : null}
           </Space>
         )
@@ -725,7 +751,13 @@ function AccountsPage({
         Manage and track target accounts. Evaluate solution fit and plan actions on them.
       </Text>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12, marginBottom: 12 }}>
-        <Button type="primary" icon={<SyncOutlined />} onClick={handlePullFromCrm} style={{ width: 150 }}>
+        <Button
+          type="primary"
+          icon={<SyncOutlined />}
+          loading={hubspotSyncing}
+          onClick={handlePullFromCrm}
+          style={{ width: 150 }}
+        >
           Pull from CRM
         </Button>
         <Button type="primary" onClick={() => setAddAccountOpen(true)}>
@@ -752,6 +784,11 @@ function AccountsPage({
           rowKey="id"
           pagination={{ defaultPageSize: 20, showSizeChanger: true, pageSizeOptions: [10, 20, 50] }}
           bordered
+          onRow={(row) =>
+            !isWarehousingUsableRow(row)
+              ? { style: { opacity: 0.55 }, className: 'account-row-outside-icp' }
+              : {}
+          }
         />
       )}
       <CreateCampaignDrawer
@@ -761,12 +798,6 @@ function AccountsPage({
         accountOnly
         source="accounts"
       />
-      <HubspotSyncModal
-        open={hubspotOpen}
-        onClose={() => setHubspotOpen(false)}
-        currentMode={hubspotMode}
-        onDone={() => loadAccounts({ fullScan: false, refreshPlan: true }).catch(() => {})}
-      />
       <AddAccountModal
         open={addAccountOpen}
         onClose={() => setAddAccountOpen(false)}
@@ -775,14 +806,28 @@ function AccountsPage({
             setPlanContext(plan)
             planContextRef.current = plan
           }
-          await loadAccounts({ refreshPlan: !plan }).catch((err) =>
-            console.error('Failed to refresh accounts', err),
-          )
-          // A CSV, or an add whose drawer was closed: stay here (a notification follows).
+          const rows = await loadAccounts({ refreshPlan: !plan }).catch((err) => {
+            console.error('Failed to refresh accounts', err)
+            return null
+          })
+          if (result?.accountId && result?.warehousingCompany && rows) {
+            setAccounts((prev) =>
+              prev.map((row) =>
+                row.id === result.accountId
+                  ? {
+                      ...row,
+                      warehousingCompany: result.warehousingCompany,
+                      warehousingCompanyReason: result.warehousingCompanyReason || '',
+                    }
+                  : row,
+              ),
+            )
+          }
+          // CSV, closed drawer, or outside warehouse ICP: stay on Accounts.
           if (result?.bulk || result?.stayHere) return
+          if (result?.warehousingCompany !== 'yes') return
           const accountId = result?.accountId
           if (!accountId) return
-          // The form already checked the domain and ran the site search when needed.
           navigate(`${PATH.discover}?account=${encodeURIComponent(accountId)}`)
         }}
       />

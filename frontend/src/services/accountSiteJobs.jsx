@@ -20,6 +20,7 @@
 
 import { startCompanyDiscovery } from '../api/companyDiscovery.js'
 import { markAccountSitesSearched, siteDiscoveryFreshness, watchAccountSites } from './accountSiteDiscovery.js'
+import { checkWarehousingCompany, isWarehousingUsable } from './warehousingCompany.js'
 
 const SEARCH_LIMIT = 2
 
@@ -54,13 +55,19 @@ export function findAccountSites(accountId, { onState } = {}) {
   const job = (async () => {
     const freshness = await siteDiscoveryFreshness(id).catch(() => ({ fresh: false, siteCount: 0 }))
     if (freshness.fresh) return { searched: false, siteCount: freshness.siteCount }
+    const wh = await checkWarehousingCompany('', '', { accountId: id })
+    if (!isWarehousingUsable(wh.warehousingCompany)) {
+      return { searched: false, siteCount: freshness.siteCount || 0 }
+    }
     onState?.('queued')
     const result = await inSearchSlot(() => {
       onState?.('searching')
       return startCompanyDiscovery(id)
     })
+    if (result?.skipped === 'not_warehousing_company') {
+      return { searched: false, siteCount: freshness.siteCount || 0 }
+    }
     await markAccountSitesSearched(id).catch((err) => console.warn('[accounts] could not store the search date', err))
-    // The search reports only the sites it added: count all of the account's sites.
     const after = await siteDiscoveryFreshness(id).catch(() => null)
     return { searched: true, siteCount: Math.max(after?.siteCount || 0, result?.siteCount || 0) }
   })().finally(() => searches.delete(id))

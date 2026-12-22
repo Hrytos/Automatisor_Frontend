@@ -3,17 +3,16 @@ version: 1
 applications:
   - appRoot: frontend
     frontend:
-      buildPath: /
       phases:
         preBuild:
           commands:
-            - npm ci --cache .npm --prefer-offline
+            - cd .. && npm ci --cache .npm --prefer-offline
         build:
           commands:
-            - export VITE_SENTRY_RELEASE="${AWS_COMMIT_ID}"
-            - npm run build -w frontend
+            - cd .. && VITE_SENTRY_RELEASE="${AWS_COMMIT_ID}" npm run build -w frontend
       artifacts:
-        baseDirectory: frontend/dist
+        # Relative to appRoot (frontend/). Vite writes frontend/dist — not frontend/frontend/dist.
+        baseDirectory: dist
         files:
           - "**/*"
       cache:

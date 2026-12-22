@@ -16,9 +16,19 @@ export async function projectHasReplies(projectId, accountId = null) {
 }
 
 /** Every campaign conversation for the team, newest activity first. One row per recipient. */
-export async function listTeamConversations() {
+export async function listTeamConversations({ inbox = 'active' } = {}) {
   const teamId = await getTeamId()
-  return (await apiPost('/conversations/list-team', { teamId })) || []
+  return (await apiPost('/conversations/list-team', { teamId, inbox })) || []
+}
+
+export async function archiveConversation(conversationId) {
+  const teamId = await getTeamId()
+  return apiPost('/conversations/archive', { teamId, conversationId })
+}
+
+export async function unarchiveConversation(conversationId) {
+  const teamId = await getTeamId()
+  return apiPost('/conversations/unarchive', { teamId, conversationId })
 }
 
 /** One HubSpot-only thread: a person with logged HubSpot mail and no campaign enrollment. */

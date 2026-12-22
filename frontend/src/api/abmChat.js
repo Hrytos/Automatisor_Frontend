@@ -1,4 +1,4 @@
-import { apiPost } from '../lib/apiClient.js'
+import { ApiError, apiPost } from '../lib/apiClient.js'
 import { supabase } from '../lib/supabaseClient.js'
 import { getTeamId } from '../lib/teamId.js'
 import { publicChatMessages } from '../lib/chatArchive.js'
@@ -364,6 +364,24 @@ export async function appendMessages(sessionId, newMessages) {
   const result = await apiPost('/chats/append', { teamId, sessionId, messages: newMessages || [] })
   announceChatActivity()
   return result
+}
+
+/** Collaborative chats append on the server; falls back to the owner-only path. */
+export async function appendSharedChatMessages(sessionId, newMessages) {
+  const result = await apiPost('/chats/append-shared', { sessionId, messages: newMessages || [] })
+  announceChatActivity()
+  return result
+}
+
+export async function appendChatUserMessage(sessionId, newMessages) {
+  try {
+    return await appendSharedChatMessages(sessionId, newMessages)
+  } catch (err) {
+    if (err instanceof ApiError && err.code === 'collaborative_unavailable') {
+      return appendMessages(sessionId, newMessages)
+    }
+    throw err
+  }
 }
 
 export async function setMessageFeedback(sessionId, messageIndex, feedback) {

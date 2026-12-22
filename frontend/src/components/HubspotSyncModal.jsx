@@ -1,71 +1,36 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Alert, Button, Input, Modal, Radio, Spin, Table, Typography, message } from 'antd'
-import {
-  importHubspotCompanies,
-  listHubspotAvailableCompanies,
-  setHubspotImportMode,
-  syncHubspotNow,
-} from '../api/hubspot.js'
+import { useState } from 'react'
+import { Button, Modal, Typography, message } from 'antd'
+import { SyncOutlined } from '@ant-design/icons'
+import { syncHubspotNow } from '../api/hubspot.js'
+import { borderGray, brandNavy } from '../tagStyles.js'
 
-const { Text } = Typography
+const { Text, Paragraph } = Typography
 
-/** Sync dialog: bring in every HubSpot company automatically, or pick which ones to import. */
-export default function HubspotSyncModal({ open, onClose, currentMode, onDone }) {
-  const [mode, setMode] = useState(currentMode || 'manual')
-  const [companies, setCompanies] = useState([])
-  const [selected, setSelected] = useState([])
-  const [search, setSearch] = useState('')
-  const [loading, setLoading] = useState(false)
+function formatLastSynced(iso) {
+  if (!iso) return null
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return null
+  return date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+}
+
+/** Manual catch-up while auto-sync stays on in the background. */
+export default function HubspotSyncModal({ open, onClose, onDone, connection }) {
   const [busy, setBusy] = useState(false)
-  const [loadError, setLoadError] = useState('')
-
-  useEffect(() => {
-    if (!open) return
-    setMode(currentMode || 'manual')
-    setSelected([])
-    setSearch('')
-  }, [open, currentMode])
-
-  useEffect(() => {
-    if (!open || mode !== 'manual') return
-    let cancelled = false
-    setLoading(true)
-    setLoadError('')
-    listHubspotAvailableCompanies()
-      .then((rows) => {
-        if (!cancelled) setCompanies(rows)
-      })
-      .catch((error) => {
-        if (!cancelled) setLoadError(error.message || 'Could not load HubSpot companies')
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [open, mode])
-
-  const visible = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    if (!q) return companies
-    return companies.filter((c) => `${c.name} ${c.domain} ${c.location}`.toLowerCase().includes(q))
-  }, [companies, search])
+  const lastSynced = formatLastSynced(connection?.last_synced_at)
 
   const confirm = async () => {
     setBusy(true)
     try {
-      await setHubspotImportMode(mode)
-      if (mode === 'auto') {
-        const result = await syncHubspotNow()
-        const total = (result?.pulledNew || 0) + (result?.pulledLinked || 0)
-        message.success(`Synced. ${total} companies brought in from HubSpot. New ones will come in automatically.`)
+      const result = await syncHubspotNow()
+      if (result?.skipped) {
+        message.info('HubSpot is not connected.')
       } else {
-        const result = await importHubspotCompanies(selected)
-        const total = (result?.imported || 0) + (result?.linked || 0)
-        message.success(
-          selected.length ? `${total} of ${selected.length} companies imported from HubSpot.` : 'Saved. Nothing imported.',
-        )
+        const imported = (result?.pulledNew || 0) + (result?.pulledLinked || 0)
+        const pushed = (result?.pushedNew || 0) + (result?.pushedMatched || 0)
+        const parts = []
+        if (imported) parts.push(`${imported} from HubSpot`)
+        if (pushed) parts.push(`${pushed} to HubSpot`)
+        message.success(parts.length ? `Sync complete — ${parts.join(', ')}.` : 'You’re up to date.')
       }
       onDone?.()
       onClose()
@@ -80,66 +45,71 @@ export default function HubspotSyncModal({ open, onClose, currentMode, onDone })
     <Modal
       open={open}
       onCancel={busy ? undefined : onClose}
-      title="Sync HubSpot companies"
-      width={720}
+      title={null}
+      closable={!busy}
+      width={480}
       destroyOnClose
-      footer={[
-        <Button key="cancel" onClick={onClose} disabled={busy}>
-          Cancel
-        </Button>,
-        <Button key="go" type="primary" loading={busy} onClick={confirm} disabled={mode === 'manual' && !selected.length && !loading && companies.length > 0}>
-          {mode === 'auto' ? 'Sync all companies' : `Import ${selected.length || ''} selected`.replace('  ', ' ')}
-        </Button>,
-      ]}
+      footer={
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+          <Button onClick={onClose} disabled={busy}>
+            Cancel
+          </Button>
+          <Button type="primary" icon={<SyncOutlined />} loading={busy} onClick={confirm}>
+            Run sync
+          </Button>
+        </div>
+      }
+      styles={{ body: { paddingTop: 8 } }}
     >
-      <Radio.Group value={mode} onChange={(e) => setMode(e.target.value)} style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
-        <Radio value="auto">
-          <b>Sync everything automatically.</b> Every HubSpot company is added to Automatisor, and new ones are added as
-          they appear.
-        </Radio>
-        <Radio value="manual">
-          <b>Let me choose.</b> Pick the companies to import. Nothing else comes in.
-        </Radio>
-      </Radio.Group>
+      <div style={{ display: 'flex', gap: 14, marginBottom: 20 }}>
+        <div
+          style={{
+            width: 44,
+            height: 44,
+            flexShrink: 0,
+            borderRadius: 10,
+            background: '#FFF4F0',
+            border: `1px solid ${borderGray}`,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <SyncOutlined style={{ fontSize: 20, color: '#ff7a59' }} />
+        </div>
+        <div>
+          <div style={{ fontSize: 17, fontWeight: 600, color: brandNavy, lineHeight: 1.3 }}>Sync with HubSpot</div>
+          <Text type="secondary" style={{ fontSize: 13 }}>
+            Auto-sync is on — new HubSpot companies still flow in without this step.
+          </Text>
+        </div>
+      </div>
 
-      {mode === 'auto' ? (
-        <Alert
-          type="info"
-          showIcon
-          title="Each imported company uses an account slot on your plan and starts account research."
-        />
+      <Paragraph style={{ marginBottom: 12, color: 'rgba(0,0,0,0.75)' }}>
+        Run a catch-up now to pull in any companies you’re missing and push Automatisor accounts that aren’t in HubSpot yet.
+      </Paragraph>
+
+      <ul
+        style={{
+          margin: '0 0 16px',
+          paddingLeft: 20,
+          color: 'rgba(0,0,0,0.65)',
+          fontSize: 13,
+          lineHeight: 1.55,
+        }}
+      >
+        <li>Imports use account slots and kick off account research.</li>
+        <li>Safe to run anytime — nothing is deleted in either system.</li>
+      </ul>
+
+      {lastSynced ? (
+        <Text type="secondary" style={{ fontSize: 12 }}>
+          Last successful sync: {lastSynced}
+        </Text>
       ) : (
-        <>
-          {loadError ? <Alert type="error" showIcon title={loadError} style={{ marginBottom: 12 }} /> : null}
-          <Input.Search
-            allowClear
-            placeholder="Search by name, domain or location"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            style={{ marginBottom: 12 }}
-          />
-          {loading ? (
-            <Spin />
-          ) : (
-            <Table
-              size="small"
-              rowKey="id"
-              dataSource={visible}
-              pagination={{ pageSize: 8, showSizeChanger: false }}
-              locale={{ emptyText: 'No HubSpot companies waiting to be imported.' }}
-              rowSelection={{
-                selectedRowKeys: selected,
-                onChange: (keys) => setSelected(keys),
-                preserveSelectedRowKeys: true,
-              }}
-              columns={[
-                { title: 'Company', dataIndex: 'name', render: (v, row) => v || <Text type="secondary">{row.domain}</Text> },
-                { title: 'Domain', dataIndex: 'domain' },
-                { title: 'Location', dataIndex: 'location' },
-              ]}
-            />
-          )}
-        </>
+        <Text type="secondary" style={{ fontSize: 12 }}>
+          No successful sync recorded yet for this connection.
+        </Text>
       )}
     </Modal>
   )

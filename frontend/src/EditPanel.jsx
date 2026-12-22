@@ -599,6 +599,7 @@ function EditPanel({ record, projectId, campaign: campaignProp, onCampaignChange
   const tryEnrollLiveTargets = useCallback(async () => {
     if (!launched || !projectId || !accountId) return
     try {
+      await peoplePanelRef.current?.flushPendingEmails?.()
       const result = await enrollNewCampaignTargets({ projectId, accountId })
       const count = Number(result?.enrolled || 0)
       const sent = Number(result?.sent) || 0

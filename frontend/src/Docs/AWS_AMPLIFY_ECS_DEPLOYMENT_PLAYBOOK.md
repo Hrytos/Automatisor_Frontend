@@ -311,7 +311,16 @@ If you accidentally create a manual-only app, **delete and recreate with GitHub*
 
 Use **one Amplify app per environment** so staging and prod rewrite targets / env vars cannot overwrite each other.
 
-### 6.3 Rewrites and redirects (order is mandatory)
+### 6.2b Amplify Gen 3 (`frontend/amplify.jsonc`)
+
+If the console has **no** “Rewrites and redirects” page, the app uses **Amplify Gen 3**. Rules live in `frontend/amplify.jsonc` (next to `package.json` when app root is `frontend`).
+
+| Need | Gen 3 approach |
+|---|---|
+| SPA deep links | `"spa_fallback": "/index.html"` — **not** a `routes` entry per page and **not** `"/*"` → `index.html` |
+| `/api` → ECS reverse proxy | **Not supported** in `routes` (rewrite targets must stay in-app). Either stay on classic Amplify Hosting for the `/api/<*>` rewrite, or set **`VITE_API_URL`** to the ECS origin at build time and **`CORS_ORIGINS`** on the backend to your Amplify URL. |
+
+### 6.3 Rewrites and redirects — classic Amplify Hosting (order is mandatory)
 
 ```json
 [

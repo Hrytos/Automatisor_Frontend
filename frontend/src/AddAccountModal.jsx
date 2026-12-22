@@ -50,6 +50,7 @@ const ROW_STATES = {
   found: { tag: 'Done', color: 'success' },
   already: { tag: 'Done', color: 'success' },
   none: { tag: 'No facilities found', color: 'default' },
+  outside_icp: { tag: 'Added (outside ICP)', color: 'default', line: 'Not a warehousing company — kept for reference only.' },
   failed: { tag: 'Search failed', color: 'error' },
 }
 

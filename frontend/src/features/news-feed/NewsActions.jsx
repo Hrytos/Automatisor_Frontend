@@ -102,8 +102,7 @@ export function NewsActionsProvider({ children, onChanged }) {
           if (addPost) patch(addPost.key, { added: true })
           capture('market watch add account', { kind: addPost?.kind })
           onChanged?.()
-          if (result?.stayHere || !result?.accountId) return
-          // As on the Accounts page: open the company's sites on the Discover map.
+          if (result?.stayHere || !result?.accountId || result?.warehousingCompany !== 'yes') return
           navigate(`${PATH.discover}?account=${encodeURIComponent(result.accountId)}`)
         }}
       />

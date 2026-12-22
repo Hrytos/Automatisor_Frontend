@@ -1,5 +1,5 @@
 /**
- * @mentions in the Ask Automatisor composer.
+ * @mentions in the Ask Automatisor composer (invite/share only — does not call Automatisor).
  * A mention is "@" at the start of a token. Matching uses the same teammate
  * list as Share chat (name and email).
  */
@@ -20,6 +20,15 @@ export function teammateMatches(person, query) {
   const local = email.split('@')[0] || ''
   if (name.startsWith(q) || email.startsWith(q) || local.startsWith(q)) return true
   return nameParts(person?.name).some((part) => part.startsWith(q))
+}
+
+/** True when the text contains an @ mention token (invite/share), not an email address. */
+export function messageUsesMentionInvite(text) {
+  const source = String(text || '')
+  for (let i = 0; i < source.length; i += 1) {
+    if (source[i] === '@' && (i === 0 || !/[\w.]/.test(source[i - 1]))) return true
+  }
+  return false
 }
 
 /** The @token the caret is inside, or null. */

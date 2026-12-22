@@ -634,6 +634,12 @@ strong {
   opacity: 1;
 }
 
+/* Accounts limited by warehouse-company ICP: dim row and grayscale company logos */
+.account-row-outside-icp .ant-avatar {
+  filter: grayscale(1);
+  opacity: 0.72;
+}
+
 .app-table-bordered.ant-table-wrapper .ant-table,
 .app-table-bordered .ant-table-cell,
 .app-table-bordered .ant-table-container {
@@ -3797,8 +3803,26 @@ strong {
   margin-bottom: 16px;
 }
 
+.conversations-toolbar__primary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+
 .conversations-toolbar__search {
+  flex: 1;
   max-width: 340px;
+}
+
+.conversations-toolbar__inbox-toggle {
+  flex-shrink: 0;
+}
+
+.conversations-toolbar__count {
+  flex-shrink: 0;
+  font-size: 13px;
 }
 
 .conversations-layout {

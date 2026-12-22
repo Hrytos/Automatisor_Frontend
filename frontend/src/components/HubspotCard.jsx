@@ -54,8 +54,9 @@ export default function HubspotCard({ connection, foreignWorkspace, busy, onConn
         ) : null}
       </div>
 
-      <Text type="secondary" style={{ fontSize: 13 }}>
-        Bring your HubSpot companies into Automatisor, and send new Automatisor accounts to HubSpot.
+      <Text type="secondary" style={{ fontSize: 13, lineHeight: 1.5 }}>
+        Auto-sync keeps HubSpot and Accounts in step — companies import automatically, and accounts you add here go to
+        HubSpot. Imports use plan slots and start research.
       </Text>
 
       {expired ? (
@@ -68,7 +69,7 @@ export default function HubspotCard({ connection, foreignWorkspace, busy, onConn
         <Alert
           type="info"
           showIcon
-          title="Reconnect HubSpot to sync email. Company sync keeps working until then."
+          title="Reconnect HubSpot to sync email (contacts + sales-email-read). Company sync keeps working until then."
         />
       ) : null}
       {foreignWorkspace ? (
@@ -83,7 +84,7 @@ export default function HubspotCard({ connection, foreignWorkspace, busy, onConn
         </Button>
         {connected ? (
           <Button disabled={foreignWorkspace} onClick={onSync}>
-            Sync HubSpot
+            Run sync
           </Button>
         ) : null}
         {connected ? (

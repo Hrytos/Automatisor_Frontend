@@ -1,9 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Alert, Button, Empty, Input, Popconfirm, Spin, Tag, Typography, message } from 'antd'
-import { SearchOutlined } from '@ant-design/icons'
+import { InboxOutlined, SearchOutlined } from '@ant-design/icons'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import CampaignThreadPanel from './features/prospect/CampaignThreadPanel.jsx'
-import { getHubspotThread, listTeamConversations } from './api/conversations.js'
+import {
+  archiveConversation,
+  getHubspotThread,
+  listTeamConversations,
+  unarchiveConversation,
+} from './api/conversations.js'
 import { stopEnrollmentMail } from './api/campaignLaunch.js'
 import { prospectPath } from './appRoutes.js'
 const { Title, Text } = Typography
@@ -98,21 +103,27 @@ export default function ConversationsPage({ isActive = true }) {
   const [query, setQuery] = useState('')
   const [selectedId, setSelectedId] = useState(null)
   const [stopping, setStopping] = useState(false)
+  const [archiving, setArchiving] = useState(false)
+  const [inboxView, setInboxView] = useState('active')
   const [threadRefresh, setThreadRefresh] = useState(0)
   const [hubspotThread, setHubspotThread] = useState(null)
 
   const load = useCallback(async ({ quiet = false } = {}) => {
     if (!quiet) setLoading(true)
     try {
-      const all = await listTeamConversations()
-      setRows(all.filter((row) => row.kind === 'hubspot' || row.hasHubspot || row.status === 'replied' || row.repliedAt))
+      const all = await listTeamConversations({ inbox: inboxView })
+      const filtered =
+        inboxView === 'archived'
+          ? all
+          : all.filter((row) => row.kind === 'hubspot' || row.hasHubspot || row.status === 'replied' || row.repliedAt)
+      setRows(filtered)
       setError('')
     } catch (err) {
       setError(err.message || 'Could not load conversations')
     } finally {
       if (!quiet) setLoading(false)
     }
-  }, [])
+  }, [inboxView])
 
   useEffect(() => {
     if (!isActive) return undefined
@@ -189,6 +200,26 @@ export default function ConversationsPage({ isActive = true }) {
     }
   }, [selected, threadRefresh])
 
+  const toggleArchive = async () => {
+    if (!selected) return
+    setArchiving(true)
+    try {
+      if (inboxView === 'archived') {
+        await unarchiveConversation(selected.id)
+        message.success('Moved back to inbox')
+      } else {
+        await archiveConversation(selected.id)
+        message.success('Conversation archived')
+      }
+      setSelectedId(null)
+      await load({ quiet: true })
+    } catch (err) {
+      message.error(err.message || 'Could not update this conversation')
+    } finally {
+      setArchiving(false)
+    }
+  }
+
   const stopSequence = async () => {
     if (!selected) return
     setStopping(true)
@@ -217,15 +248,29 @@ export default function ConversationsPage({ isActive = true }) {
       {error ? <Alert type="error" showIcon title={error} style={{ marginBottom: 16 }} /> : null}
 
       <div className="conversations-toolbar">
-        <Input
-          allowClear
-          prefix={<SearchOutlined />}
-          placeholder="Search name, email, account"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          className="conversations-toolbar__search"
-        />
-        <Text type="secondary" style={{ fontSize: 13 }}>
+        <div className="conversations-toolbar__primary">
+          <Input
+            allowClear
+            prefix={<SearchOutlined />}
+            placeholder="Search name, email, account"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            className="conversations-toolbar__search"
+          />
+          <Button
+            type={inboxView === 'archived' ? 'primary' : 'default'}
+            icon={<InboxOutlined />}
+            className="conversations-toolbar__inbox-toggle"
+            onClick={() => {
+              setInboxView((view) => (view === 'archived' ? 'active' : 'archived'))
+              setFilter('all')
+              setSelectedId(null)
+            }}
+          >
+            {inboxView === 'archived' ? 'Inbox' : 'Archived'}
+          </Button>
+        </div>
+        <Text type="secondary" className="conversations-toolbar__count">
           {counts.all} {counts.all === 1 ? 'conversation' : 'conversations'}
         </Text>
       </div>
@@ -233,7 +278,11 @@ export default function ConversationsPage({ isActive = true }) {
       {!rows.length ? (
         <Empty
           image={Empty.PRESENTED_IMAGE_SIMPLE}
-          description="No conversations yet. A thread appears here after a campaign reply or HubSpot email on a linked company."
+          description={
+            inboxView === 'archived'
+              ? 'No archived conversations.'
+              : 'No conversations yet. A thread appears here after a campaign reply or HubSpot email on a linked company.'
+          }
         />
       ) : (
         <div className="conversations-layout">
@@ -294,6 +343,19 @@ export default function ConversationsPage({ isActive = true }) {
                         </Button>
                       </Popconfirm>
                     ) : null}
+                    <Popconfirm
+                      title={inboxView === 'archived' ? 'Move to inbox?' : 'Archive this conversation?'}
+                      description={
+                        inboxView === 'archived'
+                          ? 'It will show in your main Conversations list again.'
+                          : 'Hides it from the inbox. Email history is kept; you can restore it from Archived.'
+                      }
+                      okText={inboxView === 'archived' ? 'Move to inbox' : 'Archive'}
+                      okButtonProps={{ loading: archiving }}
+                      onConfirm={toggleArchive}
+                    >
+                      <Button loading={archiving}>{inboxView === 'archived' ? 'Move to inbox' : 'Archive'}</Button>
+                    </Popconfirm>
                   </div>
                 </div>
                 {selected.kind === 'hubspot' ? (

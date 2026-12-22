@@ -6,6 +6,7 @@ import { useMailboxConnection } from './components/useMailboxConnection.js'
 import HubspotCard from './components/HubspotCard.jsx'
 import HubspotSyncModal from './components/HubspotSyncModal.jsx'
 import { useHubspotConnection } from './components/useHubspotConnection.js'
+import { syncHubspotNow } from './api/hubspot.js'
 
 const { Title, Text } = Typography
 
@@ -46,8 +47,28 @@ export default function IntegrationsPage() {
     const hubspotParam = searchParams.get('hubspot')
     if (!hubspotParam) return
     if (hubspotParam === 'connected') {
-      message.success('HubSpot connected. Choose which companies to bring in.')
-      hubspot.load().then(() => hubspot.openSync())
+      message.loading('HubSpot connected. Syncing companies…', 0)
+      hubspot.load().then(async () => {
+        try {
+          const result = await syncHubspotNow()
+          message.destroy()
+          if (result) {
+            const total = (result.pulledNew || 0) + (result.pulledLinked || 0)
+            message.success(
+              total
+                ? `HubSpot is connected. ${total} compan${total === 1 ? 'y' : 'ies'} synced; new HubSpot companies will be added automatically.`
+                : 'HubSpot is connected. Companies will sync automatically.',
+            )
+          } else {
+            message.success('HubSpot is connected. Companies will sync automatically.')
+          }
+          await hubspot.load()
+        } catch (err) {
+          message.destroy()
+          message.warning(err.message || 'Connected, but the first sync failed. Use Sync HubSpot to try again.')
+          await hubspot.load()
+        }
+      })
     } else {
       message.error(searchParams.get('reason') || 'Could not connect HubSpot')
     }
@@ -121,8 +142,8 @@ export default function IntegrationsPage() {
       <HubspotSyncModal
         open={hubspot.syncOpen}
         onClose={hubspot.closeSync}
-        currentMode={hubspot.connection?.import_mode}
         onDone={hubspot.load}
+        connection={hubspot.connection}
       />
     </div>
   )

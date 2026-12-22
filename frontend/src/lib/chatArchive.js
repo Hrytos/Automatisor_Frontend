@@ -1,7 +1,11 @@
 const SESSION_META_ROLE = 'session_meta'
 
 export function publicChatMessages(messages) {
-  return (Array.isArray(messages) ? messages : []).filter((msg) => msg?.role !== SESSION_META_ROLE)
+  return (Array.isArray(messages) ? messages : []).filter((msg) => {
+    if (msg?.role === SESSION_META_ROLE) return false
+    if (msg?.role === 'assistant' && msg?.metadata?.mentionAck) return false
+    return true
+  })
 }
 
 /**
